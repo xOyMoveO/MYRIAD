@@ -3230,7 +3230,7 @@
       }
     },
     {
-      "name": "haori_navy_dark_37",
+      "name": "belt_navy_dark_37",
       "box_uv": false,
       "type": "cube",
       "uuid": "f559a87c-3c4d-54f3-b795-203b23d718f0",
@@ -3317,7 +3317,7 @@
       }
     },
     {
-      "name": "haori_navy_dark_38",
+      "name": "belt_navy_dark_38",
       "box_uv": false,
       "type": "cube",
       "uuid": "03a2de8f-f6f7-550b-aa96-c920c1518734",
@@ -3404,7 +3404,7 @@
       }
     },
     {
-      "name": "haori_slate_tie_39",
+      "name": "belt_slate_tie_39",
       "box_uv": false,
       "type": "cube",
       "uuid": "aaaf5917-4244-59f4-96f7-a7ab01c01d6a",
@@ -3491,7 +3491,7 @@
       }
     },
     {
-      "name": "haori_silver_mid_40",
+      "name": "belt_silver_mid_40",
       "box_uv": false,
       "type": "cube",
       "uuid": "cb73d97b-31f0-5367-b1aa-a3ce6069a1b9",

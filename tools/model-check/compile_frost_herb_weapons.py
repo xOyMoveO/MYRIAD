@@ -423,7 +423,12 @@ def main():
             continue
         staff = author()
         source = staff.build()
-        separate_faces(source["parts"])
+        separate_faces(source["parts"], step=.024)
+        # Keep every segment of a leaf on the same exact pivot, including
+        # pieces that did not themselves need a depth offset.
+        for part in source["parts"]:
+            if "rot" in part:
+                part["preserve_subgrid"] = True
         (OUT / f"{staff.name}.spec.json").write_text(json.dumps(source, indent=2) + "\n", encoding="utf-8")
         model, _, findings = module.generate(source)
         if findings:

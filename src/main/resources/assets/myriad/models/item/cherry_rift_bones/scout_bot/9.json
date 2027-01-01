@@ -96,16 +96,6 @@
           ],
           "rotation": 180
         },
-        "up": {
-          "texture": "#skin",
-          "uv": [
-            9.75,
-            6.375,
-            10.125,
-            6.875
-          ],
-          "rotation": 180
-        },
         "west": {
           "texture": "#skin",
           "uv": [
@@ -156,16 +146,6 @@
         5.3333333
       ],
       "faces": {
-        "down": {
-          "texture": "#skin",
-          "uv": [
-            12.125,
-            4.75,
-            12.5,
-            5.375
-          ],
-          "rotation": 180
-        },
         "up": {
           "texture": "#skin",
           "uv": [
@@ -226,15 +206,6 @@
         5.0
       ],
       "faces": {
-        "west": {
-          "texture": "#skin",
-          "uv": [
-            15.125,
-            5.625,
-            15.625,
-            6.125
-          ]
-        },
         "east": {
           "texture": "#skin",
           "uv": [

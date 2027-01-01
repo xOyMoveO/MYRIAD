@@ -3,7 +3,7 @@
 
 Modes:
   1) Default (repo audit, used by verify-fast.py):
-     Scans all models under src/main/resources/assets/myriad/models/.
+     Scans cuboid models and baked VFX meshes in assets/myriad.
      - Any new model not listed in coplanar-baseline.json must have 0 coplanar face overlaps.
      - Any legacy model listed in coplanar-baseline.json must not exceed its baseline count.
   2) Strict mode (--strict [paths...]):
@@ -13,6 +13,7 @@ Modes:
 """
 from __future__ import annotations
 
+from itertools import product
 import argparse
 import json
 import math
@@ -33,120 +34,107 @@ FACES = (
 )
 
 
-def _norm_rotation(rot: dict | None) -> tuple | None:
-    if not rot:
-        return None
-    origin = tuple(round(float(v), 4) for v in rot.get("origin", (0.0, 0.0, 0.0)))
-    if "angle" in rot:
-        angle = float(rot.get("angle", 0.0))
-        if abs(angle) <= 1e-6:
-            return None
-        return ("axis", rot.get("axis"), round(angle, 4), origin, bool(rot.get("rescale", False)))
-    rx = round(float(rot.get("x", 0.0)), 4)
-    ry = round(float(rot.get("y", 0.0)), 4)
-    rz = round(float(rot.get("z", 0.0)), 4)
-    if abs(rx) <= 1e-6 and abs(ry) <= 1e-6 and abs(rz) <= 1e-6:
-        return None
-    return ("euler", rx, ry, rz, origin, bool(rot.get("rescale", False)))
+def _dot(a, b):
+    return a[0]*b[0] + a[1]*b[1] + a[2]*b[2]
 
 
-def _y_only_angle(rot: tuple | None) -> tuple[bool, float, tuple[float, float]]:
-    """Return (is_y_only, angle_deg, (ox, oz)) for rotations that leave horizontal Y planes intact."""
-    if rot is None:
-        return (True, 0.0, (0.0, 0.0))
-    if rot[0] == "axis" and rot[1] == "y" and not rot[4]:
-        return (True, float(rot[2]), (rot[3][0], rot[3][2]))
-    if rot[0] == "euler" and abs(rot[1]) <= 1e-6 and abs(rot[3]) <= 1e-6 and not rot[5]:
-        return (True, float(rot[2]), (rot[4][0], rot[4][2]))
-    return (False, 0.0, (0.0, 0.0))
+def _sub(a, b):
+    return tuple(x-y for x, y in zip(a, b))
 
 
-def _rotated_xz_quad(fa: list[float], ta: list[float], deg: float, ox: float, oz: float) -> list[tuple[float, float]]:
-    rad = math.radians(deg)
-    c, s = math.cos(rad), math.sin(rad)
-    corners = ((fa[0], fa[2]), (ta[0], fa[2]), (ta[0], ta[2]), (fa[0], ta[2]))
-    out = []
-    for x, z in corners:
-        dx, dz = x - ox, z - oz
-        out.append((ox + dx * c + dz * s, oz - dx * s + dz * c))
-    return out
+def _cross(a, b):
+    x, y, z = a
+    u, v, w = b
+    return (y*w-z*v, z*u-x*w, x*v-y*u)
 
 
-def _quads_overlap_2d(q1: list[tuple[float, float]], q2: list[tuple[float, float]], eps: float = 1e-4) -> bool:
-    """Separating Axis Theorem test for positive-area 2D convex quad overlap."""
-    for quad in (q1, q2):
-        for i in range(4):
-            x1, y1 = quad[i]
-            x2, y2 = quad[(i + 1) % 4]
-            nx, ny = -(y2 - y1), (x2 - x1)
-            length = math.hypot(nx, ny)
-            if length <= 1e-9:
-                return False
-            nx /= length
-            ny /= length
-            p1 = [px * nx + py * ny for px, py in q1]
-            p2 = [px * nx + py * ny for px, py in q2]
-            if min(max(p1), max(p2)) - max(min(p1), min(p2)) <= eps:
+def _unit(v):
+    length = math.hypot(*v)
+    if length < 1e-10:
+        raise ValueError("Degenerate model face")
+    return tuple(x/length for x in v)
+
+
+def _cuboid_faces(idx, element):
+    lo, hi = element["from"], element["to"]
+    rot = element.get("rotation") or {}
+    angles = [rot.get("angle", 0) if a == rot.get("axis") else rot.get(a, 0) for a in "xyz"]
+    origin = rot.get("origin", (0, 0, 0))
+    # MC 26.3 CuboidRotation.EulerXYZRotation uses JOML rotationZYX (X applied first).
+    x, y, z = map(math.radians, angles)
+    cx, cy, cz = map(math.cos, (x, y, z))
+    sx, sy, sz = map(math.sin, (x, y, z))
+    axes = ((cz*cy, sz*cy, -sy),
+            (cz*sy*sx-sz*cx, sz*sy*sx+cz*cx, cy*sx),
+            (cz*sy*cx+sz*sx, sz*sy*cx-cz*sx, cy*cx))
+    if rot.get("rescale") and rot.get("angle"):
+        scale = 1 / math.cos(math.radians(abs(rot["angle"])))
+        axes = tuple(v if a == rot["axis"] else tuple(t*scale for t in v)
+                     for a, v in zip("xyz", axes))
+    cols = tuple(zip(*axes))
+    points = {}
+    for corner in product((0, 1), repeat=3):
+        local = tuple((lo, hi)[side][i] - origin[i] for i, side in enumerate(corner))
+        points[corner] = tuple(origin[i]+_dot(col, local) for i, col in enumerate(cols))
+    for axis, high, name in FACES:
+        if "faces" in element and name not in element["faces"]:
+            continue
+        quad = []
+        for u, v in ((0, 0), (1, 0), (1, 1), (0, 1)):
+            corner = [0, 0, 0]
+            corner[axis] = high
+            corner[(axis+1)%3] = u
+            corner[(axis+2)%3] = v
+            quad.append(points[tuple(corner)])
+        yield idx, name, quad if high else quad[::-1]
+
+
+def _overlap(a, b, normal, eps):
+    # Separating axes in the shared plane. Touching edges have zero area.
+    for quad in (a, b):
+        for i in (1, 3):
+            axis = _unit(_cross(normal, _sub(quad[i], quad[0])))
+            p = [_dot(axis, point) for point in a]
+            q = [_dot(axis, point) for point in b]
+            if min(max(p), max(q)) - max(min(p), min(q)) <= eps:
                 return False
     return True
 
 
-def _has_face(elem: dict, face_name: str) -> bool:
-    faces = elem.get("faces")
-    if faces is None:
-        return True
-    return face_name in faces
+def face_normal(quad):
+    return _unit(_cross(_sub(quad[1], quad[0]), _sub(quad[3], quad[0])))
+
+
+def face_overlaps(faces, eps=1e-4):
+    """Sweep by signed plane distance, checking both orientation and plane membership."""
+    planes = []
+    for idx, name, quad in faces:
+        normal = face_normal(quad)
+        planes.append((_dot(normal, quad[0]), idx, name, quad, normal))
+    planes.sort(key=lambda face: face[0])
+    for pos, (depth, i, a, first, normal) in enumerate(planes):
+        for jpos in range(pos+1, len(planes)):
+            other, j, b, second, direction = planes[jpos]
+            if other-depth > eps:
+                break
+            if i == j or _dot(normal, direction) < 1 - 1e-10:
+                continue
+            if any(abs(_dot(normal, point)-depth) > eps for point in second):
+                continue
+            if _overlap(first, second, normal, eps):
+                yield (i, j, a, b) if i < j else (j, i, b, a)
+
+
+def mesh_faces(rows):
+    """Each baked VFX row stores four xyz corners, then UV bounds and shade."""
+    for i, row in enumerate(rows):
+        yield i, "quad", [tuple(row[k:k+3]) for k in range(0, 12, 3)]
 
 
 def find_coplanar_overlaps(elements: list[dict], eps: float = 1e-4) -> list[tuple[int, int, str]]:
-    """Return list of (elem_i, elem_j, face_name) pairs sharing a same-normal coplanar overlapping face."""
-    hits: list[tuple[int, int, str]] = []
-    parsed = []
-    for idx, el in enumerate(elements):
-        f = el.get("from")
-        t = el.get("to")
-        if not (isinstance(f, list) and isinstance(t, list) and len(f) == 3 and len(t) == 3):
-            continue
-        fa = [min(float(f[k]), float(t[k])) for k in range(3)]
-        ta = [max(float(f[k]), float(t[k])) for k in range(3)]
-        parsed.append((idx, fa, ta, _norm_rotation(el.get("rotation")), el))
-
-    for a_pos in range(len(parsed)):
-        idx_a, fa, ta, rot_a, el_a = parsed[a_pos]
-        y_only_a, ang_a, orig_a = _y_only_angle(rot_a)
-        for b_pos in range(a_pos + 1, len(parsed)):
-            idx_b, fb, tb, rot_b, el_b = parsed[b_pos]
-            if rot_a == rot_b:
-                for axis, is_max, face_name in FACES:
-                    if not (_has_face(el_a, face_name) and _has_face(el_b, face_name)):
-                        continue
-                    coord_a = ta[axis] if is_max else fa[axis]
-                    coord_b = tb[axis] if is_max else fb[axis]
-                    if abs(coord_a - coord_b) > eps:
-                        continue
-                    o1, o2 = (axis + 1) % 3, (axis + 2) % 3
-                    ov1 = min(ta[o1], tb[o1]) - max(fa[o1], fb[o1])
-                    ov2 = min(ta[o2], tb[o2]) - max(fa[o2], fb[o2])
-                    if ov1 > eps and ov2 > eps:
-                        hits.append((idx_a, idx_b, face_name))
-                        break
-            elif y_only_a:
-                y_only_b, ang_b, orig_b = _y_only_angle(rot_b)
-                if not y_only_b:
-                    continue
-                for is_max, face_name in ((False, "down"), (True, "up")):
-                    if not (_has_face(el_a, face_name) and _has_face(el_b, face_name)):
-                        continue
-                    coord_a = ta[1] if is_max else fa[1]
-                    coord_b = tb[1] if is_max else fb[1]
-                    if abs(coord_a - coord_b) > eps:
-                        continue
-                    q1 = _rotated_xz_quad(fa, ta, ang_a, orig_a[0], orig_a[1])
-                    q2 = _rotated_xz_quad(fb, tb, ang_b, orig_b[0], orig_b[1])
-                    if _quads_overlap_2d(q1, q2, eps):
-                        hits.append((idx_a, idx_b, face_name))
-                        break
-    return hits
+    """Return each overlapping pair and the later element's local face to separate."""
+    faces = (face for i, el in enumerate(elements) for face in _cuboid_faces(i, el))
+    return sorted((i, j, b) for i, j, a, b in face_overlaps(faces, eps))
 
 
 def scan_paths(paths: list[Path]) -> dict[str, list[tuple[int, int, str]]]:
@@ -160,13 +148,15 @@ def scan_paths(paths: list[Path]) -> dict[str, list[tuple[int, int, str]]]:
     for fp in files:
         data = json.loads(fp.read_text(encoding="utf-8"))
         els = data.get("elements")
-        if not isinstance(els, list) or not els:
-            continue
         try:
             key = fp.resolve().relative_to(MODELS_ROOT.resolve()).as_posix()
         except ValueError:
             key = fp.as_posix()
-        results[key] = find_coplanar_overlaps(els)
+        if els:
+            results[key] = find_coplanar_overlaps(els)
+        for name, mesh in data.get("meshes", {}).items():
+            hits = face_overlaps(mesh_faces(mesh["faces"]))
+            results[f"{fp.name}/{name}"] = [(i, j, b) for i, j, a, b in hits]
     return results
 
 
@@ -177,7 +167,7 @@ def main() -> int:
     parser.add_argument("--write-baseline", action="store_true", help="Update coplanar-baseline.json from current models")
     args = parser.parse_args()
 
-    targets = args.paths if args.paths else [MODELS_ROOT]
+    targets = args.paths if args.paths else [MODELS_ROOT, MODELS_ROOT.parent / "vfx"]
     scanned = scan_paths(targets)
 
     if args.write_baseline:

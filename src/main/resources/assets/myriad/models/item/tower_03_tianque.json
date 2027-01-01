@@ -271,15 +271,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -340,15 +331,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -406,15 +388,6 @@
             8.0,
             0.0,
             10.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
             2.0
           ],
           "texture": "#building"
@@ -542,24 +515,6 @@
           "texture": "#building"
         },
         "west": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
           "uv": [
             0.0,
             0.0,
@@ -775,15 +730,6 @@
             4.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -921,15 +867,6 @@
             2.0,
             6.0,
             4.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
           ],
           "texture": "#building"
         }
@@ -1081,15 +1018,6 @@
             4.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       },
       "rotation": {
@@ -1239,15 +1167,6 @@
             4.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       },
       "rotation": {
@@ -1310,15 +1229,6 @@
           ],
           "texture": "#building"
         },
-        "up": {
-          "uv": [
-            6.0,
-            4.0,
-            8.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
         "down": {
           "uv": [
             6.0,
@@ -1330,75 +1240,6 @@
         }
       },
       "light_emission": 15
-    },
-    {
-      "name": "shaft_inner_spine",
-      "from": [
-        6.4,
-        -3.2,
-        6.4
-      ],
-      "to": [
-        9.6,
-        15.6,
-        9.6
-      ],
-      "faces": {
-        "north": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "south": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "east": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "west": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        }
-      }
     },
     {
       "name": "shaft_pillar_0",
@@ -1441,24 +1282,6 @@
           "texture": "#building"
         },
         "west": {
-          "uv": [
-            2.0,
-            0.0,
-            4.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
           "uv": [
             2.0,
             0.0,
@@ -1517,24 +1340,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            2.0,
-            0.0,
-            4.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -1586,24 +1391,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            2.0,
-            0.0,
-            4.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -1648,24 +1435,6 @@
           "texture": "#building"
         },
         "west": {
-          "uv": [
-            2.0,
-            0.0,
-            4.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            4.0,
-            0.0,
-            6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
           "uv": [
             2.0,
             0.0,
@@ -2425,24 +2194,6 @@
             6.0
           ],
           "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
-            6.0
-          ],
-          "texture": "#building"
         }
       },
       "light_emission": 13
@@ -2573,15 +2324,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -2642,15 +2384,6 @@
             2.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
-            2.0
-          ],
-          "texture": "#building"
         }
       }
     },
@@ -2708,15 +2441,6 @@
             4.0,
             0.0,
             6.0,
-            2.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            0.0,
-            0.0,
-            2.0,
             2.0
           ],
           "texture": "#building"
@@ -2904,15 +2628,6 @@
           "texture": "#building"
         },
         "south": {
-          "uv": [
-            6.0,
-            2.0,
-            8.0,
-            4.0
-          ],
-          "texture": "#building"
-        },
-        "east": {
           "uv": [
             6.0,
             2.0,
@@ -3228,15 +2943,6 @@
           ],
           "texture": "#building"
         },
-        "east": {
-          "uv": [
-            6.0,
-            2.0,
-            8.0,
-            4.0
-          ],
-          "texture": "#building"
-        },
         "west": {
           "uv": [
             6.0,
@@ -3544,15 +3250,6 @@
           ],
           "texture": "#building"
         },
-        "east": {
-          "uv": [
-            6.0,
-            2.0,
-            8.0,
-            4.0
-          ],
-          "texture": "#building"
-        },
         "west": {
           "uv": [
             6.0,
@@ -3852,15 +3549,6 @@
           "texture": "#building"
         },
         "south": {
-          "uv": [
-            6.0,
-            2.0,
-            8.0,
-            4.0
-          ],
-          "texture": "#building"
-        },
-        "east": {
           "uv": [
             6.0,
             2.0,
@@ -4204,15 +3892,6 @@
             6.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            6.0,
-            6.0
-          ],
-          "texture": "#building"
         }
       },
       "rotation": {
@@ -4281,15 +3960,6 @@
             0.0,
             4.0,
             2.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            6.0,
             6.0
           ],
           "texture": "#building"
@@ -4364,15 +4034,6 @@
             6.0
           ],
           "texture": "#building"
-        },
-        "down": {
-          "uv": [
-            4.0,
-            4.0,
-            6.0,
-            6.0
-          ],
-          "texture": "#building"
         }
       },
       "light_emission": 15
@@ -4422,15 +4083,6 @@
             4.0,
             4.0,
             6.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
             6.0
           ],
           "texture": "#building"
@@ -4506,15 +4158,6 @@
           ],
           "texture": "#building"
         },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
         "down": {
           "uv": [
             4.0,
@@ -4582,15 +4225,6 @@
             4.0,
             4.0,
             6.0,
-            6.0
-          ],
-          "texture": "#building"
-        },
-        "up": {
-          "uv": [
-            0.0,
-            4.0,
-            2.0,
             6.0
           ],
           "texture": "#building"

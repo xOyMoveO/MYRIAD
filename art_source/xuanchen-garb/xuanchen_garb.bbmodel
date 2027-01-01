@@ -5405,7 +5405,7 @@
       }
     },
     {
-      "name": "robe_ink_dark_62",
+      "name": "belt_ink_dark_62",
       "box_uv": false,
       "type": "cube",
       "uuid": "79ca2dbb-b55e-555f-95f0-8ada7cf1cba3",
@@ -5492,7 +5492,7 @@
       }
     },
     {
-      "name": "robe_ink_dark_63",
+      "name": "belt_ink_dark_63",
       "box_uv": false,
       "type": "cube",
       "uuid": "2ce7c48c-4f5b-5ca6-a455-75045c280997",
@@ -5579,7 +5579,7 @@
       }
     },
     {
-      "name": "robe_ink_mid_64",
+      "name": "belt_ink_mid_64",
       "box_uv": false,
       "type": "cube",
       "uuid": "7b22e704-9097-578f-935d-9aa1ac96739a",
@@ -5666,7 +5666,7 @@
       }
     },
     {
-      "name": "robe_ink_mid_65",
+      "name": "belt_ink_mid_65",
       "box_uv": false,
       "type": "cube",
       "uuid": "70c64b26-d5ef-5102-aa39-2a106d24cb73",
@@ -5753,7 +5753,7 @@
       }
     },
     {
-      "name": "robe_gold_mid_66",
+      "name": "belt_gold_mid_66",
       "box_uv": false,
       "type": "cube",
       "uuid": "fc5811ac-8abc-5fc8-b12b-c1f114907311",
@@ -5840,7 +5840,7 @@
       }
     },
     {
-      "name": "robe_jade_hi_67",
+      "name": "belt_jade_hi_67",
       "box_uv": false,
       "type": "cube",
       "uuid": "ccb9c751-7329-5c68-8807-a36a206d18f7",

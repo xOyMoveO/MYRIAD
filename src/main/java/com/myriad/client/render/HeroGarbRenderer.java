@@ -66,10 +66,10 @@ public final class HeroGarbRenderer {
             "hanze_garb_shoulder_l", "hanze_garb_shoulder_r", "hanze_garb_cloak");
     public static final List<String> YUNSHENG_PARTS = List.of(
             "yunsheng_garb_hair", "yunsheng_garb_collar", "yunsheng_garb_crane",
-            "yunsheng_garb_shoulder_l", "yunsheng_garb_shoulder_r", "yunsheng_garb_sash");
+            "yunsheng_garb_shoulder_l", "yunsheng_garb_shoulder_r", "yunsheng_garb_sash", "yunsheng_garb_belt");
     public static final List<String> SHUO_PARTS = List.of(
             "shuo_garb_topknot", "shuo_garb_collar", "shuo_garb_crest",
-            "shuo_garb_shoulder_l", "shuo_garb_shoulder_r", "shuo_garb_haori");
+            "shuo_garb_shoulder_l", "shuo_garb_shoulder_r", "shuo_garb_haori", "shuo_garb_belt");
     public static final List<String> RIVET_PARTS = List.of(
             "rivet_garb_goggles", "rivet_garb_collar", "rivet_garb_pack",
             "rivet_garb_coil", "rivet_garb_shoulder_l", "rivet_garb_shoulder_r");
@@ -78,10 +78,10 @@ public final class HeroGarbRenderer {
             "yingxiao_garb_shoulder_l", "yingxiao_garb_shoulder_r", "yingxiao_garb_cloak");
     public static final List<String> QINGLUO_PARTS = List.of(
             "qingluo_garb_hair", "qingluo_garb_collar", "qingluo_garb_bud",
-            "qingluo_garb_shoulder_l", "qingluo_garb_shoulder_r", "qingluo_garb_skirt");
+            "qingluo_garb_shoulder_l", "qingluo_garb_shoulder_r", "qingluo_garb_skirt", "qingluo_garb_belt");
     public static final List<String> XUANCHEN_PARTS = List.of(
             "xuanchen_garb_crown", "xuanchen_garb_collar", "xuanchen_garb_talisman",
-            "xuanchen_garb_shoulder_l", "xuanchen_garb_shoulder_r", "xuanchen_garb_robe");
+            "xuanchen_garb_shoulder_l", "xuanchen_garb_shoulder_r", "xuanchen_garb_robe", "xuanchen_garb_belt");
     public static final List<String> YIKE_PARTS = List.of(
             "yike_garb_optic", "yike_garb_collar", "yike_garb_fin", "yike_garb_prism",
             "yike_garb_shoulder_l", "yike_garb_shoulder_r", "yike_garb_cape");
@@ -90,7 +90,7 @@ public final class HeroGarbRenderer {
             "luoxia_garb_shoulder_l", "luoxia_garb_shoulder_r", "luoxia_garb_cloak");
     public static final List<String> KEHENG_PARTS = List.of(
             "keheng_garb_hair", "keheng_garb_collar", "keheng_garb_arc", "keheng_garb_hand",
-            "keheng_garb_shoulder_l", "keheng_garb_shoulder_r", "keheng_garb_coat");
+            "keheng_garb_shoulder_l", "keheng_garb_shoulder_r", "keheng_garb_coat", "keheng_garb_belt");
 
     public static final List<String> JIE_PARTS = List.of(
             "jie_garb_hair", "jie_garb_tail", "jie_garb_tunic", "jie_garb_straw", "jie_garb_ear",
@@ -500,7 +500,7 @@ public final class HeroGarbRenderer {
                 + 0.22f * f.stop() + 0.15f * f.land() + dir.coatFlare()
                 + 0.04f * (float) Math.sin(f.clock() * 0.20f));
         float coatRoll = motion * (f.capeLag() * 0.30f);
-        kit.part(model.body, "coat", 0f, 5.5f, 2.5f, coatPitch, 0f, coatRoll, 1f, 1f);
+        kit.part(model.body, "coat", 0f, 5.5f, 2.5f, hemPitch(model, 5.5f, coatPitch), 0f, coatRoll, 1f, 1f);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
@@ -668,7 +668,7 @@ public final class HeroGarbRenderer {
             if (guardOrbit > 0.35f) {
                 // W 归剑化甲: wide 360° sword-mantle ring orbiting cleanly outside arms & pauldrons!
                 double ang = (reduced ? 0.0 : t * 0.14) + i * (Math.PI * 2.0 / swordCount);
-                float orbitR = 10.8f + 0.8f * Math.max(f.burstWeight(), garb.fanSpread());
+                float orbitR = 12.0f + 1.4f * f.speed() + 0.8f * Math.max(f.burstWeight(), garb.fanSpread());
                 px = (float) (Math.cos(ang) * orbitR);
                 pz = (float) (Math.sin(ang) * orbitR);
                 py = 3.6f + bob;
@@ -709,13 +709,14 @@ public final class HeroGarbRenderer {
                 roll = fanAng * 0.88f + motion * (f.swingPulse() + 0.65f * garb.swordDrive()) * 0.16f * Math.signum(frac == 0f ? 1f : frac);
             }
             float sc = 0.74f + (uaCap ? 0.06f : 0f) + (pbReady ? 0.06f : 0f) + 0.05f * garb.inspectBlend();
+            if (guardOrbit <= 0.35f) pz = rearDepth(px, pz, 0.6f + 6.25f * Math.abs((float) Math.sin(pitch)), f);
             kit.part(model.body, "sword_orb", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
         float robePitch = 0.07f + motion * (0.44f * f.speed() + 0.28f * Math.max(f.dashWeight(), garb.swordDrive())
                 + 0.18f * f.stop() + 0.14f * f.land() + 0.035f * (float) Math.sin(t * 0.16f));
         float robeRoll = motion * (f.capeLag() * 0.28f);
-        kit.part(model.body, "robe", 0f, 6.0f, 2.5f, robePitch, 0f, robeRoll, 1f, 1f);
+        kit.part(model.body, "robe", 0f, 6.0f, 2.5f, hemPitch(model, 6.0f, robePitch), 0f, robeRoll, 1f, 1f);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
@@ -875,6 +876,7 @@ public final class HeroGarbRenderer {
                 // Shielded / R-A 千里冰封 / R-B 玄冬壁垒 / 检视环舞: wide hexagonal orbital frost crystal ring.
                 double ang = (reduced ? 0.0 : crystalOrbitBase) + i * (Math.PI * 2.0 / crystalCount);
                 float orbitR = (uaActive ? 12.0f : (inspOrbit > 0.25f ? 9.8f : 10.6f)) + 1.6f * explode - 2.8f * implode;
+                orbitR = Math.max(orbitR, 11f + 1.75f * f.speed() + 1.8f * lanceAim);
                 px = (float) (Math.cos(ang) * orbitR);
                 pz = (float) (Math.sin(ang) * orbitR);
                 py = 2.6f + bob + (i % 2 == 0 ? -1.1f : 1.1f) - 1.2f * inspOrbit;
@@ -895,13 +897,14 @@ public final class HeroGarbRenderer {
                 roll = side * ((tier == 0 ? 0.34f : 0.24f) + 0.20f * explode);
             }
             float sc = (i % 2 == 0 ? 0.88f : 0.74f) + 0.14f * explode + (uaActive ? 0.08f : 0f);
+            if (guardOrbit <= 0.35f && !uaActive && inspOrbit <= 0.25f) pz = rearDepth(px, pz, 1f + 3.6f * Math.abs((float) Math.sin(pitch)), f);
             kit.part(model.body, "crystal", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
         float cloakPitch = 0.08f + motion * (0.50f * runFactor + 0.22f * f.stop()
                 + 0.16f * f.land() - 0.14f * f.vertical() + 0.04f * (float) Math.sin(t * 0.16f));
         float cloakRoll = motion * (f.capeLag() * 0.26f);
-        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, hemPitch(model, 2.0f, cloakPitch), 0f, cloakRoll, 1f, 1f);
 
         float armOffset = slim ? 0.5f : 1.0f;
         float armWidth = slim ? 0.80f : 1.0f;
@@ -1040,6 +1043,7 @@ public final class HeroGarbRenderer {
                     - 0.18f * f.dashWeight() - 0.24f * garb.craneSpread();
             float roll = (cx >= 0 ? 0.24f : -0.24f) + 0.12f * (float) Math.sin(t * 0.22 + i * 1.4) + f.turn() * 0.18f;
             float scale = (ultActive ? 0.92f : 0.80f) + 0.10f * garb.haloScale();
+            cz = rearDepth(cx, cz, 2.3f, f);
             kit.part(model.body, "crane", cx, cy, cz, pitch, yaw, roll, scale, scale);
         }
 
@@ -1048,17 +1052,13 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        // Wrap-around waistband + rear tails: keep z anchored near 2.25 (only -0.05 shift + 1.03 YZ scale
-        // as pitch tilts +0.28) so the front waistband stays cleanly outside the z=-2.25 torso jacket
-        // (z_front <= -2.62 px, y_front <= 11.25 px) while rear tails clear the back-swinging leg.
         float move = Math.clamp(Math.max(Math.max(f.runBlend(), f.dashWeight()), f.speed() * 1.1f), 0f, 1f);
         float sashPitch = 0.06f + 0.28f * move + 0.05f * f.stop()
                 + 0.08f * garb.sashFlare() * (1f - 0.5f * move)
                 + 0.03f * (float) Math.sin(t * 0.18);
         float sashRoll = -f.capeLag() * 0.24f;
-        float sashSyz = 1.0f + 0.03f * move;
-        kit.part(model.body, "sash", 0f, 9.4f - 0.80f * move, 2.25f - 0.05f * move,
-                sashPitch, 0f, sashRoll, 1f, sashSyz);
+        kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.body, "sash", 0f, 10.5f, 2.5f, hemPitch(model, 10.5f, sashPitch), 0f, sashRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -1545,7 +1545,8 @@ public final class HeroGarbRenderer {
                 f.runBlend(), f.dashWeight(), f.stop(), dir.haoriBoost(),
                 reduced ? 0f : (float) Math.sin(t * 0.18));
         float haoriRoll = -f.capeLag() * 0.32f + dir.ribbonSweep() * 0.16f;
-        kit.part(model.body, "haori", 0f, 9.5f, 2.25f, haoriPitch, 0f, haoriRoll, 1f, 1f);
+        kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.body, "haori", 0f, 10.5f, 2.5f, hemPitch(model, 10.5f, haoriPitch), 0f, haoriRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             int effGauge = Math.max(gauge, (int) (dir.inspectGlow() * 85f));
@@ -1823,7 +1824,7 @@ public final class HeroGarbRenderer {
                 + garb.cloakBillow() * 0.48f
                 + (veilActive ? 0.14f : 0f) + 0.03f * (float) Math.sin(t * 0.18f));
         float cloakRoll = motion * (f.capeLag() * 0.28f + f.swingPulse() * 0.10f + garb.cloakRoll() * 0.55f);
-        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, hemPitch(model, 2.0f, cloakPitch), 0f, cloakRoll, 1f, 1f);
 
         // Floating phantom shadow-dagger & crescent crest centered cleanly on upper-mid spine (clear of collar/hood).
         float activeLift = Math.min(1.40f, (markActive ? 0.55f : 0f) + (recastReady ? 0.30f : 0f)
@@ -2046,6 +2047,7 @@ public final class HeroGarbRenderer {
             float pitch = -bloomTilt + motion * 0.18f * f.runBlend();
             float roll = (bx >= 0 ? 0.26f : -0.26f) + motion * f.ribbonLag() * 0.20f;
             float sc = ((ripeBuds > 0 || uaRecast || overdraft) ? 0.94f : 0.80f) + 0.14f * garb.activeGlow();
+            bz = rearDepth(bx, bz, 2f, f);
             kit.part(model.body, "bud", bx, by, bz, pitch, yaw, roll, sc, sc);
         }
 
@@ -2058,7 +2060,8 @@ public final class HeroGarbRenderer {
                 + 0.18f * f.dashWeight() + 0.14f * f.land() + 0.16f * garb.ribbonFlutter()
                 + 0.04f * (float) Math.sin(t * 0.17));
         float skirtRoll = motion * (-f.capeLag() * 0.30f);
-        kit.part(model.body, "skirt", 0f, 9.5f, 2.25f, skirtPitch, 0f, skirtRoll, 1f, 1f);
+        kit.part(model.body, "belt", 0f, 10.625f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.body, "skirt", 0f, 10.625f, 2.5f, hemPitch(model, 10.625f, skirtPitch), 0f, skirtRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -2234,6 +2237,7 @@ public final class HeroGarbRenderer {
                 roll = fanAng * 0.32f;
             }
             float sc = ultWheel ? 0.92f : (refractReady || actPulse > 0.15f ? 0.88f : 0.80f);
+            pz = rearDepth(px, pz, 0.5f + 3f * Math.abs((float) Math.sin(pitch)), f);
             kit.part(model.body, "talisman", px, py, pz, pitch, yaw, roll, sc, sc);
         }
 
@@ -2245,7 +2249,8 @@ public final class HeroGarbRenderer {
         // Strictly >= 0.08 rad rearward so the rear robe hem never clips forward into thighs/legs.
         float robePitch = computeXuanchenRobePitch(sprintLive, f.stop(), f.dashWeight(), f.land(), castLift, t, reduced);
         float robeRoll = motion * (-f.capeLag() * 0.28f);
-        kit.part(model.body, "robe", 0f, 9.5f, 2.25f, robePitch, 0f, robeRoll, 1f, 1f);
+        kit.part(model.body, "belt", 0f, 10.75f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.body, "robe", 0f, 10.75f, 2.5f, hemPitch(model, 10.75f, robePitch), 0f, robeRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -2411,6 +2416,7 @@ public final class HeroGarbRenderer {
                 pz = 5.8f + 0.6f * beamW;
             }
             float pScale = 0.78f + 0.12f * beamW + 0.05f * inspectBloom;
+            pz = rearDepth(px, pz, 1.5f, f);
             kit.part(model.body, "prism", px, py, pz,
                     0.20f * (float) Math.sin(t * 0.12 + i), prismSpinPhase + i * 1.1f,
                     (0.14f + 0.18f * beamW) * (i % 2 == 0 ? 1f : -1f), pScale, pScale);
@@ -2426,7 +2432,7 @@ public final class HeroGarbRenderer {
                 + 0.24f * f.dashWeight() + 0.18f * f.burstWeight() + 0.14f * f.stop()
                 + 0.04f * (float) Math.sin(t * 0.22));
         float capeRoll = motion * (f.capeLag() * 0.28f + 0.10f * directive.denialWeight());
-        kit.part(model.body, "cape", 0f, 6.5f, 2.75f, capePitch, 0f, capeRoll, 1f, 1f);
+        kit.part(model.body, "cape", 0f, 6.5f, 2.75f, hemPitch(model, 6.5f, capePitch), 0f, capeRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -2474,7 +2480,8 @@ public final class HeroGarbRenderer {
             Vec3[] pts = new Vec3[nodes];
             for (int i = 0; i < nodes; i++) {
                 double a = (reduced ? 0.0 : prismOrbitPhase) + i * (Math.PI * 2.0 / nodes) - Math.PI * 0.5;
-                pts[i] = new Vec3(Math.cos(a) * r, 0.18 + Math.sin(a) * r * 0.72, 0.40);
+                pts[i] = new Vec3(Math.cos(a) * r, 0.18 + Math.sin(a) * r * 0.72,
+                        rearDepth((float) (Math.cos(a) * r * 16), 6.4f, 1.5f, f) / 16f);
             }
             for (int i = 0; i < nodes; i++) {
                 Vec3 p0 = pts[i];
@@ -2582,6 +2589,7 @@ public final class HeroGarbRenderer {
             float fYaw = motion * (-f.ribbonLag() * 0.22f);
             float fRoll = ang * 0.92f + (reduced ? 0f : 0.08f * (float) Math.sin(featherPhase * 1.3f + i));
             float sc = (ultFan ? 0.96f : (empowered ? 0.88f : 0.76f)) * (1f + 0.08f * inspectW);
+            fz = rearDepth(fx, fz, 0.4f + 2.5f * Math.abs((float) Math.sin(fPitch)), f);
             kit.part(model.body, "feather", fx, fy, fz, fPitch, fYaw, fRoll, sc, sc);
         }
 
@@ -2590,7 +2598,7 @@ public final class HeroGarbRenderer {
         kit.part(model.leftArm, "shoulder_l", armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
         kit.part(model.rightArm, "shoulder_r", -armOffset, 1.0f, 0f, 0f, 0f, 0f, armWidth, 1f);
 
-        kit.part(model.body, "cloak", 0f, 2.0f, 2.7f, cloakPitch, 0f, cloakRoll, 1f, 1f);
+        kit.part(model.body, "cloak", 0f, 2.0f, 2.7f, hemPitch(model, 2.0f, cloakPitch), 0f, cloakRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -2743,7 +2751,8 @@ public final class HeroGarbRenderer {
         float coatPitch = computeKehengCoatPitch(f.runBlend(), f.dashWeight(), f.stop(), f.land(), f.swingPulse(),
                 poseGarb.dashBias(), poseGarb.coatLift(), t, motion);
         float coatRoll = motion * (-f.capeLag() * 0.26f);
-        kit.part(model.body, "coat", 0f, 9.25f, 2.25f, coatPitch, 0f, coatRoll, 1f, 1f);
+        kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+        kit.part(model.body, "coat", 0f, 10.5f, 2.5f, hemPitch(model, 10.5f, coatPitch), 0f, coatRoll, 1f, 1f);
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
@@ -2918,6 +2927,27 @@ public final class HeroGarbRenderer {
     private static Vec3 transformPoint(Matrix4f m, Vec3 p) {
         var v = m.transformPosition((float) p.x, (float) p.y, (float) p.z, new org.joml.Vector3f());
         return new Vec3(v.x, v.y, v.z);
+    }
+
+    // Body-local pixels, +Y down, +Z back. The thigh swings around y=12.
+    // A shoulder cape has more room above the leg than a waist-mounted tail.
+    private static float hemPitch(PlayerModel model, float anchorY, float authored) {
+        return hemPitch(anchorY, authored, model.body.xRot, model.leftLeg.xRot, model.rightLeg.xRot);
+    }
+
+    public static float hemPitch(float anchorY, float authored, float body, float left, float right) {
+        float rearSwing = Math.clamp(Math.max(left, right) - body, 0f, 1.35f);
+        float leverage = 8f / (8f + Math.max(0f, 12f - anchorY));
+        return Math.max(authored, 0.06f + rearSwing * leverage);
+    }
+
+    // Fade out the clearance beyond the shoulders. Full circular orbits
+    // instead keep their radius, including while passing in front of the hero.
+    public static float rearDepth(float x, float z, float halfDepth, HeroGarbMotion.Frame frame) {
+        float shoulder = Math.clamp((12f - Math.abs(x)) / 3f, 0f, 1f);
+        float movement = Math.max(frame.speed(), Math.max(frame.runBlend(), frame.dashWeight()));
+        float clearance = 4.8f + halfDepth + 2.25f * movement + Math.abs(frame.turn());
+        return z + shoulder * Math.max(0f, clearance - z);
     }
 
     private record GarbKit(AbstractClientPlayer p, Item baseItem, String prefix,

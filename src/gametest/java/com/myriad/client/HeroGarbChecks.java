@@ -3,6 +3,7 @@ package com.myriad.client;
 import com.myriad.character.ability.AbilityVfxGeometry.Quad;
 import com.myriad.client.render.HeroGarbMotion;
 import com.myriad.client.render.HeroGarbRenderer;
+import com.myriad.client.render.OperaRenderer;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.client.state.QinuoClient;
 import java.util.List;
@@ -54,6 +55,32 @@ public final class HeroGarbChecks {
         // 3. Skill-coupled dynamic quad geometry stays finite and scales with state across normal & reduced motion.
         var idle = HeroGarbMotion.Frame.sample(16f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f);
         var active = HeroGarbMotion.Frame.sample(24f, 0.9f, 0.4f, 0.9f, 0.85f, 0.9f, 0.6f, 0.8f, 0.7f);
+
+        for (String hero : List.of("shuo", "qingluo", "yunsheng", "xuanchen", "keheng")) {
+            h.assertTrue(HeroGarbRenderer.ALL_GARB_PARTS.get(hero).contains(hero + "_garb_belt"),
+                    "Stationary waistband independent of rear cloth for " + hero);
+        }
+        for (int i = 0; i <= 100; ++i) {
+            float stride = i * 0.012f;
+            float pitch = HeroGarbRenderer.hemPitch(10.75f, .08f, 0, stride, -stride);
+            h.assertTrue(pitch == HeroGarbRenderer.hemPitch(10.75f, .08f, 0, -stride, stride),
+                    "Either trailing leg lifts the hem");
+            h.assertTrue(pitch >= .08f && pitch <= 1.3f &&
+                    pitch >= HeroGarbRenderer.hemPitch(2f, .08f, 0, stride, -stride),
+                    "Waist and shoulder cloth clear the stride without inversion");
+            float x = i * .14f;
+            float z = HeroGarbRenderer.rearDepth(x, 4f, 2f, active);
+            h.assertTrue(z >= HeroGarbRenderer.rearDepth(-x, 4f, 2f, idle)
+                    && (x > 9 || z >= 8f) && (x < 12 || z == 4f), "Moving shoulder clearance");
+        }
+
+        Vec3 camera = new Vec3(0, 1.6, -4), eye = new Vec3(0, 1.6, 0);
+        h.assertTrue(OperaRenderer.blocksOwnerView(camera, eye, new Vec3(0, 0, -4))
+                && OperaRenderer.blocksOwnerView(camera, eye, new Vec3(0, 0, -2)),
+                "Reserve twin clears the camera and its line of sight");
+        h.assertTrue(!OperaRenderer.blocksOwnerView(camera, eye, new Vec3(1, 0, -2))
+                && !OperaRenderer.blocksOwnerView(camera, eye, new Vec3(0, 0, 1)),
+                "Actors beside and beyond the owner remain visible");
 
         var cxIdle = HeroGarbRenderer.chixiaoDynamicQuads(idle, 0, false, 0, false, false, 0.05f, 0f, false);
         var cxUlt = HeroGarbRenderer.chixiaoDynamicQuads(active, 4, true, 4, true, true, 0.12f, 0.1f, false);

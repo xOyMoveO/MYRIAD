@@ -25,6 +25,18 @@ class WeaponFinish {
         ImageIO.write(icon,"png",OUT.resolve("inventory/"+item+".png").toFile());
     }
 
+    // Average the relief covered by a destination texel. Point sampling a
+    // 300px tile on a tiny bevel turns the engraving into isolated speckles.
+    static double relief(BufferedImage sheet, int tile, int x, int y, int width, int height) {
+        int left = (int)(tile%4*313.5)+6, top = (int)(tile/4*313.5)+6;
+        int u0 = x*300/width, v0 = y*300/height;
+        int u1 = max(u0+1, (x+1)*300/width), v1 = max(v0+1, (y+1)*300/height);
+        int sum = 0;
+        for (int v=v0; v<v1; v++) for (int u=u0; u<u1; u++)
+            sum += sheet.getRGB(left+u,top+v)&255;
+        return (sum / (double)((u1-u0)*(v1-v0))-127)/128;
+    }
+
     static void material(BufferedImage sheet, String name, int tile, int scale, String[] faces) throws IOException {
         var base = ImageIO.read(SRC.resolve("base/"+name+".png").toFile());
         int w = base.getWidth()*scale, h = base.getHeight()*scale;
@@ -44,8 +56,7 @@ class WeaponFinish {
                 int raw=base.getRGB(x/scale,y/scaleY);
                 if((raw>>>24)==0) continue;
                 double u=(x-left+.5)/width, v=(y-top+.5)/height;
-                int tx=(int)(tile%4*313.5+6+300*u), ty=(int)(tile/4*313.5+6+300*v);
-                double relief=((sheet.getRGB(tx,ty)&255)-127)/128.;
+                double relief=relief(sheet,tile,x-left,y-top,width,height);
                 double rim=min(min(u,1-u)*width,min(v,1-v)*height);
                 double bevel=rim<1 ? (u+v<1?.14:-.17) : 0;
                 double gleam=exp(-pow((u+.19*v-.39)*12,2));

@@ -2,7 +2,7 @@
 from check_coplanar import FACES, find_coplanar_overlaps
 
 
-def separate_faces(parts):
+def separate_faces(parts, step=.006):
     # Move only the conflicting face of the later detail. Keep its opposite face
     # and rotation anchor stationary, including on the animated weapon layers.
     axes = {face: (axis, high) for axis, high, face in FACES}
@@ -22,6 +22,6 @@ def separate_faces(parts):
             part["preserve_subgrid"] = True
             if not high:
                 part.setdefault("pivot", list(part["pos"]))
-                part["pos"][axis] = round(part["pos"][axis] - .006, 6)
-            part["size"][axis] = round(part["size"][axis] + .006, 6)
+                part["pos"][axis] = round(part["pos"][axis] - step, 6)
+            part["size"][axis] = round(part["size"][axis] + step, 6)
     raise ValueError("Unresolved weapon face overlaps")

@@ -67,7 +67,7 @@ public final class HeroStageGarb {
                 for (int i = 0; i < 3; i++) {
                     double ang = (reduced ? 0.4 : t * 0.065) + i * (Math.PI * 2.0 / 3.0);
                     kit.part(model.body, "sword_orb", (float) Math.cos(ang) * 7.2f, 2.8f + (float) Math.sin(ang) * 2.4f,
-                            4.8f, 0.12f, 0f, (float) ang * 0.25f, 0.82f, 0.82f);
+                            6.2f, 0.12f, 0f, (float) ang * 0.25f, 0.82f, 0.82f);
                 }
                 kit.part(model.body, "robe", 0f, 6.0f, 2.5f, 0.08f + sway * 0.6f, 0f, sway * 0.4f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
@@ -77,7 +77,7 @@ public final class HeroStageGarb {
                 kit.part(model.head, "hair", 0f, -5.5f, 3.5f, 0.10f + sway * 0.6f, 0f, sway * 0.4f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 0.5f, 0f, 0f, 0f, 0f, 1f, 1f);
                 for (int side : new int[]{-1, 1}) {
-                    kit.part(model.body, "crystal", side * 6.8f, 1.8f + bob * side, 3.8f,
+                    kit.part(model.body, "crystal", side * 6.8f, 1.8f + bob * side, 6.2f,
                             0.12f, side * 0.2f, side * 0.18f + sway, 0.85f, 0.85f);
                 }
                 kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, 0.09f + sway * 0.6f, 0f, sway * 0.35f, 1f, 1f);
@@ -87,8 +87,9 @@ public final class HeroStageGarb {
                 var kit = kit(ModItems.YUNSHENG_BELL.get(), "yunsheng_garb_", stack, out, light);
                 kit.part(model.head, "hair", 0f, -7.75f, 0.75f, 0.06f + sway * 0.5f, 0f, sway * 0.3f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
-                kit.part(model.body, "crane", -6.4f, 0.4f + bob, 3.2f, -0.10f, 0.35f, 0.12f + sway, 0.90f, 0.90f);
-                kit.part(model.body, "sash", 0f, 9.5f, 2.25f, 0.08f + sway * 0.6f, 0f, sway * 0.4f, 1f, 1f);
+                kit.part(model.body, "crane", -6.4f, 0.4f + bob, 7.1f, -0.10f, 0.35f, 0.12f + sway, 0.90f, 0.90f);
+                kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.body, "sash", 0f, 10.5f, 2.5f, 0.08f + sway * 0.6f, 0f, sway * 0.4f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
             case HUZUO -> {
@@ -155,7 +156,8 @@ public final class HeroStageGarb {
                 kit.part(model.head, "topknot", 0f, -7.25f, 2.75f, 0.08f + sway * 0.5f, 0f, sway * 0.4f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "crest", 0.5f, 2.5f + bob * 0.5f, 4.75f, 0.06f, 0f, sway * 0.5f, 1f, 1f);
-                kit.part(model.body, "haori", 0f, 9.5f, 2.25f, 0.08f + sway * 0.5f, 0f, sway * 0.3f, 1f, 1f);
+                kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.body, "haori", 0f, 10.5f, 2.5f, 0.08f + sway * 0.5f, 0f, sway * 0.3f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
                 // The live hand renderer supplies both parts in the lobby.
                 if (HeroStage.actor(avatar) != null) return false;
@@ -189,9 +191,10 @@ public final class HeroStageGarb {
                 var kit = kit(ModItems.QINGLUO_STAFF.get(), "qingluo_garb_", stack, out, light);
                 kit.part(model.head, "hair", 0f, -7.75f, 0.5f, 0.06f + sway * 0.5f, 0f, sway * 0.3f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
-                kit.part(model.body, "bud", 5.8f, 1.5f + bob, 3.4f, 0.06f, 0f, sway, 0.90f, 0.90f);
-                kit.part(model.body, "bud", -5.8f, 2.6f - bob, 3.4f, 0.06f, 0f, -sway, 0.85f, 0.85f);
-                kit.part(model.body, "skirt", 0f, 9.5f, 2.25f, 0.07f + sway * 0.4f, 0f, sway * 0.3f, 1f, 1f);
+                kit.part(model.body, "bud", 5.8f, 1.5f + bob, 6.8f, 0.06f, 0f, sway, 0.90f, 0.90f);
+                kit.part(model.body, "bud", -5.8f, 2.6f - bob, 6.8f, 0.06f, 0f, -sway, 0.85f, 0.85f);
+                kit.part(model.body, "belt", 0f, 10.625f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.body, "skirt", 0f, 10.625f, 2.5f, 0.07f + sway * 0.4f, 0f, sway * 0.3f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
             case XUANCHEN -> {
@@ -199,10 +202,11 @@ public final class HeroStageGarb {
                 kit.part(model.head, "crown", 0f, -7.75f, 0.5f, 0.02f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0.015f * breath, 0f, 0f, 1f, 1f);
                 for (int side : new int[]{-1, 1}) {
-                    kit.part(model.body, "talisman", side * 6.4f, 2.2f + bob * side, 3.8f,
+                    kit.part(model.body, "talisman", side * 6.4f, 2.2f + bob * side, 5.7f,
                             0.08f, side * 0.25f, side * 0.14f + sway, 0.88f, 0.88f);
                 }
-                kit.part(model.body, "robe", 0f, 9.5f, 2.25f, 0.08f + sway * 0.5f, 0f, sway * 0.35f, 1f, 1f);
+                kit.part(model.body, "belt", 0f, 10.75f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.body, "robe", 0f, 10.75f, 2.5f, 0.08f + sway * 0.5f, 0f, sway * 0.35f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
             case YIKE -> {
@@ -210,7 +214,7 @@ public final class HeroStageGarb {
                 kit.part(model.head, "optic", 0f, -6.75f, 0f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "fin", 3.0f, 1.0f, 3.5f, 0.08f + sway * 0.4f, 0.12f, 0.08f, 1f, 1f);
-                kit.part(model.body, "prism", -6.2f, 1.4f + bob, 3.6f, 0.1f, reduced ? 0.3f : t * 0.05f, 0.1f, 0.90f, 0.90f);
+                kit.part(model.body, "prism", -6.2f, 1.4f + bob, 6.3f, 0.1f, reduced ? 0.3f : t * 0.05f, 0.1f, 0.90f, 0.90f);
                 kit.part(model.body, "cape", 0f, 6.5f, 2.75f, 0.09f + sway * 0.5f, 0f, sway * 0.35f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
@@ -219,7 +223,7 @@ public final class HeroStageGarb {
                 kit.part(model.head, "hair", 0f, -7.25f, 0.5f, 0.08f + sway * 0.5f, 0f, sway * 0.35f, 1f, 1f);
                 kit.part(model.body, "cowl", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "quiver", 0f, 2.5f, 3.0f, 0.04f, 0f, 0f, 1f, 1f);
-                kit.part(model.body, "feather", 5.8f, 1.2f + bob, 3.6f, 0.10f, 0.25f, 0.16f + sway, 0.90f, 0.90f);
+                kit.part(model.body, "feather", 5.8f, 1.2f + bob, 5.6f, 0.10f, 0.25f, 0.16f + sway, 0.90f, 0.90f);
                 kit.part(model.body, "cloak", 0f, 2.0f, 2.5f, 0.09f + sway * 0.6f, 0f, sway * 0.35f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
@@ -229,7 +233,8 @@ public final class HeroStageGarb {
                 kit.part(model.body, "collar", 0f, 1.0f, 0f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "arc", 0f, 2.5f + bob * 0.6f, 4.75f, 0f, 0f, 0f, 1f, 1f);
                 kit.part(model.body, "hand", 0f, 2.5f + bob * 0.6f, 5.25f, 0f, 0f, reduced ? 0.3f : t * 0.04f, 1f, 1f);
-                kit.part(model.body, "coat", 0f, 9.25f, 2.25f, 0.08f + sway * 0.4f, 0f, sway * 0.3f, 1f, 1f);
+                kit.part(model.body, "belt", 0f, 10.5f, 2.5f, 0f, 0f, 0f, 1f, 1f);
+                kit.part(model.body, "coat", 0f, 10.5f, 2.5f, 0.08f + sway * 0.4f, 0f, sway * 0.3f, 1f, 1f);
                 shoulders(kit, model, armOffset, armWidth);
             }
             case FENJUE -> {

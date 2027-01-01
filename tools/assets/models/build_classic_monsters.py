@@ -168,7 +168,7 @@ def build(name, colors):
                 def tint(factor):
                     return "#" + bytes(min(255,round(c*gain*factor)) for c in rgb).hex()
                 regions.append(dict(id=f"m{tone}_{side}_{row}",rect=[tone*32,side*16+row,32,1],
-                                    fill=tint(1),palette=[tint(.88),tint(1.1)],noise=.25))
+                                    fill=tint(1)))
     spec = dict(meta=dict(name=name),target="item",parts=sculpt(name),
                 atlas=dict(width=256,height=128,regions=regions),face_details=[])
     serial = itertools.count()

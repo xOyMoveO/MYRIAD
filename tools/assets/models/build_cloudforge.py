@@ -22,7 +22,6 @@ COLORS = dict(ink="132939", slate="244651", teal="277678", patina="50b9ac", ivor
 def chased_metal(spec, width, height):
     """Paint a fresh atlas in each face's local coordinates. Keep light direction and edge wear consistent."""
     from PIL import Image, ImageDraw
-    import random
     import io
     atlas=Image.new("RGBA",(width,height))
     draw=ImageDraw.Draw(atlas)
@@ -32,7 +31,6 @@ def chased_metal(spec, width, height):
         for side,face in part["faces"].items():
             x,y,r,b=face["uv"]
             w,h=r-x,b-y
-            rng=random.Random(i*107+x+y*width)
             def shade(k):
                 return tuple(min(255,int(v*k)) for v in color)+(255,)
             def frame(n,light,shadow):
@@ -43,8 +41,7 @@ def chased_metal(spec, width, height):
             draw.rectangle([x-1,y-1,r,b],fill=shade(.73))
             for u in range(w):
                 for v in range(h):
-                    noise=rng.choice([0,0,0,0,0,.045,-.05,-.08,.08])
-                    k=1.03-.13*v/h+noise
+                    k=1.03-.13*v/h
                     if tint in ("hot","light","flame"):
                         k+=.15-.3*abs(u-w/2)/w
                     draw.point((x+u,y+v),shade(k))
@@ -225,6 +222,7 @@ class Sculpt:
                 cube["rotation"]=dict(angle=-e["rotation"][2],axis="z",origin=convert(e["origin"]))
             cubes.append(cube)
         model_path=f"item/cherry_rift/{self.name}"
+        export.separate_boxes(cubes)
         item=dict(textures=dict(skin="myriad:"+model_path,particle="#skin"),elements=cubes)
         (ASSETS/f"models/{model_path}.json").write_text(export.write_json(item))
         (ASSETS/f"items/cherry_rift/{self.name}.json").write_text(export.write_json(
