@@ -1,7 +1,7 @@
 package com.myriad.character.skills.yunsheng;
 import com.myriad.character.ability.AbilitySkill;
 public final class YunshengRework {
- public static final int INITIAL_HEALTH=600,HEALTH_PER_LEVEL=90;
+ public static final int INITIAL_HEALTH=560,HEALTH_PER_LEVEL=80;
  private YunshengRework(){}
  public static AbilitySkill bind(AbilitySkill.Definition d){return switch(d.index()){
  case 0->new SpiritEchoSkill(d);

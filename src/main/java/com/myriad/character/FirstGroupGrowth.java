@@ -86,12 +86,12 @@ public final class FirstGroupGrowth {
             case FENJUE   -> new PerLevel(13, 0, 9, 8, .020, .65, .45);
             case YIKE     -> new PerLevel(3, 18, 5, 4, .015, .30, .50);
             case LINGYUAN -> new PerLevel(4, 14, 6, 6, .025, .50, .35);
-            case HANZE    -> new PerLevel(0, 14, 8, 8, .015, .65, .45);
+            case HANZE    -> new PerLevel(4, 14, 6, 6, .012, .38, .45);
             case XUANCHEN -> new PerLevel(0, 19, 5, 6, .015, .35, .55);
             case HUZUO, QINUO -> new PerLevel(role.growthAd(), 0, role.growthPd(), role.growthMr(), role.growthAs(), .35, .30);
             case LUOXIA   -> new PerLevel(20, 0, 6, 4, .045, .35, .30);
             case QINGLUO  -> new PerLevel(0, 15, 7, 8, .012, .40, .60);
-            case YUNSHENG -> new PerLevel(0, 16, 7, 7, .015, .40, .60);
+            case YUNSHENG -> new PerLevel(2, 14, 7, 7, .012, .38, .60);
         };
         return new InnateStats(
                 baselinePhysicalAttack(role) + growth.physicalAttack() * upgrades,

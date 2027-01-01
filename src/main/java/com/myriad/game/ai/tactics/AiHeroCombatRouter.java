@@ -239,10 +239,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         brakingSince = -1;
         String raidSite = macro == null ? null : macro.assignedSite();
+        boolean securing = macro != null && macro.contestingLastHit();
         if (executor != null) {
             var override = executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),
-                    directive(), allowPressure(), raidSite);
+                    directive(), allowPressure(), raidSite, securing);
             policyCamp = executor.targetingCamp();
             return override;
         }
@@ -309,7 +310,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty,
                 directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
                 protect, reach, clearRange(player, obs),
-                point -> AiPerceptionBuilder.clearRay(player.level(), player, point), raidSite);
+                point -> AiPerceptionBuilder.clearRay(player.level(), player, point), raidSite, securing);
         if (farm != null) {
             if (melee && farm.kind() == AiFarmTarget.Kind.MINION) {
                 screened = AiTerritorySafety.meleeScreened(obs, farm.aim(), player.entityInteractionRange());
@@ -398,10 +399,24 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             }
             case LUOXIA -> {
                 if (LuoxiaBow.drawing(player)) {
-                    yield (steadyBow() ? 2.8 : 1.65)
+                    yield (steadyBow() ? LuoxiaBow.FULL_DRAW_ARROW_SPEED : LuoxiaBow.NORMAL_ARROW_SPEED)
                             * (LuoxiaBow.inSweetSpot(player) ? LuoxiaBow.SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
                 }
-                yield lastSun() && ready(2) && !ready(0) ? 3 : 1.65;
+                var winding = AbilityRuntime.winding(player);
+                if (winding != null) {
+                    String id = winding.skill.getId();
+                    if ("luoxia_sunset_line".equals(id)) yield LuoxiaRework.SUNSET_LINE_SPEED;
+                    if ("luoxia_last_sun".equals(id)) yield LuoxiaRework.LAST_SUN_SPEED;
+                    if ("luoxia_thousand_feathers".equals(id)) yield LuoxiaRework.THOUSAND_FEATHERS_SPEED;
+                }
+                if (LuoxiaBow.sequence(player)) {
+                    yield !ready(3) && !sunsetLine() ? LuoxiaRework.THOUSAND_FEATHERS_SPEED : LuoxiaRework.FEATHER_BURST_SPEED;
+                }
+                boolean marked = PlayerDataProvider.get(player).getBuff("g1_luoxia_dusk_mark") > 0;
+                if (ready(0) && !marked) yield LuoxiaRework.DUSK_MARK_SPEED;
+                if (ready(3)) yield sunsetLine() ? LuoxiaRework.SUNSET_LINE_SPEED : LuoxiaRework.THOUSAND_FEATHERS_SPEED;
+                if (ready(2)) yield lastSun() ? LuoxiaRework.LAST_SUN_SPEED : LuoxiaRework.FEATHER_BURST_SPEED;
+                yield steadyBow() ? LuoxiaBow.FULL_DRAW_ARROW_SPEED : LuoxiaBow.NORMAL_ARROW_SPEED;
             }
             case HANZE -> ready(2) && lance() ? 1.2 : 1.5;
             case QINGLUO -> ready(1) ? 1.2 : 1.5;
@@ -1200,7 +1215,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
         boolean released = a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0).accepted();
         resetLuoxiaDraw();
-        luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 2; case NORMAL -> 3; case EASY -> 5; };
+        luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 3; case NORMAL -> 4; case EASY -> 6; };
         return released;
     }
 
@@ -1339,7 +1354,8 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
             holdAimThrough = now + (hero == CharacterType.HANZE && slot == 0 ? 8 : 1);
             if (hero == CharacterType.LUOXIA && slot == 0) {
                 lastMarkTarget = focus.id;
-                markArrival = now + (long) Math.ceil(p.position().distanceTo(focus.lastKnownPos) / (1.6 * HeroProjectileTuning.SPEED));
+                markArrival = now + (long) Math.ceil(p.position().distanceTo(focus.lastKnownPos)
+                        / (LuoxiaRework.DUSK_MARK_SPEED * HeroProjectileTuning.SPEED));
             }
         }
         return true;

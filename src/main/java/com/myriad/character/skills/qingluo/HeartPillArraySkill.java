@@ -55,8 +55,16 @@ public final class HeartPillArraySkill extends AbilitySkill {
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
         if (side.lengthSqr() < 1e-4) side = new Vec3(1, 0, 0);
         else side = side.normalize();
-        SpiritBuds.spawn(c.player, at.add(side.scale(BUD_EDGE_OFFSET)), 0f);
-        SpiritBuds.spawn(c.player, at.subtract(side.scale(BUD_EDGE_OFFSET)), 0f);
+        Vec3 offset = side.scale(BUD_EDGE_OFFSET);
+        Vec3 left = BudPlacement.offset(c.player, at, offset);
+        Vec3 right = BudPlacement.offset(c.player, at, offset.scale(-1));
+        if (left != null && left.equals(right)) {
+            // In a tight corner both sides can close immediately. Use the open axis instead.
+            left = BudPlacement.offset(c.player, at, fwd.scale(BUD_EDGE_OFFSET));
+            right = BudPlacement.offset(c.player, at, fwd.scale(-BUD_EDGE_OFFSET));
+        }
+        SpiritBuds.spawn(c.player, left, 0f);
+        SpiritBuds.spawn(c.player, right, 0f);
 
         float opening = SHIELD.value(c);
         pulse(c, at, opening);

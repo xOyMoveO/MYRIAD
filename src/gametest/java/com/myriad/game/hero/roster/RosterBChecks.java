@@ -127,7 +127,7 @@ public final class RosterBChecks {
         }
     }
     private static void verifyImmediate(GameTestHelper h,Scene s){
-        double shield=switch(s.role){case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?145:s.index==7?220:0;case "yunsheng"->s.index==7?91:0;default->0;};
+        double shield=switch(s.role){case "lingyuan"->s.index==3?96:0;case "hanze"->s.index==3?85:s.index==7?135:0;case "yunsheng"->s.index==7?47.25:0;default->0;};
         if(shield>0)near(h,ModShieldSystem.value(s.actor),shield,"Exact rank-one S0 shield "+label(s));
         if(s.role.equals("yingxiao")&&s.index==7)h.assertTrue(ModShieldSystem.value(s.actor)==0&&s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Night R-B rework grants 1s short invisibility and zero shield");
         if(s.role.equals("yingxiao")&&s.index==3)h.assertTrue(s.actor.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),"Vanish grants actual invisibility");
@@ -139,8 +139,8 @@ public final class RosterBChecks {
             case "yingxiao"->switch(s.index){case 2->61.5;case 4->136.3;case 5->104.3;case 6->219;case 7->168.5;default->0;};
             case "sulan"->switch(s.index){case 2->45;case 3->35;case 5->90;case 6->125;case 7->165.75;default->0;};
             case "lingyuan"->switch(s.index){case 2->60;case 3->45;case 4->108;case 5->144;case 6->332.5;case 7->300;default->0;};
-            case "hanze"->switch(s.index){case 2->75;case 4->80;case 5->66;case 6->249;case 7->75;default->0;};
-            case "yunsheng"->switch(s.index){case 2->45;case 3->60;case 4->56;case 6->246.45;default->0;};
+            case "hanze"->switch(s.index){case 2->54;case 4->58;case 5->48;case 6->170;case 7->50;default->0;};
+            case "yunsheng"->switch(s.index){case 2->26;case 3->32;case 4->30;case 6->116.47;default->0;};
             default->throw new IllegalArgumentException(s.role);
         };
         near(h,10000-s.target.getHealth(),expected,"Exact whole-window branch damage "+label(s)+" actor="+s.actor.position().subtract(s.origin)+" target="+s.target.position().subtract(s.origin)+" alive="+s.target.isAlive()+"/"+s.target.isRemoved());
@@ -152,18 +152,18 @@ public final class RosterBChecks {
     private static void passiveStep(GameTestHelper h,Scene s,int age){
         var d=PlayerDataProvider.get(s.actor);var cast=AbilityRuntime.context(s.actor,FirstGroupSkills.node(s.role,2));
         if(age==1&&((s.role.equals("yingxiao"))||(s.role.equals("yunsheng")&&s.index==1)))cast.damage(s.target,10,com.myriad.combat.DamageCalc.Kind.PHYSICAL);
-        if(age==1&&s.role.equals("hanze")&&s.index==0)cast.slow(s.target,.25f,130);
+        if(age==1&&s.role.equals("hanze")&&s.index==0)cast.slow(s.target,.25f,145);
         if(age==1&&s.role.equals("hanze")&&s.index==1)com.myriad.character.skills.hanze.FrostShatter.directBrittleFreeze(AbilityRuntime.context(s.actor,FirstGroupSkills.node("hanze",4)),s.target);
         if(age==1&&s.role.equals("sulan")&&s.index==1){var eye=WindEyes.spawnAt(s.actor,s.origin.add(0,0,2));if(eye!=null)WindEyes.detonate(s.actor,eye.id());}
         if(s.role.equals("sulan")&&s.index==0&&age<=62){s.actor.setOnGround(true);s.actor.setPos(s.origin.add(age%2*.5,0,0));}
-        if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,55,110).contains(age))basic(s);
+        if(s.role.equals("sulan")&&(s.index==0&&age==65||s.index==1&&age==5)||s.role.equals("lingyuan")&&age==15||s.role.equals("hanze")&&s.index==0&&Set.of(1,65,130).contains(age))basic(s);
         if(s.role.equals("sulan")&&s.index==0&&age==65)near(h,s.target.getAttributeValue(Attributes.MOVEMENT_SPEED)/s.target.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue(),.8,"Wind Walking basic attack slows enemy hero by 20% at rank 1");
         if(s.role.equals("lingyuan")&&s.index==1&&age==1){for(int k=5;k<=7;k++)EmbeddedSwords.embedAt(s.actor,s.origin.add(0,0,k));var skill=FirstGroupSkills.node(s.role,3);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(1,0,0));}
         if(s.role.equals("yunsheng")&&s.index==0&&Set.of(1,6).contains(age)){if(age==6)ModShieldSystem.consume(s.actor,40);var skill=FirstGroupSkills.node(s.role,7);d.setCooldown(skill.getId(),0);receive(h,s.actor,new NetworkSetup.CastSkillPayload(3,0,0));}
-        if(age==120&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Three separated slowed basics trigger the frost passive root");
+        if(age==138&&s.role.equals("hanze")&&s.index==0)h.assertTrue(d.getBuff("g1_stun")==0&&PlayerDataProvider.get(s.target).getBuff("g1_root")>0,"Three separated slowed basics trigger the frost passive root");
         if(age==20&&s.role.equals("lingyuan")&&s.index==1)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),55,"Mass recall (>=3 swords) + basic consume resonance and grant exact passive shield");
-        if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),30.55,"Two separated actual shelter casts trigger exact echo shield");
-        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),60,"An effective freeze triggers exact rime shield");
+        if(age==7&&s.role.equals("yunsheng")&&s.index==0)near(h,ModShieldSystem.sourceValue(s.actor,node(s).getId()+"/"+s.actor.getUUID()),16.65,"Two separated actual shelter casts trigger exact echo shield");
+        if(age==2&&s.role.equals("hanze")&&s.index==1)near(h,ModShieldSystem.value(s.actor),42,"An effective freeze triggers exact rime shield");
     }
     private static void basic(Scene s){
         if(com.myriad.combat.MagicBullet.isMage(s.actor)){com.myriad.combat.MagicBullet.tryFire(s.actor,s.actor.getMainHandItem());return;}
@@ -176,8 +176,8 @@ public final class RosterBChecks {
         if(s.role.equals("sulan"))h.assertTrue(s.loss>=(s.index==0?96:86)&&d.getBuff("sulan_passive_ready")==0,"Walking/skill-hit primed passive adds actual basic damage once and consumes readiness: "+label(s)+" damage="+s.loss);
         if(s.role.equals("lingyuan")&&s.index==0)h.assertTrue(d.getSwordQi()==1,"Actual basic grants exactly one sword heart stack");
         if(s.role.equals("lingyuan")&&s.index==1)h.assertTrue(s.loss>=96&&d.getBuff(node(s).getId()+"_ready")==0,"Resonance adds actual magic damage once and consumes readiness");
-        if(s.role.equals("hanze")&&s.index==0)h.assertTrue(Math.abs(10000-s.target.getHealth()-180)<.15&&s.root,"Three slowed magic basics trigger 3-stack freeze; loss="+(10000-s.target.getHealth()));
-        if(s.role.equals("yunsheng")&&s.index==1)near(h,s.actor.getHealth(),109.1,"Effective hero hit triggers exact spirit chime healing");
+        if(s.role.equals("hanze")&&s.index==0)h.assertTrue(Math.abs(10000-s.target.getHealth()-150)<.15&&s.root,"Three slowed magic basics trigger 3-stack freeze; loss="+(10000-s.target.getHealth()));
+        if(s.role.equals("yunsheng")&&s.index==1)near(h,s.actor.getHealth(),104.95,"Effective hero hit triggers exact spirit chime healing");
         AbilityRuntime.clear(s.actor);
     }
     private static void verifyLearningAndPersistence(GameTestHelper h,ServerPlayer p){

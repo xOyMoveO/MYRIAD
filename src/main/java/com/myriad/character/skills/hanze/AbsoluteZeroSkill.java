@@ -19,11 +19,11 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 
 /** E-A: 绝对零度 — 17t windup point nuke that directly Brittle-freezes enemies & expands from 4.5 to 6.0b when shattering own IceBarrier. */
 public final class AbsoluteZeroSkill extends AbilitySkill {
-    public static final int WINDUP_TICKS = 17, ROOT_TICKS = FrostShatter.FREEZE_ROOT_TICKS;
+    public static final int WINDUP_TICKS = 20, ROOT_TICKS = FrostShatter.FREEZE_ROOT_TICKS;
     public static final double POINT_RANGE = 14, RADIUS = 4.5, EXPANDED_RADIUS = 6.0;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 80, 20, .48f);
+            AbilityDamageFormula.spellPower(MAGIC, 58, 14, .34f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);

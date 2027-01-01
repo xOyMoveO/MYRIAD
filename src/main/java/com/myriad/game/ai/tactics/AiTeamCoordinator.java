@@ -96,6 +96,10 @@ public final class AiTeamCoordinator {
         if (group != null && group.match.equals(seat.matchId())) group.leave(seat);
     }
 
+    static boolean changedRoute(MatchSeat seat, AiObservation local, long now, long accepted, AiAllocation.Order old) {
+        return seat != null && group(seat).changedRoute(seat, local, now, accepted, old);
+    }
+
     static boolean pendingCover(MatchSeat seat, AiObservation local, long now) {
         return seat != null && seat.difficulty() == AiDifficulty.HARD && group(seat).pendingCover(seat, local, now);
     }

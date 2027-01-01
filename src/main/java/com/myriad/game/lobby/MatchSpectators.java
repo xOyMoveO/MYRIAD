@@ -26,7 +26,7 @@ public final class MatchSpectators {
     }
 
     public static boolean enter(ServerPlayer player) {
-        if (Duels.active()) return false;
+        if (Duels.active()) return Duels.watch(player);
         var manager = GameManager.get();
         return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && enter(player, manager, false);
     }
@@ -41,19 +41,27 @@ public final class MatchSpectators {
     private static boolean eligible(ServerPlayer player, GameManager manager) {
         return ModState.isActiveFor(player) && !(player instanceof com.myriad.game.ai.AiHeroPlayer)
                 && !manager.isParticipant(player.getUUID()) && !TrainingGround.isTraining(player)
+                && !com.myriad.game.intro.Trial.owns(player)
                 && player.isAlive() && !watching(player);
     }
 
     public static boolean canObserve(ServerPlayer player) {
-        if (Duels.active()) return false;
+        if (Duels.active()) return canObserveDuel(player);
         var manager = GameManager.get();
         return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && eligible(player, manager)
                 && MatchArena.arenaLevel(player.level().getServer()) != null
                 && LaneSystem.crystalPoint(Faction.GUARDIAN) != null && LaneSystem.crystalPoint(Faction.DESTRUCTION) != null;
     }
 
+    public static boolean canObserveDuel(ServerPlayer player) {
+        var manager = GameManager.get();
+        return manager != null && Duels.open() && eligible(player, manager)
+                && !Duels.participant(player.getUUID())
+                && com.myriad.game.duel.DuelArena.level(player.level().getServer()) != null;
+    }
+
     public static boolean enterDuel(ServerPlayer player) {
-        if (!Duels.open() || !eligible(player, GameManager.get())) return false;
+        if (!canObserveDuel(player)) return false;
         return enterAt(player, com.myriad.game.duel.DuelArena.level(player.level().getServer()),
                 com.myriad.game.duel.DuelArena.stands(), 180);
     }

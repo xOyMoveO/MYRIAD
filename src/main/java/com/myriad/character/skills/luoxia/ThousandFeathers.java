@@ -13,6 +13,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 final class ThousandFeathers extends LuoxiaSkill {
+    static final double ARROW_SPEED = 2.65;
     private static final float RICOCHET_ARROW_SCALE = 0.60f;
     private static final float FOLLOWUP_MARKED_MULTIPLIER = 1.15f;
 
@@ -76,7 +77,7 @@ final class ThousandFeathers extends LuoxiaSkill {
             LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, round + 1, center);
             LuoxiaVfx.shot(c, false, 1f + .09f * round, center, round + 1);
             for (int lane = -1; lane <= 1; lane++) {
-                LuoxiaArrow.launchResolved(c, center.yRot((float)Math.toRadians(lane * 8)), 22, 2,
+                LuoxiaArrow.launchResolved(c, center.yRot((float)Math.toRadians(lane * 8)), 22, ARROW_SPEED,
                         LuoxiaArrow.Shape.VOLLEY, false, lane, false, target -> {
                             if (!roundHits.add(target.getUUID())) return new LuoxiaArrow.Impact(true, LuoxiaArrow.Feedback.NONE);
                             float damage = DAMAGE.value(c);

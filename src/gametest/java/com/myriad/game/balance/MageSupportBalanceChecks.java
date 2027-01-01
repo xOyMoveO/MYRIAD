@@ -39,9 +39,11 @@ public final class MageSupportBalanceChecks {
     private static final String SHELTER = "g2_yunsheng_ub";
     private static final List<String> SUPPORT_SHIELDS = List.of(ECHO, BEACON, SHELTER);
     // Independent Lv4, no-purchase expectations. Both 5.5-block fields cover the three allies.
-    private static final float SPELL = 30 + 3 * 16;
-    private static final float CHORUS_HEAL = (48 + .25F * SPELL) * 1.5F;
-    private static final float CRANE_HEAL = 45 + .32F * SPELL;
+    private static final float SPELL = 30 + 3 * 14;
+    private static final float CHORUS_HEAL = (25 + .125F * SPELL) * 1.28F;
+    private static final float CHORUS_SELF_HEAL = CHORUS_HEAL * .45F;
+    private static final float CRANE_HEAL = 24 + .16F * SPELL;
+    private static final float CRANE_RETURN_HEAL = CRANE_HEAL * .35F;
 
     private final GameTestHelper h;
     private final List<ServerPlayer> players = new ArrayList<>();
@@ -277,7 +279,7 @@ public final class MageSupportBalanceChecks {
                     near(secondary.healing + secondary.overflow, 4 * CHORUS_HEAL,
                             "All four secondary Chorus pulses are accounted for");
                     near(low.healing, 0, "The low-pressure caster remains at full HP on each pulse");
-                    near(low.overflow, 4 * CHORUS_HEAL + CRANE_HEAL * .6F,
+                    near(low.overflow, 4 * CHORUS_SELF_HEAL + CRANE_RETURN_HEAL,
                             "The four Chorus pulses and the returning paper crane overflow on the caster");
                 }
                 h.assertTrue(low.repeated > 0, "The low-pressure member receives refreshes without new shield");
@@ -330,9 +332,9 @@ public final class MageSupportBalanceChecks {
             // 16 ticks of windup, then one pulse every 20 ticks. Friendly Q arrives after ceil(12/1.3).
             boolean chorusPulse = chorus && tick >= 36 && tick <= 96 && (tick - 36) % 20 == 0;
             boolean crane = tick == (chorus ? 33 : 12) + 10;
-            float nominal = chorusPulse ? CHORUS_HEAL : 0;
+            float nominal = chorusPulse ? (player == caster ? CHORUS_SELF_HEAL : CHORUS_HEAL) : 0;
             if (crane && label.equals("primary")) nominal = CRANE_HEAL;
-            if (crane && player == caster) nominal = CRANE_HEAL * .6F;
+            if (crane && player == caster) nominal = CRANE_RETURN_HEAL;
             near(gained, Math.min(nominal, player.getMaxHealth() - lastHp),
                     scenario + " effective heal " + label + " at " + tick);
             if (nominal > 0) {

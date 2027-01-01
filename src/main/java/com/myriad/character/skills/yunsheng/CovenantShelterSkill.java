@@ -13,18 +13,18 @@ import java.util.Set;
 /** R-B 灵契同舟：双源 7 格群盾加速 + 4 秒免蓝二段「同舟牵引」（0.4s 拉回契约队友并净化双方减速/禁锢刷新 3s 护盾，单人 6 格滑撤兜底）。 */
 public final class CovenantShelterSkill extends AbilitySkill {
     public static final double ALLY_RANGE = 7.0;
-    public static final int SHIELD_TICKS = 100;
+    public static final int SHIELD_TICKS = 80;
     public static final float HASTE = 0.25f;
     public static final int HASTE_TICKS = 60;
     public static final int RECAST_WINDOW_TICKS = 80;
     public static final int RECAST_SHIELD_TICKS = 60;
     public static final double SELF_RETREAT_RANGE = 6.0;
     public static final int SELF_RETREAT_TICKS = 8;
-    public static final float SELF_SHIELD_RATIO = .65f;
-    public static final float RECAST_SHIELD_RATIO = .65f;
+    public static final float SELF_SHIELD_RATIO = .45f;
+    public static final float RECAST_SHIELD_RATIO = .50f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 140f, 48f, 0.42f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 105f, 35f, 0.32f);
 
     public CovenantShelterSkill(Definition definition) {
         super(definition);

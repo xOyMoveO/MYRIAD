@@ -84,8 +84,8 @@ public final class DamageGrowthChecks {
             }
             finally { AbilityRuntime.clear(healer); healer.discard(); }
             for (CharacterType mage : MAGES) {
-                double baseline = mage == CharacterType.HANZE ? 78 : 65;
-                double ratio = mage == CharacterType.HANZE ? .60 : .50;
+                double baseline = 65;
+                double ratio = .50;
                 for (Build build : BUILDS) {
                     add(helper, trials, mage, Attack.MAGE, build, (baseline + 20 * ratio * build.wisdom()) * MAGIC_FACTOR, false);
                 }
@@ -109,7 +109,7 @@ public final class DamageGrowthChecks {
                 add(helper, trials, CharacterType.TIANXING, Attack.ARC, build, (73 + 7.5 * build.strength()) * PHYSICAL_FACTOR, false);
                 // One direct crane, no partner or beacon. Snapshot total spell power on cast.
                 add(helper, trials, CharacterType.YUNSHENG, Attack.CRANE, build,
-                        (45 + .35 * (30 + 20 * build.wisdom())) * MAGIC_FACTOR, true);
+                        (26 + .19 * (30 + 20 * build.wisdom())) * MAGIC_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FEATHER_BURST, build, (125 + 7.5 * build.strength()) * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.TIANXING, Attack.RESONANCE, build, (44 + 6 * build.wisdom()) * MAGIC_FACTOR, false);
                 add(helper, trials, CharacterType.TIANXING, Attack.PERCENT, build, 40 * MAGIC_FACTOR, false);

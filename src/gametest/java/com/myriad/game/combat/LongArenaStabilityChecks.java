@@ -118,7 +118,7 @@ public final class LongArenaStabilityChecks {
                     if (age == 21 || age == 41 || age == 61 || age == 81 || age == 101) {
                         int pulse = (age - 1) / 20;
                         arena.assertChunksReady("Arena A pulse " + pulse, hanzeA.position(), victimA.position());
-                        arena.assertPulseHit(trackA, hanzeA, centerA, 7.0, "g2_hanze_ua", age, pulse, 55.2, 0.25,
+                        arena.assertPulseHit(trackA, hanzeA, centerA, 7.0, "g2_hanze_ua", age, pulse, 25.3, 0.25,
                                 "Arena A: Hanze Frozen Expanse pulse " + pulse);
                         h.assertTrue(trackA.hits().stream().allMatch(hit -> hit.skill().equals("g2_hanze_ua")),
                                 "Arena A victim receives only Hanze U-A hits (no Tianxing bleed)");
@@ -128,7 +128,7 @@ public final class LongArenaStabilityChecks {
                     if (age == 30 || age == 50 || age == 70 || age == 90 || age == 110) {
                         int pulse = (age - 10) / 20;
                         arena.assertChunksReady("Arena C pulse " + pulse, hanzeC.position(), victimC.position());
-                        arena.assertPulseHit(trackC, hanzeC, centerC, 7.0, "g2_hanze_ua", age, pulse, 55.2, 0.25,
+                        arena.assertPulseHit(trackC, hanzeC, centerC, 7.0, "g2_hanze_ua", age, pulse, 25.3, 0.25,
                                 "Arena C: staggered Hanze Frozen Expanse pulse " + pulse);
                     }
 
@@ -179,9 +179,9 @@ public final class LongArenaStabilityChecks {
                     }
 
                     if (age == FINISH_TICK) {
-                        BehaviorAssertions.assertHealthLoss(h, victimA, HP, 367.0, 0.3,
+                        BehaviorAssertions.assertHealthLoss(h, victimA, HP, 164.9, 0.3,
                                 "Arena A final Hanze Frozen Expanse + end shatter total");
-                        BehaviorAssertions.assertHealthLoss(h, victimC, HP, 367.0, 0.3,
+                        BehaviorAssertions.assertHealthLoss(h, victimC, HP, 164.9, 0.3,
                                 "Arena C final staggered Hanze Frozen Expanse + end shatter total");
                         BehaviorAssertions.assertHealthLoss(h, lateRemoteB, HP, 171.275, 0.3,
                                 "Arena B wave 2 post-TTL remote wedge total (3*33.825 + 69.8)");

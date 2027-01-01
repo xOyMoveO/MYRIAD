@@ -24,19 +24,19 @@ public final class PaperCraneSkill extends AbilitySkill {
     public static final double MAX_TETHER_RANGE = 22.0;
     public static final int BASE_FLIGHT_TICKS = 12;
     public static final int MANA_RESTORE = 25;
-    public static final float RETURN_HEAL_RATIO = 0.45f;
-    public static final float SELF_HEAL_RATIO = 0.55f;
+    public static final float RETURN_HEAL_RATIO = 0.35f;
+    public static final float SELF_HEAL_RATIO = 0.45f;
     public static final float MIRROR_DAMAGE_RATIO = 0.50f;
-    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.30f;
+    public static final float ARTIFICIAL_MIRROR_DAMAGE_RATIO = 0.20f;
     public static final float BEACON_ECHO_RATIO = 0.30f;
     public static final float SLOW = 0.20f;
     public static final int SLOW_TICKS = 24;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 30f, 10f, 0.20f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 24f, 8f, 0.16f);
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 45, 18, 0.35f);
+            AbilityDamageFormula.spellPower(MAGIC, 26, 9, 0.19f);
 
     public PaperCraneSkill(Definition definition) {
         super(definition);

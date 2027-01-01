@@ -46,10 +46,10 @@ public final class CovenantLink {
     public static final double LINK_RANGE = 18.0;
     public static final double BEACON_ECHO_RANGE = 12.0;
     public static final int RESONANCE_WINDOW_TICKS = 20;
-    public static final int SILENCE_TICKS = 14;
-    public static final int ARTIFICIAL_SILENCE_TICKS = 8;
-    public static final float ARTIFICIAL_RESONANCE_RATIO = .5f;
-    public static final int SILENCE_IMMUNE_TICKS = 100;
+    public static final int SILENCE_TICKS = 12;
+    public static final int ARTIFICIAL_SILENCE_TICKS = 6;
+    public static final float ARTIFICIAL_RESONANCE_RATIO = .35f;
+    public static final int SILENCE_IMMUNE_TICKS = 120;
     public static final float IMMUNE_SLOW = 0.30f;
     public static final int IMMUNE_SLOW_TICKS = 20;
     public static final int TEMP_BELL_TICKS = 120;
@@ -57,9 +57,9 @@ public final class CovenantLink {
     public static final int PULL_TICKS = 8;
     public static final double PULL_ARRIVAL_DISTANCE = 1.5;
 
-    public static final float RESONANCE_BASE_DAMAGE = 40.0f;
-    public static final float RESONANCE_LEVEL_GROWTH = 3.5f;
-    public static final float RESONANCE_SPELL_SCALE = 0.30f;
+    public static final float RESONANCE_BASE_DAMAGE = 22.0f;
+    public static final float RESONANCE_LEVEL_GROWTH = 1.8f;
+    public static final float RESONANCE_SPELL_SCALE = 0.15f;
 
     public static final String BUFF_STATE = "g2_yunsheng_covenant_state";
     public static final String BUFF_TEMP = "g2_yunsheng_temp_bell";

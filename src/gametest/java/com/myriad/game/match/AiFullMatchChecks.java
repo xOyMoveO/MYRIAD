@@ -31,7 +31,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.GameType;
 
-/** Six production controllers, natural world ticks. No grants, forced damage, clock skips or scripted win. */
+/** Natural world ticks. Fixed-level experiments report a separate checkpoint, never a win. */
 public final class AiFullMatchChecks {
     private static final List<String> HEROES = List.of("chixiao", "hanze", "qingluo", "fenjue", "luoxia", "tianxing");
 
@@ -79,6 +79,64 @@ public final class AiFullMatchChecks {
                     "budget sample coverage " + profile + " injected=" + samples + " budget=" + budget);
             Myriad.LOGGER.info("[ai-full-budget] profile={} samples={} heavySamples={} workMs=20/60 targetMs=50",
                     profile, samples, heavySamples);
+        }
+    }
+
+    // GameTest runs before the next END_SERVER_TICK. Read the runtime's
+    // previous completed sample once, never substitute fixture or idle time.
+    private static final class ServerWindows {
+        private final long[] work = new long[PLAY_LIMIT + 1];
+        private long previous;
+        private long target;
+        private int count;
+        private int skipped;
+
+        void collect() {
+            var load = AiSchedulerBudget.loadTelemetry();
+            if (load.serverSamples() == previous) return;
+            skipped += (int) Math.max(0, load.serverSamples() - previous - 1);
+            previous = load.serverSamples();
+            if (load.lastWorkNanos() <= 0 || load.targetNanos() <= 0 || count == work.length
+                    || (target != 0 && target != load.targetNanos())) {
+                skipped++;
+                return;
+            }
+            target = load.targetNanos();
+            work[count++] = load.lastWorkNanos();
+        }
+
+        void publish() {
+            int split = Math.min(270, count);
+            log("opening", 0, split);
+            log("sustained", split, count);
+        }
+
+        private void log(String phase, int start, int end) {
+            if (start == end) return;
+            var values = java.util.Arrays.copyOfRange(work, start, end);
+            int over = 0, streak = 0, longest = 0, peak = 0;
+            for (int i = 0; i < values.length; ++i) {
+                if (values[i] > values[peak]) peak = i;
+                if (values[i] > target) {
+                    ++over;
+                    longest = Math.max(longest, ++streak);
+                } else streak = 0;
+            }
+            java.util.Arrays.sort(values);
+            int n = values.length;
+            var stats = new JsonObject();
+            stats.addProperty("phase", phase);
+            stats.addProperty("samples", n);
+            stats.addProperty("skippedInMatch", skipped);
+            stats.addProperty("targetNs", target);
+            stats.addProperty("p50Ns", values[(n - 1) / 2]);
+            stats.addProperty("p95Ns", values[(int) Math.ceil(n * .95) - 1]);
+            stats.addProperty("p99Ns", values[(int) Math.ceil(n * .99) - 1]);
+            stats.addProperty("peakNs", values[n - 1]);
+            stats.addProperty("peakSample", start + peak + 1);
+            stats.addProperty("overTarget", over);
+            stats.addProperty("longestOverTarget", longest);
+            Myriad.LOGGER.info("[ai-server-work] {}", stats);
         }
     }
 
@@ -144,6 +202,9 @@ public final class AiFullMatchChecks {
         int hero = heroKey(seat.lockedCharacterId());
         var paired = new MatchSeat(new UUID(0, seed), hero, seat.type(), seat.playerId(), seat.profileName(),
                 seat.displayName(), seat.faction(), seat.lockedCharacterId(), seat.difficulty(), seat.statAssist());
+        if (AiMirrorFixture.active()) return AiMirrorFixture.raids(seat.seatIndex())
+                ? com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed, false)
+                : AiBrainFactory.createWithBuild(paired, false);
         if (seat.lockedCharacterId().equals(System.getProperty("myriad.aiRaider"))) {
             return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
                     builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
@@ -156,7 +217,7 @@ public final class AiFullMatchChecks {
         var server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
         var mixed = new AiMixedFixture(Integer.getInteger("myriad.aiMixedSeats", 0));
-        int playLimit = playLimitTicks();
+        int playLimit = System.getProperty("myriad.aiMirror") == null ? playLimitTicks() : AiMirrorFixture.LIMIT + 1;
         long seed = Long.getLong("myriad.aiSeed", 371L);
         boolean swap = Boolean.getBoolean("myriad.aiSwap");
         String builds = forcedBuilds();
@@ -204,6 +265,7 @@ public final class AiFullMatchChecks {
             AiSchedulerBudget.resetTelemetry();
             AiMatchTelemetry.setFileExportEnabled(true);
             var gm = GameManager.get();
+            AiMirrorFixture.begin(mapRun, builds, specs);
             var callers = mixed.install(suite, specs);
             suite.check(gm.startSeatedMatch(server, callers, specs), "six-seat match starts");
             AiMatchTelemetry.labelExperiment(scenario, seed, System.getProperty("myriad.aiSourceId"));
@@ -211,9 +273,10 @@ public final class AiFullMatchChecks {
                 String raider = System.getProperty("myriad.aiRaider", "");
                 suite.check(mapRun != null && mixed.aiCount() == 6 && (raider.isEmpty() || draft.contains(raider)),
                         "economic audit requires an imported six-seat match and a valid opponent");
-                com.myriad.game.ai.JungleLedger.start(raider);
+                com.myriad.game.ai.JungleLedger.start(AiMirrorFixture.active() ? AiMirrorFixture.opponent() : raider);
             }
             var budget = new BudgetExperiment();
+            var measured = budget.profile == null ? new ServerWindows() : null;
             budget.label();
             Myriad.LOGGER.info("[ai-full] seed={} swap={} lineup={} blue={} red={}", seed, swap, lineup, specs.getFirst().difficulty(),
                     specs.getLast().difficulty());
@@ -223,6 +286,7 @@ public final class AiFullMatchChecks {
                 long tick = helper.getTick();
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
+                AiMirrorFixture.tick(gm);
                 mixed.tick(gm, draft, elapsed);
                 var phase = gm.getPhase();
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0) {
@@ -237,6 +301,7 @@ public final class AiFullMatchChecks {
                         }
                     }
                 }
+                if (measured != null && phase == GameManager.Phase.PLAYING) measured.collect();
                 budget.observe(gm, now);
                 if (phase == GameManager.Phase.PLAYING && elapsed > 0 && elapsed % 1200 == 0) {
                     Myriad.LOGGER.info("[ai-full] tick={} elapsedTicks={} firstTower={} crab={} report={}", tick,
@@ -253,11 +318,19 @@ public final class AiFullMatchChecks {
                     long now = server.overworld().getGameTime();
                     long elapsed = gm.getMatchElapsedTicks(now);
                     var phase = gm.getPhase();
+                    if (measured != null) measured.publish();
                     if (phase == GameManager.Phase.PLAYING) {
                         suite.check(GameManager.combatTempo() == tempo, "active arena tempo " + tempo);
+                        if (AiMirrorFixture.active() && elapsed == playLimit) {
+                            AiMirrorFixture.verify();
+                            AiMatchTelemetry.finishMatch(server, gm, null, "mirror_window", now);
+                            helper.succeed();
+                            return;
+                        }
                         String reason = elapsed >= playLimit ? "play_time_limit" : "test_watchdog";
                         throw new AssertionError(unfinished(suite, gm, now, elapsed, playLimit, reason));
                     }
+                    suite.check(!AiMirrorFixture.active(), "mirror ended before its observation window");
                     suite.check(phase == GameManager.Phase.WAITING,
                             "GameTest phase timeout " + phase + " tick=" + helper.getTick());
                     suite.check(!AiMatchRuntime.hasSeats() && AiMatchRuntime.aiPlayers().isEmpty(), "natural teardown");
@@ -356,6 +429,7 @@ public final class AiFullMatchChecks {
     }
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
+        AiMirrorFixture.clear();
         AiMatchRuntime.setDefaultControllerFactory(null);
         com.myriad.game.ai.JungleLedger.stop();
         AiMatchTelemetry.setFileExportEnabled(false);

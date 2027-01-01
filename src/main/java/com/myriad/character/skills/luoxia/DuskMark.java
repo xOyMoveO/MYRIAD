@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 
 final class DuskMark extends LuoxiaSkill {
     static final int MARK_TICKS = 80;
+    static final double ARROW_SPEED = 2.25;
     static final int SWEET_SPOT_Q_REFUND_TICKS = 30;
     static final double RICOCHET_RADIUS = 5.0;
     static final int RICOCHET_MAX_TARGETS = 2;
@@ -101,7 +102,7 @@ final class DuskMark extends LuoxiaSkill {
         c.offensiveAction();
         LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, c.player.getLookAngle());
         LuoxiaVfx.shot(c, false, 1.18f);
-        LuoxiaArrow.launch(c, c.player.getLookAngle(), 20, 1.6, LuoxiaArrow.Shape.MARK, false,
+        LuoxiaArrow.launch(c, c.player.getLookAngle(), 20, ARROW_SPEED, LuoxiaArrow.Shape.MARK, false,
                 target -> { c.damage(target, ARROW.value(c), DamageCalc.Kind.PHYSICAL); return true; });
     }
 

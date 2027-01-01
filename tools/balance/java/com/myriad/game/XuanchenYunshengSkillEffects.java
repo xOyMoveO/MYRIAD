@@ -195,7 +195,7 @@ final class XuanchenYunshengSkillEffects {
             case CloudEscortSkill ignored -> {
                 range(effects, skill, "range", CloudEscortSkill.RANGE, "RANGE", "常规滑行射程；向 12 格内契约队友身边滑行时延至 COVENANT_RANGE");
                 range(effects, skill, "covenant_range", CloudEscortSkill.COVENANT_RANGE, "COVENANT_RANGE", "飞身赴契最大选点射程");
-                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "云笙落点与契约队友周围同步爆盾加速，重叠额外 +30% 盾并净化减速");
+                range(effects, skill, "radius", CloudEscortSkill.RADIUS, "RADIUS", "云笙落点与契约队友周围同步爆盾加速，重叠额外 +20% 盾并净化减速");
                 add(effects, skill, "dash_duration", "displacement_duration", CloudEscortSkill.DASH_TICKS, "ticks", "DASH_TICKS",
                         "局部行动进度；障碍以实际停止位置为准", ACTION);
                 ticks(effects, skill, "shield_duration", CloudEscortSkill.SHIELD_TICKS, "SHIELD_TICKS", "结束位置与契约队友双圈合法友军受盾");
