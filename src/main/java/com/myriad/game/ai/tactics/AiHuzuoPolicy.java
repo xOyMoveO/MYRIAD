@@ -142,12 +142,16 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (hard && prompts != null && prompts.finaleTicks() > c.now() - c.obs().tick()
                 && t.third() && t.canAttack() && d <= basicRange(c)) return customShot(HIT, t.wei() ? 0 : DART);
         Vec3 toward = enemy.lastKnownPos.subtract(self.pos()).multiply(1, 0, 1).normalize();
+        // Easy opens with a dart in reach. Normal pulls into an arrival strike.
+        // Hard spends the mark on the lunge and keeps the refreshed cast for a second hit.
+        if (easy && !t.wei() && !marked && !second && t.canAttack() && d <= TwinRules.DART_RANGE)
+            return customShot(HIT, DART);
         if (!t.wei() && skill) {
             if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
             if (second && enemy.id.equals(invited) && fight && d > TwinRules.ROPE_STOP_DISTANCE + .1) return custom(Q, null);
         }
         if (!t.wei() && swap && fight && t.reserve() > .48
-                && t.partner().distanceTo(enemy.lastKnownPos) <= TwinRules.WEI_Q_DASH_RANGE + 1e-6
+                && t.partner().distanceTo(enemy.lastKnownPos) <= (easy ? TwinRules.BLADE_RANGE : TwinRules.WEI_Q_DASH_RANGE + 1e-6)
                 && (marked && (!second || d <= TwinRules.ROPE_STOP_DISTANCE + .1)
                     || d < TwinRules.BLADE_RANGE && !t.canAttack()) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
@@ -208,12 +212,26 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     private Plan retreat(Context c, TwinControls t, boolean swap, boolean skill, boolean threat) {
         var self = c.obs().self();
         Vec3 out = c.escape();
+        if (skill && c.difficulty() == AiDifficulty.HARD && c.ultimateB() && !self.rooted()
+                && !self.skillReady(R) && out.lengthSqr() > .5) {
+            // Swap with a decoy before leaving a wounded real body next to the pursuer.
+            Vec3 escape = null;
+            double best = 2.5;
+            for (Vec3 paper : t.curtainPapers()) {
+                double gain = paper.subtract(self.pos()).dot(out);
+                if (gain <= best || !c.safe(paper)
+                        || c.enemy() && paper.distanceTo(c.focus().lastKnownPos) < c.distance() + 1) continue;
+                escape = paper;
+                best = gain;
+            }
+            if (escape != null) return custom(R, escape.add(0, 1, 0));
+        }
         if (swap && t.reserve() > self.hpRatio() + .16 && t.partner().subtract(self.pos()).dot(out) > .8
                 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         if (!skill || !threat) return null;
         if (!t.wei() && t.solo() && t.canUlt() && c.ready(R) && !t.veiled()) return custom(R, null);
         if (t.wei() && c.ready(W) && !t.veiled()) return custom(W, null);
-        if (c.ready(E) && !self.rooted()) {
+        if (c.difficulty() != AiDifficulty.EASY && c.ready(E) && !self.rooted()) {
             if (!c.majorB()) {
                 Vec3 end = t.wei() ? t.bridgeEnd() : t.partner();
                 if (end == null && t.wei()) end = self.pos().add(out.scale(5));

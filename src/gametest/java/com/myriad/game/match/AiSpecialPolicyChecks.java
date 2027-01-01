@@ -333,6 +333,7 @@ final class AiSpecialPolicyChecks {
         position(f);
         movingOrder(f);
         hardRelay(f);
+        twinTiers(f);
         rescue(f);
         for (boolean alternate : new boolean[]{false, true}) {
             p = f.setup("huzuo", alternate, 4.5);
@@ -547,6 +548,67 @@ final class AiSpecialPolicyChecks {
         f.check(swapped && refreshed && hit && data.getCooldown(q) > 0,
                 "Hard relay uses refreshed Q after the landing strike, swap=" + swapped + " refresh=" + refreshed
                 + " basic=" + hit + " cd=" + data.getCooldown(q) + " distance=" + p.distanceTo(f.target()));
+    }
+
+    private static void twinTiers(AiPolicyFixture f) {
+        for (var tier : AiDifficulty.values()) {
+            // Same seat, target, level, build, health and resources. Change only the reaction profile.
+            var p = f.setup("huzuo", false, 13);
+            f.advance(1);
+            f.prime(tier);
+            var t = TwinControls.read(p);
+            for (int i = 0; i < 65; i++) {
+                play(f, Stance.ENGAGE);
+                f.advance(1);
+            }
+            var flank = Math.abs(t.partner().z - p.getZ());
+            f.check(switch (tier) {
+                case EASY -> t.following() && flank < .1;
+                case NORMAL -> !t.following() && flank > 1 && flank < 2.4;
+                case HARD -> !t.following() && flank > 2.4;
+            }, tier + " chooses its own approach, lateral distance=" + flank);
+            f.target().setPos(p.position().add(4.5, 0, 0));
+            f.prime(tier);
+            var data = PlayerDataProvider.get(p);
+            var q = FirstGroupSkills.node("huzuo", 2).getId();
+            play(f, Stance.ENGAGE);
+            boolean dart = !t.canAttack();
+            f.check(dart == (tier == AiDifficulty.EASY), tier + " close opener, basic=" + dart);
+            int firstBlade = -1, firstLunge = -1, firstUltimate = -1;
+            var opening = FirstGroupSkills.node("huzuo", 6).getId();
+            for (int i = 1; i <= 60; i++) {
+                f.drive(1);
+                play(f, Stance.ENGAGE);
+                if (data.getCooldown(opening) > 0 && firstUltimate < 0) firstUltimate = i;
+                if (t.wei() && !t.canAttack() && firstBlade < 0) firstBlade = i;
+                if (t.wei() && data.getCooldown(q) > 0 && firstLunge < 0) firstLunge = i;
+                if (firstBlade >= 0 && firstLunge >= 0) break;
+            }
+            com.myriad.Myriad.LOGGER.info("[twin-tier] {} flank={} dart={} blade={} lunge={} ult={}",
+                    tier, flank, dart, firstBlade, firstLunge, firstUltimate);
+            f.check(switch (tier) {
+                case EASY -> firstUltimate > 0 && (firstBlade < 0 || firstUltimate < firstBlade);
+                case NORMAL -> firstBlade >= 0 && (firstLunge < 0 || firstBlade < firstLunge);
+                case HARD -> firstLunge >= 0 && firstBlade > firstLunge;
+            }, tier + " entry order: blade=" + firstBlade + " lunge=" + firstLunge);
+
+            p = f.setup("huzuo", true, 4.5);
+            f.advance(1);
+            p.setHealth(p.getMaxHealth() * .60f);
+            data = PlayerDataProvider.get(p);
+            data.setCooldown(q, 90);
+            f.prime(tier);
+            // Start from the same legal curtain for each difficulty.
+            f.check(AiActionGateway.INSTANCE.twinInput(p, 3), "Open the curtain on " + tier);
+            f.drive(19);
+            t = TwinControls.read(p);
+            var from = p.position();
+            f.check(!t.curtainPapers().isEmpty(), "Visible curtain papers are available");
+            play(f, Stance.RETREAT);
+            boolean decoy = p.position().distanceTo(from) > 2.5;
+            f.check(decoy == (tier == AiDifficulty.HARD),
+                    tier + " retreat uses an escape-side decoy only on hard, offset=" + p.position().subtract(from));
+        }
     }
 
     private static void rescue(AiPolicyFixture f) {

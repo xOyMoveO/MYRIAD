@@ -68,6 +68,15 @@ public final class TwinControls {
         if (s.p.position().distanceTo(s.lineB) <= 2) return s.lineA;
         return null;
     }
+    /** Only our own visible R papers. No enemy units or remote vision are queried. */
+    public java.util.List<Vec3> curtainPapers() {
+        if (s.company.swaps <= 0 || s.company.until <= s.now() || s.solo()) return java.util.List.of();
+        return s.company.papers.stream()
+                .filter(p -> p.kind() == Company.Kind.CURTAIN && p.end() > s.now() && p.actor().isAlive()
+                        && s.p.distanceTo(p.actor()) <= s.company.range && s.p.hasLineOfSight(p.actor()))
+                .map(p -> p.actor().position()).toList();
+    }
+
     public Vec3 runner() {
         var paper = s.company.target(false);
         return paper == null ? null : paper.actor().position();

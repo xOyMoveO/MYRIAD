@@ -4,6 +4,10 @@ import com.myriad.Myriad;
 import com.myriad.combat.CombatImpactFeedback;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.GameManager;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
 import com.myriad.game.ModState;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -69,6 +73,8 @@ public final class DuelPursuitChecks {
                 try {
                     exercise.play();
                     exercise.beacon();
+                    Duels.abort(server);
+                    exercise.brush();
                 } finally {
                     Duels.abort(server);
                     if (exercise.match != null) DuelReport.ack(exercise.human, exercise.match.toString());
@@ -186,6 +192,99 @@ public final class DuelPursuitChecks {
             if (distance <= 4 && com.myriad.player.ModShieldSystem.value(ai) > 0) return;
         }
         throw new AssertionError("The lone support must receive the actual beacon shield");
+    }
+
+    /** Script contact and its loss. The bot turns, scouts and exits via normal player controls. */
+    private void brush() {
+        send("refresh");
+        send("ai:hanze:2:100:100");
+        QueueLobby.tick(suite.server);
+        match = Duels.matchId();
+        suite.check(match != null, "Hanze brush challenge starts");
+        var ai = AiMatchRuntime.aiPlayers().getFirst();
+        send("pick:luoxia");
+        send("lock");
+        step(ai);
+        send("ready");
+        for (int i = 0; i < 100 && !Duels.fighting(); i++) step(ai);
+        suite.check(Duels.fighting(), "Brush challenge reaches combat");
+        var center = DuelArena.center();
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(ai.getUUID());
+        var side = AiMatchRuntime.seat(ai.getUUID()).faction();
+        var data = PlayerDataProvider.get(ai);
+        var q = com.myriad.character.FirstGroupSkills.node("hanze", 2).getId();
+        data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 200));
+        ai.setPos(center.add(-10, 0, 17));
+        ai.setYRot(-90);
+        human.setPos(center.add(-3, 0, 17));
+        var memory = brain.reactionBuffer();
+        for (int i = 0; i < 12 && memory.trackedEnemy(human.getUUID()) == null; i++) step(ai);
+        suite.check(memory.trackedEnemy(human.getUUID()) != null && ai.getInventory().countItem(ModItems.SCOUT_TOTEM.get()) == 1,
+                "Scout has contact and the purchased totem");
+        human.setPos(center.add(2, 0, 19));
+        suite.check(!VisionSystem.canSee(ai, human), "Opponent vanished into south brush");
+        int blind = -1, planted = -1;
+        boolean unlocked = false;
+        for (int i = 0; i < 70; i++) {
+            var last = memory.trackedEnemy(human.getUUID());
+            if (last != null && !last.isCurrentlyVisible() && !unlocked) {
+                data.setCooldown(q, 0);
+                unlocked = true;
+            }
+            step(ai);
+            last = memory.trackedEnemy(human.getUUID());
+            if (blind < 0 && last != null && last.blindCastUsed && data.getCooldown(q) > 0) blind = i;
+            var wards = TacticalSupplySystem.wardPositions(ai.level(), side);
+            if (!wards.isEmpty()) {
+                suite.check(DuelArena.brushId(wards.getFirst()) == 2
+                                && ai.getInventory().countItem(ModItems.SCOUT_TOTEM.get()) == 0,
+                        "Actual belt consumption covers the south grass");
+                planted = i;
+                break;
+            }
+        }
+        suite.check(blind >= 0 && planted > blind, "One legal blind Q then a ward, Q=" + blind
+                + " ward=" + planted + " pos=" + ai.position() + " decision=" + brain.lastMicroDecision());
+
+        // Forget the previous exchange. The south patch is warded, so search the north one.
+        memory.resetForNewLife();
+        ai.setPos(center);
+        ai.setDeltaMovement(Vec3.ZERO);
+        human.setPos(center.add(1, 0, -18));
+        int scout = -1;
+        for (int i = 0; i < 42; i++) {
+            step(ai);
+            if (memory.latestAvailable() == null) continue;
+            var plan = brain.lastMicroDecision();
+            suite.check(memory.trackedEnemy(human.getUUID()) == null && plan.focusEnemyId() == null
+                            && !plan.blindCastOpportunity() && DuelArena.brushId(plan.moveGoal()) == 1,
+                    "Search unwarded brush on the first empty observation, decision=" + plan);
+            if (ai.getZ() < center.z - 3) { scout = i; break; }
+        }
+        suite.check(scout >= 0, "Actually leave center to search, position=" + ai.position());
+
+        // Reveal the wounded bot while its opponent remains outside the north patch.
+        ai.setPos(center.add(0, 0, -17));
+        ai.setDeltaMovement(Vec3.ZERO);
+        ai.setHealth(ai.getMaxHealth() * .28f);
+        human.setPos(center.add(7, 0, -17));
+        memory.resetForNewLife();
+        VisionSystem.revealCombatant(ai, 80);
+        suite.check(VisionSystem.exposedInBrush(ai), "The duel sends the actual exposure warning");
+        Vec3 start = ai.position();
+        int left = -1;
+        for (int i = 0; i < 48; i++) {
+            step(ai);
+            if (!DuelArena.brush(ai.position()) && ai.position().distanceTo(start) > 3) {
+                left = i;
+                break;
+            }
+        }
+        suite.check(left >= 0 && brain.lastMicroDecision().stance() == AiMicroEngine.Stance.RETREAT,
+                "Exposed low-health bot physically leaves brush, position=" + ai.position()
+                        + " decision=" + brain.lastMicroDecision());
+        Myriad.LOGGER.info("[duel-brush] blindQ={} ward={} scout={} leave={} travel={}", blind, planted, scout, left,
+                start.distanceTo(ai.position()));
     }
 
     private void step(AiHeroPlayer ai) {
