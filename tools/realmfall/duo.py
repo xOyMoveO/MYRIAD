@@ -1,0 +1,262 @@
+"""Managed loopback trial with two real clients, four lane AI and a new Cherry import.
+
+Run only in an isolated checkout with prepared dev-session assets and the project's
+existing EULA file. Never reuse a world. No client or credentials go into reports.
+"""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOLS = ROOT/'tools/mcpfabric'
+SERVER = ROOT/'run-fabric-server'
+DEV = TOOLS/'dev-session.py'
+CONTEXT = runpy.run_path(str(DEV))
+import scene_setup
+
+ROLES = ('pilot','observer')
+
+
+def check(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def prepare():
+    # Only create new files. The managed launcher reads its own accepted EULA as usual.
+    check(not SERVER.is_symlink() and (not SERVER.exists() or
+          all(p.name=='eula.txt' and not p.is_symlink() for p in SERVER.iterdir())), 'Use a fresh dedicated directory')
+    accepted = [SERVER/'eula.txt',ROOT/'run-fabric-arena-fixture/eula.txt']
+    check(any(f.is_file() and 'eula=true' in f.read_text().lower().splitlines() for f in accepted),
+          'Existing project EULA acceptance required')
+    out = subprocess.check_output(['uv','run','--offline','--with','nbtlib==2.0.4','python','-B',
+                                   'tools/realmfall/prepare_cherry.py'],cwd=ROOT,text=True)
+    meta=json.loads(out)
+    folder=ROOT/'run-fabric-gametest'/('map-'+meta['runId'])
+    check(meta['tempo']=='CHERRY_V3' and not (folder/'.started').exists(),'expected fresh Cherry import')
+    SERVER.mkdir(exist_ok=True)
+    # dev-session will replace both ports and generate a new local RCON password.
+    with (SERVER/'server.properties').open('x',encoding='utf-8') as f:
+        f.write('server-ip=127.0.0.1\nonline-mode=false\nenforce-secure-profile=false\nwhite-list=false\nmax-players=2\n'
+                'level-name=world\nspawn-protection=0\ngenerate-structures=false\nview-distance=6\n'
+                'simulation-distance=4\ndifficulty=peaceful\ngamemode=adventure\nmotd=MYRIAD isolated test\n')
+    shutil.copytree(folder/'world',SERVER/'world')
+    shutil.copyfile(folder/'arena-map.json',SERVER/'arena-map.json')
+    return meta
+
+
+class LocalDelay:
+    """Add a bounded delay per direction to the two local Minecraft transports, in order.
+    The status and input bridges remain direct. Do not inspect or persist packet contents."""
+    def __init__(self,port):
+        self.port=port
+        self.roundtrip=0
+        self.readings=[]
+        self.connected=0
+
+    async def pipe(self,source,dest):
+        queue=asyncio.Queue(32)
+
+        async def receive():
+            i=0
+            while True:
+                data=await source.read(65536)
+                t=time.monotonic()
+                delay=self.roundtrip
+                noise=(0,3,-3,1,-1)[i%5] if delay else 0
+                await queue.put((t,delay,delay/2000+noise/1000,data))
+                i+=1
+                if not data:
+                    break
+
+        worker=asyncio.create_task(receive())
+        try:
+            while True:
+                t,profile,hold,data=await queue.get()
+                if not data:
+                    break
+                await asyncio.sleep(max(0,t+hold-time.monotonic()))
+                dest.write(data)
+                await dest.drain()
+                self.readings.append((profile,round(1000*(time.monotonic()-t),3)))
+        finally:
+            worker.cancel()
+            dest.close()
+
+    async def accept(self,reader,writer):
+        try:
+            other,sender=await asyncio.open_connection('127.0.0.1',self.port)
+        except OSError:
+            writer.close()
+            return
+        self.connected+=1
+        try:
+            await asyncio.gather(self.pipe(reader,sender),self.pipe(other,writer))
+        except (ConnectionError,OSError):
+            pass
+        finally:
+            self.connected-=1
+            sender.close()
+            writer.close()
+
+
+def trial(run,delay,out,sid):
+    dev=CONTEXT
+    ports=dev['require_session'](sid)
+    check(ports.get('mode')=='duo' and ports['hidden'],'hidden pair required')
+    clients={r:dev['BridgeClient'](r) for r in ROLES}
+    for c in clients.values():
+        c.ensure_active()
+        check(c.state()['sessionId']==sid,'foreign participant')
+    report=[]
+    def signal(step):
+        dev['require_session'](sid)
+        (SERVER/f'trial-{run}-{step}').touch(exist_ok=False)
+
+    def sample(c):
+        c.ensure_active()
+        s=c.state()
+        check(s.get('sessionId')==sid and s.get('heldInputs')==0,'unexpected session or held input')
+        return {k:s.get(k) for k in ('realmHint','worldTick','clientTick','screen','phase','x','y','z',
+                'dimension','character','fps','nativeKeyEvents','heldInputs')}
+
+    def until(goal,criterion,seconds=25):
+        deadline=time.monotonic()+seconds
+        while time.monotonic()<deadline:
+            dev['require_session'](sid)
+            pair={k:sample(c) for k,c in clients.items()}
+            if all(criterion(s) for s in pair.values()):
+                return pair
+            time.sleep(.12)
+        print('last samples',pair,flush=True)
+        raise RuntimeError('Timed out waiting for '+goal)
+
+    def save(role,label):
+        c=clients[role]
+        c.ensure_active()
+        job=c.rpc('myriad.capture',dict(captureFrames=2,intervalTicks=2))
+        def done():
+            c.ensure_active()
+            frame=c.rpc('myriad.captureStatus',dict(captureId=job['captureId']))
+            return frame if frame.get('complete') else None
+        result=dev['wait_for']('capture '+label,done,timeout=15,interval=.2)
+        check(not result.get('error') and len(result['frames'])==2,'missing visual frames')
+        for i,frame in enumerate(result['frames']):
+            src=Path(frame['path']).resolve(strict=True)
+            base=ROOT/('run-fabric-client' if role=='pilot' else 'run-fabric-observer')
+            check(src.is_relative_to(base) and src.suffix=='.png','unexpected screenshot')
+            shutil.copyfile(src,out/f'{role}-{label}-{i}.png')
+
+    def press():
+        for c in clients.values():
+            # Keep the mapping active through the client's click-consumption tick.
+            # MCPFabric itself uses the physical K key, so dispatch the named binding only.
+            scene_setup.native(c,kind='key',key='key.myriad.battlefield',holdTicks=4)
+        for c in clients.values():
+            c.ensure_active()
+            dev['wait_for']('bounded key release',lambda: c.state().get('heldInputs')==0,
+                            timeout=3,interval=.04)
+
+    signal('start')
+    until('two live seats',lambda s:s['phase']=='PLAYING',52)
+    for c in clients.values():
+        if c.state().get('screen')!='none':
+            scene_setup.close(c)
+
+    for n,rtt in enumerate((0,80,150,250),1):
+        delay.roundtrip=rtt
+        signal('round-'+str(n))
+        def usable(state,key):
+            h=state.get('realmHint') or {}
+            return state['screen']=='none' and h.get('key')==key and h.get('canPress')
+        before=until('two offers',lambda s:usable(s,'arrival.sky') and abs(s['y']-103)<.1)
+        check(before['pilot']['realmHint']['x']==25.5 and before['observer']['realmHint']['x']==33.5,
+              'private waypoint mismatch')
+        for role in ROLES:
+            save(role,f'{rtt}-offer')
+        started=time.monotonic()
+        press()
+        high=until('two bridge landings',lambda s:usable(s,'arrival.return') and s['y']>=106.9,8)
+        observed=round(1000*(time.monotonic()-started),1)
+        for role in ROLES:
+            save(role,f'{rtt}-bridge')
+        rejoined=None
+        if n==3:
+            observer=clients['observer']
+            observer.ensure_active()
+            signal('disconnect')
+            def screen():
+                observer.ensure_active()
+                return observer.rpc('screen.get')
+            dev['wait_for']('test disconnect',lambda: screen().get('canJoin'),timeout=12,interval=.2)
+            observer.ensure_active()
+            observer.rpc('session.join',{})
+            dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
+            rejoined=until('same bridge after rejoin',lambda s:usable(s,'arrival.return') and s['y']>=106.9,14)
+            check(rejoined['observer']['character']==high['observer']['character'],'changed role')
+            save('observer','rejoined')
+        press()
+        returned=until('two returns',lambda s:s['y']<103.1 and s['y']>=103 and abs(s['z']-46.5)<2.5
+                       and (s.get('realmHint') or {}).get('key')=='arrival.sky',8)
+        check(delay.connected>=2,'both clients must traverse the local test link')
+        readings=sorted(v for t,v in delay.readings if t==rtt)
+        check(len(readings)>10,'no concurrent transport samples')
+        print('round',n,'configured RTT',rtt,'observed ascent ms',observed,'samples',len(readings),flush=True)
+        report.append(dict(round=n,configuredRttMs=rtt,combinedAscentWaitMs=observed,
+                           oneWaySamples=len(readings),medianAddedMs=readings[len(readings)//2],
+                           before=before,high=high,rejoined=rejoined,returned=returned))
+        (out/'rounds.json').write_text(json.dumps(report,indent=2)+'\n')
+    delay.roundtrip=0
+    signal('finish')
+    until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
+    def completed():
+        server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
+        markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
+        return markers if f'PASS run={run} exact inputs=16 participants=6 restored and saved' in markers else None
+    markers=dev['wait_for']('saved and released arena',completed,timeout=12,interval=.2)
+    check(len([s for s in markers if s.startswith('player=')])==16 and
+          sum(s.startswith('resumed ') for s in markers)==1,'unexpected input or rejoin count')
+    (out/'server-events.txt').write_text('\n'.join(markers)+'\n')
+
+
+async def run(args):
+    check(not CONTEXT['load_state'](),'existing session must be left untouched')
+    bridge=CONTEXT['find_bridge_jar'](args.bridge_jar)
+    out=args.output.resolve()
+    out.mkdir(parents=True)
+    args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
+    meta=prepare()
+    (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
+    link=LocalDelay(args.port)
+    async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
+        listen=proxy.sockets[0].getsockname()[1]
+        env=dict(os.environ,MYRIAD_REALMFALL_DUO=meta['runId'],MYRIAD_REALMFALL_LINK=str(listen))
+        def session(*argv):
+            subprocess.run([sys.executable,str(DEV),*argv],env=env,cwd=ROOT,check=True)
+        sid=None
+        try:
+            await asyncio.to_thread(session,'up','--mode','duo','--arena','3v3','--port',str(args.port),'--bridge-jar',str(bridge))
+            sid=CONTEXT['load_state']()['sessionId']
+            await asyncio.to_thread(trial,meta['runId'],link,out,sid)
+        finally:
+            if sid and CONTEXT['load_state']().get('sessionId')==sid:
+                await asyncio.to_thread(session,'down')
+            await asyncio.to_thread(session,'status','--passive')
+
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
+    parser.add_argument('--port',type=int,default=25763)
+    args=parser.parse_args()
+    if not 1024<=args.port<=65534:
+        parser.error('Expected a non-privileged loopback port pair')
+    asyncio.run(run(args))

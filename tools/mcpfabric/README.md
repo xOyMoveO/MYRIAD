@@ -307,3 +307,7 @@ python tools/mcpfabric/roster-vfx.py builds all
 - `time-ground` 单独检查焚天火海落地后的 80 刻场地，记录双端静止、横移、疾跑、转向和不同镜头的网格与画面，另采寒泽、云笙的 R-A 选点与施放。用 `personal`、`radius` 区分选点和正式预警，`alpha` 和 `firstVertexRadius` 记录首面透明度及首顶点水平半径，`anchorOffset` 在世界刻护盾上表示相对锚点的偏移。首顶点半径受贴图外边距影响，不能推断真实伤害半径。
 - `time-yunsheng` 和 `time-fenjue` 在同等级同阶的定契索和赤焰战甲上切换限帧、镜头、移动和移速。只有合成测试实例会改变画面选项。每次采样上限 10 秒、4096 行，满额丢样时脚本报错。限帧值与实际帧率分别记录。
 - 输出位于 `outputs/vfx533/<目录名>/`。每段的 `samples.json` 以 `columns` 标明行格式。`ms` 来自单调时钟，`started` 来自服务端包，`age` 是进入实际网格构造的插值年龄，`material/u/v` 来自首个面。`rows` 不计网格之后的透明排序、深度测试或屏幕遮挡。适配器只放在合成验收实例中。
+
+### 诸界双端隔离场景
+
+使用 [duo.py](../realmfall/duo.py) 启动带试验源集的本地独立服和两个后台客户端。仅接受新的发行图导入，绑定回环地址。仅测试程序可触发阶段和断线，常规 `up`、`runServer` 与正式包没有该试验。需要已经接受许可的项目测试配置。过程和结果口径见[双端验证记录](../../docs/design/realmfall/verification/trials.md)。

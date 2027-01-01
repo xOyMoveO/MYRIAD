@@ -1,0 +1,180 @@
+package com.myriad.game.match;
+
+import com.myriad.Myriad;
+import com.myriad.character.CharacterType;
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMatchRuntime;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.game.ai.MatchSeat;
+import com.myriad.game.arena.MatchTempo;
+import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.worlds.Convergence;
+import com.myriad.game.realm.worlds.RealmScene;
+import com.myriad.game.realm.worlds.RealmTrial;
+import com.myriad.game.realm.worlds.TrialGround;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.UUID;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/** Test source set only. Two native clients and four ordinary lane bots on a disposable import.
+ * Fixed, file-triggered steps, no operator commands, coordinates or plans from a client. */
+final class RealmDuoChecks {
+    private final String run;
+    private final Path root=Path.of("").toAbsolutePath().normalize();
+    private List<ServerPlayer> humans;
+    private TrialGround ground;
+    private RealmTrial trial;
+    private final Map<UUID,Integer> inputs=new HashMap<>();
+    private int round;
+    private boolean finished, dropped, resumed;
+    private UUID lockedMatch;
+
+    private RealmDuoChecks(String run) { this.run=run; }
+
+    static void register() {
+        var id=System.getProperty("myriad.realmDuo");
+        if (id==null) return;
+        if (!id.matches("[0-9a-f]{12}") || !Boolean.getBoolean("myriad.combatTests"))
+            throw new IllegalStateException("Missing managed duo");
+        ServerTickEvents.END_SERVER_TICK.register(new RealmDuoChecks(id)::step);
+    }
+
+    private final class Bridge implements RealmScene {
+        final Convergence scene=new Convergence();
+        @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
+        @Override public void tick(Frame frame) {
+            scene.tick(new Frame(frame.site(),frame.tick()+4200,frame.members(),frame.presses(),frame.issued()));
+            for (var p:humans) if (frame.presses().contains(p.getUUID())) {
+                int count=inputs.merge(p.getUUID(),1,Integer::sum);
+                Myriad.LOGGER.info("[realm-duo] player={} count={} tick={} command={} feet={}",
+                        p.getGameProfile().name(),count,frame.tick(),frame.issued().get(p.getUUID()),p.position());
+            }
+        }
+        @Override public Hint hint(Member m) {
+            return m.player() instanceof AiHeroPlayer ? null : scene.hint(m);
+        }
+        @Override public void close(Site site) { scene.close(site); }
+    }
+
+    private boolean signal(String key) {
+        return Files.isRegularFile(root.resolve("trial-"+run+"-"+key));
+    }
+
+    private static void check(boolean ok,String label) {
+        if (!ok) throw new IllegalStateException(label);
+    }
+
+    private void draft(MinecraftServer server) throws Exception {
+        var suite=new ArenaFixtureChecks.Suite(server);
+        var settings=new Properties();
+        try (var in=Files.newInputStream(root.resolve("server.properties"))) { settings.load(in); }
+        check("127.0.0.1".equals(settings.getProperty("server-ip")) && server.getPlayerCount()==2
+                && server.isDedicatedServer(),"loopback pair only");
+        var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+SkyGarden.FRONTLINE.substring(0,16));
+        check(tempo==MatchTempo.CHERRY_V3,"Cherry only");
+        var list=server.getPlayerList();
+        humans=List.of(list.getPlayerByName("MyriadPilot"),list.getPlayerByName("MyriadObserver"));
+        var west=Faction.GUARDIAN;
+        var east=Faction.DESTRUCTION;
+        var gm=GameManager.get();
+        var specs=List.of(MatchSeat.Spec.human(humans.get(0).getUUID(),"MyriadPilot",west),
+                MatchSeat.Spec.ai(west,AiDifficulty.NORMAL,AiStatAssist.NONE,"hanze"),
+                MatchSeat.Spec.ai(west,AiDifficulty.NORMAL,AiStatAssist.NONE,"luoxia"),
+                MatchSeat.Spec.human(humans.get(1).getUUID(),"MyriadObserver",east),
+                MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"rivet"),
+                MatchSeat.Spec.ai(east,AiDifficulty.NORMAL,AiStatAssist.NONE,"tianxing"));
+        check(gm.startSeatedMatch(server,humans,specs),"start six seats");
+        var ids=List.of("qingluo","hanze","luoxia","chixiao","rivet","tianxing");
+        for(int i=0;i<6;i++) {
+            var seat=AiMatchRuntime.seat(gm.queueCurrentPicker());
+            var role=ids.get(seat.seatIndex());
+            check(seat.isAi() ? gm.lockAiPick(seat.playerId(),CharacterType.byId(role))
+                    : gm.queueLock(list.getPlayer(seat.playerId()),role),"lock "+role);
+        }
+        lockedMatch=gm.seat(humans.getLast().getUUID()).matchId();
+        Myriad.LOGGER.info("[realm-duo] draft run={} two clients and four AI",run);
+    }
+
+    private void step(MinecraftServer server) {
+        if (finished || server.getTickCount()%4!=0) return;
+        try {
+            if (humans==null) {
+                if (signal("start")) draft(server);
+                return;
+            }
+            var gm=GameManager.get();
+            var level=server.overworld();
+            if (gm.getPhase()!=GameManager.Phase.PLAYING) return;
+            if (ground==null) {
+                check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
+                var site=TrialGround.site(level,UUID.randomUUID(),true,false,451);
+                var scene=new Bridge();
+                ground=new TrialGround(root.resolve("world"),site,scene);
+                for (var c:ground.cells()) level.getChunkAt(c.pos());
+                check(ground.install(),"unobstructed site");
+                trial=new RealmTrial("convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                gm.attachRealmTrial(trial);
+                Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
+            }
+            if (round==3 && !dropped && signal("disconnect")) {
+                var observer=humans.getLast();
+                check(observer.getY()>=106.9 && inputs.getOrDefault(observer.getUUID(),0)==5,"before disconnect");
+                dropped=true;
+                Myriad.LOGGER.info("[realm-duo] disconnecting on bridge tick={} feet={}",trial.tick(),observer.position());
+                observer.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall local reconnect test"));
+                return;
+            }
+            if (dropped && !resumed) {
+                var old=humans.getLast();
+                var newer=server.getPlayerList().getPlayer(old.getUUID());
+                if (newer==null || newer==old) return;
+                check(gm.hasCurrentQueueSeat(newer) && gm.seat(newer.getUUID()).matchId().equals(lockedMatch)
+                        && inputs.getOrDefault(newer.getUUID(),0)==5,"reconnect seat and counters");
+                humans=List.of(humans.getFirst(),newer);
+                resumed=true;
+                Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} new connection, same seat",trial.tick(),newer.position());
+            }
+            if (round<4 && signal("round-"+(round+1))) {
+                if (round>0 && trial.tick()<next) return;
+                check(humans.stream().allMatch(p->gm.hasCurrentQueueSeat(p) && p.level()==level
+                        && inputs.getOrDefault(p.getUUID(),0)==round*2),"previous round not resolved");
+                round++;
+                next=trial.tick()+265;
+                for (var p:humans) {
+                    var guardian=gm.factionOf(p)==Faction.GUARDIAN;
+                    var q=RealmMatchTrial.probeStart("convergence",trial.site(),guardian);
+                    p.teleportTo(level,q.x,q.y,q.z,java.util.Set.of(),guardian?-90:90,15,true);
+                    p.setDeltaMovement(Vec3.ZERO);
+                    p.resetFallDistance();
+                }
+                Myriad.LOGGER.info("[realm-duo] staged round={} tick={}",round,trial.tick());
+            }
+            if (round==4 && signal("finish")) {
+                check(resumed && humans.stream().allMatch(p->inputs.getOrDefault(p.getUUID(),0)==8 && p.onGround()
+                        && Math.abs(p.getY()-103)<.1 && Math.abs(p.getZ()-SkyGarden.ALTAR.z)<2.5),"both returned");
+                gm.resetToLobby(server,true);
+                check(GameManager.realmTrial()==null && ground.restore() && server.saveEverything(true,true,true),
+                        "unreleased scene");
+                ground.releaseAfterSave();
+                finished=true;
+                Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=16 participants=6 restored and saved",run);
+            }
+        } catch (Exception | AssertionError ex) {
+            finished=true;
+            Myriad.LOGGER.error("[realm-duo] fixture failed",ex);
+        }
+    }
+
+    private long next;
+}

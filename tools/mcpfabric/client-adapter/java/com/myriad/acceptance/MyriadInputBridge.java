@@ -409,6 +409,16 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("nativeMouseEvents", mouseEvents);
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
+        var realm = com.myriad.client.render.SkyBattleView.currentHint();
+        if (realm != null) {
+            var hint = new JsonObject();
+            hint.addProperty("key", realm.key());
+            hint.addProperty("canPress", realm.actionable());
+            hint.addProperty("x", realm.point().x);
+            hint.addProperty("y", realm.point().y);
+            hint.addProperty("z", realm.point().z);
+            o.add("realmHint", hint);
+        }
         o.addProperty("frameTimeNs", mc.getFrameTimeNs());
         o.addProperty("fps", mc.getFps());
         o.addProperty("camera", mc.options.getCameraType().name());
