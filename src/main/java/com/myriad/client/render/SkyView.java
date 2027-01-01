@@ -81,6 +81,8 @@ public final class SkyView {
         var position=new Vec3(.5,112,.5).subtract(camera);
         if (position.lengthSqr()>96*96) return;
         float time=level.getGameTime()-wardenStart+context.levelState().worldPartialTicks;
+        var battle=SkyBattleView.current();
+        if (battle!=null) time=battle.attack()<0 ? time%40 : 100-battle.impact();
         boolean attacking=time>=40 && time<40+warden.attack.duration();
         var clip=attacking ? warden.attack : warden.idle;
         var pose=context.poseStack();
@@ -123,7 +125,7 @@ public final class SkyView {
     private static SkyView active() {
         if (current==null) return null;
         var mc = Minecraft.getInstance();
-        if (mc.level!=current.level || mc.player==null || mc.level.getGameTime()>current.opens+400) clear();
+        if (mc.level!=current.level || mc.player==null || mc.level.getGameTime()>current.opens+400 && SkyBattleView.current()==null) clear();
         return current;
     }
 
@@ -137,7 +139,10 @@ public final class SkyView {
             sky.submitCamp(context,camera);
             return;
         }
-        sky.submitWarden(context,camera);
+        var battle=SkyBattleView.current();
+        SkyBattleView.collect(context,camera,battle);
+        if (battle==null || battle.phase()==com.myriad.game.realm.SkyEncounter.Phase.RINGS
+                || battle.phase()==com.myriad.game.realm.SkyEncounter.Phase.WARDEN) sky.submitWarden(context,camera);
         var center = sky.top.subtract(camera).add(0,4.5,0);
         double phase = sky.reduced ? 0 : (sky.level.getGameTime()%1200
                 + context.levelState().worldPartialTicks)*Math.TAU/1200;
@@ -161,9 +166,20 @@ public final class SkyView {
         });
     }
 
-    private record Halo(PoseStack.Pose pose, VertexConsumer buf, Vec3 center) {
+    record Halo(PoseStack.Pose pose, VertexConsumer buf, Vec3 center) {
         void band(double radius, double width, double tilt, double phase, int segments, int color) {
-            for (int i=0;i<segments;i++) {
+            arc(radius,width,tilt,phase,segments,segments,color);
+        }
+        void strip(double x1,double x2,double z1,double z2,int color) {
+            float y=(float)center.y;
+            float a=(float)(center.x+x1), b=(float)(center.x+x2), c=(float)(center.z+z1), d=(float)(center.z+z2);
+            buf.addVertex(pose,a,y,c).setColor(color);
+            buf.addVertex(pose,a,y,d).setColor(color);
+            buf.addVertex(pose,b,y,d).setColor(color);
+            buf.addVertex(pose,b,y,c).setColor(color);
+        }
+        void arc(double radius,double width,double tilt,double phase,int segments,int count,int color) {
+            for (int i=0;i<count;i++) {
                 double a=i*Math.TAU/segments, b=(i+1)*Math.TAU/segments;
                 point(radius-width,a,tilt,phase,color);
                 point(radius+width,a,tilt,phase,color);
@@ -190,7 +206,7 @@ public final class SkyView {
     public static void hud(GuiGraphicsExtractor gui) {
         var sky = active();
         if (sky==null) return;
-        if (sky.warden!=null || sky.creature!=null) return;
+        if (SkyBattleView.hud(gui) || sky.warden!=null || sky.creature!=null) return;
         long seconds = Math.ceilDiv(Math.max(0,sky.opens-sky.level.getGameTime()),20);
         var label = sky.committed ? Component.translatable("realmfall.entrance", (int)sky.top.y)
                 : seconds>0 ? Component.translatable("realmfall.warning",seconds)

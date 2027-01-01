@@ -31,8 +31,8 @@ public final class SkyEncounter {
         }
     }
     public static final long AWAKEN = 14400;
-    private static final Vec3 CENTER = new Vec3(.5,103,.5);
-    private static final List<Vec3> ANCHORS = List.of(CENTER.add(-4,0,3), CENTER.add(4,0,3), CENTER.add(0,0,-5));
+    public static final Vec3 CENTER = new Vec3(.5,103,.5);
+    public static final List<Vec3> ANCHORS = List.of(CENTER.add(-4,0,3), CENTER.add(4,0,3), CENTER.add(0,0,-5));
     private static final List<Vec3> STONES = List.of(new Vec3(-29.5,95,-27.5),new Vec3(30.5,95,-27.5),
             new Vec3(-29.5,94,29.5),new Vec3(30.5,94,29.5));
     private final UUID match;
@@ -154,15 +154,14 @@ public final class SkyEncounter {
         if (now<AWAKEN) return;
         if (phase==Phase.SEALED) phase=Phase.RINGS;
         if (phase==Phase.CORE) {
-            if (!interacting(channel,CENTER)) {
-                progress=0;
-                channel=null;
-                // Opposing simultaneous starts contest the channel until one side disengages.
-                for (var s : seats) if (interacting(s.id,CENTER)) {
-                    if (channel==null) channel=s.id;
-                    else if (faction(channel)!=s.team) { channel=null; break; }
-                }
+            UUID candidate=interacting(channel,CENTER) ? channel : null;
+            // A challenger arriving after the first tick can still contest. Never inherit another seat's time.
+            for (var s : seats) if (interacting(s.id,CENTER)) {
+                if (candidate==null) candidate=s.id;
+                else if (faction(candidate)!=s.team) { candidate=null; break; }
             }
+            if (candidate==null || !candidate.equals(channel)) progress=0;
+            channel=candidate;
             if (channel!=null && ++progress==60) {
                 phase=Phase.HELD;
                 team=faction(channel);

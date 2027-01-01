@@ -3,6 +3,9 @@ package com.myriad.client.gui.astral;
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.SkyView;
+import com.myriad.client.render.SkyBattleView;
+import com.myriad.game.realm.SkyEncounter;
+import com.myriad.network.payload.SkyBattlePayload.Action;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.network.MinimapProjection;
 import com.myriad.client.gui.MatchResultsScreen;
@@ -172,6 +175,37 @@ public final class AiEncounterCapture {
     }
 
     /** Opt-in combined fixture only, inside the freshly created bundled world. */
+    private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        execute(client,server,()->GameManager.get().startSkyTrial());
+        for (int i=0;i<3;i++) {
+            var target=SkyEncounter.ANCHORS.get(i);
+            var action=new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i];
+            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                    target.x, target.y, target.z+2,Set.of(),180,28,true));
+            for (int j=0;j<3;j++) {
+                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==action,100);
+                if (i==0 && j==0) {
+                    client.waitTicks(5);
+                    System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-rings"));
+                }
+                client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()!=action,60);
+                System.out.println("[realmfall-client] confirmed K "+action+" "+(j+1));
+            }
+        }
+        execute(client,server,()->{
+            if (GameManager.skyBattle().snapshot().phase()!=SkyEncounter.Phase.WARDEN)
+                throw new AssertionError("Server still shielded");
+            server.getPlayerList().getPlayer(host).teleportTo(arena,-6.5,103,.5,Set.of(),-90,15,true);
+        });
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().attack()==0,40);
+        client.waitTicks(20);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sweep"));
+        execute(client,server,()->GameManager.get().stopSkyTrial());
+        client.waitFor(mc->SkyBattleView.current()==null,30);
+    }
+
     private static void skyApproach(ClientGameTestContext client, MinecraftServer server, UUID host) {
         var route = new com.myriad.game.realm.SkyApproach(true, true);
         var arena = MatchArena.arenaLevel(server);
@@ -239,6 +273,8 @@ public final class AiEncounterCapture {
             });
             client.waitTicks(15);
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
+            client.runOnClient(mc -> SkyView.awaken());
+            skyRings(client,server,host);
             client.runOnClient(mc -> SkyView.awaken());
             // Fixed inspection points after the input check. These are not traversal evidence.
             for (var name : List.of("dock","temple","strike","east","overlook")) {

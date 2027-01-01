@@ -33,6 +33,7 @@ final class SkyCityChecks {
                 }
             }
             SkyCampChecks.run(s);
+            SkyBattleChecks.run(s);
             int[] travel = new int[4];
             int i=0;
             for (SkyApproach approach : city.islands()) {

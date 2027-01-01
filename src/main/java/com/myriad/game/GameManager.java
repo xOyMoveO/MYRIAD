@@ -88,6 +88,25 @@ public class GameManager {
     @com.google.gson.annotations.SerializedName(value="destructionScore",alternate={"youmingScore"})
     private int destructionScore = 0;
     private CloudforgeEvents cloudforge;
+    private transient com.myriad.game.realm.SkyBattle sky;
+
+    public static com.myriad.game.realm.SkyBattle skyBattle() {
+        return instance!=null && instance.phase==Phase.PLAYING ? instance.sky : null;
+    }
+
+    /** Only armed by the isolated map fixture after committing its physical layout. */
+    public com.myriad.game.realm.SkyBattle startSkyTrial() {
+        if (cloudforgeEvents()==null || sky!=null) throw new IllegalStateException("No free sky trial");
+        sky=new com.myriad.game.realm.SkyBattle(queueRoster.stream()
+                .map(id->new com.myriad.game.realm.SkyEncounter.Seat(id,factions.get(id))).toList(),
+                getMatchElapsedTicks(MatchArena.arenaLevel(server).getGameTime()));
+        return sky;
+    }
+
+    public void stopSkyTrial() {
+        if (sky!=null) sky.close();
+        sky=null;
+    }
 
     public static CloudforgeEvents cloudforgeEvents() {
         return instance != null && instance.phase == Phase.PLAYING ? instance.cloudforge : null;
@@ -95,6 +114,7 @@ public class GameManager {
 
     public void settleCloudforge(net.minecraft.server.level.ServerLevel level) {
         if (cloudforgeEvents()!=null) cloudforge.settle(level,getMatchElapsedTicks(level.getGameTime()),queueRoster);
+        if (skyBattle()!=null) sky.tick(level,getMatchElapsedTicks(level.getGameTime()));
     }
 
     private long matchStartTime = -1;
@@ -2143,6 +2163,7 @@ public class GameManager {
         if (Duels.active()) { Duels.abort(server); return; }
         if (phase != Phase.PLAYING) return;
         this.winner = winner;
+        stopSkyTrial();
         this.phase = Phase.ENDED;
         this.matchEndTime = server == null ? matchStartTime : server.overworld().getGameTime();
         clearSpiritVeinBonuses();
@@ -2333,6 +2354,7 @@ public class GameManager {
             if (teleport) LobbySystem.teleportToLobby(player);
         }
         if (cloudforge != null && arena != null) CloudforgeEvents.close(arena);
+        stopSkyTrial();
         cloudforge = null;
         if (arena != null) VisionSystem.tick(arena);
         syncAll();
