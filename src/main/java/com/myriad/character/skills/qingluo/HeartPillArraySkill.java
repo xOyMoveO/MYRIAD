@@ -2,7 +2,6 @@ package com.myriad.character.skills.qingluo;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -19,8 +18,6 @@ public final class HeartPillArraySkill extends AbilitySkill {
     public static final int REFRESH_INTERVAL = 20;
     public static final float REFRESH_RATIO = .22f;
     public static final double BUD_EDGE_OFFSET = 3.5;
-    private static final double BUD_CLEARANCE = .35;
-    private static final double PLACEMENT_STEP = .25;
 
     @Override public java.util.List<SupportAmount> supportAmounts() { return java.util.List.of(SHIELD); }
     @Override public java.util.Map<String, Number> descriptionFields(int rank) {
@@ -58,13 +55,13 @@ public final class HeartPillArraySkill extends AbilitySkill {
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
         if (side.lengthSqr() < 1e-4) side = new Vec3(1, 0, 0);
         else side = side.normalize();
-        Vec3 origin = plantingOrigin(c);
-        Vec3 left = budPosition(c, origin, side);
-        Vec3 right = budPosition(c, origin, side.scale(-1));
-        if (left.equals(right)) {
+        Vec3 offset = side.scale(BUD_EDGE_OFFSET);
+        Vec3 left = BudPlacement.offset(c.player, at, offset);
+        Vec3 right = BudPlacement.offset(c.player, at, offset.scale(-1));
+        if (left != null && left.equals(right)) {
             // In a tight corner both sides can close immediately. Use the open axis instead.
-            left = budPosition(c, origin, fwd);
-            right = budPosition(c, origin, fwd.scale(-1));
+            left = BudPlacement.offset(c.player, at, fwd.scale(BUD_EDGE_OFFSET));
+            right = BudPlacement.offset(c.player, at, fwd.scale(-BUD_EDGE_OFFSET));
         }
         SpiritBuds.spawn(c.player, left, 0f);
         SpiritBuds.spawn(c.player, right, 0f);
@@ -77,37 +74,6 @@ public final class HeartPillArraySkill extends AbilitySkill {
             if (age > 0 && age % REFRESH_INTERVAL == 0) pulse(c, at, opening * REFRESH_RATIO);
             return age < DURATION_TICKS;
         });
-    }
-
-    // A legal ground target can be closer to a wall than the bud's full width.
-    private static Vec3 plantingOrigin(Cast c) {
-        double[] offsets = {0, BUD_CLEARANCE, -BUD_CLEARANCE};
-        for (double dx : offsets) for (double dz : offsets) {
-            Vec3 near = c.point.add(dx, 0, dz);
-            if (canPlant(c, near)) return near;
-        }
-        return c.point;
-    }
-
-    private static Vec3 budPosition(Cast c, Vec3 origin, Vec3 side) {
-        // Walk outwards so a clear endpoint beyond a thin wall cannot bypass it.
-        Vec3 offset = side.scale(BUD_EDGE_OFFSET);
-        Vec3 target = c.point.add(offset);
-        if (!origin.equals(c.point) && !canPlant(c, target)) target = origin.add(offset);
-        Vec3 last = origin;
-        int steps = (int) Math.ceil(origin.distanceTo(target) / PLACEMENT_STEP);
-        for (int i = 1; i <= steps; i++) {
-            Vec3 next = origin.lerp(target, (double) i / steps);
-            if (!canPlant(c, next)) break;
-            last = next;
-        }
-        return last;
-    }
-
-    private static boolean canPlant(Cast c, Vec3 pos) {
-        if (!AbilityTargeting.supported(c.player, pos)) return false;
-        AABB bud = new AABB(pos, pos.add(0, 1, 0)).inflate(BUD_CLEARANCE, 0, BUD_CLEARANCE);
-        return c.player.level().noBlockCollision(null, bud, true);
     }
 
     @Override public void present(Cast c) {

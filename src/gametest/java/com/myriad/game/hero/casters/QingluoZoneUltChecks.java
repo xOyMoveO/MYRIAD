@@ -133,7 +133,7 @@ public final class QingluoZoneUltChecks {
             var previous = hero(replacement.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
             var current = hero(replacement.add(0, 0, -6), "shuo", Faction.GUARDIAN, true);
             learn(owner, 4);
-            checkArrayWalls();
+            checkBudPlacement();
             var pressure = new QingluoPressureChecks(h, this);
             final float[] saved = new float[8];
             final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[2];
@@ -610,10 +610,10 @@ public final class QingluoZoneUltChecks {
         }
     }
 
-    private void checkArrayWalls() {
+    private void checkBudPlacement() {
         Vec3 center = arena().add(0, .025, 0);
         var caster = hero(center.add(0, 0, -5), "qingluo", Faction.GUARDIAN, true);
-        learn(caster, 4);
+        learn(caster, 4, 6);
         BlockPos base = BlockPos.containing(center);
         for (int y = 0; y < 3; y++) {
             for (int z = -4; z <= 4; z++) {
@@ -655,6 +655,24 @@ public final class QingluoZoneUltChecks {
         h.assertTrue(buds.size() == 2 && buds.get(0).pos.distanceTo(buds.get(1).pos) > 2
                         && buds.stream().allMatch(b -> b.pos.x <= center.x + 1.2 && b.pos.z <= center.z + 1.2),
                 "E-A keeps the two buds separate when both sides face a wall");
+
+        SpiritBuds.clear(caster);
+        castPoint(caster, 6, center);
+        buds = SpiritBuds.snapshot(caster);
+        h.assertTrue(buds.size() == 3 && buds.stream().allMatch(b -> b.isRipe() && b.pos.x <= center.x + 1.2
+                        && b.pos.z <= center.z + 1.2) && buds.stream().map(b -> b.pos).distinct().count() == 3,
+                "R-A plants three separate ripe buds inside the stone wall and barrier");
+
+        SpiritBuds.clear(caster);
+        var nudged = SpiritBuds.spawn(caster, center.add(1.55, 0, 0), 40);
+        h.assertTrue(nudged != null && nudged.pos.x <= center.x + 1.2 && nudged.growth == 40,
+                "A blocked direct planting finds space without changing initial growth");
+        SpiritBuds.spawn(caster, center, 0);
+        SpiritBuds.spawn(caster, center.add(-2, 0, 0), 0);
+        var before = SpiritBuds.snapshot(caster);
+        h.assertTrue(SpiritBuds.spawn(caster, center.add(3, 0, 0), 0) == null
+                        && SpiritBuds.snapshot(caster).equals(before),
+                "A fully enclosed planting cannot evict an existing bud");
     }
 
     Vec3 arena() {
