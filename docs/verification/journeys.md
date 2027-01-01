@@ -50,6 +50,7 @@ MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1 python tools/mcpfabric/dev-ses
 
 - `myriad:ai_lobby_arbitration` 和 `myriad:match_rooms` 走真实房间接收器。覆盖不同模式竞争、席位请求过期与撤回、准备、逐席倍率、轮选、恢复等待、交还和战报分项。用 `myriad:match_assists`、`myriad:early_remake` 复核助攻和无责重开。
 - `myriad:duel_lobby`、`myriad:match_spectators` 和 `myriad:ai_foundation` 分别核对观战许可、跟随、自由视角与计分板隔离。专服跨进程恢复按[合成地图复现](../fabric/arena-fixture.md)执行。
+- `MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_AI_EDITOR=1 python tools/mcpfabric/dev-session.py smoke` 在集成服用两名模拟玩家检查下拉选人、单邀、带搜索词群邀、管理页补全与取消确认后的回填，再检查逐席 AI 编辑。多人回归另核对超过 32 人、忽略、移出限制、抢最后一席及房满失效。
 - 双端分别按 H 建房、加入和准备。申请调位后双方先返回、再从大厅进房，核对剩余秒数、撤回和过期后的迟到同意。重新申请并同意，核对阵营与准备。拖动带点名与独立倍率的 AI，复核两端状态。满房点击填充仍应看到覆盖确认。
 - 开始后测试让位、最后一位限制、补选与超时。过开局缺员窗口后，分别在界枢和战场停止操作，核对预警、接管、恢复输入被消费及第二次按键生效。掉线超过 5 秒后重连，核对同一角色和进度。增加第三名观众核对视野、最后离场与提前终止。
 - 人工核对双地图、局域网和托管环境下的整局体验、键盘顺序、窄窗口、多语言、减弱动效、误判及操作手感。单张静帧不能证明动态效果。

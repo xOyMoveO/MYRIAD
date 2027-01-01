@@ -72,6 +72,9 @@ public final class MatchRoomChecks {
                 && order.get(1).equals(gm.queuePickOrder().get(1)),"pass rotates only pending teammates");
         action(s,other,CREATE,-1,0,"1v1");
         s.check(MatchRooms.view(other).duel() && MatchRooms.view(other).busy(),"next room remains independent");
+        action(s,other,INVITE_ALL,-1,-1,"");
+        s.check(MatchRooms.view(host).prompts().isEmpty() && MatchRooms.view(rival).prompts().isEmpty(),
+                "next room cannot invite players in the current draft");
         gm.resetToLobby(s.server,true);
         s.check(MatchRooms.view(other).host(),"ending current draft preserves waiting room");
         action(s,other,LEAVE,0,0,"");

@@ -146,6 +146,7 @@ public final class MatchRooms {
         }
         if (room!=null) {
             room.offers.values().removeIf(o->o.deadline()<=now);
+            room.invitations.values().removeIf(i->i.deadline()<=now);
             for (var m:List.copyOf(room.members.values())) {
                 ServerPlayer p=server.getPlayerList().getPlayer(m.id);
                 if (m.offline!=0) {
@@ -235,6 +236,7 @@ public final class MatchRooms {
             default -> { if (!room.host(id) || !policy.create(p)) return "denied"; }
         }
         switch (r.op()) {
+            case INVITE_ALL -> { return room.inviteAll(server,now); }
             case MAP -> {
                 if (room.duel || !MatchArena.paired() || room.cloud==(r.from()==1)) return "map";
                 room.cloud=r.from()==1; room.reset(); room.changed("map");
@@ -351,6 +353,10 @@ public final class MatchRooms {
             for (var s:r.seats) seats.add(s==null?new Seat(null,"",null,false,0,false,0,false):s.view(now));
             if (r.host(id) && r.preview!=null)
                 for (var s:r.preview) shuffle.add(s==null?"—":s.name);
+            var invitation=r.invitations.get(id);
+            if (invitation!=null && !invitation.ignored() && invitation.deadline()>now && server.getPlayerList().getPlayer(r.owner.id)!=null)
+                prompts.add(new Prompt(invitation.token(),Op.INVITE.name(),r.owner.name,0,0,
+                        WaitingRoom.seconds(invitation.deadline(),now)));
             for (var o:r.offers.values()) if (o.pending().contains(id) && o.deadline()>now) {
                 var from=server.getPlayerList().getPlayer(o.sender());
                 if (from!=null) prompts.add(new Prompt(o.token(),o.kind().name(),from.getGameProfile().name(),

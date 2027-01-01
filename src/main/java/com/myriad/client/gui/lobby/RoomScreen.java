@@ -13,6 +13,7 @@ import java.util.*;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
@@ -33,12 +34,16 @@ public final class RoomScreen extends PanelScreen {
     private final long[] pulses=new long[6];
     private final HallButton[] cards=new HallButton[6];
     private String target="",question="";
+    private RoomPlayerPicker picker;
+    private long inviteReceipt;
+    private boolean sentToAll;
     private Runnable commit;
     private Component targetLabel=Component.empty();
     private AiDifficulty level=AiDifficulty.DEFAULT;
     private Component heading,detail;
     public RoomScreen() { super(t("title"),PanelAudio.Scene.LOBBY); }
     private void go(Page next) {
+        if (next==Page.ADMIN || next==Page.INVITE) target="";
         if (next==Page.SEATS) trail.clear();
         else if (next!=page) trail.push(new Step(page,focusedAction()));
         display(next);
@@ -58,6 +63,10 @@ public final class RoomScreen extends PanelScreen {
         else minecraft.gui.setScreen(new LobbyScreen());
     }
     void acknowledged(Op op) {
+        if (op==Op.INVITE || op==Op.INVITE_ALL) {
+            inviteReceipt=MenuMotion.nowMs()+3000;
+            sentToAll=op==Op.INVITE_ALL;
+        }
         if (op==Op.PREVIEW) go(Page.SHUFFLE);
         else {
             if (state!=null) for (int i=0;i<RoomClient.view.seats().size();i++)
@@ -73,7 +82,7 @@ public final class RoomScreen extends PanelScreen {
                 minecraft.gui.setScreen(new LobbyScreen());
             return;
         }
-        for (var b:needsTarget) b.active=!target.isBlank();
+        if (picker!=null) { picker.tick(); updateTarget(); }
         if (next.equals(state)) return;
         if (page==Page.REQUEST) {
             var current=RoomClient.prompt();
@@ -119,7 +128,7 @@ public final class RoomScreen extends PanelScreen {
     @Override protected void buildPanel() {
         state=RoomClient.view;
         if (state==null) return;
-        Arrays.fill(cards,null); needsTarget.clear();
+        Arrays.fill(cards,null); needsTarget.clear(); picker=null;
         w=Math.min(width-16,Math.min(840,height*2)); h=Math.min(height-12,380);
         if (state.room()!=0 && page==Page.SEATS && !state.host()) h=Math.min(h,332);
         x=(width-w)/2; y=(height-h)/2;
@@ -277,13 +286,21 @@ public final class RoomScreen extends PanelScreen {
     }
     private int actionY;
     private final List<PolishButton> needsTarget=new ArrayList<>();
+    private void updateTarget() {
+        for (var b:needsTarget) b.active=page==Page.ADMIN ? !target.isBlank() : picker.selected()!=null;
+    }
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (picker!=null && picker.key(event.key())) return true;
+        return super.keyPressed(event);
+    }
     private RoomPresets presets;
     private PolishButton option(String key,Runnable action) {
-        var b=button(key,width/2-Math.min(w-32,page==Page.INVITE || page==Page.ADMIN?300:238)/2,actionY,Math.min(w-32,page==Page.INVITE || page==Page.ADMIN?300:238),Kind.SECONDARY,action);
+        int wide=Math.min(w-32,238);
+        var b=button(key,width/2-wide/2,actionY,wide,Kind.SECONDARY,action);
         actionY+=unit+4; return b;
     }
     private int dialogWidth;
-    /** Measure the actual controls after permission checks, including partial invite lists. */
+    /** Measure the actual controls after permission checks. */
     private void fitDialog() {
         var controls=children().stream().filter(net.minecraft.client.gui.components.AbstractWidget.class::isInstance)
                 .map(net.minecraft.client.gui.components.AbstractWidget.class::cast).toList();
@@ -440,14 +457,24 @@ public final class RoomScreen extends PanelScreen {
                 boolean admin=page==Page.ADMIN;
                 heading=t(admin?"manage":"invite"); detail=t(admin?"adminHint":"inviteHint");
                 int left=mid-Math.min(300,w-36)/2,wide=2*(mid-left);
-                place("target",ui.search(left,actionY,wide,unit,t("player"),target,v->target=v)).setMaxLength(36);
+                int listWidth=Math.min(108,wide*2/5);
+                var field=place("target",ui.search(left,actionY,wide-listWidth-4,unit,t(admin?"adminPlayer":"player"),target,v->{
+                    target=v;
+                    RoomClient.error="";
+                    if (picker!=null) { picker.refresh(); updateTarget(); }
+                }));
+                field.setMaxLength(admin?36:16);
+                var list=button("players",left+wide-listWidth,actionY,listWidth,Kind.DROPDOWN,()->picker.open());
+                picker=new RoomPlayerPicker(admin,state,field,list);
                 actionY+=unit+4;
                 if (admin) {
                     String[] commands={"allow","deny","grant","revoke","appoint","kick","close",state.restricted()?"open":"restrict"};
                     for (int i=0;i<commands.length;i++) {
                         String cmd=commands[i];
                         var action=button(cmd,left+i%2*(wide/2+2),actionY+i/2*(unit+3),wide/2-2,Kind.SECONDARY,()->{
-                            String args=cmd+(Set.of("open","restrict","close").contains(cmd)?"":" "+target.strip());
+                            var selected=picker.selected();
+                            String identity=selected==null?target.strip():selected.id().toString();
+                            String args=cmd+(Set.of("open","restrict","close").contains(cmd)?"":" "+identity);
                             confirm(cmd,Set.of("open","restrict").contains(cmd)?t("scope"):cmd.equals("close")?RoomClient.summary():Component.literal(target.strip()),()->send(Op.ADMIN,0,0,args));
                         });
                         if (!Set.of("open","restrict","close").contains(cmd)) {
@@ -455,17 +482,16 @@ public final class RoomScreen extends PanelScreen {
                         }
                     }
                 } else {
-                    option("invite",()->{
-                        var info=minecraft.getConnection().getPlayerInfo(target.strip());
-                        if (info!=null) send(Op.INVITE,0,0,info.getProfile().id().toString());
-                        else RoomClient.error="unavailable";
-                    });
-                    for (var info:minecraft.getConnection().getListedOnlinePlayers()) {
-                        var id=info.getProfile().id();
-                        if (state.owner().equals(id) || state.self(id)!=null || actionY+unit>=bar-15) continue;
-                        option(id.toString(),()->send(Op.INVITE,0,0,id.toString())).setMessage(Component.literal(info.getProfile().name()));
-                    }
+                    needsTarget.add(button("sendInvite",left,actionY,wide,Kind.PRIMARY,()->{
+                        var selected=picker.selected();
+                        if (selected!=null) send(Op.INVITE,0,0,selected.id().toString());
+                    }));
+                    actionY+=unit+4;
+                    button("inviteAll",left,actionY,wide,Kind.SECONDARY,()->send(Op.INVITE_ALL))
+                            .setTooltip(Tooltip.create(t("inviteAllHint").copy().withColor(JADE)
+                                    .append("\n").append(t("inviteHint").copy().withColor(MUTED))));
                 }
+                updateTarget();
             }
             default -> {}
         }
@@ -599,6 +625,7 @@ public final class RoomScreen extends PanelScreen {
         else if (main) {
             if (moving>=0) reason=t("destination");
             else if (RoomClient.prompt()!=null) {reason=RoomClient.promptText(RoomClient.prompt());color=GOLD;}
+            else if (MenuMotion.nowMs()<inviteReceipt) { reason=t(sentToAll?"invitedAll":"invited"); color=JADE; }
             else if (MenuMotion.nowMs()-RoomClient.changed<2000 && Set.of("takeover","ai","map","size","shuffle","move","versus","transfer").contains(state.event()))
                 reason=t("event."+state.event());
             else if (!state.member() && state.full())

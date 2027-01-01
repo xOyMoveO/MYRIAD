@@ -189,7 +189,7 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
         if ("1".equals(System.getenv("MYRIAD_AI_EDITOR"))) {
-            com.myriad.client.gui.lobby.AiEditorCapture.capture(context);
+            com.myriad.client.gui.lobby.AiEditorCapture.capture(context,server);
             return;
         }
         if ("1".equals(System.getenv("MYRIAD_UI_REVIEW")) || "1".equals(System.getenv("MYRIAD_LAB_MATRIX"))||"1".equals(System.getenv("MYRIAD_HUB_MATRIX"))) {
