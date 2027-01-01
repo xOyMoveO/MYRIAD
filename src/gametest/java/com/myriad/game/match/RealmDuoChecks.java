@@ -43,7 +43,7 @@ final class RealmDuoChecks {
     private int round;
     private boolean finished, dropped, resumed, gates, entered;
     private UUID lockedMatch;
-    private boolean ferry,chart;
+    private boolean ferry,chart,skyline;
     private SkyCity city;
     private final double[] drift=new double[2];
     private int samples;
@@ -95,7 +95,8 @@ final class RealmDuoChecks {
         check("127.0.0.1".equals(settings.getProperty("server-ip")) && server.getPlayerCount()==2
                 && server.isDedicatedServer(),"loopback pair only");
         chart=signal("chart");
-        ferry=signal("shuttle") || chart;
+        skyline=signal("skyline");
+        ferry=signal("shuttle") || chart || skyline;
         var hash=ferry ? SkyApproach.CF1 : SkyGarden.FRONTLINE;
         var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+hash.substring(0,16));
         check(tempo==(ferry?MatchTempo.CLOUDFORGE_V1:MatchTempo.CHERRY_V3),"wrong imported arena");
@@ -212,11 +213,22 @@ final class RealmDuoChecks {
             city=new SkyCity(root.resolve("world"),level,UUID.randomUUID());
             for (var c:city.cells()) level.getChunkAt(c.pos());
             check(city.install(),"install ferry");
-            gm.startSkyTrial(false);
+            gm.startSkyTrial(skyline).guideEnabled(!skyline);
+            if (skyline) {
+                var c=com.myriad.game.realm.SkyEncounter.CENTER;
+                place(humans.getLast(),c.add(7,0,0),90);
+                humans.getLast().setXRot(15);
+                place(humans.getFirst(),c.add(-7,0,0),-90);
+                return;
+            }
             var start=city.ferries().getFirst().world(Vec3.ZERO);
             place(humans.getFirst(),start.add(0,0,-.9),0);
             place(humans.getLast(),start.add(0,0,.9),180);
             Myriad.LOGGER.info("[realm-duo] sky pilots aboard at {}",start);
+            return;
+        }
+        if (skyline) {
+            warden(server);
             return;
         }
         var ship=city.ferries().getFirst();
@@ -259,6 +271,54 @@ final class RealmDuoChecks {
             city.releaseAfterSave();
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
+        }
+    }
+
+    private void warden(MinecraftServer server) throws Exception {
+        var sky=GameManager.skyBattle().snapshot();
+        var gm=GameManager.get();
+        var host=humans.getFirst();
+        var observer=humans.getLast();
+        if (sky.phase()==com.myriad.game.realm.SkyEncounter.Phase.RINGS && round<3
+                && (round==0 || sky.rings().get(round-1)==0)) {
+            var anchor=com.myriad.game.realm.SkyEncounter.ANCHORS.get(round);
+            host.teleportTo(host.level(),anchor.x,anchor.y,anchor.z+2,java.util.Set.of(),180,24,true);
+            Myriad.LOGGER.info("[realm-duo] ring={} tick={} counts={}",round,sky.tick(),sky.rings());
+            round++;
+        }
+        if (sky.phase()!=com.myriad.game.realm.SkyEncounter.Phase.WARDEN) return;
+        var center=com.myriad.game.realm.SkyEncounter.CENTER;
+        if (!entered) {
+            entered=true;
+            host.teleportTo(host.level(),center.x-7,center.y,center.z,java.util.Set.of(),-90,15,true);
+            Myriad.LOGGER.info("[realm-duo] warden tick={} rings={}",sky.awakenedAt(),sky.rings());
+        }
+        if (!dropped && signal("disconnect")) {
+            dropped=true;
+            Myriad.LOGGER.info("[realm-duo] disconnecting during warden tick={}",sky.tick());
+            observer.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall skyline test"));
+        } else if (dropped && !resumed) {
+            var newer=server.getPlayerList().getPlayer(observer.getUUID());
+            if (newer==null || newer==observer) return;
+            check(gm.hasCurrentQueueSeat(newer) && gm.seat(newer.getUUID()).matchId().equals(lockedMatch),
+                    "same Warden observer");
+            humans=List.of(host,newer);
+            resumed=true;
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} phase={} hp={}",sky.tick(),sky.phase(),sky.health());
+        } else if (resumed && signal("look-up")) {
+            if (round==3) {
+                for (var p:humans)
+                    p.teleportTo(p.level(),p.getX(),p.getY(),p.getZ(),java.util.Set.of(),p==host?-90:90,-69,true);
+                round++;
+            }
+            if (!signal("finish")) return;
+            check(sky.rings().equals(List.of(0,0,0)) && sky.health()==24,"no auto-attacks on Warden");
+            gm.resetToLobby(server,true);
+            check(GameManager.skyBattle()==null && city.cleanup() && server.saveEverything(true,true,true),
+                    "skyline cleanup");
+            city.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} anchors=9 participants=6 restored and saved",run);
         }
     }
 

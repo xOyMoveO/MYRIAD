@@ -34,7 +34,10 @@ public final class SkyEncounter {
             sequences = Map.copyOf(sequences);
         }
     }
-    public static final double PRESSURE_RADIUS=4.5;
+    // Shared with the full-rate warning pass; visual detail must never change these bounds.
+    public static final double SWEEP_RADIUS=5, PRESSURE_RADIUS=4.5;
+    public static final double BEAM_HALF_WIDTH=1.25, BEAM_HALF_LENGTH=9;
+    public static final double SHOCK_INNER=4, SHOCK_OUTER=6;
     public static final long AWAKEN = 14400;
     public static final Vec3 CENTER = new Vec3(.5,103,.5);
     public static final List<Vec3> ANCHORS = List.of(CENTER.add(-4,0,3), CENTER.add(4,0,3), CENTER.add(0,0,-5));
@@ -83,10 +86,10 @@ public final class SkyEncounter {
             if (Math.abs(d.y)>2) return false;
             double radius=d.horizontalDistanceSqr();
             return switch (attack) {
-                case SWEEP -> radius<=25 && d.z>0;
+                case SWEEP -> radius<=SWEEP_RADIUS*SWEEP_RADIUS && d.z>0;
                 case PRESSURE -> radius<=PRESSURE_RADIUS*PRESSURE_RADIUS;
-                case BEAM -> Math.abs(d.x)<1.25 && Math.abs(d.z)<9;
-                case SHOCK -> radius>=16 && radius<=36;
+                case BEAM -> Math.abs(d.x)<BEAM_HALF_WIDTH && Math.abs(d.z)<BEAM_HALF_LENGTH;
+                case SHOCK -> radius>=SHOCK_INNER*SHOCK_INNER && radius<=SHOCK_OUTER*SHOCK_OUTER;
             };
         }
     }

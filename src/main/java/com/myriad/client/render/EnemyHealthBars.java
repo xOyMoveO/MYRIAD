@@ -270,6 +270,12 @@ public final class EnemyHealthBars {
         var controls = new OverheadControlRow();
         var pose = gui.pose();
         var viewport = HealthBarViewport.of(width,height,pose.m00(),pose.m11(),pose.m20(),pose.m21());
+        if (width>0 && height>0 && SkyBattleView.current()!=null) {
+            var center=viewport.reticle(width,height);
+            var safe=new OverheadControlRow.Bounds(center.left(),center.top(),center.right(),center.bottom());
+            taken.add(safe);
+            controls.protect(safe);
+        }
         for (Plate p : plates) {
             // The focused plate sorts first. Reuse this frame's clipped HUD ray and observer-filtered
             // sample only; looking away must not acquire or extend an attack target.

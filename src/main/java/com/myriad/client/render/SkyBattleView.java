@@ -294,12 +294,15 @@ public final class SkyBattleView {
             var ring=new SkyView.Halo(pose,buf,origin);
             switch (SkyEncounter.Attack.values()[f.attack()]) {
                 case SWEEP -> {
-                    ring.arc(5,.11,0,0,96,48,DANGER);
-                    ring.strip(-5,5,-.09,.09,DANGER);
+                    ring.arc(SWEEP_RADIUS,.11,0,0,96,48,DANGER);
+                    ring.strip(-SWEEP_RADIUS,SWEEP_RADIUS,-.09,.09,DANGER);
                 }
                 case BEAM -> {
-                    for (double x:new double[]{-1.25,1.25}) ring.strip(x-.08,x+.08,-9,9,DANGER);
-                    for (double z:new double[]{-9,9}) ring.strip(-1.25,1.25,z-.08,z+.08,DANGER);
+                    for (int side:new int[]{-1,1}) {
+                        double x=side*BEAM_HALF_WIDTH,z=side*BEAM_HALF_LENGTH;
+                        ring.strip(x-.08,x+.08,-BEAM_HALF_LENGTH,BEAM_HALF_LENGTH,DANGER);
+                        ring.strip(-BEAM_HALF_WIDTH,BEAM_HALF_WIDTH,z-.08,z+.08,DANGER);
+                    }
                 }
                 case PRESSURE -> {
                     ring.band(PRESSURE_RADIUS,.105,0,0,96,DANGER);
@@ -307,8 +310,8 @@ public final class SkyBattleView {
                     for (int i=0;i<4;i++) ring.diamond(.7,i*Math.PI/2,.45,.14,DANGER);
                 }
                 case SHOCK -> {
-                    ring.band(4,.09,0,0,96,DANGER);
-                    ring.band(6,.09,0,0,96,DANGER);
+                    ring.band(SHOCK_INNER,.09,0,0,96,DANGER);
+                    ring.band(SHOCK_OUTER,.09,0,0,96,DANGER);
                 }
             }
         });

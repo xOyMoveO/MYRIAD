@@ -12,6 +12,13 @@ public record HealthBarViewport(float left, float top, float right, float bottom
         return new HealthBarViewport(-tx / sx, -ty / sy, (width - tx) / sx, (height - ty) / sy);
     }
 
+    /** Keep a fixed GUI-space margin around the reticle, even for translated or scaled plates. */
+    public HealthBarViewport reticle(int width,int height) {
+        float cx=(left+right)*.5f,cy=(top+bottom)*.5f;
+        float dx=(right-left)*8/width,dy=(bottom-top)*8/height;
+        return new HealthBarViewport(cx-dx,cy-dy,cx+dx,cy+dy);
+    }
+
     public record Anchor(int x, int y) {}
 
     /**

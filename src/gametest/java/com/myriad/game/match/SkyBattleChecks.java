@@ -221,7 +221,19 @@ final class SkyBattleChecks {
                     0,0,0,8,Action.NONE,0,attack.ordinal(),60,-1,0,0,
                     battle.snapshot().cherry(),0,15,true,false,false,false);
             var choice=pilot.choose(center,f,time);
-            suite.check(!new Strike(attack,time+60,true,center).covers(choice.goal()),"unsafe dodge "+attack);
+            var strike=new Strike(attack,time+60,true,center);
+            suite.check(!strike.covers(choice.goal()),"unsafe dodge "+attack);
+            // Both maps must agree at the actual rendered boundaries, including the hollow centre.
+            boolean exact=switch (attack) {
+                case SWEEP -> strike.covers(center.add(0,0,5)) && !strike.covers(center.add(0,0,5.01))
+                        && !strike.covers(center.add(0,0,-1)) && !strike.covers(center.add(0,0,0));
+                case PRESSURE -> strike.covers(center.add(4.5,0,0)) && !strike.covers(center.add(4.51,0,0));
+                case BEAM -> strike.covers(center.add(-1.24,0,8.99)) && !strike.covers(center.add(1.25,0,0))
+                        && !strike.covers(center.add(0,0,-9));
+                case SHOCK -> !strike.covers(center.add(3.99,0,0)) && strike.covers(center.add(4,0,0))
+                        && strike.covers(center.add(0,0,-6)) && !strike.covers(center.add(0,0,-6.01));
+            };
+            suite.check(exact && !strike.covers(center.add(0,-3,4.25)),"warning boundary "+attack);
         }
         a.setPos(center.add(0,0,2));
         b.setPos(center.add(0,-22,2));

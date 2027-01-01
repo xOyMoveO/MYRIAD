@@ -81,6 +81,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 return result;
             });
             router.register("myriad.state", c -> onClient(() -> { Gates.vision(); return state(); }));
+            if (ACCEPTANCE) router.register("myriad.skySamples", c -> onClient(() -> {
+                Gates.vision();
+                Gates.uiControl();
+                return SkySamples.sample(c.optInt("quality",-1),c.optInt("reduced",-1),c.optInt("restore",0)==1);
+            }));
             router.register("myriad.meshSamples", c -> onClient(() -> {
                 Gates.vision();
                 Gates.uiControl();
@@ -428,6 +433,7 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("nativeMouseEvents", mouseEvents);
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
+        SkySamples.describe(o);
         var decks=com.myriad.client.render.SkyBattleView.transit();
         if (decks!=null) {
             o.addProperty("northDeck",decks.north());
