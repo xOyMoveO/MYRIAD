@@ -69,8 +69,10 @@ final class AiTwinOrders {
         // almost no margin for the reserve's stopping radius. Stay inside the
         // nine-block bridge radius and budget room for the full six-block lunge.
         double lateral = hard ? 3 : 2;
-        double gap = hard ? 4.25 : 5;
-        double limit = hard ? Math.sqrt(9 * 9 - lateral * lateral) - .05 : 7;
+        // In team play stay on the friendly side and let the rope bring the victim in.
+        boolean closeForRelay = hard && com.myriad.game.duel.Duels.fighting();
+        double gap = closeForRelay ? 4.25 : 5;
+        double limit = closeForRelay ? Math.sqrt(9 * 9 - lateral * lateral) - .05 : 7;
         double advance = t.wei() ? -3 : Math.clamp(from.distanceTo(enemy) - gap, 2, limit);
         Vec3 base = from.add(forward.scale(advance));
         for (int sign : new int[]{1, -1}) {

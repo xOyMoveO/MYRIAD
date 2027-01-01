@@ -451,11 +451,12 @@ final class AiSpecialPolicyChecks {
         }
         f.check(t.canFollow() && lateral > 2 && t.partner().x > p.getX() + 5,
                 "Wait off-axis ahead of Hu Zuo, actual offset " + t.partner().subtract(p.position()));
-        double lunge = t.partner().distanceTo(f.target().position());
+        Vec3 pulled = p.position().add(TwinRules.ROPE_STOP_DISTANCE, 0, 0);
+        double lunge = t.partner().distanceTo(pulled);
         double bridge = t.partner().distanceTo(p.position());
         f.check(lunge <= TwinRules.WEI_Q_DASH_RANGE && bridge <= 9,
-                "The flank must allow a lunge and a bridge, lunge=" + lunge + " bridge=" + bridge);
-        com.myriad.Myriad.LOGGER.info("[twin-anchor] lunge={} bridge={}", lunge, bridge);
+                "Team flank must allow a post-pull lunge and a bridge, lunge=" + lunge + " bridge=" + bridge);
+        com.myriad.Myriad.LOGGER.info("[twin-anchor] postPullLunge={} bridge={}", lunge, bridge);
         f.target().setPos(p.position().add(9.5, 0, 0));
         var data = PlayerDataProvider.get(p);
         data.setCooldown(FirstGroupSkills.node("huzuo", 2).getId(), 80);
