@@ -40,6 +40,7 @@ final class SkyApproachChecks {
             var ascent = route.plan(INNER, false);
             var retreat = route.plan(OUTER, true);
             s.check(ascent != null && retreat != null && retreat.entry() == OUTER, "two live entrances");
+            if (north && west) roster(s,route,ascent);
             Vec3 start = route.ground(INNER);
             hero.setPos(start);
             hero.setYRot(west ? 90 : -90);
@@ -65,6 +66,39 @@ final class SkyApproachChecks {
             hero.discard();
             s.check(patch.restore() == CLEAN, "stair removal " + label);
         }
+    }
+
+    /** Vary live attributes and handedness only. This does not certify a hero's skills. */
+    private static void roster(ArenaFixtureChecks.Suite suite, SkyApproach route, SkyApproach.Path ascent) {
+        var level = suite.server.overworld();
+        int count=0, min=1000, max=0;
+        for (String name : com.myriad.character.CharacterType.ids()) {
+            var type = com.myriad.character.CharacterType.byId(name);
+            int first=-1;
+            for (var arm : net.minecraft.world.entity.HumanoidArm.values()) {
+                var id = new UUID(427,1000+count++);
+                var actor = new AiHeroPlayer(suite.server,level,new GameProfile(id,"ai_sky"+count),id,0,"[AI] "+name);
+                try {
+                    actor.setMainArm(arm);
+                    com.myriad.character.CharacterType.applyInitialAttributes(actor,type);
+                    actor.setPos(route.ground(INNER));
+                    actor.setYRot(90);
+                    actor.setOnGround(true);
+                    actor.setDeltaMovement(Vec3.ZERO);
+                    int ticks = travel(suite,actor,route,ascent,100,name+" "+arm);
+                    suite.check(actor.getMainArm()==arm && (first<0 || ticks==first),"hand mismatch "+name);
+                    first=ticks;
+                    min=Math.min(min,ticks);
+                    max=Math.max(max,ticks);
+                } finally {
+                    actor.discardEphemeralResources();
+                    actor.discard();
+                }
+            }
+            Myriad.LOGGER.info("[realmfall-roster] {} both hands ascent={}",name,first);
+        }
+        suite.check(count==40,"roster size");
+        Myriad.LOGGER.info("[realmfall] 40 handed attribute runs, min={} max={}",min,max);
     }
 
     private static int travel(ArenaFixtureChecks.Suite s, AiHeroPlayer hero, SkyApproach route,

@@ -1,4 +1,7 @@
 {
+  "realmfall.entrance": "流云栈桥 · 高度 %s",
+  "realmfall.warning": "栈桥将在 %s 秒后开启",
+  "realmfall.wait": "栈桥检查中",
   "cloudforge.wave3": "双方下一波兵获得南炉强化",
   "cloudforge.wave2": "毁灭下一波兵获得南炉强化",
   "cloudforge.wave1": "守护下一波兵获得南炉强化",

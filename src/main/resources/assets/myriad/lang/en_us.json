@@ -1,4 +1,7 @@
 {
+  "realmfall.entrance": "Skyway · Y %s",
+  "realmfall.warning": "Skyway opens in %ss",
+  "realmfall.wait": "Checking skyway",
   "cloudforge.wave3": "Both next waves empowered",
   "cloudforge.wave2": "Destruction next wave empowered",
   "cloudforge.wave1": "Guardian next wave empowered",

@@ -179,6 +179,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.state.MatchScene.tick(client);
             com.myriad.client.render.CloudforgeOverlay.tick(client);
+            com.myriad.client.render.SkyView.tick();
             com.myriad.client.gui.choice.HubBinding.tick(client);
             com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);
@@ -877,6 +878,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                         com.myriad.client.overlay.KeyHintOverlay.render(g,d);
                     com.myriad.client.duel.DuelHud.draw(g);
                     com.myriad.client.render.CloudforgeOverlay.hud(g);
+                    com.myriad.client.render.SkyView.hud(g);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);

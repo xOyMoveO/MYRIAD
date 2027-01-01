@@ -39,6 +39,7 @@ public final class RealmfallChecks {
             RealmSpaceChecks.gates();
             RealmControlChecks.run();
             RealmTransitChecks.run();
+            RealmRecoveryChecks.run();
             String run=System.getProperty("myriad.aiMapRun");
             if (run!=null) island(h,run);
             Myriad.LOGGER.info("[realmfall] plans, restore, movement math, failure paths passed. import={}",run);

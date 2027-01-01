@@ -2,6 +2,9 @@ package com.myriad.client.gui.astral;
 
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientDataHolder;
+import com.myriad.client.render.SkyView;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.network.MinimapProjection;
 import com.myriad.client.gui.MatchResultsScreen;
 import com.myriad.client.overlay.MatchTabOverlay;
 import com.myriad.client.state.MatchResultsStore;
@@ -178,6 +181,14 @@ public final class AiEncounterCapture {
         var start = route.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
         execute(client,server,()->{
             for (var cell : route.cells()) arena.getChunkAt(cell.pos());
+            server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-38,true);
+        });
+        client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1,200);
+        client.runOnClient(mc -> SkyView.show(route,0,true,60,false));
+        client.waitTicks(20);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-warning"));
+        client.waitTicks(40);
+        execute(client,server,()->{
             try {
                 if (patch.install()!=com.myriad.game.realm.TerrainPatch.Result.APPLIED)
                     throw new AssertionError("Blocked sky approach");
@@ -188,7 +199,24 @@ public final class AiEncounterCapture {
             client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1
                     && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(start.add(-1,0,0)))
                     .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
-            client.waitTicks(18);
+            for (int quality=0; quality<4; quality++) {
+                final int detail=quality;
+                client.runOnClient(mc -> {
+                    SkyView.show(route,detail,detail==0,0,true);
+                    var map=MinimapProjection.of(MinimapClientState.snapshot());
+                    if (map==null) throw new AssertionError("No CF-1 calibration");
+                    for (var layer : SkyView.Layer.values()) {
+                        var pos=layer==SkyView.Layer.GROUND ? start : route.landing();
+                        var uv=map.project(pos.x,pos.z);
+                        if (!pos.equals(SkyView.target(map,uv[0],uv[1],layer))
+                                || SkyView.target(map,uv[0],uv[1],layer==SkyView.Layer.GROUND
+                                ? SkyView.Layer.SKY : SkyView.Layer.GROUND)!=null)
+                            throw new AssertionError("Incorrect tactical floor");
+                    }
+                });
+                client.waitTicks(16);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-detail-"+detail));
+            }
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-approach"));
             var forward = com.mojang.blaze3d.platform.InputConstants.KEY_W;
             client.getInput().holdKey(forward);
@@ -208,6 +236,7 @@ public final class AiEncounterCapture {
             client.waitTicks(15);
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
         } finally {
+            client.runOnClient(mc -> SkyView.clear());
             execute(client,server,()->{
                 GameManager.get().resetToLobby(server,true);
                 if (server.getPlayerList().getPlayer(host).level() == arena)
