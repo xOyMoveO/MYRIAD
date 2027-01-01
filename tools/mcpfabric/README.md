@@ -32,6 +32,7 @@ python tools/mcpfabric/dev-session.py down
 
 - `MYRIAD_SHOWCASE_MATRIX=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 用隔离客户端循环切换二十位展示角色，逐人采图并检查默认角色复原，另采集抽屉、4:3 与 32:9 大厅。
 - `MYRIAD_AI_ENCOUNTERS=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置双桥樱隙前线进行四轮交锋。每轮一个脚本控制的玩家席、五个普通／困难／简单混编 AI。按正式经验规则提供八级所需经验，预留自主学习时间后设置中路起点，清理传送前的移动与观测，随后由 AI 自行行动。只统计摆位后的输入。查看 `[ai-encounter]` 的角色、阵营、等级、输入与两张截图。脚本负责锁定、布置和返厅，单人客户端只证明观察者视角与服务器实收，不能替代真人配合和全局平衡判断。
+- `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置场地运行[诸界降临登岛专项](../../docs/design/realmfall/verification/p0.md)，核对前进输入、服务端脚点和返厅复原。
 - `MYRIAD_DUEL_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 验证星穹斗场。使用隔离空白世界，放置同版结构。经过 H 面板、约战、挑战 AI、盲选、重配与撤销、视野、认输和结算。换成 `MYRIAD_DUEL_PHASES=1` 走镜像约战，完整观察 90 秒交锋、星环扣血、换边与场景全景。约战对手为合成席位。默认简体中文，可追加 `MYRIAD_DUEL_LANG=en_us`。画面在 `run-fabric-client-render-smoke/screenshots/*_duel-*.png`，核对日志 `[MYRIAD-DUEL] PASS`。
 - `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke` 采集控件样张，覆盖中文 4:3、英文低配减动 32:9、资源重载、焦点返回、键鼠切换。仅 GameTest 包含样张。
 - `MYRIAD_PANEL_BENCH=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在统一合成大厅内测主页面打开、预热 30 帧后的 120 帧 CPU 提取与引擎帧时。日志筛选 `[panel-bench]`。打开计时到控件注册完成，不含首帧呈现；切换观测为 GC 前的堆占用，需另测长期增长。

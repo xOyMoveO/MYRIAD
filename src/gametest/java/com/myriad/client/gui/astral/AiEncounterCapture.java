@@ -209,7 +209,9 @@ public final class AiEncounterCapture {
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
         } finally {
             execute(client,server,()->{
-                GameManager.get().resetToLobby(server,false);
+                GameManager.get().resetToLobby(server,true);
+                if (server.getPlayerList().getPlayer(host).level() == arena)
+                    throw new AssertionError("Player still in arena before removal");
                 try {
                     if (patch.restore()!=com.myriad.game.realm.TerrainPatch.Result.CLEAN)
                         throw new AssertionError("Unclean sky approach");
