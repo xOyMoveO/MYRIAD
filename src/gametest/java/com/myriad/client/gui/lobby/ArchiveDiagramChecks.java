@@ -55,8 +55,15 @@ public final class ArchiveDiagramChecks {
                 if (style.getColor() != null) colors.add(style.getColor().getValue());
                 return true;
             });
-            h.assertTrue(tooltip.getString().contains("★") && tooltip.getString().contains("\n\n")
-                    && colors.size() >= 4, "Role hover has distinct title, metadata, history and advice " + hero);
+            h.assertTrue(tooltip.getString().contains("★") && tooltip.getString().contains("History")
+                    && colors.size() >= 4, "Role hover has distinct title, metadata, history and highlights " + hero);
+            var pick = HeroArchiveScreen.pickTooltip(hero).getString();
+            h.assertTrue(!pick.contains("★") && !pick.contains("History")
+                    && pick.contains(HeroArchiveScreen.label("hoverDamage", HeroCatalog.damage(hero)).getString())
+                    && pick.contains(HeroCatalog.t("focus").getString())
+                    && !pick.contains(HeroCatalog.t("entry." + hero.getId()).getString())
+                    && !tooltip.getString().contains(HeroCatalog.t("entry." + hero.getId()).getString()),
+                    "Hover shows strengths, with tips reserved for details " + hero);
             String role=hero.getId();
             var routes=HeroPlans.guide(role).routes().split(" ");
             h.assertTrue(routes.length==3,"Three practice routes per hero");
@@ -112,13 +119,17 @@ public final class ArchiveDiagramChecks {
                 var expectedTerms = locale.equals("zh_cn") ? List.of("灵契") : List.of("dew", "shield");
                 h.assertTrue(com.myriad.client.hud.TermHints.matchedTerms(nameAndMechanic, fullNames).equals(expectedTerms),
                         "Complete names do not hide real mechanics in " + locale);
-                for (String key : List.of("archive.myriad.hoverDamage", "archive.myriad.hoverTip"))
+                for (String key : List.of("archive.myriad.hoverDamage", "myriad.archive.welcome", "myriad.archive.focus"))
                     h.assertTrue(entries.has(key), "Hover section localization " + locale + " " + key);
                 for (String axis : HeroCatalog.AXES)
                     h.assertTrue(!entries.get("myriad.archive."+axis).getAsString().isBlank(), "Named axis " + locale + axis);
                 for (String state : List.of("demoPlaying","demoPaused","demoDone","demoStatic"))
                     h.assertTrue(entries.has("myriad.skill."+state), "Readable playback " + locale + state);
+                var tips = new java.util.HashSet<String>();
                 for (var role : CharacterType.playableValues()) {
+                    var entry = entries.get("myriad.archive.entry." + role.getId()).getAsString();
+                    h.assertTrue(tips.add(entry) && com.myriad.client.hud.SkillTextFormatter.splitClauses(entry).size() >= 2,
+                            "Distinct multi-step opener " + locale + " " + role);
                     var info=HeroCatalog.of(role);
                     h.assertTrue(info!=null && info.aliases().contains(HeroCatalog.normalize(entries.get(role.nameKey()).getAsString()))
                             && info.aliases().contains(role.getId()),"Cross-language hero aliases "+role);

@@ -247,18 +247,27 @@ public final class HeroArchiveScreen extends PanelScreen {
         primary(roles.isEmpty() ? "search" : "role." +
                 (index >= 0 && index / per == wallPage ? hero : roles.get(wallPage * per)).getId());
     }
+    /** Blind pick shares the guide without loading a journal or match history. */
+    public static Component pickTooltip(CharacterType role) {
+        return roleTooltip(role, false, Component.empty());
+    }
+
     static Component roleTooltip(CharacterType role, boolean favorite, Component history) {
         var name = Component.translatable(role.nameKey()).withStyle(style -> style.withColor(GOLD).withBold(true));
         var roleName = label(AiHeroPool.roleOf(role).name()).copy().withStyle(style -> style.withColor(JADE));
         var difficulty = label(HeroFilters.difficulty(role)).copy().withStyle(style -> style.withColor(SkillTextFormatter.NUMBER));
         var roleLine = label("role", roleName, difficulty).copy().withStyle(style -> style.withColor(SkillTextFormatter.SUBTLE_TEXT));
-        return Component.empty().append(name).append(favorite ? Component.literal(" ★").withColor(GOLD) : Component.empty())
+        var tip = Component.empty().append(name).append(favorite ? Component.literal(" ★").withColor(GOLD) : Component.empty())
                 .append("\n").append(roleLine)
                 .append("\n").append(label("hoverDamage", SkillTextFormatter.format(HeroCatalog.damage(role).getString(), JADE)).copy()
-                        .withColor(SkillTextFormatter.SUBTLE_TEXT))
-                .append("\n").append(history.copy().withColor(MUTED))
-                .append("\n\n").append(label("hoverTip").copy().withStyle(style -> style.withColor(GOLD).withBold(true)))
-                .append("\n").append(SkillTextFormatter.format(t("entry." + role.getId()).getString(), SkillTextFormatter.BASE_TEXT));
+                        .withColor(SkillTextFormatter.SUBTLE_TEXT));
+        tip.append("\n").append(t("focus").copy().withColor(SkillTextFormatter.SUBTLE_TEXT));
+        for (int axis : HeroCatalog.of(role).highlights()) {
+            tip.append(Component.literal(" · ").withColor(MUTED))
+                    .append(t(HeroCatalog.AXES.get(axis)).copy().withColor(JADE));
+        }
+        if (!history.getString().isBlank()) tip.append("\n").append(history.copy().withColor(MUTED));
+        return tip;
     }
 
     private Component wallTip;
@@ -435,20 +444,17 @@ public final class HeroArchiveScreen extends PanelScreen {
         for(int i=0;i<3;i++) {
             int target=i;
             place("level"+i,ui.button(left+8+i*step,bodyY,step-2,unit,
-                    t(i==0?"welcome":i==1?"mechanics":"advanced"),Kind.SECONDARY,()->{tier=target;refresh();})).selected(tier==i);
+                    t(i==0?"welcome":i==1?"mechanics":"advanced"),Kind.SECONDARY,()->{tier=target;refresh();})).selected(tier==i).fitLabel();
         }
         bodyY+=unit+u(6);
-        lines(switch(tier) {
-            case 0 -> t("entry."+hero.getId());
-            case 1 -> Component.translatable("hero.guide."+hero.getId());
-            default -> t("timing."+hero.getId());
-        },WHITE);
-        if (tier == 0) richLines(t("timing." + hero.getId()).getString(), JADE, 0, 0, true);
+        String id = hero.getId();
+        if (tier == 0) {
+            richLines(t("entry." + id).getString(), SkillTextFormatter.BASE_TEXT, GOLD, 0x990C1D2A, true);
+        } else {
+            lines(tier == 1 ? Component.translatable("hero.guide." + id) : t("timing." + id), WHITE);
+        }
         var catalog = HeroCatalog.of(hero);
-        var axes = java.util.stream.IntStream.range(0, 6).boxed()
-                .sorted(java.util.Comparator.comparingInt((Integer i) -> catalog.band(i)).reversed()).toList();
-        for (int i : axes.subList(0, 2)) richLines(catalog.evidence(hero,i).getString(), JADE, 0, 0, false);
-        richLines(Component.translatable("hero.guide.reworked_controls").getString(), MUTED, 0, 0, true);
+        for (int axis : catalog.highlights()) richLines(catalog.evidence(hero, axis).getString(), JADE, 0, 0, false);
         for (int level : new int[]{1, 20}) {
             var stats = FirstGroupGrowth.innateStats(hero, level);
             lines(label("stats", level, amount(FirstGroupGrowth.health(hero.getId(), level)),
