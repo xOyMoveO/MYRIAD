@@ -22,6 +22,35 @@ final class TrialPilot {
     private Vec3 target;
     private long refresh;
     private long nextPress;
+    private long arrived = -1, settledAt, defendUntil;
+    private Vec3 anchor;
+
+    // Only use the seat's own movements and public prompt. A static affordance is not a
+    // permanent order to abandon the lane. Give a full rotation to channel and contest,
+    // then walk back along the approach and stay available for the next wave.
+    private boolean returnToLane(Vec3 feet, boolean deck, boolean aboard, String key, long now) {
+        if (feet.y < 86 && heroOnGroundRoute()) {
+            if (arrived >= 0) defendUntil = Math.max(defendUntil, now + 1200);
+            arrived = -1;
+            anchor = null;
+        }
+        if (aboard) return false;
+        if (deck && arrived < 0) arrived = now;
+        if (deck && (anchor == null || anchor.distanceToSqr(feet) > 4)) {
+            anchor = feet;
+            settledAt = now;
+        }
+        if (now < defendUntil) return true;
+        if (!deck || key.endsWith(".channel") || key.equals("whale.summon")) return false;
+        if (now - arrived >= 1200 || now - settledAt >= 240
+                || key.equals("whale.shoal") || key.equals("whale.dive")) {
+            defendUntil = now + 1600;
+            return true;
+        }
+        return false;
+    }
+
+    private boolean heroOnGroundRoute() { return route==null || !route.onSpan(); }
 
     boolean tick(AiHeroPlayer hero,RealmTrial trial,long now) {
         var hint=trial.hint(hero.getUUID());
@@ -43,14 +72,22 @@ final class TrialPilot {
             var center=site.center();
             boolean deck=onDeck(feet,center);
             boolean aboard=trial.seated(hero.getUUID());
-            if (hint!=null && hint.actionable() && now>=nextPress && (!policy.withdraw() || aboard)) {
+            var key=hint==null ? "" : hint.key();
+            boolean lane=returnToLane(feet,deck,aboard,key,now) || policy.withdraw();
+            // Do not undo the outgoing team's own work or disembark a moving service on
+            // its first frame. Remain available to contest the exit after the warning.
+            boolean hold = key.equals("whale.brace") || key.equals("gate.detrain") && !policy.withdraw();
+            if (!hold && hint!=null && hint.actionable() && now>=nextPress && (!lane || aboard)) {
                 RealmTrial.request(hero,site.session(),trial.tick());
                 nextPress=now+(policy.easy()?12:policy.hard()?4:7);
                 return true;
             }
             // A vehicle owns motion between prompts. Do not walk off its moving deck.
             if (aboard) return true;
-            boolean retreat=policy.withdraw() || hint==null || hint.point()==null;
+            boolean retreat=lane || hint==null || hint.point()==null;
+            if (!deck && !aboard && feet.y<86 && now<defendUntil && !route.onSpan()) return false;
+            if (!retreat && key.equals("whale.brace") && deck)
+                return move(hero,view,center,center,now);
             if (deck && !retreat && "whale.shelter".equals(hint.key())) {
                 hero.motion().submitMove(new MoveInput(0,0,false,false,true),now);
                 return true;

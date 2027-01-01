@@ -55,6 +55,10 @@ public final class RealmTrial {
     private final Set<UUID> interrupted = new HashSet<>();
     private long tick = -1;
     private boolean closed;
+    private long intents;
+
+    /** Delivered to the scene for its final legality check. Does not imply a successful claim. */
+    public long intents() { return intents; }
 
     public RealmTrial(String key, RealmScene scene, Site site, long start, List<Seat> seats) {
         this.key = key;
@@ -160,6 +164,7 @@ public final class RealmTrial {
             view.pending = null;
         }
         interrupted.clear();
+        intents += presses.size();
         scene.tick(new Frame(site, now, members, presses));
         if (closed || GameManager.realmTrial() != this) return;
         for (var member : members) {

@@ -151,7 +151,7 @@ public final class WhaleSea implements RealmScene {
 
     private void actions(Frame f) {
         // Snapshot every interaction before advancing a phase. The same press cannot carry over.
-        var taps = new HashMap<Member,Hint>();
+        var taps = new java.util.LinkedHashMap<Member,Hint>();
         for (var m:f.members()) if (f.pressed(m)) {
             var h=hint(m);
             if (h!=null && h.actionable()) taps.put(m,h);

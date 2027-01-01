@@ -32,6 +32,7 @@ public final class RealmMatchTrial {
     private SkyCity city;
     private SkyAwakening awakening;
     private RealmScene scene;
+    private RealmTrial trial;
     private RealmTerrain garden;
     private SkyEncounter.Phase observed;
     private boolean installed;
@@ -112,7 +113,8 @@ public final class RealmMatchTrial {
             if (!ground.install()) return false;
             installed = true;
             var site = TrialGround.site(level, session, cherry, strong, seed);
-            gm.attachRealmTrial(new RealmTrial(key, scene, site, key.equals("convergence") ? 0 : elapsed, gm.trialSeats()));
+            trial=new RealmTrial(key, scene, site, key.equals("convergence") ? 0 : elapsed, gm.trialSeats());
+            gm.attachRealmTrial(trial);
         }
         Myriad.LOGGER.info("[realm-match] scene={} strong={} cherry={} activation={} seed={}",key,strong,cherry,elapsed,seed);
         return true;
@@ -176,6 +178,7 @@ public final class RealmMatchTrial {
             garden.releaseAfterSave();
         }
         if (ground != null) ground.releaseAfterSave();
+        if (trial != null) Myriad.LOGGER.info("[realm-match] sceneIntents={} ticks={}",trial.intents(),trial.tick());
         Myriad.LOGGER.info("[realm-match] restored scene={} elevated={} court={} backOnGround={} lastPhase={}",
                 key,elevated.size(),entered.size(),returned.size(),observed);
     }
