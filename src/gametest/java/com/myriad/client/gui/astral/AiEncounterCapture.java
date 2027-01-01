@@ -250,6 +250,16 @@ public final class AiEncounterCapture {
                 client.waitTicks(name.equals("strike") ? 44 : 28);
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+name));
             }
+            execute(client,server,()->server.getPlayerList().getPlayer(host)
+                    .teleportTo(arena,-22.5,97,-25.5,Set.of(),106,3,true));
+            for (var form : com.myriad.game.realm.SkyCamps.Form.values()) {
+                client.runOnClient(mc -> {
+                    SkyView.show(route,2,false,0,true);
+                    SkyView.specimen(form);
+                });
+                client.waitTicks(20);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
+            }
         } finally {
             client.runOnClient(mc -> SkyView.clear());
             execute(client,server,()->{

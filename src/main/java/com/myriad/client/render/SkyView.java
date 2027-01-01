@@ -1,6 +1,9 @@
 package com.myriad.client.render;
 
 import com.myriad.game.realm.SkyApproach;
+import com.myriad.game.realm.SkyCamps;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import com.myriad.network.MinimapProjection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -17,6 +20,44 @@ public final class SkyView {
     public enum Layer { GROUND, SKY }
     private static SkyView current;
     private CherryRiftAnimation warden;
+    private SkyCamps.Form display;
+    private CherryRiftAnimation creature;
+    private ItemStackRenderState[] parts = new ItemStackRenderState[0];
+
+    /** Inspect one specimen at a time in the temporary world. No fake contact in the combat map. */
+    public static void specimen(SkyCamps.Form form) {
+        var scene=active();
+        if (scene==null) throw new IllegalStateException("Scene ended");
+        scene.warden=null;
+        scene.display=form;
+        scene.creature=CherryRiftAnimation.load(Minecraft.getInstance().getResourceManager(),form.model);
+        if (scene.creature==null) throw new IllegalStateException("Missing camp rig "+form);
+        scene.parts=new ItemStackRenderState[0];
+    }
+
+    private void submitCamp(LevelRenderContext context, Vec3 camera) {
+        var mc=Minecraft.getInstance();
+        float age=level.getGameTime()-opens+context.levelState().worldPartialTicks;
+        var motion=SkyCamps.motion(display,(long)age);
+        float scale=switch(display) {
+            case SPRITE -> 1.65f;
+            case FALCON, SENTINEL -> 2.1f;
+            case COLOSSUS -> 3.25f;
+            case DRAKE -> 3.5f;
+        };
+        Vec3 at=top.add(0,scale*.58+motion.lift(),0).subtract(camera);
+        var pose=context.poseStack();
+        pose.pushPose();
+        try {
+            pose.translate(at.x,at.y,at.z);
+            pose.rotate(com.mojang.math.Axis.YP,(float)(Math.PI/2));
+            pose.scale(scale,scale,scale);
+            parts=creature.prepare(mc.getItemModelResolver(),mc.player,parts);
+            var clip=motion.telegraph() ? creature.attack : motion.grounded() ? creature.idle : creature.move;
+            creature.submit(clip,age%clip.duration(),parts,pose,context.submitNodeCollector(),0x00f000f0,
+                    OverlayTexture.NO_OVERLAY,0);
+        } finally { pose.popPose(); }
+    }
     private long wardenStart;
 
     public static void awaken() {
@@ -41,10 +82,9 @@ public final class SkyView {
             pose.translate(position.x,position.y,position.z);
             pose.rotate(com.mojang.math.Axis.YP,(float)(-Math.PI/2));
             pose.scale(12,12,12);
-            var parts=warden.prepare(mc.getItemModelResolver(),mc.player,
-                    new net.minecraft.client.renderer.item.ItemStackRenderState[0]);
+            parts=warden.prepare(mc.getItemModelResolver(),mc.player,parts);
             warden.submit(clip,attacking ? time-40 : time%clip.duration(),parts,pose,context.submitNodeCollector(),
-                    0x00f000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,0);
+                    0x00f000f0,OverlayTexture.NO_OVERLAY,0);
         } finally { pose.popPose(); }
     }
 
@@ -86,6 +126,10 @@ public final class SkyView {
         if (sky==null) return;
         var camera = context.levelState().cameraRenderState.pos;
         if (camera==null || camera.distanceToSqr(sky.top)>96*96) return;
+        if (sky.creature!=null) {
+            sky.submitCamp(context,camera);
+            return;
+        }
         sky.submitWarden(context,camera);
         var center = sky.top.subtract(camera).add(0,4.5,0);
         double phase = sky.reduced ? 0 : (sky.level.getGameTime()%1200
@@ -139,7 +183,7 @@ public final class SkyView {
     public static void hud(GuiGraphicsExtractor gui) {
         var sky = active();
         if (sky==null) return;
-        if (sky.warden!=null) return;
+        if (sky.warden!=null || sky.creature!=null) return;
         long seconds = Math.ceilDiv(Math.max(0,sky.opens-sky.level.getGameTime()),20);
         var label = sky.committed ? Component.translatable("realmfall.entrance", (int)sky.top.y)
                 : seconds>0 ? Component.translatable("realmfall.warning",seconds)

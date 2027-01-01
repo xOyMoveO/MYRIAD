@@ -1,0 +1,2666 @@
+{
+  "meta": {
+    "name": "cloudforge_sky_sprite"
+  },
+  "target": "entity",
+  "parts": [
+    {
+      "id": "heart",
+      "pos": [
+        -3.0,
+        6.0,
+        -2.5
+      ],
+      "size": [
+        6,
+        6,
+        5
+      ],
+      "material": "teal",
+      "pivot": [
+        0,
+        9,
+        0
+      ],
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            1,
+            13,
+            13
+          ]
+        },
+        "south": {
+          "uv": [
+            15,
+            1,
+            27,
+            13
+          ]
+        },
+        "east": {
+          "uv": [
+            29,
+            1,
+            39,
+            13
+          ]
+        },
+        "west": {
+          "uv": [
+            41,
+            1,
+            51,
+            13
+          ]
+        },
+        "up": {
+          "uv": [
+            53,
+            1,
+            65,
+            11
+          ]
+        },
+        "down": {
+          "uv": [
+            67,
+            1,
+            79,
+            11
+          ]
+        }
+      }
+    },
+    {
+      "id": "eye0",
+      "pos": [
+        -2.0,
+        7.0,
+        -3.375
+      ],
+      "size": [
+        4.0,
+        4.0,
+        0.75
+      ],
+      "material": "brass",
+      "pivot": [
+        0,
+        9,
+        -3.0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            81,
+            1,
+            89,
+            9
+          ]
+        },
+        "south": {
+          "uv": [
+            91,
+            1,
+            99,
+            9
+          ]
+        },
+        "east": {
+          "uv": [
+            101,
+            1,
+            103,
+            9
+          ]
+        },
+        "west": {
+          "uv": [
+            105,
+            1,
+            107,
+            9
+          ]
+        },
+        "up": {
+          "uv": [
+            109,
+            1,
+            117,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            119,
+            1,
+            127,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "eye1",
+      "pos": [
+        -1.48,
+        7.52,
+        -4.025
+      ],
+      "size": [
+        2.96,
+        2.96,
+        0.75
+      ],
+      "material": "ink",
+      "pivot": [
+        0,
+        9,
+        -3.65
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            129,
+            1,
+            135,
+            7
+          ]
+        },
+        "south": {
+          "uv": [
+            137,
+            1,
+            143,
+            7
+          ]
+        },
+        "east": {
+          "uv": [
+            145,
+            1,
+            147,
+            7
+          ]
+        },
+        "west": {
+          "uv": [
+            149,
+            1,
+            151,
+            7
+          ]
+        },
+        "up": {
+          "uv": [
+            153,
+            1,
+            159,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            161,
+            1,
+            167,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "eye2",
+      "pos": [
+        -0.96,
+        8.04,
+        -4.675
+      ],
+      "size": [
+        1.92,
+        1.92,
+        0.75
+      ],
+      "material": "light",
+      "pivot": [
+        0,
+        9,
+        -4.3
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            169,
+            1,
+            173,
+            5
+          ]
+        },
+        "south": {
+          "uv": [
+            175,
+            1,
+            179,
+            5
+          ]
+        },
+        "east": {
+          "uv": [
+            181,
+            1,
+            183,
+            5
+          ]
+        },
+        "west": {
+          "uv": [
+            185,
+            1,
+            187,
+            5
+          ]
+        },
+        "up": {
+          "uv": [
+            189,
+            1,
+            193,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            195,
+            1,
+            199,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "finl",
+      "pos": [
+        -9.0,
+        10.0,
+        -1.5
+      ],
+      "size": [
+        6,
+        2,
+        3
+      ],
+      "material": "slate",
+      "pivot": [
+        -3,
+        11,
+        0
+      ],
+      "parent": "heart",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            201,
+            1,
+            213,
+            5
+          ]
+        },
+        "south": {
+          "uv": [
+            215,
+            1,
+            227,
+            5
+          ]
+        },
+        "east": {
+          "uv": [
+            229,
+            1,
+            235,
+            5
+          ]
+        },
+        "west": {
+          "uv": [
+            237,
+            1,
+            243,
+            5
+          ]
+        },
+        "up": {
+          "uv": [
+            245,
+            1,
+            257,
+            7
+          ]
+        },
+        "down": {
+          "uv": [
+            259,
+            1,
+            271,
+            7
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlseam",
+      "pos": [
+        -9.0625,
+        10.675,
+        -1.8
+      ],
+      "size": [
+        6.125,
+        0.65,
+        0.6
+      ],
+      "material": "gold",
+      "pivot": [
+        -6.0,
+        11,
+        -1.5
+      ],
+      "parent": "finl",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            273,
+            1,
+            285,
+            3
+          ]
+        },
+        "south": {
+          "uv": [
+            287,
+            1,
+            299,
+            3
+          ]
+        },
+        "east": {
+          "uv": [
+            301,
+            1,
+            303,
+            3
+          ]
+        },
+        "west": {
+          "uv": [
+            305,
+            1,
+            307,
+            3
+          ]
+        },
+        "up": {
+          "uv": [
+            309,
+            1,
+            321,
+            3
+          ]
+        },
+        "down": {
+          "uv": [
+            323,
+            1,
+            335,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade0",
+      "pos": [
+        -10.26,
+        10.2,
+        -1.25
+      ],
+      "size": [
+        6.6000000000000005,
+        1.6,
+        2.5
+      ],
+      "material": "ivory",
+      "pivot": [
+        -6.96,
+        11.0,
+        0.0
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            337,
+            1,
+            350,
+            4
+          ]
+        },
+        "south": {
+          "uv": [
+            352,
+            1,
+            365,
+            4
+          ]
+        },
+        "east": {
+          "uv": [
+            367,
+            1,
+            372,
+            4
+          ]
+        },
+        "west": {
+          "uv": [
+            374,
+            1,
+            379,
+            4
+          ]
+        },
+        "up": {
+          "uv": [
+            381,
+            1,
+            394,
+            6
+          ]
+        },
+        "down": {
+          "uv": [
+            396,
+            1,
+            409,
+            6
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade0nib",
+      "pos": [
+        -11.062000000000001,
+        11.363000000000001,
+        -1.3
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        -10.062000000000001,
+        12.188,
+        0.0
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            411,
+            1,
+            415,
+            4
+          ]
+        },
+        "south": {
+          "uv": [
+            417,
+            1,
+            421,
+            4
+          ]
+        },
+        "east": {
+          "uv": [
+            423,
+            1,
+            428,
+            4
+          ]
+        },
+        "west": {
+          "uv": [
+            430,
+            1,
+            435,
+            4
+          ]
+        },
+        "up": {
+          "uv": [
+            437,
+            1,
+            441,
+            6
+          ]
+        },
+        "down": {
+          "uv": [
+            443,
+            1,
+            447,
+            6
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade1",
+      "pos": [
+        -9.468,
+        8.85,
+        0.25
+      ],
+      "size": [
+        5.880000000000001,
+        1.6,
+        2.5
+      ],
+      "material": "patina",
+      "pivot": [
+        -6.5280000000000005,
+        9.65,
+        1.5
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            449,
+            1,
+            461,
+            4
+          ]
+        },
+        "south": {
+          "uv": [
+            463,
+            1,
+            475,
+            4
+          ]
+        },
+        "east": {
+          "uv": [
+            477,
+            1,
+            482,
+            4
+          ]
+        },
+        "west": {
+          "uv": [
+            484,
+            1,
+            489,
+            4
+          ]
+        },
+        "up": {
+          "uv": [
+            491,
+            1,
+            503,
+            6
+          ]
+        },
+        "down": {
+          "uv": [
+            1,
+            15,
+            13,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade1nib",
+      "pos": [
+        -10.291600000000003,
+        9.883400000000002,
+        0.19999999999999996
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        -9.291600000000003,
+        10.708400000000001,
+        1.5
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            15,
+            19,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            21,
+            15,
+            25,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            27,
+            15,
+            32,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            34,
+            15,
+            39,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            41,
+            15,
+            45,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            47,
+            15,
+            51,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade2",
+      "pos": [
+        -8.676,
+        7.500000000000001,
+        1.75
+      ],
+      "size": [
+        5.16,
+        1.6,
+        2.5
+      ],
+      "material": "ivory",
+      "pivot": [
+        -6.096,
+        8.3,
+        3.0
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            53,
+            15,
+            63,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            65,
+            15,
+            75,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            77,
+            15,
+            82,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            84,
+            15,
+            89,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            91,
+            15,
+            101,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            103,
+            15,
+            113,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "finlblade2nib",
+      "pos": [
+        -9.5212,
+        8.403800000000002,
+        1.7
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        -8.5212,
+        9.228800000000001,
+        3.0
+      ],
+      "parent": "finl",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            115,
+            15,
+            119,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            121,
+            15,
+            125,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            127,
+            15,
+            132,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            134,
+            15,
+            139,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            141,
+            15,
+            145,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            147,
+            15,
+            151,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "westcrown",
+      "pos": [
+        -2.5,
+        11.5,
+        -1.0
+      ],
+      "size": [
+        1,
+        5,
+        2
+      ],
+      "material": "gold",
+      "pivot": [
+        -2,
+        14,
+        0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            153,
+            15,
+            155,
+            25
+          ]
+        },
+        "south": {
+          "uv": [
+            157,
+            15,
+            159,
+            25
+          ]
+        },
+        "east": {
+          "uv": [
+            161,
+            15,
+            165,
+            25
+          ]
+        },
+        "west": {
+          "uv": [
+            167,
+            15,
+            171,
+            25
+          ]
+        },
+        "up": {
+          "uv": [
+            173,
+            15,
+            175,
+            19
+          ]
+        },
+        "down": {
+          "uv": [
+            177,
+            15,
+            179,
+            19
+          ]
+        }
+      }
+    },
+    {
+      "id": "westtrail",
+      "pos": [
+        -2.5,
+        3.0,
+        -0.5
+      ],
+      "size": [
+        1,
+        4,
+        1
+      ],
+      "material": "brass",
+      "pivot": [
+        -2,
+        5,
+        0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            181,
+            15,
+            183,
+            23
+          ]
+        },
+        "south": {
+          "uv": [
+            185,
+            15,
+            187,
+            23
+          ]
+        },
+        "east": {
+          "uv": [
+            189,
+            15,
+            191,
+            23
+          ]
+        },
+        "west": {
+          "uv": [
+            193,
+            15,
+            195,
+            23
+          ]
+        },
+        "up": {
+          "uv": [
+            197,
+            15,
+            199,
+            17
+          ]
+        },
+        "down": {
+          "uv": [
+            201,
+            15,
+            203,
+            17
+          ]
+        }
+      }
+    },
+    {
+      "id": "finr",
+      "pos": [
+        3.0,
+        10.0,
+        -1.5
+      ],
+      "size": [
+        6,
+        2,
+        3
+      ],
+      "material": "slate",
+      "pivot": [
+        3,
+        11,
+        0
+      ],
+      "parent": "heart",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            205,
+            15,
+            217,
+            19
+          ]
+        },
+        "south": {
+          "uv": [
+            219,
+            15,
+            231,
+            19
+          ]
+        },
+        "east": {
+          "uv": [
+            233,
+            15,
+            239,
+            19
+          ]
+        },
+        "west": {
+          "uv": [
+            241,
+            15,
+            247,
+            19
+          ]
+        },
+        "up": {
+          "uv": [
+            249,
+            15,
+            261,
+            21
+          ]
+        },
+        "down": {
+          "uv": [
+            263,
+            15,
+            275,
+            21
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrseam",
+      "pos": [
+        2.9375,
+        10.675,
+        -1.8
+      ],
+      "size": [
+        6.125,
+        0.65,
+        0.6
+      ],
+      "material": "gold",
+      "pivot": [
+        6.0,
+        11,
+        -1.5
+      ],
+      "parent": "finr",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            277,
+            15,
+            289,
+            17
+          ]
+        },
+        "south": {
+          "uv": [
+            291,
+            15,
+            303,
+            17
+          ]
+        },
+        "east": {
+          "uv": [
+            305,
+            15,
+            307,
+            17
+          ]
+        },
+        "west": {
+          "uv": [
+            309,
+            15,
+            311,
+            17
+          ]
+        },
+        "up": {
+          "uv": [
+            313,
+            15,
+            325,
+            17
+          ]
+        },
+        "down": {
+          "uv": [
+            327,
+            15,
+            339,
+            17
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade0",
+      "pos": [
+        3.6599999999999997,
+        10.2,
+        -1.25
+      ],
+      "size": [
+        6.6000000000000005,
+        1.6,
+        2.5
+      ],
+      "material": "ivory",
+      "pivot": [
+        6.96,
+        11.0,
+        0.0
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            341,
+            15,
+            354,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            356,
+            15,
+            369,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            371,
+            15,
+            376,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            378,
+            15,
+            383,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            385,
+            15,
+            398,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            400,
+            15,
+            413,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade0nib",
+      "pos": [
+        9.062000000000001,
+        11.363000000000001,
+        -1.3
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        10.062000000000001,
+        12.188,
+        0.0
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            415,
+            15,
+            419,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            421,
+            15,
+            425,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            427,
+            15,
+            432,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            434,
+            15,
+            439,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            441,
+            15,
+            445,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            447,
+            15,
+            451,
+            20
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade1",
+      "pos": [
+        3.588,
+        8.85,
+        0.25
+      ],
+      "size": [
+        5.880000000000001,
+        1.6,
+        2.5
+      ],
+      "material": "patina",
+      "pivot": [
+        6.5280000000000005,
+        9.65,
+        1.5
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            453,
+            15,
+            465,
+            18
+          ]
+        },
+        "south": {
+          "uv": [
+            467,
+            15,
+            479,
+            18
+          ]
+        },
+        "east": {
+          "uv": [
+            481,
+            15,
+            486,
+            18
+          ]
+        },
+        "west": {
+          "uv": [
+            488,
+            15,
+            493,
+            18
+          ]
+        },
+        "up": {
+          "uv": [
+            495,
+            15,
+            507,
+            20
+          ]
+        },
+        "down": {
+          "uv": [
+            1,
+            27,
+            13,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade1nib",
+      "pos": [
+        8.291600000000003,
+        9.883400000000002,
+        0.19999999999999996
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        9.291600000000003,
+        10.708400000000001,
+        1.5
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            15,
+            27,
+            19,
+            30
+          ]
+        },
+        "south": {
+          "uv": [
+            21,
+            27,
+            25,
+            30
+          ]
+        },
+        "east": {
+          "uv": [
+            27,
+            27,
+            32,
+            30
+          ]
+        },
+        "west": {
+          "uv": [
+            34,
+            27,
+            39,
+            30
+          ]
+        },
+        "up": {
+          "uv": [
+            41,
+            27,
+            45,
+            32
+          ]
+        },
+        "down": {
+          "uv": [
+            47,
+            27,
+            51,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade2",
+      "pos": [
+        3.516,
+        7.500000000000001,
+        1.75
+      ],
+      "size": [
+        5.16,
+        1.6,
+        2.5
+      ],
+      "material": "ivory",
+      "pivot": [
+        6.096,
+        8.3,
+        3.0
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            53,
+            27,
+            63,
+            30
+          ]
+        },
+        "south": {
+          "uv": [
+            65,
+            27,
+            75,
+            30
+          ]
+        },
+        "east": {
+          "uv": [
+            77,
+            27,
+            82,
+            30
+          ]
+        },
+        "west": {
+          "uv": [
+            84,
+            27,
+            89,
+            30
+          ]
+        },
+        "up": {
+          "uv": [
+            91,
+            27,
+            101,
+            32
+          ]
+        },
+        "down": {
+          "uv": [
+            103,
+            27,
+            113,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "id": "finrblade2nib",
+      "pos": [
+        7.5212,
+        8.403800000000002,
+        1.7
+      ],
+      "size": [
+        2,
+        1.65,
+        2.6
+      ],
+      "material": "brass",
+      "pivot": [
+        8.5212,
+        9.228800000000001,
+        3.0
+      ],
+      "parent": "finr",
+      "rot": [
+        0,
+        0,
+        22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            115,
+            27,
+            119,
+            30
+          ]
+        },
+        "south": {
+          "uv": [
+            121,
+            27,
+            125,
+            30
+          ]
+        },
+        "east": {
+          "uv": [
+            127,
+            27,
+            132,
+            30
+          ]
+        },
+        "west": {
+          "uv": [
+            134,
+            27,
+            139,
+            30
+          ]
+        },
+        "up": {
+          "uv": [
+            141,
+            27,
+            145,
+            32
+          ]
+        },
+        "down": {
+          "uv": [
+            147,
+            27,
+            151,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "id": "eastcrown",
+      "pos": [
+        1.5,
+        11.5,
+        -1.0
+      ],
+      "size": [
+        1,
+        5,
+        2
+      ],
+      "material": "gold",
+      "pivot": [
+        2,
+        14,
+        0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            153,
+            27,
+            155,
+            37
+          ]
+        },
+        "south": {
+          "uv": [
+            157,
+            27,
+            159,
+            37
+          ]
+        },
+        "east": {
+          "uv": [
+            161,
+            27,
+            165,
+            37
+          ]
+        },
+        "west": {
+          "uv": [
+            167,
+            27,
+            171,
+            37
+          ]
+        },
+        "up": {
+          "uv": [
+            173,
+            27,
+            175,
+            31
+          ]
+        },
+        "down": {
+          "uv": [
+            177,
+            27,
+            179,
+            31
+          ]
+        }
+      }
+    },
+    {
+      "id": "easttrail",
+      "pos": [
+        1.5,
+        3.0,
+        -0.5
+      ],
+      "size": [
+        1,
+        4,
+        1
+      ],
+      "material": "brass",
+      "pivot": [
+        2,
+        5,
+        0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        -22.5
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            181,
+            27,
+            183,
+            35
+          ]
+        },
+        "south": {
+          "uv": [
+            185,
+            27,
+            187,
+            35
+          ]
+        },
+        "east": {
+          "uv": [
+            189,
+            27,
+            191,
+            35
+          ]
+        },
+        "west": {
+          "uv": [
+            193,
+            27,
+            195,
+            35
+          ]
+        },
+        "up": {
+          "uv": [
+            197,
+            27,
+            199,
+            29
+          ]
+        },
+        "down": {
+          "uv": [
+            201,
+            27,
+            203,
+            29
+          ]
+        }
+      }
+    },
+    {
+      "id": "keel",
+      "pos": [
+        -1.25,
+        1.75,
+        -1.25
+      ],
+      "size": [
+        2.5,
+        2.5,
+        2.5
+      ],
+      "material": "light",
+      "pivot": [
+        0,
+        3,
+        0
+      ],
+      "parent": "heart",
+      "rot": [
+        0,
+        0,
+        45
+      ],
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            205,
+            27,
+            210,
+            32
+          ]
+        },
+        "south": {
+          "uv": [
+            212,
+            27,
+            217,
+            32
+          ]
+        },
+        "east": {
+          "uv": [
+            219,
+            27,
+            224,
+            32
+          ]
+        },
+        "west": {
+          "uv": [
+            226,
+            27,
+            231,
+            32
+          ]
+        },
+        "up": {
+          "uv": [
+            233,
+            27,
+            238,
+            32
+          ]
+        },
+        "down": {
+          "uv": [
+            240,
+            27,
+            245,
+            32
+          ]
+        }
+      }
+    },
+    {
+      "id": "halo",
+      "pos": [
+        -1.5,
+        15.5,
+        -1.5
+      ],
+      "size": [
+        3,
+        1,
+        3
+      ],
+      "material": "brass",
+      "pivot": [
+        0,
+        16,
+        0
+      ],
+      "parent": "heart",
+      "uv_mode": "per_face",
+      "faces": {
+        "north": {
+          "uv": [
+            247,
+            27,
+            253,
+            29
+          ]
+        },
+        "south": {
+          "uv": [
+            255,
+            27,
+            261,
+            29
+          ]
+        },
+        "east": {
+          "uv": [
+            263,
+            27,
+            269,
+            29
+          ]
+        },
+        "west": {
+          "uv": [
+            271,
+            27,
+            277,
+            29
+          ]
+        },
+        "up": {
+          "uv": [
+            279,
+            27,
+            285,
+            33
+          ]
+        },
+        "down": {
+          "uv": [
+            287,
+            27,
+            293,
+            33
+          ]
+        }
+      }
+    }
+  ],
+  "atlas": {
+    "width": 512,
+    "height": 64,
+    "regions": [],
+    "style": "enamel"
+  },
+  "face_details": [
+    {
+      "id": "detail_heart",
+      "kind": "geometry",
+      "part": "heart"
+    },
+    {
+      "id": "detail_eye0",
+      "kind": "geometry",
+      "part": "eye0"
+    },
+    {
+      "id": "detail_eye1",
+      "kind": "geometry",
+      "part": "eye1"
+    },
+    {
+      "id": "detail_eye2",
+      "kind": "geometry",
+      "part": "eye2"
+    },
+    {
+      "id": "detail_finl",
+      "kind": "geometry",
+      "part": "finl"
+    },
+    {
+      "id": "detail_finlseam",
+      "kind": "geometry",
+      "part": "finlseam"
+    },
+    {
+      "id": "detail_finlblade0",
+      "kind": "geometry",
+      "part": "finlblade0"
+    },
+    {
+      "id": "detail_finlblade0nib",
+      "kind": "geometry",
+      "part": "finlblade0nib"
+    },
+    {
+      "id": "detail_finlblade1",
+      "kind": "geometry",
+      "part": "finlblade1"
+    },
+    {
+      "id": "detail_finlblade1nib",
+      "kind": "geometry",
+      "part": "finlblade1nib"
+    },
+    {
+      "id": "detail_finlblade2",
+      "kind": "geometry",
+      "part": "finlblade2"
+    },
+    {
+      "id": "detail_finlblade2nib",
+      "kind": "geometry",
+      "part": "finlblade2nib"
+    },
+    {
+      "id": "detail_westcrown",
+      "kind": "geometry",
+      "part": "westcrown"
+    },
+    {
+      "id": "detail_westtrail",
+      "kind": "geometry",
+      "part": "westtrail"
+    },
+    {
+      "id": "detail_finr",
+      "kind": "geometry",
+      "part": "finr"
+    },
+    {
+      "id": "detail_finrseam",
+      "kind": "geometry",
+      "part": "finrseam"
+    },
+    {
+      "id": "detail_finrblade0",
+      "kind": "geometry",
+      "part": "finrblade0"
+    },
+    {
+      "id": "detail_finrblade0nib",
+      "kind": "geometry",
+      "part": "finrblade0nib"
+    },
+    {
+      "id": "detail_finrblade1",
+      "kind": "geometry",
+      "part": "finrblade1"
+    },
+    {
+      "id": "detail_finrblade1nib",
+      "kind": "geometry",
+      "part": "finrblade1nib"
+    },
+    {
+      "id": "detail_finrblade2",
+      "kind": "geometry",
+      "part": "finrblade2"
+    },
+    {
+      "id": "detail_finrblade2nib",
+      "kind": "geometry",
+      "part": "finrblade2nib"
+    },
+    {
+      "id": "detail_eastcrown",
+      "kind": "geometry",
+      "part": "eastcrown"
+    },
+    {
+      "id": "detail_easttrail",
+      "kind": "geometry",
+      "part": "easttrail"
+    },
+    {
+      "id": "detail_keel",
+      "kind": "geometry",
+      "part": "keel"
+    },
+    {
+      "id": "detail_halo",
+      "kind": "geometry",
+      "part": "halo"
+    }
+  ],
+  "animation": {
+    "tracks": {
+      "move": {
+        "finl": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-17"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "17"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "finr": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "17"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-17"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "heart": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.3,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "1.7",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.9,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "-1.7",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "attack": {
+        "finl": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.45,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-38"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.55,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "42"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.7,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "18.900000000000002"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.95,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "finr": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.45,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "38"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.55,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-42"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.7,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-18.900000000000002"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.95,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ],
+        "heart": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.45,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "2"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.55,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-6"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.7,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "-2.7"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.95,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0",
+                "y": "0",
+                "z": "0"
+              }
+            ]
+          }
+        ]
+      },
+      "idle": {
+        "finl": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "-8.16"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "8.16"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ],
+        "finr": [
+          {
+            "channel": "rotation",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "8.16"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "-8.16"
+              }
+            ]
+          },
+          {
+            "channel": "rotation",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ],
+        "heart": [
+          {
+            "channel": "position",
+            "time": 0.0,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 0.6,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.816",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.2,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 1.8,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "-0.816",
+                "z": "0.0"
+              }
+            ]
+          },
+          {
+            "channel": "position",
+            "time": 2.4,
+            "interpolation": "linear",
+            "data_points": [
+              {
+                "x": "0.0",
+                "y": "0.0",
+                "z": "0.0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "hit": 11,
+    "duration": 19
+  }
+}

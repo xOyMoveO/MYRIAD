@@ -32,6 +32,7 @@ final class SkyCityChecks {
                     s.check(level.clip(line).getType()==HitResult.Type.MISS,"masked boss "+side+" "+y);
                 }
             }
+            SkyCampChecks.run(s);
             int[] travel = new int[4];
             int i=0;
             for (SkyApproach approach : city.islands()) {
