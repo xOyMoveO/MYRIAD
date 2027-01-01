@@ -19,12 +19,12 @@ public final class SpiritChimeSkill extends AbilitySkill {
     public static final double ALLY_RANGE = 6.0;
     public static final float HASTE = 0.15f;
     public static final int HASTE_TICKS = 40;
-    public static final int CD_REFUND_TICKS = 24;
-    public static final int ARTIFICIAL_REFUND_TICKS = 15;
-    public static final float SELF_HEAL_RATIO = .65f;
+    public static final int CD_REFUND_TICKS = 20;
+    public static final int ARTIFICIAL_REFUND_TICKS = 10;
+    public static final float SELF_HEAL_RATIO = .45f;
 
     private static final SupportAmount HEAL =
-            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 14f, 5.5f, 0.11f);
+            new SupportAmount(SupportEffect.HEAL, SupportScaling.TOTAL_SPELL, 11f, 4f, 0.085f);
 
     public SpiritChimeSkill(Definition definition) {
         super(definition);

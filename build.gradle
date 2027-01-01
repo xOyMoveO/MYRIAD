@@ -132,6 +132,17 @@ loom {
                         !providers.gradleProperty('myriadGameTests').isPresent())
                     throw new GradleException('Economic audit requires the isolated imported full match')
                 vmArg '-Dmyriad.aiEconomy=true'
+                def mirror = providers.gradleProperty('aiMirror').orNull
+                if (mirror != null) {
+                    if (!(mirror ==~ /[a-z0-9_]+/) || providers.gradleProperty('aiRaider').isPresent() ||
+                            providers.gradleProperty('aiMixedSeats').isPresent() ||
+                            providers.gradleProperty('aiBuilds').orNull != 'AAAAAA')
+                        throw new GradleException('Use aiMirror with the isolated six-seat A-build comparison only')
+                    vmArg "-Dmyriad.aiMirror=${mirror}"
+                    if (providers.gradleProperty('aiMirrorOpening').isPresent())
+                        vmArg '-Dmyriad.aiMirrorOpening=true'
+                    vmArg "-Dmyriad.aiMirrorRaider=${providers.gradleProperty('aiMirrorRaider').getOrElse('-1')}"
+                }
                 def opponent = providers.gradleProperty('aiRaider').orNull
                 if (opponent != null) vmArg "-Dmyriad.aiRaider=${opponent}"
             }

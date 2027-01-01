@@ -46,19 +46,19 @@ import net.minecraft.world.phys.Vec3;
 public final class FrostShatter {
     public static final int MAX_STACKS = 3;
     public static final int STACK_WINDOW_TICKS = 120;
-    public static final int FREEZE_ROOT_TICKS = 24;
-    public static final int BRITTLE_TICKS = 50;
-    public static final int IMMUNITY_TICKS = 100;
+    public static final int FREEZE_ROOT_TICKS = 16;
+    public static final int BRITTLE_TICKS = 44;
+    public static final int IMMUNITY_TICKS = 140;
     public static final int IMMUNITY_SLOW_TICKS = 20;
-    public static final float IMMUNITY_SLOW_RATE = 0.40f;
+    public static final float IMMUNITY_SLOW_RATE = 0.25f;
 
     public static final double SHATTER_SPLASH_RADIUS = 4.5;
-    public static final float SHATTER_SPLASH_RATIO = 0.60f;
-    public static final float UA_OVERLAP_SCALE = 0.45f;
+    public static final float SHATTER_SPLASH_RATIO = 0.45f;
+    public static final float UA_OVERLAP_SCALE = 0.35f;
 
-    public static final float SHATTER_BASE = 32f;
-    public static final float SHATTER_PER_LEVEL = 3f;
-    public static final float SHATTER_SPELL_SCALE = 0.28f;
+    public static final float SHATTER_BASE = 22f;
+    public static final float SHATTER_PER_LEVEL = 2f;
+    public static final float SHATTER_SPELL_SCALE = 0.18f;
 
     private static final DustParticleOptions FROST_ICE = new DustParticleOptions(0xA6EEFF, 1.15f);
     private static final DustParticleOptions FROST_DEEP = new DustParticleOptions(0x52B8FF, 1.0f);

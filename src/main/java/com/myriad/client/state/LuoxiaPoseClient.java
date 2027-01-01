@@ -169,6 +169,24 @@ public final class LuoxiaPoseClient {
         var cue = p == null ? null : pose(p);
         return cue != null && cue.phase() == Phase.DRAW && cue.sweetSpot();
     }
+
+    public static float drawWork(LivingEntity p) {
+        if (p == null) return 0f;
+        var s = bows.get(p.getUUID());
+        if (s == null || world != p.level() || !hasBow(p.getUUID()) || s.pose.phase() != Phase.DRAW) return 0f;
+        float base = s.pose.work();
+        float max = s.pose.maximum();
+        if (max <= 0f || base >= max) return Math.min(base, max);
+        var mc = Minecraft.getInstance();
+        float partial = mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        double elapsed = Math.clamp(world.getGameTime() - s.received + partial, 0.0, 2.0);
+        double as = p == mc.player
+                ? ClientDataHolder.attrValue(com.myriad.registry.ModAttributes.ATTACK_SPEED.value().getDescriptionId())
+                : 0.7;
+        if (as <= 0.05) as = 0.5;
+        double rate = com.myriad.character.skills.luoxia.LuoxiaBow.drawRate(as, 1.0);
+        return (float) Math.min(max, base + rate * elapsed);
+    }
     public static boolean hasInstantSweetSpot(LivingEntity p) {
         if (p == null) return false;
         var cue = pose(p);

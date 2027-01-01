@@ -27,11 +27,11 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 public final class FrozenExpanseSkill extends AbilitySkill {
     public static final int DURATION_TICKS = 100, PULSE_TICKS = 20, RECAST_DELAY_TICKS = 30, SLOW_TICKS = 20;
     public static final double POINT_RANGE = 14, RADIUS = 7;
-    public static final float SLOW = .35f;
+    public static final float SLOW = .25f;
     public static final String RECAST_BUFF = "g2_hanze_ua_recast";
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 32, 16, .16f)
+            AbilityDamageFormula.spellPower(MAGIC, 22, 10, .11f)
                     .segment("skill.myriad.damage.segment.pulse", DURATION_TICKS / PULSE_TICKS);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

@@ -13,6 +13,7 @@ import com.myriad.player.PlayerDataProvider;
 import com.myriad.registry.ModAttributes;
 import com.myriad.registry.ModItems;
 import java.util.Comparator;
+import java.util.List;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
@@ -55,35 +56,27 @@ public final class JieBlade {
         var c = AbilityRuntime.context(p, FirstGroupSkills.node("jie", 2));
         int step = now < state.comboUntil ? state.step + 1 : 1;
         boolean empowered = now < state.crescentUntil;
+        // Air swings still reveal Jie. Only a valid melee cut or a fired wave spends the attack.
+        com.myriad.combat.BasicAttackSystem.released(p);
+        boolean wave = RiftBarrier.active(p);
+        double reach = empowered ? 4.5 : 3.5;
+        double angle = empowered ? 150 : step == 3 ? 130 : 100;
+        Vec3 origin = p.position(), facing = c.forward(1);
+        var candidates = wave ? List.<LivingEntity>of() : meleeTargets(p, origin, facing, reach, angle, empowered);
+        if (!wave && candidates.isEmpty()) return;
+
         state.crescentUntil = 0;
         state.step = step % 3;
         state.comboUntil = now + 40;
         int interval = Math.max(1, (int) Math.ceil(20 / Math.max(.1, p.getAttributeValue(ModAttributes.ATTACK_SPEED))));
-        com.myriad.combat.BasicAttackSystem.released(p);
         state.recovery = interval;
         state.recoveryTotal = interval;
         p.resetAttackStrengthTicker();
         com.myriad.network.payload.UiFeedbackPayload.startMeleeRecovery(p);
         c.data.setBuff("jie_crescent", 0);
         c.data.setBuff("jie_third", state.step == 2 ? 40 : 0);
-        if (RiftBarrier.active(p)) {
+        if (wave) {
             RiftBarrier.launchWave(p, step, empowered);
-            PlayerDataProvider.syncToClient(p);
-            return;
-        }
-        double reach = empowered ? 4.5 : 3.5;
-        double angle = empowered ? 150 : step == 3 ? 130 : 100;
-        Vec3 origin = p.position(), facing = c.forward(1);
-        double limit = Math.cos(Math.toRadians(angle / 2));
-        var candidates = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach, 1, reach),
-                t -> t != p && t.isAlive() && !t.isSpectator() && !JieState.hiddenFromLock(t) && SkillTargets.hostile(p, t)
-                        && p.hasLineOfSight(t) && (VisionSystem.tactical(p) && empowered || VisionSystem.canLock(p, t)));
-        candidates.removeIf(t -> {
-            var delta = t.position().subtract(origin).multiply(1, 0, 1);
-            return delta.lengthSqr() > reach * reach || delta.lengthSqr() > .001 && delta.normalize().dot(facing) < limit;
-        });
-        // Recovery, combo progression and reveal are already committed. Only an actual cut needs a pose.
-        if (candidates.isEmpty()) {
             PlayerDataProvider.syncToClient(p);
             return;
         }
@@ -111,5 +104,18 @@ public final class JieBlade {
             if (!empowered) break;
         }
         PlayerDataProvider.syncToClient(p);
+    }
+
+    private static List<LivingEntity> meleeTargets(ServerPlayer p, Vec3 origin, Vec3 facing,
+            double reach, double angle, boolean empowered) {
+        double limit = Math.cos(Math.toRadians(angle / 2));
+        var candidates = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(reach, 1, reach),
+                t -> t != p && t.isAlive() && !t.isSpectator() && !JieState.hiddenFromLock(t) && SkillTargets.hostile(p, t)
+                        && p.hasLineOfSight(t) && (VisionSystem.tactical(p) && empowered || VisionSystem.canLock(p, t)));
+        candidates.removeIf(t -> {
+            var delta = t.position().subtract(origin).multiply(1, 0, 1);
+            return delta.lengthSqr() > reach * reach || delta.lengthSqr() > .001 && delta.normalize().dot(facing) < limit;
+        });
+        return candidates;
     }
 }

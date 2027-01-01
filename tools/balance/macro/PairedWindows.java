@@ -1,3 +1,4 @@
+import com.myriad.game.ai.macro.ObjectiveTiming;
 import com.myriad.game.ai.macro.JointPlanner;
 import com.myriad.game.ai.macro.JointPlanner.*;
 import java.util.List;
@@ -34,6 +35,43 @@ public final class PairedWindows {
     }
 
     public static void main(String[] args) {
+        var contact = new Engagement(0, 45, 1, 400, List.of(999, 999, 999));
+        var split = new Window(290, 400, 95, 150, 100, 0, 0, 0, 1, .25, contact);
+        var escape = bid(FALL_BACK, "relief", 50, 15, 50, 0);
+        var quickCover = new Bid(COVER, "relief", 20, 0, 0, 15, 45, 0, 5, 1, false);
+        var delayed = new Bid(COVER, "relief", 55, 0, 0, 15, 45, 0, 5, 1, false);
+        var harvest = bid(CAMP, "gate", 50, 40, 80, 40);
+        var holder = List.of(LANE, escape);
+        var assisted = plan(split, holder, List.of(LANE, quickCover, harvest), HOLD);
+        require(assisted.contains(quickCover) && !assisted.contains(escape), "timely cover can hold the front");
+        var alone = plan(split, holder, List.of(LANE, delayed, harvest), HOLD);
+        require(alone.contains(escape) && alone.contains(harvest), "wave return is too late for contact");
+        var together = new Engagement(0, 45, 1, 400, List.of(999, 12, 999));
+        var held = new Window(290, 400, 95, 150, 100, 0, 0, 0, 1, .25, together);
+        var defend = plan(held, holder, List.of(LANE, harvest), HOLD);
+        require(!defend.contains(escape) && !defend.contains(harvest),
+                "the player already covering the fight matters even before the wave");
+        require(ObjectiveTiming.deferral(90, 80, 800) > ObjectiveTiming.deferral(230, 80, 800)
+                        && ObjectiveTiming.deferral(90, 240, 800) == 0,
+                "a crossing is worth protecting only if we can still take the camp");
+        require(ObjectiveTiming.firstStop(450, 800, 100) > ObjectiveTiming.firstStop(850, 800, 100),
+                "the first income arrives before a more distant spawn");
+        var escort = new Assault(120, 1.5, 300);
+        var togetherNow = List.of(LANE, LANE, harvest);
+        var lateLine = bid(LINE, "wave", 160, 0, 0, 0);
+        require(escort.gain(togetherNow, 1, 0) > 0
+                && escort.gain(List.of(LANE, lateLine, harvest), 1, 0) == 0,
+                "a real wave can convert with two timely allies, not with two late arrivals");
+        var raceWindow = new Window(300, 800, 70, 120, 180, 0, 0, 0, 1, .25);
+        var safe = bid(CAMP, "safe", 30, 35, 20, 125);
+        for (int eta : new int[]{45, 160}) {
+            var contested = bid(CAMP, "front", eta, 30, 40, 95 * ObjectiveTiming.pickupMultiplier(.8, eta + 30, 135, 75));
+            var result = plan(raceWindow, List.of(LANE, safe, contested), HOLD, HOLD);
+            require(result.contains(contested) == (eta < 100), "race changes the best pickup");
+        }
+        require(ObjectiveTiming.pickupMultiplier(0, 30, 90, 80) == 1, "no clue has no denial premium");
+        require(ObjectiveTiming.canPress(3, 1, 1, 3, 1) && !ObjectiveTiming.canPress(2, 1, 1, 3, 1)
+                && !ObjectiveTiming.canPress(3, 1, 0, 3, 1), "count arrivals and conservatively account for missing defenders");
         var next = new Bid(CAMP, "hares", 35, 35, 0, 40, 2000, 180, 0, 1, false, 1, "fox");
         var fox = bid(CAMP, "fox", 20, 15, 25, 65);
         var stop = bid(SECURE, "fox", 12, 25, 20, 240);

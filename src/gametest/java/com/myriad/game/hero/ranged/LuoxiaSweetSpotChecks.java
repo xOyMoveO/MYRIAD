@@ -229,7 +229,7 @@ public final class LuoxiaSweetSpotChecks {
             zeroArmor(highAsTarget);
             highAsLuoxia.getAttribute(ModAttributes.ATTACK_SPEED).setBaseValue(2.8); // rate = 4.0
 
-            // 16 格弹速对比：无被动时普通箭 speed=1.65，流霞箭 speed=1.98 (+20%)
+            // 16 格弹速对比：无被动时普通箭 speed=2.25，流霞箭 speed=2.70 (+20%)
             speedArcher = spawnHero("luoxia", Faction.GUARDIAN, origin.add(-3, 0, 0), null);
             speedTarget = spawnHero("shuo", Faction.DESTRUCTION, origin.add(-3, 0, 16), null);
             zeroArmor(speedTarget);

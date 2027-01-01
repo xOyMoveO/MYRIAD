@@ -21,8 +21,8 @@
 | `game/` | 对局总控、活局与冻结席位同步（`GameManager.rosterView`）、规则、队伍、节奏、全局平衡、助攻、提醒与原版会话恢复 |
 | `game/ai/` | AI 席位、选角、请求、生命周期与遥测。侧击计划和命中角度的离线记录见 `FlankTelemetry`。隔离整局的刷新、接敌与经济回执见 `JungleLedger`。分支选择见 `tactics/AiBranches`，局部配合及信号见 `tactics/AiIntent`。查 `AiHeroPool`、`AiActionGateway`、`AiMatchRuntime` 和 [AI 整局记录](../../tools/balance/replay/AI_MATCHES.md#小野和中野) `AiMatchTelemetry` |
 | `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
-| `game/ai/macro/` | 不依赖游戏对象的[团队联合决策](../design/joint-macro.md)。`JointPlanner` 枚举席位组合，按时窗复核收益、风险和替代行动，`Value` 为可替换的估值接口 |
-| `game/ai/tactics/` | 分工与角色策略。查 `AiTeamOrders` 的延迟观测、`AiAllocation` 的候选、`AiCampPressure` 的丢野风险与交换、`MacroSamples` 的训练样本、`AiMacroPlanner` 的执行、`AiTeamCoordinator` 的战况、`AiInterception` 的侧翼截击、`AiHardTrade` 的困难档接战、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
+| `game/ai/macro/` | 不依赖游戏对象的[团队联合决策](../design/joint-macro.md)。`JointPlanner` 枚举席位组合，按时窗复核收益、风险和替代行动，`Value` 为可替换的估值接口，`ObjectiveTiming` 比较抢野和推进双方的到达时间 |
+| `game/ai/tactics/` | 分工与角色策略。查 `AiTeamOrders` 的延迟观测、`AiAllocation` 的候选、`AiEngagement` 的局部交战与到场预测、`AiCampPressure` 的营地时间预测、交换与推进、`MacroSamples` 的训练样本、`AiMacroPlanner` 的执行、`AiTeamCoordinator` 的战况、`AiInterception` 的侧翼截击、`AiHardTrade` 的困难档接战、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
 | `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 营地预算与飞行、SkyGarden 樱隙双桥与祭坛、SkyCity 云铸峡七岛、SkyEncounter 守望者与争核、SkyBattle 隔离对局交互与命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 巡航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge。正式队列未接入 |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
@@ -71,7 +71,7 @@
 | `game/ai/engine/` | `AiCampFootworkChecks` 验证躲前摇、近远程间距和回营边界。 |
 | `game/ai/tactics/` | `RaidOpponent` 模拟持续反野，`AiCampPressureChecks` 验证拦截、换野与撤销，`AiAllocationChecks` 验证补给窗口、观察权限与估值接口。`AiLaneEconomyChecks` 核对 AI 在升级阶段和满级后对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
 | `game/duel/` | 1v1 赛制、匹配、局部暂停与整场集成测试。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
-| `game/match/` | 诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
+| `game/match/` | 诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`。查 `AiFullMatchChecks` 的自然整局及整服逐刻统计、`AiMirrorFixture` 的六席等值对照、`AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |
@@ -84,7 +84,7 @@
 | `client/audio/` | `PanelAudioChecks` 核对显式界面声音路由、优先级和去重 |
 | `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（`WorldLibraryChecks`），樱隙双梯、云铸峡登岛与破环实测（`AiEncounterCapture`），内置地图、同名创建与异常归档检查（`BundledWorldChecks`） |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查。长矛双掌净空查 `CenduGripChecks`，听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks` |
-| `gametest/mixin/` | 测试专用 Mixin（受 Fabric Mixin 隔离规范保留） |
+| `gametest/mixin/` | 测试专用 Mixin。`MirrorRosterMixin`、`MirrorLevelMixin`、`MirrorWalletMixin` 仅为隔离对照统一出生角色、等级上限和可消费余额 |
 
 ---
 
@@ -104,8 +104,8 @@
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
 | `balance/arena_sim/` | [轻量二维战场推演](../../tools/balance/arena_sim/README.md)。查路网 `terrain.py`、分工 `choose.py`、结算 `engine.py`、批次 `experiment.py` 和 `placement.py`、复算 `audit.py` 和交互报告 `report.py`。校准对照见 `replication.py`、`last_hits.py` 与 `crossover.py`，按 `check_study.py` 复算。[灰盒样本离线复核](../../tools/balance/arena_sim/README.md#灰盒样本的离线复核)查 `window_study.py`、`approaches.py`、`entrances.py`、`contest.py` 和 `holdout.py`。[玩家路线与转线](../../tools/balance/arena_sim/README.md#从玩家选择复核入口与转线)查 `access.py`、`field_choice.py`、`long_check.py`、`same_tick.py` 和 `mirror_study.py`。[开局分工与换翼](../../tools/balance/arena_sim/README.md#比较开局分工与换翼时机)查 `team_plan.py`、`allocation_study.py` 与 `wing_options.py`。[双岸设计核对](../../tools/balance/arena_sim/README.md#双岸设计核对)查 `banks.py`、`banks_rules.json`、`banks_passes.py`、`banks_trips.py` 与 `banks_budget.py`。持续疾跑跳核对用 `banks_movement.py` 与 `banks_sprint.py`。[独立事件对照](../../tools/balance/arena_sim/README.md#常规事件与星落对照)用 `banks_events.json`、`banks_starfall.json`、`banks_event_study.py`、`banks_cadence.py`、`banks_impact.py`、`banks_encounters.py` |
 | `balance/calibration/` | 连招、阵容评估与角色编辑器。查 `replay_registry.py`、`evaluate_roster.py` 和 `build_role_editor.py` |
-| `balance/macro/` | 使用线上求解器的无游戏依赖原型 `PairedWindows.java`，双图整局的独立分区与配对核对 `review.py`，侧击命中与中断汇总 `angles.py`，高威胁遭遇和连续阵亡复盘 `trades.py`，野区经济与反野回应 `jungle.py` |
-| `balance/replay/` | [六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[区域与实伤对照](../../tools/balance/replay/AI_MATCHES.md#区域与实伤对照) `ai_regions.py`、[策略与战场交叉对照](../../tools/balance/replay/AI_MATCHES.md#翡翠兽的三因素对照)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
+| `balance/macro/` | 使用线上求解器的无游戏依赖原型 `PairedWindows.java`，双图整局的独立分区与配对核对 `review.py`，侧击命中与中断汇总 `angles.py`，高威胁遭遇和连续阵亡复盘 `trades.py`，开局同路、野区经济、反野回应和推进回执 `jungle.py`，同角色试验的成对核验 `mirror.py` |
+| `balance/replay/` | [六席同角色对照](../../tools/balance/replay/AI_MATCHES.md#六席同角色对照) `run_mirror.py`、[六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[区域与实伤对照](../../tools/balance/replay/AI_MATCHES.md#区域与实伤对照) `ai_regions.py`、[策略与战场交叉对照](../../tools/balance/replay/AI_MATCHES.md#翡翠兽的三因素对照)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | [云铸峡](../../maps/cloudforge/README.md)建图、测距、合包与底图 `cloudforge.py`。[星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。樱隙建图 `build_cherry_frontline.py`、底图 `frontline_minimap.py`、打包 `package_cherry_scaled.py`、两翼步行距离 `test_package_cherry_scaled.py` 和[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
 | `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`build_classic_monsters.py` 与各角色 `build_*.py` |

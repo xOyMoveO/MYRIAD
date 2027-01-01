@@ -12,13 +12,13 @@ import net.minecraft.world.phys.Vec3;
 
 /** W: 玄霜冰墙 — point-cast 5x3 geometric ice wall within 12b + self shield; enemies around wall slowed & +1 Frost. */
 public final class FrostShieldSkill extends AbilitySkill {
-    public static final int SHIELD_TICKS = 80, SLOW_TICKS = 30, WALL_TICKS = IceBarriers.WALL_LIFETIME_TICKS;
+    public static final int SHIELD_TICKS = 60, SLOW_TICKS = 24, WALL_TICKS = IceBarriers.WALL_LIFETIME_TICKS;
     public static final double POINT_RANGE = 12, RADIUS = 3, WALL_WIDTH = IceBarriers.WALL_WIDTH,
             WALL_HEIGHT = IceBarriers.WALL_HEIGHT;
-    public static final float SLOW = .25f;
+    public static final float SLOW = .20f;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 145, 48, .60f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 85, 28, .34f);
 
     @Override public List<SupportAmount> supportAmounts() {
         return List.of(SHIELD);

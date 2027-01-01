@@ -56,7 +56,7 @@ public final class AiAllocationChecks {
                 var obs = with(base, start + age, outlook, List.of(), Map.of());
                 var planner = new AiMacroPlanner(null);
                 var plan = planner.evaluate(obs, null, seat, obs.tick());
-                h.assertTrue(!sample.isEmpty() && samples.getLast().schema() == 1, "replaceable scorer and sample");
+                h.assertTrue(!sample.isEmpty() && samples.getLast().schema() == 2, "replaceable scorer and sample");
                 h.assertTrue((plan.directive() == AiMacroPlanner.Directive.TAKE_SUPPLY) == (age < 180),
                         "first possible complete interval before box expiry " + age + " " + plan);
                 if (age < 180) h.assertTrue(plan.goal().equals(Vec3.atBottomCenterOf(CloudforgeLayout.SUPPLY.getFirst())),

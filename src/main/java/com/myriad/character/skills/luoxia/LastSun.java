@@ -13,7 +13,7 @@ public final class LastSun extends LuoxiaSkill {
     public static final float PIERCE_FALLOFF_SCALE = 0.75f;
     public static final float MARK_MISSING_HP_PCT = 0.12f;
     public static final float MONSTER_EXECUTE_CAP = 240.0f;
-    private static final double BASE_FLIGHT_SPEED = 3;
+    public static final double BASE_FLIGHT_SPEED = 3.40;
 
     public static double speedBlocksPerActionTick() {
         return BASE_FLIGHT_SPEED * HeroProjectileTuning.SPEED;

@@ -76,14 +76,17 @@ public final class JieWallPhase {
 
     /**
      * Smooth horizontal wall phasing with floor support and 0.70x inside-wall damping.
-     * Returns null when in open air or blocked by a forbidden boundary so vanilla collide runs unchanged.
+     * Returns null to keep vanilla movement, including successful steps onto slabs and stairs.
      */
-    public static Vec3 collide(Player player, Vec3 movement) {
+    public static Vec3 collide(Player player, Vec3 movement, Vec3 vanilla) {
         if (!canPhase(player)) return null;
         var level = player.level();
         var box = player.getBoundingBox();
         double dx = movement.x, dy = movement.y, dz = movement.z;
         boolean inWallNow = !level.noCollision(player, box.deflate(.001));
+        // Vanilla already resolved the step and checked headroom. A level probe would mistake it for a wall.
+        if (!inWallNow && vanilla.y > 0 && vanilla.y <= player.maxUpStep()
+                && vanilla.x == dx && vanilla.z == dz) return null;
         boolean hitsAhead = (dx != 0 || dz != 0) && !level.noCollision(player, box.move(dx, 0, dz).deflate(.001));
         if (blockedPath(player, box, box.move(movement))) return null;
         if (!inWallNow && !hitsAhead) return null;

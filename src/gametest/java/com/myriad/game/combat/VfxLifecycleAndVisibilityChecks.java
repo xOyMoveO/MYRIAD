@@ -399,7 +399,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                             // Arena 2: Hanze casts W Frost Wall at z=5
                             aimGround(hzWall, 5.0);
                             BehaviorAssertions.castAndConfirm(h, hzWall, CharacterType.SLOT_W, "hanze", true, "A2 Hanze W wall");
-                            h.assertTrue(IceBarriers.hasWall(hzWall) && ModShieldSystem.value(hzWall) > 150f,
+                            h.assertTrue(IceBarriers.hasWall(hzWall) && ModShieldSystem.value(hzWall) > 90f,
                                     "A2: Hanze W spawns Frost Wall and grants shield: shield=" + ModShieldSystem.value(hzWall));
 
                             // Arena 3: Chixiao casts Q (4t windup)
@@ -507,7 +507,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                             var cast = AbilityRuntime.context(hzBas, FirstGroupSkills.node("hanze", 7));
                             IceBarriers.shatter(cast, barriers.getFirst(), new Vec3(0, 0, 1), false, 0f, null);
                             h.assertTrue(!IceBarriers.hasBastion(hzBas), "A5: Bastion shattered cleanly");
-                            BehaviorAssertions.assertDamaged(h, hzBasFlankIn, BASE_HP, 60.0,
+                            BehaviorAssertions.assertDamaged(h, hzBasFlankIn, BASE_HP, 25.0,
                                     "A5: Bastion collapse hits inside flank (x=+3.5, z=+8.0)");
                             h.assertTrue(FrostShatter.stacks(hzBas, hzBasFlankIn) == 2,
                                     "A5: Bastion collapse applies +2 Frost on flank target");
@@ -529,7 +529,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                         if (t == 18 && !wallShattered[0]) {
                             wallShattered[0] = true;
                             h.assertTrue(!IceBarriers.hasWall(hzWall), "A2: Q 3rd shard shattered Hanze Frost Wall");
-                            h.assertTrue(ModShieldSystem.value(hzWall) > 150f,
+                            h.assertTrue(ModShieldSystem.value(hzWall) > 90f,
                                     "A2: Shattering Frost Wall preserves active W shield: " + ModShieldSystem.value(hzWall));
                             List<AbilityVfxPayload> stream = vfxOf(hzWallObs).stream()
                                     .filter(v -> v.owner() == hzWall.getId() && v.theme() == 6)
@@ -555,21 +555,21 @@ public final class VfxLifecycleAndVisibilityChecks {
                                     "A2: Instance cancel removes wall (id=77) while keeping concurrent W shield alive");
                         }
 
-                        // Arena 4: Base E-A settles at tick 1 + 17 = 18
-                        if (t == 19) {
+                        // Arena 4: Base E-A settles at tick 1 + 20 = 21
+                        if (t == 22) {
                             h.assertTrue(hanzeWarningTicks[0] >= 12,
                                     "A4: E-A 4.5b base warning persisted through windup ticks: " + hanzeWarningTicks[0]);
-                            BehaviorAssertions.assertDamaged(h, hzBaseIn, BASE_HP, 130.0, "A4-base: 4.2b inside 4.5b hits");
+                            BehaviorAssertions.assertDamaged(h, hzBaseIn, BASE_HP, 60.0, "A4-base: 4.2b inside 4.5b hits");
                             h.assertTrue(FrostShatter.isBrittle(hzBase, hzBaseIn), "A4-base: inside target frozen Brittle");
                             BehaviorAssertions.assertNoDamage(h, hzBaseOut, BASE_HP, 0f, "A4-base: 5.2b outside 4.5b misses");
                             BehaviorAssertions.assertNoDamage(h, hzBaseOccluded, BASE_HP, 0f,
                                     "A4-base: wall-occluded target at 3.0b takes zero damage");
                         }
 
-                        // Arena 4: Expanded (6.0b) & Retracted (4.5b) settle at tick 4 + 17 = 21
-                        if (t == 23) {
+                        // Arena 4: Expanded (6.0b) & Retracted (4.5b) settle at tick 4 + 20 = 24
+                        if (t == 25) {
                             h.assertTrue(!IceBarriers.hasWall(hzExp), "A4-exp: E-A shattered overlapping wall to expand");
-                            BehaviorAssertions.assertDamaged(h, hzExpIn, BASE_HP, 130.0,
+                            BehaviorAssertions.assertDamaged(h, hzExpIn, BASE_HP, 60.0,
                                     "A4-exp: 5.4b target inside 6.0b expanded radius hits");
                             BehaviorAssertions.assertNoDamage(h, hzExpOut, BASE_HP, 0f,
                                     "A4-exp: 6.6b target outside 6.0b expanded radius misses");
@@ -584,7 +584,7 @@ public final class VfxLifecycleAndVisibilityChecks {
                             }
 
                             // Retracted lane: wall removed mid-windup -> 4.2b hits, 5.4b misses!
-                            BehaviorAssertions.assertDamaged(h, hzRetIn, BASE_HP, 130.0,
+                            BehaviorAssertions.assertDamaged(h, hzRetIn, BASE_HP, 60.0,
                                     "A4-ret: 4.2b target still hits after retracting to 4.5b");
                             BehaviorAssertions.assertNoDamage(h, hzRetOut, BASE_HP, 0f,
                                     "A4-ret: 5.4b target misses after wall removal retracts radius from 6.0b to 4.5b");

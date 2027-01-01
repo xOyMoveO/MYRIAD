@@ -39,6 +39,7 @@ public final class SunsetLine extends LuoxiaSkill {
     }
 
     SunsetLine(Definition definition) { super(definition); }
+    static final double ARROW_SPEED = 3.75;
     private static final int WINDUP = 17, LOCK_AT = 10;
     private static final double RANGE = 32;
 
@@ -97,7 +98,7 @@ public final class SunsetLine extends LuoxiaSkill {
         LuoxiaBowPose.skill(c, com.myriad.network.payload.LuoxiaBowPosePayload.Phase.RELEASE, 1, direction);
         LuoxiaVfx.shot(c, true, .72f, direction, 0);
         int[] heroes = {0};
-        LuoxiaArrow.launchResolved(c, direction, RANGE, 3.25, LuoxiaArrow.Shape.LANCE, false, 0, false, target -> {
+        LuoxiaArrow.launchResolved(c, direction, RANGE, ARROW_SPEED, LuoxiaArrow.Shape.LANCE, false, 0, false, target -> {
             boolean hero = c.hero(target);
             int heroIndex = hero ? ++heroes[0] : 0;
             boolean marked = hero && DuskMark.hasActiveMark(c.player, target);

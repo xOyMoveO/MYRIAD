@@ -190,7 +190,10 @@ public final class PlayerLifecycleSystem {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (!managedRealm || ModState.isActiveFor(player)) {
                 // Vanilla spectator teleports can target players in other dimensions.
-                if (player.isSpectator() && MatchSpectators.watching(player) && !MatchArena.isArenaLevel(player.level())) {
+                if (player.isSpectator() && MatchSpectators.watching(player)
+                        && (com.myriad.game.duel.Duels.spectator(player.getUUID())
+                                ? player.level() != com.myriad.game.duel.DuelArena.level(server)
+                                : !MatchArena.isArenaLevel(player.level()))) {
                     MatchSpectators.leave(player);
                 }
                 BaseRules.tick(player);

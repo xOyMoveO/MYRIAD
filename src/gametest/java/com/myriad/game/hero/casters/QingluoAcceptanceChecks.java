@@ -7,6 +7,7 @@ import com.myriad.character.ability.ActionTime;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.character.skills.qingluo.BorrowedLife;
 import com.myriad.character.skills.qingluo.HerbVfxGeometry;
+import com.myriad.character.skills.qingluo.QingluoRework;
 import com.myriad.character.skills.qingluo.SpiritBuds;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.effect.SilenceSystem;
@@ -176,10 +177,19 @@ public final class QingluoAcceptanceChecks {
             var r = FirstGroupSkills.node("qingluo", 7);
             float direct = r.supportAmounts().getFirst().value(AbilityRuntime.context(evPb, r));
             float dewHeal = 0;
-            for (var ally : recipients) dewHeal += ally.getHealth() - maxHp * .50f - direct;
             float expectedDew = 3 * pbSkill.supportAmounts().getFirst().value(pbCtx);
-            h.assertTrue(Math.abs(dewHeal - expectedDew) < .02f,
-                    "Three dew stacks heal once across the group: " + dewHeal + " expected " + expectedDew);
+            int dewRecipients = 0;
+            for (var ally : recipients) {
+                // Both the direct heal and any dew spent on Qingluo herself use the self-support ratio.
+                float ratio = ally == evPb ? QingluoRework.SELF_SUPPORT_RATIO : 1f;
+                float extra = ally.getHealth() - maxHp * .50f - direct * ratio;
+                if (Math.abs(extra) < .02f) continue;
+                h.assertTrue(Math.abs(extra - expectedDew * ratio) < .02f,
+                        "The dew recipient receives exactly three stacks: " + extra);
+                dewRecipients++;
+                dewHeal += extra;
+            }
+            h.assertTrue(dewRecipients == 1, "Three dew stacks heal once across the group");
             logEvent("pb_aoe_dew_consume", "EFFECTIVE_SUPPORT", dewHeal, 0f, 0f, 0f, 0, 0, "none", 0);
             PlayerDataProvider.get(evPb).setMana(pbManaBefore);
 

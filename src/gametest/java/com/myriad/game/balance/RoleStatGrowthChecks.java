@@ -33,13 +33,13 @@ public final class RoleStatGrowthChecks {
             case FENJUE -> new double[]{13, 0, 9, 8, .020, .65, .45};
             case YIKE -> new double[]{3, 18, 5, 4, .015, .30, .50};
             case LINGYUAN -> new double[]{4, 14, 6, 6, .025, .50, .35};
-            case HANZE -> new double[]{0, 14, 8, 8, .015, .65, .45};
+            case HANZE -> new double[]{4, 14, 6, 6, .012, .38, .45};
             case XUANCHEN -> new double[]{0, 19, 5, 6, .015, .35, .55};
             case HUZUO -> new double[]{18, 0, 6, 4, .030, .35, .30};
             case QINUO -> new double[]{16, 0, 7, 7, .045, .35, .30};
             case LUOXIA -> new double[]{20, 0, 6, 4, .045, .35, .30};
             case QINGLUO -> new double[]{0, 15, 7, 8, .012, .40, .60};
-            case YUNSHENG -> new double[]{0, 16, 7, 7, .015, .40, .60};
+            case YUNSHENG -> new double[]{2, 14, 7, 7, .012, .38, .60};
         };
     }
 
