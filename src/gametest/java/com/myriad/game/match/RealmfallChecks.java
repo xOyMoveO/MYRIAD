@@ -170,6 +170,7 @@ public final class RealmfallChecks {
         try {
             CherryMinionRouteChecks.openMatch(s,false);
             for (int x=-9;x<=8;x++) for(int z=-5;z<=3;z++) level.getChunk(x,z);
+            RealmTerrainChecks.run(s,cells);
             for (int first : new int[]{1,2}) {
                 // Restore a known gate order rather than waiting for two independent random openings.
                 var state=MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents()).getAsJsonObject();

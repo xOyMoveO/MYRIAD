@@ -1,0 +1,125 @@
+package com.myriad.game.realm;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+import static com.myriad.game.realm.TerrainPatch.Result.*;
+
+/** P0 dry, air-only structures. One journal per arena, serialized on the level thread.
+ * Rebuild the template from trusted map data, never execute coordinates supplied by a save.
+ */
+public final class RealmTerrain {
+    public enum Tile {
+        MARBLE(Blocks.QUARTZ_BLOCK), RIB(Blocks.QUARTZ_PILLAR), INLAY(Blocks.GOLD_BLOCK),
+        LIGHT(Blocks.SEA_LANTERN), GLASS(Blocks.GLASS);
+        final Block block;
+        Tile(Block block) { this.block = block; }
+    }
+
+    public record Cell(int x, int y, int z, Tile tile) {
+        public Cell { Objects.requireNonNull(tile); }
+        public BlockPos pos() { return new BlockPos(x, y, z); }
+    }
+
+    private record Intent(int version, UUID match, String map, String before, List<Cell> cells) {}
+
+    private final Path path;
+    private final ServerLevel level;
+    private final Intent expected;
+    private final Predicate<BlockPos> authorized;
+    private final AABB bounds;
+
+    public RealmTerrain(Path path, ServerLevel level, UUID match, String map, List<Cell> cells,
+                        Predicate<BlockPos> authorized) {
+        this.path = path;
+        this.level = level;
+        this.authorized = authorized;
+        if (cells.isEmpty() || map.isBlank()) throw new IllegalArgumentException("Empty template or fingerprint");
+        expected = new Intent(1, Objects.requireNonNull(match), map, "minecraft:air", List.copyOf(cells));
+        var unique = new HashSet<BlockPos>();
+        var box = new AABB(cells.getFirst().pos());
+        for (Cell cell : cells) {
+            if (!unique.add(cell.pos())) throw new IllegalArgumentException("Duplicate terrain target");
+            box = box.minmax(new AABB(cell.pos()));
+        }
+        bounds = box.expandTowards(0, .1, 0);
+    }
+
+    private boolean clear() {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Off-thread terrain change");
+        for (Cell cell : expected.cells) {
+            var pos = cell.pos();
+            if (!authorized.test(pos) || !level.isLoaded(pos) || level.getBlockEntity(pos) != null) return false;
+        }
+        // Include actors standing on the surface during removal. Never evict or bury them.
+        for (var actor : level.getEntitiesOfClass(Entity.class, bounds)) {
+            for (Cell cell : expected.cells) {
+                if (new AABB(cell.pos()).expandTowards(0, .1, 0).intersects(actor.getBoundingBox())) return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean original(Cell cell) {
+        return level.getBlockState(cell.pos()).equals(Blocks.AIR.defaultBlockState());
+    }
+
+    private boolean placed(Cell cell) {
+        return level.getBlockState(cell.pos()).equals(cell.tile.block.defaultBlockState());
+    }
+
+    /** Reserve all cells before writing. Pending intent also blocks a second match after interruption. */
+    public TerrainPatch.Result install() throws IOException {
+        if (!Files.notExists(path) || !clear() || !expected.cells.stream().allMatch(this::original)) return REJECTED;
+        RealmFile.write(path, expected);
+        try {
+            for (Cell cell : expected.cells) {
+                if (!original(cell)) return restore();
+                level.setBlockAndUpdate(cell.pos(), cell.tile.block.defaultBlockState());
+                if (!placed(cell)) return restore();
+            }
+            return expected.cells.stream().allMatch(this::placed) ? APPLIED : restore();
+        } catch (RuntimeException failure) {
+            try {
+                if (restore() != CLEAN) failure.addSuppressed(new IOException("Terrain requires recovery"));
+            } catch (IOException | RuntimeException recovery) {
+                failure.addSuppressed(recovery);
+            }
+            throw failure;
+        }
+    }
+
+    /** Idempotent even when chunk writes reached disk in a different order from the intent. */
+    public TerrainPatch.Result restore() throws IOException {
+        if (Files.notExists(path)) {
+            return clear() && expected.cells.stream().allMatch(this::original) ? CLEAN : QUARANTINED;
+        }
+        if (!expected.equals(RealmFile.read(path, Intent.class)) || !clear()) return QUARANTINED;
+        for (Cell cell : expected.cells.reversed()) {
+            if (placed(cell)) level.setBlockAndUpdate(cell.pos(), Blocks.AIR.defaultBlockState());
+        }
+        if (!expected.cells.stream().allMatch(this::original)) return QUARANTINED;
+        // Retain intent until the owner confirms a save barrier. A process exit may replay older chunks.
+        return CLEAN;
+    }
+
+    public void releaseAfterSave() throws IOException {
+        if (!expected.equals(RealmFile.read(path, Intent.class)) || !clear()
+                || !expected.cells.stream().allMatch(this::original)) {
+            throw new IOException("Cannot release dirty terrain");
+        }
+        Files.delete(path);
+    }
+}
