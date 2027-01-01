@@ -84,13 +84,26 @@ public final class RealmWireChecks {
         var surface=new Hint("inversion.turn",Vec3.ZERO,5,false);
         int step=0;
         for (var axis:net.minecraft.core.Direction.values()) {
-            var frame=gravity.update(step,null,surface,null,null,null,axis);
+            var frame=gravity.update(step,null,surface,null,null,null,axis,null);
             check(roundTrip(RealmFramePayload.CODEC,frame)<128 && apply(rider,frame,step)==APPLIED
                     && rider.up()==axis, "local up "+axis);
             step+=2;
         }
         rider.hide();
         check(rider.up()==null,"leaked gravity after leaving");
+        var giant=new Sender(SCOPE);
+        var walker=new RealmReceiver();
+        var ascent=new Hint("colossus.ascend",Vec3.ZERO,0,true);
+        int time=0;
+        for (var detail:com.myriad.game.realm.Worldbearer.Detail.values()) for(int lit=0;lit<=6;lit++) {
+            var pose=new com.myriad.game.realm.Worldbearer.Pose(true,lit>0,lit,detail,lit==6);
+            var visual=giant.update(time,null,ascent,null,null,null,null,pose);
+            check(roundTrip(RealmFramePayload.CODEC,visual)<128 && apply(walker,visual,time)==APPLIED
+                    && pose.equals(walker.beast()),"per-view colossus detail");
+            time+=4;
+        }
+        walker.hide();
+        check(walker.beast()==null,"colossus after withdrawal");
         var waves=new Sender(SCOPE);
         var diver=new RealmReceiver();
         var exposed=new TideBasin.View(false,true,TideBasin.Phase.HIGH,4,14,0,124,910);

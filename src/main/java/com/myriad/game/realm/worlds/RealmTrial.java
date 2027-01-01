@@ -250,7 +250,7 @@ public final class RealmTrial {
         view.hint = next;
         boolean send=changed || tick % (window==null?FRAME_INTERVAL:2) == 0;
         if (human && !send && !com.myriad.game.ai.MatchControl.driving(view.player)) return;
-        if (human && send) RealmWire.publish(view.player,site.session(),tick,next,scene.water(view.player),window,up);
+        if (human && send) RealmWire.publish(view.player,site.session(),tick,next,scene.water(view.player),window,up,scene.beast(view.player));
         if (usable(next)) {
             while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
             view.tickets.addLast(tick);

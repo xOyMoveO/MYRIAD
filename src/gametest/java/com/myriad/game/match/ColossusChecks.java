@@ -63,14 +63,46 @@ final class ColossusChecks {
         a.player().setPos(p(0,0,0));
         b.player().setPos(p(9,0,0));
         tick(0,false);
-        check(world.impact()!=null && world.detail()==Detail.LOCAL,"contact LOD");
+        check(world.impact()!=null && world.beast(a.player()).detail()==Detail.LOCAL
+                && world.beast(b.player()).detail()==Detail.SEGMENT,"contact LOD");
+        int lodTick=0;
+        for (double x:new double[]{10.25,9.8,9.5,7.0,6.75,6.95,7.25,9.8,10.25}) {
+            b.player().setPos(site.center().add(x,0,0));
+            int index=++lodTick;
+            tick(index,false);
+            var expected=switch(index) {
+                case 1,2,9 -> Detail.DISTANT;
+                case 5,6 -> Detail.LOCAL;
+                default -> Detail.SEGMENT;
+            };
+            check(world.beast(b.player()).detail()==expected && world.beast(a.player()).detail()==Detail.LOCAL,
+                    "independent LOD "+index+" "+world.beast(b.player()));
+        }
         a.player().setPos(world.impact());
         a.player().setShiftKeyDown(true);
         act(170,"anchor");
         a.player().setShiftKeyDown(false);
         float health=a.player().getHealth();
-        tick(240,false);
-        tick(240,false);
+        var victim=b.player();
+        float hp=victim.getHealth();
+        int cooldown=victim.damageCooldownTime,hurt=victim.hurtTime;
+        victim.setPos(world.impact().add(1.4,0,0));
+        victim.setHealth(victim.getMaxHealth());
+        victim.damageCooldownTime=0;
+        try {
+            tick(240,false);
+            float struck=victim.getHealth();
+            check(struck>0 && struck<victim.getMaxHealth(),"unanchored foot contact "+struck);
+            victim.damageCooldownTime=0;
+            tick(240,false);
+            check(victim.getHealth()==struck,"duplicate foot contact");
+        } finally {
+            victim.setHealth(hp);
+            victim.damageCooldownTime=cooldown;
+            victim.hurtTime=hurt;
+            victim.setDeltaMovement(Vec3.ZERO);
+            victim.setPos(p(9,0,0));
+        }
         check(world.charges(a.id())==1 && world.footprints()==1 && health==a.player().getHealth(),"one safe impact");
         a.player().setPos(p(-8,0,5));
         act(3000,"chain");

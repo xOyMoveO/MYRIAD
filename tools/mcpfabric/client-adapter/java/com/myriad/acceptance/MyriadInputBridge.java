@@ -81,6 +81,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 return result;
             });
             router.register("myriad.state", c -> onClient(() -> { Gates.vision(); return state(); }));
+            if (ACCEPTANCE) router.register("myriad.beastSamples", c -> onClient(() -> {
+                Gates.vision();
+                Gates.uiControl();
+                return BeastSamples.read(c.optInt("reset",0)==1);
+            }));
             if (ACCEPTANCE) router.register("myriad.skySamples", c -> onClient(() -> {
                 Gates.vision();
                 Gates.uiControl();

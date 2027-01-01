@@ -49,7 +49,11 @@ public final class Colossus implements RealmScene {
     public boolean rekindled() { return rekindled>=0; }
     public int charges(UUID id) { return pass.charges(id); }
     public int footprints() { return lakes.size(); }
-    public Worldbearer.Detail detail() { return view.detail(); }
+    @Override public Worldbearer.Pose beast(net.minecraft.server.level.ServerPlayer viewer) {
+        if (closed || !live.containsKey(viewer.getUUID())) return null;
+        int lit=rekindled<0 ? 0 : (int)Math.clamp(1+(now-rekindled)/8,0,6);
+        return new Worldbearer.Pose(site.cherry(),now>=AWAKEN || active(Action.BOW),lit,view.detail(viewer.getUUID()));
+    }
     public Vec3 impact() { return step==null ? null : step.center; }
 
     private Vec3 p(double x,double y,double z) { return pass.p(x,y,z); }
@@ -110,6 +114,7 @@ public final class Colossus implements RealmScene {
             hints.put(m.id(),new Hint(key,r.pos,(int)Math.max(0,until-now),allowed(m,r)));
             offers.put(m.id(),r);
         }
+        view.update(model,live);
         if (now%8==0) present();
     }
 
@@ -245,9 +250,8 @@ public final class Colossus implements RealmScene {
     }
 
     private Vec3 landing(int side) {
-        var foot=model.foot(side<0,!site.cherry());
-        var offset=foot.getCenter().subtract(model.anchor()).scale(1d/32);
-        return model.anchor().add(offset.x,0,offset.z);
+        var center=model.landing(side<0,!site.cherry()).getCenter();
+        return new Vec3(center.x,model.anchor().y,center.z);
     }
 
     private void hazards() {
@@ -282,6 +286,7 @@ public final class Colossus implements RealmScene {
     }
 
     private void stomp(Step event) {
+        var foot=model.landing(event.center.x<model.anchor().x,!site.cherry());
         if (!lakes.contains(event.center)) lakes.add(event.center);
         for (var m:List.copyOf(live.values())) {
             if (Math.abs(m.feet().y-site.center().y)>.7 || pass.anchored(m.id())
@@ -290,8 +295,11 @@ public final class Colossus implements RealmScene {
             double distance=d.horizontalDistance();
             if (distance>4.5) continue;
             if (distance>.7) push(m,d.multiply(1,0,1).normalize().scale(distance>3 ? .20 : .46).add(0,.25,0));
+            // Only a contact with the local pad can inflict crush damage.
+            // The existing radial shock wave remains outside the footprint.
+            boolean contact=foot.intersects(m.player().getBoundingBox());
             if (distance<=3) NpcCombat.environmentHit(m.player(),m.player().getMaxHealth()*
-                    (distance<=.7 ? 1.25f : distance<=1.9 ? .38f : .15f),DamageCalc.Kind.MAGIC);
+                    (contact && distance<=.7 ? 1.25f : contact && distance<=1.9 ? .38f : .15f),DamageCalc.Kind.MAGIC);
             if (closed) return;
         }
     }
@@ -302,7 +310,6 @@ public final class Colossus implements RealmScene {
     }
 
     private void present() {
-        view.render(model,deck,live.values(),now,now>=AWAKEN || active(Action.BOW),rekindled);
         if (step!=null) {
             deck.circle(step.center,1.9,true);
             deck.circle(step.center,4.5,false);
@@ -325,6 +332,7 @@ public final class Colossus implements RealmScene {
         closed=true;
         if (pass!=null) pass.clear();
         if (deck!=null) deck.clear();
+        view.clear();
         hints.clear();
         live.clear();
         ready.clear();

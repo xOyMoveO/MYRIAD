@@ -222,6 +222,9 @@ def trial(run,delay,out,sid,mode):
     if mode=='aperture':
         import aperture
         aperture.observe(dev,clients,out,save,reconnect,signal)
+    if mode=='beast':
+        import beast
+        beast.observe(dev,clients,out,save,reconnect,signal,until)
     if mode in ('gravity','gravity_cf'):
         import gravity
         gravity.observe(dev,clients,out,save,reconnect,signal,until,press,delay,mode=='gravity_cf')
@@ -463,6 +466,7 @@ if __name__=='__main__':
     mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
     mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
     mode.add_argument('--aperture',dest='mode',action='store_const',const='aperture',help='Test sight revocation and cross-gate beams')
+    mode.add_argument('--beast',dest='mode',action='store_const',const='beast',help='Compare independent model detail, clipping and riding the city')
     mode.add_argument('--gravity-cloudforge',dest='mode',action='store_const',const='gravity_cf',help='Cloudforge opposite wall at 250 ms RTT')
     mode.add_argument('--gravity',dest='mode',action='store_const',const='gravity',help='Inverted and wall contact with camera and input checks')
     mode.add_argument('--control',dest='mode',action='store_const',const='control',help='Check room takeover, wake and fresh trial actions')

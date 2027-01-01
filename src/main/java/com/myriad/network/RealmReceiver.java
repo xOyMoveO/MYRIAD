@@ -17,6 +17,8 @@ public final class RealmReceiver {
     private Transit transit;
     private com.myriad.game.realm.RealmGate.Window window;
     public com.myriad.game.realm.RealmGate.Window window() { return window; }
+    private com.myriad.game.realm.Worldbearer.Pose beast;
+    public com.myriad.game.realm.Worldbearer.Pose beast() { return beast; }
     private net.minecraft.core.Direction up;
     public net.minecraft.core.Direction up() { return up; }
     private com.myriad.game.realm.TideBasin.View water;
@@ -30,7 +32,7 @@ public final class RealmReceiver {
     public Hint hint() { return hint; }
     public Transit transit() { return transit; }
 
-    public void hide() { sky=null; hint=null; transit=null; water=null; window=null; up=null; }
+    public void hide() { sky=null; hint=null; transit=null; water=null; window=null; up=null; beast=null; }
 
     public boolean fresh(long now) {
         if (now<received || now-received>12) hide();
@@ -61,6 +63,7 @@ public final class RealmReceiver {
         }
         if (p.kind()==Kind.CLOCK) {
             if (!contiguous || p.transit()!=null && (sky==null || sky.cherry())
+                    || p.beast()!=null && (hint==null || !hint.key().startsWith("colossus."))
                     || p.up()!=null && (hint==null || !hint.key().startsWith("inversion."))
                     || p.window()!=null && (hint==null || !hint.key().equals("gate.beam"))
                     || p.water()!=null && (hint==null || !hint.key().startsWith("whale."))) {
@@ -77,6 +80,7 @@ public final class RealmReceiver {
         water=p.water();
         window=p.window();
         up=p.up();
+        beast=p.beast();
         received=now;
         return Result.APPLIED;
     }

@@ -105,6 +105,8 @@ public final class SkyBattleView {
         return mc.getCameraEntity()==mc.player && mc.player.isAlive() && !mc.player.isSpectator();
     }
 
+    public static com.myriad.game.realm.Worldbearer.Pose beast() { return visible()?stream.beast():null; }
+
     public static net.minecraft.core.Direction localUp() { return visible()?stream.up():null; }
 
     public static com.myriad.game.realm.TideBasin.View water() { return visible()?stream.water():null; }
@@ -243,6 +245,7 @@ public final class SkyBattleView {
     static void collectHint(LevelRenderContext context,Vec3 camera) {
         if (!visible() || stream.hint()==null) return;
         var h=stream.hint();
+        if (stream.beast()!=null) WorldbearerRender.collect(context,camera,stream.beast(),stream.tick()+age());
         GateWindow.collect(context,camera,stream.window());
         if (stream.water()!=null) TideView.collect(context,camera,stream.water(),stream.tick()+age());
         var point=h.point().subtract(camera);

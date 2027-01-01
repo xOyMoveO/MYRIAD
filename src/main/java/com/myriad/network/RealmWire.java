@@ -43,10 +43,10 @@ public final class RealmWire {
 
     public static void publish(ServerPlayer player,UUID session,long tick,Hint hint,
                                com.myriad.game.realm.TideBasin.View water,RealmGate.Window window,
-                               net.minecraft.core.Direction up) {
+                               net.minecraft.core.Direction up,com.myriad.game.realm.Worldbearer.Pose beast) {
         if (player instanceof AiHeroPlayer) return;
         if (hint==null) { hide(player,session,tick); return; }
-        send(player,stream(player,session).update(tick,null,hint,null,water,window,up));
+        send(player,stream(player,session).update(tick,null,hint,null,water,window,up,beast));
     }
 
     public static void publish(ServerPlayer player,SkyBattlePayload frame,SkyCity city) {
@@ -132,12 +132,12 @@ public final class RealmWire {
 
         public RealmFramePayload update(long tick,SkyBattlePayload next,Hint prompt,Transit transit,
                                         com.myriad.game.realm.TideBasin.View water,RealmGate.Window window) {
-            return update(tick,next,prompt,transit,water,window,null);
+            return update(tick,next,prompt,transit,water,window,null,null);
         }
 
         public RealmFramePayload update(long tick,SkyBattlePayload next,Hint prompt,Transit transit,
                                         com.myriad.game.realm.TideBasin.View water,RealmGate.Window window,
-                                        net.minecraft.core.Direction up) {
+                                        net.minecraft.core.Direction up,com.myriad.game.realm.Worldbearer.Pose beast) {
             if (tick<lastTick || tick==lastTick && (sky!=null || hint!=null)) return null;
             boolean full=force || tick-fullAt>=20 || tick-lastTick>MAX_AGE;
             force=false;
@@ -165,7 +165,7 @@ public final class RealmWire {
             hint=prompt;
             if (kind!=Kind.CLOCK) fullAt=tick;
             var frame=new RealmFramePayload(scope,++sequence,tick,kind,kind==Kind.SKY ? sky : null,
-                    kind==Kind.HINT ? hint : null,transit,progress,impact,remaining,water,window,up);
+                    kind==Kind.HINT ? hint : null,transit,progress,impact,remaining,water,window,up,beast);
             while (!offers.isEmpty() && tick-offers.getFirst().tick>MAX_AGE) offers.removeFirst();
             if (sky!=null ? sky.action()!=Action.NONE : hint.actionable())
                 offers.add(new Offer(sequence,tick,sky==null ? null : sky.action()));
