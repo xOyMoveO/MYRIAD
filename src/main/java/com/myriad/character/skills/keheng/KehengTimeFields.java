@@ -91,6 +91,13 @@ public final class KehengTimeFields {
         return sum;
     }
     public static boolean active(){return !FIELDS.isEmpty();}
+    /** Synchronous hit check. Avoid re-evaluating HUD visibility for every earlier receipt. */
+    static int queuedHits(ServerPlayer source,LivingEntity target){
+        int count=0;
+        for(var f:FIELDS)if(f.cast.player==source&&f.independent)
+            for(var hit:f.hits)if(hit.target==target)count++;
+        return count;
+    }
     public static float record(ServerPlayer source,LivingEntity target,float damage,Runnable settle){
         boolean ally=false;
         for(var f:FIELDS){

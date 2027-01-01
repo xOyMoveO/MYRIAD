@@ -44,9 +44,11 @@ public final class EngravedEchoSkill extends KehengSkill {
             action.accept(ratio(rank));
         });
     }
-    static void hit(Cast c, LivingEntity target, float raw, float multiplier) {
+    /** Independent time records a contact without an immediate HP/shield receipt. */
+    static boolean hit(Cast c, LivingEntity target, float raw, float multiplier) {
         float value=raw*multiplier*KehengTimeFields.bonus(c.player,target);
-        if (multiplier<1) c.damage(target,value,MAGIC,false);
-        else c.damageRapid(target,value,MAGIC);
+        int before=KehengTimeFields.queuedHits(c.player,target);
+        boolean applied=multiplier<1 ? c.damage(target,value,MAGIC,false) : c.damageRapid(target,value,MAGIC);
+        return applied || KehengTimeFields.queuedHits(c.player,target)>before;
     }
 }

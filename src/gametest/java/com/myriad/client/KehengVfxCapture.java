@@ -30,10 +30,8 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Opt-in synthetic client frame capture for Issue #264 (Keheng):
- * first-person right/left rapier lunge, Q windup tip, W residual ticks,
- * E-A warning/opening/slow, E-B follow, R-A dome, R-B 14x3.6x3 corridor & splash,
- * plus reduced-motion comparison. Does not certify subjective visual or audio quality.
+ * Synthetic training frames for the rapier, watch, sector, both E branches and both ultimates.
+ * Does not certify subjective visual or audio quality.
  */
 @SuppressWarnings("UnstableApiUsage")
 final class KehengVfxCapture {
@@ -71,6 +69,7 @@ final class KehengVfxCapture {
         boolean hidden = client.computeOnClient(mc -> mc.gui.hud.isHidden());
         var originalCamera = client.computeOnClient(mc -> mc.options.getCameraType());
         var originalHand = client.computeOnClient(mc -> mc.options.mainHand().get());
+        var originalParticles = client.computeOnClient(mc -> mc.options.particles().get());
         var completed = new AtomicInteger();
         List<Map<String, Object>> frames = new ArrayList<>();
         try {
@@ -142,13 +141,27 @@ final class KehengVfxCapture {
                 var dummy=com.myriad.game.arena.JiarenManager.createPracticeTarget(p);
                 if(dummy==null)throw new AssertionError("Missing practice target");
                 dummy.setPos(HOME.add(0,0,4));
+            });
+            // Let the client finish interpolating the dummy from its spawn to the firing line.
+            client.waitTicks(6);
+            server.runOnServer(s -> {
+                ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
+                var data = PlayerDataProvider.get(p);
                 SkillSystem.cast(p,2);
                 if(data.getCooldown("keheng_chijie")==0)throw new AssertionError("Cuts rejected");
             });
-            client.waitTicks(5);
+            client.waitTicks(3);
+            var chest = HOME.add(0, 1, 4);
+            captureThirdPerson(client, HOME.add(0, 1.62, 1.1), chest, "tp-ea-front", completed, frames);
+            client.waitTicks(2);
             captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-cuts", completed, frames);
-            client.waitTicks(6);
-            captureThirdPerson(client, HOME.add(4.8, 4.2, -2.5), HOME.add(0, 0.5, 4.0), "tp-ea-finale", completed, frames);
+            client.waitTicks(2);
+            captureThirdPerson(client, HOME.add(4, 1.62, 4), chest, "tp-ea-side", completed, frames);
+            client.waitTicks(9);
+            captureThirdPerson(client, HOME.add(1.25, 1.62, .7), chest, "tp-ea-finale", completed, frames);
+            client.runOnClient(mc -> mc.options.particles().set(net.minecraft.server.level.ParticleStatus.MINIMAL));
+            captureThirdPerson(client, HOME.add(1.25, 1.62, .7), chest, "tp-ea-low", completed, frames);
+            client.runOnClient(mc -> mc.options.particles().set(originalParticles));
 
             client.waitTicks(64);
             server.runOnServer(s -> {
@@ -216,6 +229,7 @@ final class KehengVfxCapture {
                 if (mc.gui.hud.isHidden() != hidden) mc.gui.hud.toggle();
                 mc.options.setCameraType(originalCamera);
                 mc.options.mainHand().set(originalHand);
+                mc.options.particles().set(originalParticles);
                 mc.options.broadcastOptions();
             });
             server.runOnServer(s -> {

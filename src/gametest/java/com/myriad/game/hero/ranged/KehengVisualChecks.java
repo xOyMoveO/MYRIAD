@@ -2,6 +2,8 @@ package com.myriad.game.hero.ranged;
 
 import com.myriad.character.ability.*;
 import com.myriad.character.skills.keheng.KehengVfx;
+import com.myriad.character.skills.keheng.KehengVisuals;
+import net.minecraft.world.phys.AABB;
 import com.myriad.network.payload.AbilityVfxPayload;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
@@ -44,16 +46,60 @@ public final class KehengVisualChecks {
         out.add(p(7,BURST,new Vec3(0,1.2,0),new Vec3(0,1.2,1),.85f,KehengVfx.SHATTER_BURST,6,100,0));
         out.add(p(7,ARC,new Vec3(0,.06,0),new Vec3(0,1,0),2.5f,KehengVfx.SHATTER_SPLASH,6,100,0));
         out.add(p(2,ARC,new Vec3(0,1.5,2),new Vec3(0,1.5,3),.45f,KehengVfx.CALIBRATE_BEAM,5,100,0));
+        for(int stage=KehengVfx.CUT;stage<=KehengVfx.PEEL_HIT;stage++){
+            int variant=stage==KehengVfx.PEEL_HIT?2:stage>=KehengVfx.RIFT_HIT?5:4;
+            out.add(p(variant,BURST,Vec3.ZERO,new Vec3(.2,-.15,1),1,stage,5,100,0));
+        }
+        for(int stage:new int[]{83,84})
+            out.add(p(5,TRAIL,new Vec3(-3,0,0),new Vec3(3,0,0),.6f,stage,stage==83?8:5,100,0));
         return out;
     }
+    private static void strikes(GameTestHelper h){
+        var body=new AABB(-.3,0,-.3,.3,1.8,.3);
+        var eye=new Vec3(0,1.62,-4);
+        var at=KehengVisuals.surface(body,eye);
+        h.assertTrue(at.z<-.35 && at.z>-.4 && at.y>.9 && at.y<1.1,"Strike clears the chest on the incoming side");
+        var end=at.add(0,0,1);
+        for(boolean low:new boolean[]{false,true}){
+            var directions=new HashSet<Vec3>();
+            for(int i=0;i<6;i++){
+                var hit=p(4,BURST,at,end,1,KehengVfx.CUT+i,i==5?8:5,100,0);
+                var mesh=AbilityVfxGeometry.build(hit,1,low);
+                var edge=mesh.getFirst();
+                var axis=edge.b().subtract(edge.a());
+                directions.add(axis.normalize());
+                h.assertTrue(axis.length()>1.7 && Math.abs(axis.cross(edge.d().subtract(edge.a())).z)>.6,
+                        "The broad blade face is visible down the attack axis");
+                h.assertTrue(mesh.stream().anyMatch(q->Math.abs(q.b().subtract(q.a()).cross(q.d().subtract(q.a())).x)>.01),
+                        "Strike retains a side-facing surface");
+                h.assertTrue(mesh.stream().anyMatch(q->q.material()==KEHENG_HD_RING)==(i==5),
+                        "The dial belongs only to confirmed finishers");
+                h.assertTrue(!mesh.equals(AbilityVfxGeometry.build(hit,3,low))&&
+                        AbilityVfxGeometry.build(hit,hit.life(),low).isEmpty(),"Slashes dissipate on their own clock");
+                var echo=p(4,BURST,at,end,1,KehengVfx.ECHO_CUT+i,hit.life(),112,0);
+                var reflected=AbilityVfxGeometry.build(echo,1,low).getFirst();
+                h.assertTrue(reflected.alpha()<edge.alpha() && reflected.color()!=edge.color() &&
+                        Math.abs(reflected.b().subtract(reflected.a()).x+axis.x)<1e-6,"Echo mirrors the cut with a subdued tint");
+                h.assertTrue(KehengVfx.cameraOpacity(hit,eye)==1 && KehengVfx.cameraOpacity(hit,new Vec3(0,1.62,0))<.5,
+                        "Keep the target's camera clear");
+            }
+            h.assertTrue(directions.size()==6,"Six distinct blade directions");
+        }
+        var line=p(5,TRAIL,new Vec3(-3,0,0),new Vec3(3,0,0),.6f,84,5,100,0);
+        var split=AbilityVfxGeometry.build(line,1,false);
+        h.assertTrue(split.stream().noneMatch(q->q.material()==KEHENG_HD_IMPACT)
+                &&split.stream().flatMap(q->List.of(q.a(),q.b(),q.c(),q.d()).stream())
+                .allMatch(v->Math.abs(v.x)<=3.001&&Math.abs(v.z)<=.601),"Empty rift keeps its true footprint without a hit");
+    }
     public static void verify(GameTestHelper h){
+        strikes(h);
         var echo = p(4, TRAIL, Vec3.ZERO, new Vec3(0,0,1), 2.2f, 85, 19, 100, 0);
         var eye = new Vec3(0,1.62,0);
-        var fade = KehengVfx.silhouetteOpacity(echo, eye.add(.8,0,0));
-        h.assertTrue(KehengVfx.silhouetteOpacity(echo, eye)==0 && fade>0 && fade<1
-                && KehengVfx.silhouetteOpacity(echo, eye.add(0,0,4))==1,
+        var fade = KehengVfx.cameraOpacity(echo, eye.add(.8,0,0));
+        h.assertTrue(KehengVfx.cameraOpacity(echo, eye)==0 && fade>0 && fade<1
+                && KehengVfx.cameraOpacity(echo, eye.add(0,0,4))==1,
                 "A stationary caster cannot see the inside of an echo. Other cameras retain it");
-        h.assertTrue(KehengVfx.silhouetteOpacity(p(5,TRAIL,Vec3.ZERO,new Vec3(0,0,1),.6f,83,8,100,0), eye)==1,
+        h.assertTrue(KehengVfx.cameraOpacity(p(5,TRAIL,Vec3.ZERO,new Vec3(0,0,1),.6f,83,8,100,0), eye)==1,
                 "Never hide a close-range rift warning");
         int count=0;
         for(var recipe:samples())for(float age:new float[]{0,.75f,2}){
