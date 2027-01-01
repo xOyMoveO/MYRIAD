@@ -78,14 +78,12 @@ final class Invitation extends HuzuoRework.Art {
         WeaponPosePayload.play(s.p, Move.NEEDLE, 12);
         if (!s.wei) {
             s.cue("dart",s.p.position(),.56f,.96f);
-            c.actionProjectile(11,1.2,.22,false,false,(t,b)->{
+            c.actionProjectile(11,TwinRules.ROPE_SPEED,TwinRules.ROPE_PADDING,false,false,(t,b)->{
                 if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
-                var from=s.body(false);
-                if (from==null) return;
+                if (s.body(false)==null) return;
                 s.chain.contact(s,t,false,true,true,false);
                 s.rope=t;
                 s.ropeUntil=s.now()+TwinRules.ROPE_WINDOW_TICKS;
-                AbilityVisuals.beam(c,from.getEyePosition(),t.getBoundingBox().getCenter(),.08);
             });
         } else {
             s.cue("blade",s.p.position(),.58f,.98f);

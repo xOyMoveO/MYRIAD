@@ -21,7 +21,7 @@ import net.minecraft.world.phys.Vec3;
 /** Hu Zuo sets up a mark and pulls. Hu Wei takes the relay only with a viable entry and exit. */
 final class AiHuzuoPolicy extends AiHeroPolicy {
     private static final int Q = 0, W = 1, E = 2, R = 3, SWAP = 4, HIT = 5, FOLLOW = 6;
-    private static final double DART = .86 / HeroProjectileTuning.SPEED;
+    private static final double DART = TwinRules.DART_SPEED / HeroProjectileTuning.SPEED;
     private static final MoveInput CROUCH = new MoveInput(0, 0, false, false, true);
     private long nextSkill, nextSwap, nextFollow, nextOpening, invitationUntil;
     private long lastQPress = -1;
@@ -83,7 +83,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             lastReserve = t.reserve();
         }
         if (t == null || self.stunned() || self.dashing() || AbilityRuntime.moving(c.player())) return idle();
-        if (self.casting() || AbilityRuntime.winding(c.player()) != null) return c.enemy() ? track(t.wei() ? 0 : 1.2) : idle();
+        if (self.casting() || AbilityRuntime.winding(c.player()) != null) return c.enemy() ? track(t.wei() ? 0 : TwinRules.ROPE_SPEED) : idle();
         if (!t.free()) return idle().move(MoveInput.NONE);
         if (t.solo() && t.mask() != null && !c.enemy() && !c.incoming() && c.safe(t.mask())) {
             double distance = self.pos().distanceTo(t.mask());
@@ -196,7 +196,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         boolean relay = !easy && fight && !peel && !c.incoming() && self.hpRatio() > .4 && !t.solo();
         boolean weave = hard && relay;
         if (!t.wei() && skill) {
-            if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
+            if (c.ready(Q) && d < 10.7) return customShot(Q, TwinRules.ROPE_SPEED);
             if (second && enemy.id.equals(invited) && fight && d > TwinRules.ROPE_STOP_DISTANCE + .1) return custom(Q, null);
         }
         // Wait for the delayed impact before starting the 30-tick ultimate or spending W.
