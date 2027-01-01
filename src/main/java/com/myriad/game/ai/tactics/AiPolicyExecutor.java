@@ -298,6 +298,9 @@ final class AiPolicyExecutor {
         // Motion consumes the submitted keys after combat. On a conflict let that step run,
         // then decide afresh next tick so a retreat or loss of sight can cancel the dash.
         if (plan.alignKeys() && !directionReady(player, plan)) return;
+        // The final yaw can still differ from the planned ray after this tick's capped turn.
+        if (plan.alignKeys() && hero == CharacterType.JIE
+                && !AiJiePolicy.safeOverrun(c, Vec3.directionFromRotation(0, player.getYRot()))) return;
         if (pressuring) {
             if (!AiPressureShot.canRelease(player, c.focus().id)) return;
         } else if (plan.targeted() && c.enemy() && !AiPerceptionBuilder.mayCommitTarget(player, c.focus().id)) return;

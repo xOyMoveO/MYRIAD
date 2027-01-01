@@ -37,7 +37,14 @@ public final class BoneEcho extends JieRework.Art {
             Vec3 at = t.position().add(0, .08, 0);
             var packet = new AbilityVfxPayload(p.getId(), -1, 16, index(), AbilityVfxGeometry.SEAL,
                     at, at.add(0, 0, 1), 1.45f, 360f, 18, c.wallTime(), true, t.getId());
-            if (packet.valid()) Packets.sendToPlayer(p, packet);
+            if (packet.valid()) {
+                Packets.sendToPlayer(p, packet);
+                var trip = JieState.of(p).trip;
+                if (trip.ripple == null || trip.ripple.tick() != c.now()
+                        || at.distanceToSqr(p.position()) < trip.ripple.point().distanceToSqr(p.position())) {
+                    trip.ripple = new JieState.RiftCue(at, c.now(), true);
+                }
+            }
         }
     }
 

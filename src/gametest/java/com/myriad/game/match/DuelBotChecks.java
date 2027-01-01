@@ -49,6 +49,10 @@ final class DuelBotChecks {
                                     && chase.attribute(3) >= 4 && trick.attribute(3) >= 4,
                             "budgeted hard relay against tanks/supports, keep armor against carries and divers");
                 }
+                var jie = DuelBots.loadout(CharacterType.JIE, CharacterType.CHIXIAO, first);
+                suite.check(jie.branches() == 7 && jie.attribute(2) >= 4
+                                && jie.specialization(0) == Option.ARMOR_PIERCE.choice,
+                        tier + " builds attack speed and armor pierce for Rift Barrier against a frontliner");
                 var spell = DuelBots.loadout(CharacterType.HANZE, CharacterType.TIANXING, first);
                 var physical = DuelBots.loadout(CharacterType.HANZE, CharacterType.RIVET, first);
                 suite.check(spell.specialization(3) == 2 && physical.specialization(3) == 1

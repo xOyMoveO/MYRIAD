@@ -147,6 +147,54 @@ class SnapshotReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 case_report(self.rules, self.defaults, config, combination, "solo", "human_default", script)
 
+    def test_jie_hunt_and_seam_damage(self):
+        role = named(self.rules["roles"])["jie"]
+        config = load(roster.SCENARIOS / "jie.json")
+
+        def trial(major):
+            combo = next(c for c in role["legalBranches"]["terminalCombinations"]
+                         if major in c and "jie_liubai" in c and "jie_hefeng" in c)
+            replay = replay_type("jie")(self.rules, self.defaults, config, combo, "solo", "human_default")
+            replay.ranks[major] = 1
+            replay.stats["bonus_physical"] = 0
+            return replay
+
+        hunt = trial("jie_tanyue")
+        enemy = hunt.enemies[0]
+        hunt.resolve_hunt(1)
+        self.assertFalse(hunt.execute({"action": "recast", "skill": "e"}))
+        hunt.tick = 1
+        self.assertTrue(hunt.execute({"action": "recast", "skill": "e"}))
+        self.assertAlmostEqual(hunt.distance(), .9)
+        for tick in range(2, 9):
+            hunt.tick = tick
+            hunt.advance()
+            hunt.process_events()
+            if tick == 4:
+                self.assertTrue(hunt.execute({"action": "cast", "skill": "e"}))
+        for (_, actual), raw in zip(enemy.damage, (54, 36, 180), strict=True):
+            self.assertAlmostEqual(actual, raw * enemy.mitigation("physical"))
+
+        combo = next(c for c in role["legalBranches"]["terminalCombinations"]
+                     if "jie_hengguan" in c and "jie_hefeng" in c)
+        report = case_report(self.rules, self.defaults, config, combo, "solo", "human_default")
+        labels = [e.get("label") for e in report["events"] if e["event"] == "hit"]
+        self.assertEqual(labels.count("crack_detonate"), 1)
+        self.assertLess(labels.index("wave"), labels.index("fold_slash"))
+
+        wave = trial("jie_hengguan")
+        enemy = wave.enemies[0]
+        wave.barrier_until = 100
+        wave.basic_release(None, False, False)
+        self.assertAlmostEqual(enemy.damage[0][1], 70 * enemy.mitigation("physical"))
+        wave.slam(enemy, 1)
+        wave.slam(enemy, 1)
+        self.assertEqual(sum(hit.get("label") == "crack_detonate" for hit in wave.events), 1)
+        wave.basic_release(None, False, False)
+        wave.tick = 50
+        wave.slam(enemy, 1)
+        self.assertEqual(sum(hit.get("label") == "crack_detonate" for hit in wave.events), 1)
+
     def test_current_mechanics_are_active_not_just_parseable(self):
         def scripted(hero, name):
             role = named(self.rules["roles"])[hero]

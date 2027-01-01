@@ -68,6 +68,12 @@ public final class AiSkillWarnings {
         cues.add(new Cue(p, zone, layer, follows));
     }
 
+    /** A personal hit exhausts just this field for the recipient. Already released frames stay immutable. */
+    public void spentSilverWake(int owner, long started) {
+        cues.removeIf(c -> c.packet.owner() == owner && c.packet.theme() == JIE && c.packet.variant() == 1
+                && c.packet.kind() == SEAL && c.packet.started() == started);
+    }
+
     static boolean canceled(AbilityVfxPayload active, AbilityVfxPayload end) {
         return active.owner() == end.owner() && (end.angle() == 0
                 || active.theme() == end.theme() && active.variant() == end.variant()
@@ -118,7 +124,7 @@ public final class AiSkillWarnings {
         var a = p.from();
         var b = p.to();
         if (k == SEAL) {
-            if (p.theme() == JIE && v == 1 && stage == 360) return AiDangerZone.ring(a, r);
+            if (p.theme() == JIE && v == 1 && stage == 360) return AiDangerZone.ring(a.add(0, -.06, 0), r);
             if (p.theme() == FENJUE && v == 4 && (stage == 359 || stage == 360 && p.life() > 5))
                 return AiDangerZone.circle(a, LavaCageSkill.RIM_MAX_RADIUS);
             // Only a ripe bud detonates on enemy contact. An unripe one may be disarmed.

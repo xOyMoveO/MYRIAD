@@ -324,7 +324,7 @@ public final class AiPolicyFixture {
         return setup(id, new AiProgressionManager(CharacterType.byId(id), alternate), distance);
     }
 
-    private AiHeroPlayer setup(String id, AiProgressionManager progression, double distance) {
+    AiHeroPlayer setup(String id, AiProgressionManager progression, double distance) {
         now += 20;
         suite.clock(now);
         actor = hero(id);

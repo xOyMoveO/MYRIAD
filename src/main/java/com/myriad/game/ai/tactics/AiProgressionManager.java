@@ -90,7 +90,7 @@ public final class AiProgressionManager {
         this.hero = hero;
         for (int i = 0; i < paths.length; i++)
             paths[i] = com.myriad.character.HeroProgression.plan(hero.getId(), i, false).order();
-        alternate = alternateBuild;
+        alternate = hero == CharacterType.JIE && branches != null ? branches.majorB() : alternateBuild;
         policy = AiBrainFactory.policyFor(hero);
         var template = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
         selectedBuild = branches == null ? template : branches.bind(hero, template);
@@ -518,6 +518,7 @@ public final class AiProgressionManager {
 
     /** The twin relay prioritizes Q and strength. The decoy route invests in survival and W. */
     public static int standardStyle(CharacterType hero, boolean alternate, HeroBuild build) {
+        if (hero == CharacterType.JIE) return AiBranches.of(build).jieStyle();
         if (hero == CharacterType.HUZUO) return AiBranches.of(build).passiveB() ? 2 : 0;
         return alternate ? 2 : 1;
     }

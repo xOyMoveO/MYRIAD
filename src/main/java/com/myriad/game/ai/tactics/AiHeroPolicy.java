@@ -154,7 +154,7 @@ abstract class AiHeroPolicy {
                 FirstGroupSkills.node(id, 2).getId(), FirstGroupSkills.node(id, 3).getId(),
                 FirstGroupSkills.node(id, 4 + branches.charAt(1) - 'A').getId(),
                 FirstGroupSkills.node(id, 6 + branches.charAt(2) - 'A').getId(), attributes,
-                b ? Option.PURSUIT : Option.ARMOR_PIERCE,
+                b && hero != CharacterType.JIE ? Option.PURSUIT : Option.ARMOR_PIERCE,
                 allySupport ? Option.BLESSING : Option.MAGIC_PIERCE,
                 b ? Option.LIGHTFOOT : Option.FLURRY,
                 b ? Option.SPIRIT_ARMOR : Option.STEELBONE, b && hero != CharacterType.QINUO ? Option.BREATH : Option.COMBO);

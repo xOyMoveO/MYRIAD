@@ -101,6 +101,18 @@ public final class JieState {
         return s != null && (s.casting || s.trip != null);
     }
 
+    /** Owner-only, sampled at emission. A breath is a sound marker two blocks away, never a target. */
+    public record RiftCue(Vec3 point, long tick, boolean ripple) {}
+
+    public static RiftCue riftCue(ServerPlayer player) {
+        var state = find(player);
+        var trip = state == null ? null : state.trip;
+        if (trip == null || trip.exit != null || trip.inner) return null;
+        long now = DuelClock.now(player);
+        if (trip.ripple != null && now - trip.ripple.tick() < 18) return trip.ripple;
+        return trip.breath != null && now - trip.breath.tick() < 12 ? trip.breath : null;
+    }
+
     public static boolean outside(Entity actor) {
         if (!(actor instanceof ServerPlayer)) return false;
         var s = STATES.get(actor.getUUID());

@@ -43,7 +43,7 @@ public final class HeroProgression {
             case "fenjue" -> new SkillGuide("32 423 235", "037");
             case "hanze" -> new SkillGuide("32 243 326", "126");
             case "huzuo" -> new SkillGuide("23 324 253", "037");
-            case "jie" -> new SkillGuide("32 234 326", "126");
+            case "jie" -> new SkillGuide("32 234 57", "107");
             case "keheng" -> new SkillGuide("42 324 253", "407");
             case "lingyuan" -> new SkillGuide("23 423 253", "126");
             case "luoxia" -> new SkillGuide("32 243 325", "037");
@@ -150,8 +150,8 @@ public final class HeroProgression {
                         : recipe(0, 3, "0000 3333 0000 4444 3333 2222 55", "0043", "10101");
                 case 1 -> duel ? recipe(0, 4, "0000 4444 3333 5 0000 2222 3333", "0034", "10101")
                         : recipe(0, 4, "0000 4444 0000 3333 2222 55 3333", "0034", "10101");
-                case 2 -> duel ? recipe(0, 2, "0000 2222 3333 5 0000 4444 3333", "0034", "10201")
-                        : recipe(0, 2, "0000 2222 0000 3333 55 4444 3333", "0034", "10201");
+                case 2 -> duel ? recipe(0, 2, "0000 2222 4444 5 0000 3333 4444", "0024", "10201")
+                        : recipe(0, 2, "0000 2222 4444 0000 55 3333 4444", "0024", "10201");
                 default -> throw new IllegalArgumentException("Unknown style " + style);
             };
             case "keheng" -> switch (style) {
