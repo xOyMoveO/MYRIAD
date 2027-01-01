@@ -239,10 +239,11 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
         brakingSince = -1;
         String raidSite = macro == null ? null : macro.assignedSite();
+        boolean securing = macro != null && macro.contestingLastHit();
         if (executor != null) {
             var override = executor.prepare(player, data, obs, memory, micro, now, hasSight ? focus : null,
                     retreat, !retreat && hasSight && canCommit(obs, focus),
-                    directive(), allowPressure(), raidSite);
+                    directive(), allowPressure(), raidSite, securing);
             policyCamp = executor.targetingCamp();
             return override;
         }
@@ -309,7 +310,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         farm = JieState.isolated(player) ? null : AiFarmTarget.choose(obs, hero, difficulty,
                 directive(), distance, visible(focus) ? effectiveLife(focus) : 1,
                 protect, reach, clearRange(player, obs),
-                point -> AiPerceptionBuilder.clearRay(player.level(), player, point), raidSite);
+                point -> AiPerceptionBuilder.clearRay(player.level(), player, point), raidSite, securing);
         if (farm != null) {
             if (melee && farm.kind() == AiFarmTarget.Kind.MINION) {
                 screened = AiTerritorySafety.meleeScreened(obs, farm.aim(), player.entityInteractionRange());

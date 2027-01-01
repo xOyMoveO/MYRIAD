@@ -24,6 +24,15 @@ final class AiWingRotation {
         return 10 + hp * mitigation / rate;
     }
 
+    /** Compare both sides of a trade using the same build, level and skill readiness. */
+    static int harvestTicks(AiObservation obs, CampView camp, MonsterType type, int level, boolean rotate) {
+        int clear = (int) Math.ceil(clearTicks(obs, camp, type, level)
+                * (obs.self().skillReady(0) && obs.self().manaRatio() >= .35 ? .88 : 1));
+        if (rotate && level >= 6 && obs.self().skillReady(0))
+            clear = Math.max(20, (int) Math.ceil(clear * (type.isSmallMonster() ? .62 : .82)));
+        return clear;
+    }
+
     static boolean onWing(AiObservation obs, Vec3 pos) {
         double lateral = AiMacroPlanner.distanceToLane(obs, pos);
         if (lateral < 12) return false;
