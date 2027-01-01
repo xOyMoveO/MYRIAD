@@ -81,6 +81,75 @@ final class RealmHeroChecks {
         new RealmHeroChecks(suite,world,site.cherry(),site.seed()).matrix(world,site.cherry(),site);
     }
 
+    static void ferry(ArenaFixtureChecks.Suite suite,com.myriad.game.realm.SkyCity city) {
+        var test=new RealmHeroChecks(suite,"SKY_CITY",false,427);
+        for (var arm:HumanoidArm.values()) test.movingGun(city,arm);
+    }
+
+    private void movingGun(com.myriad.game.realm.SkyCity city,HumanoidArm arm) {
+        var ship=city.ferries().getFirst();
+        long original=actor.level().getGameTime();
+        var first=new Seat(actor);
+        var second=new Seat(enemy);
+        var feet=new Vec3(-1.2,0,0);
+        var point=new Vec3(1,0,0);
+        try {
+            prepare(actor,"qinuo",ship.world(feet),-90,arm);
+            prepare(enemy,"tianxing",ship.world(new Vec3(0,0,1.4)),90,arm);
+            check(ship.board(actor) && ship.board(enemy),"seat two heroes on a live deck");
+            learn(actor,3);
+            learn(actor,5);
+            var edge=ship.world(new Vec3(-1,0,2));
+            check(AbilityTargeting.legalGround(actor,edge,12,true),"edge physically accessible");
+            aim(edge);
+            AbilityRuntime.tick(actor);
+            var seq=QinuoState.spectatorView(actor).sequence();
+            suite.receive(actor,new QinuoInputPayload(seq,1));
+            suite.receive(actor,new QinuoInputPayload(seq,6));
+            advance(12);
+            check(QinuoState.spectatorView(actor).charges()==2,"unsupported outer gun consumed a charge");
+            aim(ship.world(point));
+            seq=QinuoState.spectatorView(actor).sequence();
+            suite.receive(actor,new QinuoInputPayload(seq,1));
+            suite.receive(actor,new QinuoInputPayload(seq,6));
+            for (int i=0;i<65;i++) {
+                check(city.advance(ship.tick()+1),"deck movement");
+                advance(1);
+                if (i<12) continue;
+                var gun=ship.world(point).add(0,1,0);
+                var view=QinuoState.spectatorView(actor);
+                check(view.gun()!=0 && view.charges()==1 && actor.position().distanceToSqr(ship.world(feet))<1e-6,
+                        "moving platform deployment "+i+" at "+gun+" view="+view);
+                check(OrbitDevices.segment(enemy,enemy.getEyePosition(),gun,0,0,null,false)!=null,
+                        "moving gun contact "+i);
+                if (i==12) {
+                    aim(gun);
+                    suite.receive(actor,new QinuoInputPayload(view.sequence(),2));
+                } else check(view.remote() && view.eye().distanceToSqr(gun)<.01 && QinuoState.bodyLocked(actor),
+                        "relative remote eye "+i+" expected "+gun+" got "+view.eye());
+            }
+            var link=QinuoState.spectatorView(actor);
+            suite.receive(actor,new QinuoInputPayload(link.sequence(),2));
+            check(!QinuoState.bodyLocked(actor),"remote release");
+            var impulse=new Vec3(.18,.32,-.25);
+            enemy.setDeltaMovement(impulse);
+            var previous=ship.world(Vec3.ZERO);
+            check(city.advance(ship.tick()+1),"knockback departure");
+            var velocity=impulse.add(ship.world(Vec3.ZERO).subtract(previous));
+            check(!ship.riding(enemy) && velocity.distanceToSqr(enemy.getDeltaMovement())<1e-8
+                    && city.advance(ship.tick()+1) && velocity.distanceToSqr(enemy.getDeltaMovement())<1e-8,
+                    "knockback inherits velocity exactly once");
+            Myriad.LOGGER.info("[realm-shuttle] arm={} deck tick={} moving gun contact, remote eye and push",arm,ship.tick());
+        } finally {
+            ship.disconnect(actor);
+            ship.disconnect(enemy);
+            clear(actor);
+            clear(enemy);
+            suite.clock(original);
+            try { first.restore(); } finally { second.restore(); }
+        }
+    }
+
     private void matrix(String world,boolean cherry,Site site) {
         var level = actor.level();
         var floor = BlockPos.containing(center).below();

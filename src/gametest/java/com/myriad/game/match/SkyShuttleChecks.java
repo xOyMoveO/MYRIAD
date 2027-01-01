@@ -32,6 +32,10 @@ final class SkyShuttleChecks {
                 }
                 if (t == 260) {
                     s.check(seat != null && shuttle.rejoinPoint(seat,left) == null, "seat owner");
+                    var standing=left.position();
+                    left.setPos(shuttle.world(b));
+                    s.check(shuttle.rejoinPoint(seat,right)==null, "occupied seat cannot be reclaimed");
+                    left.setPos(standing);
                     var point = shuttle.rejoinPoint(seat,right);
                     s.check(point != null && point.distanceToSqr(shuttle.world(b)) < 1e-8, "rejoin");
                     right.setPos(point);

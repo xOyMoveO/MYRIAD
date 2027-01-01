@@ -11,6 +11,8 @@ import com.myriad.game.ai.AiStatAssist;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.SkyCity;
+import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.worlds.Convergence;
 import com.myriad.game.realm.worlds.GateStation;
 import com.myriad.game.lane.VisionSystem;
@@ -41,6 +43,10 @@ final class RealmDuoChecks {
     private int round;
     private boolean finished, dropped, resumed, gates, entered;
     private UUID lockedMatch;
+    private boolean ferry;
+    private SkyCity city;
+    private final double[] drift=new double[2];
+    private int samples;
 
     private RealmDuoChecks(String run) { this.run=run; }
 
@@ -88,8 +94,10 @@ final class RealmDuoChecks {
         try (var in=Files.newInputStream(root.resolve("server.properties"))) { settings.load(in); }
         check("127.0.0.1".equals(settings.getProperty("server-ip")) && server.getPlayerCount()==2
                 && server.isDedicatedServer(),"loopback pair only");
-        var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+SkyGarden.FRONTLINE.substring(0,16));
-        check(tempo==MatchTempo.CHERRY_V3,"Cherry only");
+        ferry=signal("shuttle");
+        var hash=ferry ? SkyApproach.CF1 : SkyGarden.FRONTLINE;
+        var tempo=AiMapFixture.verifyDuo(suite,run,"imported-3v3-"+hash.substring(0,16));
+        check(tempo==(ferry?MatchTempo.CLOUDFORGE_V1:MatchTempo.CHERRY_V3),"wrong imported arena");
         var list=server.getPlayerList();
         humans=List.of(list.getPlayerByName("MyriadPilot"),list.getPlayerByName("MyriadObserver"));
         var west=Faction.GUARDIAN;
@@ -114,7 +122,7 @@ final class RealmDuoChecks {
     }
 
     private void step(MinecraftServer server) {
-        if (finished || server.getTickCount()%4!=0) return;
+        if (finished || !ferry && server.getTickCount()%4!=0) return;
         try {
             if (humans==null) {
                 if (signal("start")) draft(server);
@@ -123,6 +131,10 @@ final class RealmDuoChecks {
             var gm=GameManager.get();
             var level=server.overworld();
             if (gm.getPhase()!=GameManager.Phase.PLAYING) return;
+            if (ferry) {
+                shuttle(server);
+                return;
+            }
             if (ground==null) {
                 check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
                 gates=signal("gates");
@@ -185,6 +197,62 @@ final class RealmDuoChecks {
         } catch (Exception | AssertionError ex) {
             finished=true;
             Myriad.LOGGER.error("[realm-duo] fixture failed",ex);
+        }
+    }
+
+    private void shuttle(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var level=server.overworld();
+        if (city==null) {
+            check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"full sky roster");
+            city=new SkyCity(root.resolve("world"),level,UUID.randomUUID());
+            for (var c:city.cells()) level.getChunkAt(c.pos());
+            check(city.install(),"install ferry");
+            gm.startSkyTrial(false);
+            var start=city.ferries().getFirst().world(Vec3.ZERO);
+            place(humans.getFirst(),start.add(0,0,-.9),0);
+            place(humans.getLast(),start.add(0,0,.9),180);
+            Myriad.LOGGER.info("[realm-duo] sky pilots aboard at {}",start);
+            return;
+        }
+        var ship=city.ferries().getFirst();
+        var o=humans.getLast();
+        if (!dropped && signal("disconnect")) {
+            check(ship.riding(o) && ship.tick()>160 && ship.tick()<330,"disconnect in motion");
+            dropped=true;
+            Myriad.LOGGER.info("[realm-duo] disconnecting tick={} feet={}",ship.tick(),o.position());
+            o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall ferry test"));
+            return;
+        }
+        if (dropped && !resumed) {
+            var newer=server.getPlayerList().getPlayer(o.getUUID());
+            if (newer!=null && newer!=o && ship.riding(newer)) {
+                check(gm.hasCurrentQueueSeat(newer) && gm.seat(newer.getUUID()).matchId().equals(lockedMatch),
+                        "ferry seat owner");
+                humans=List.of(humans.getFirst(),newer);
+                resumed=true;
+                Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} deck={}",ship.tick(),newer.position(),ship.world(Vec3.ZERO));
+            }
+        }
+        if (ship.tick()<100) return;
+        for (int i=0;i<2;i++) {
+            if (i==1 && dropped && !resumed) continue;
+            var p=humans.get(i);
+            var target=ship.world(new Vec3(0,0,i==0?-.9:.9));
+            drift[i]=Math.max(drift[i],p.position().distanceTo(target));
+            check(ship.riding(p) && drift[i]<1 && Math.abs(p.getY()-99)<.01,
+                    "lost rider "+i+" at "+ship.tick()+" "+p.position()+" target="+target);
+            samples++;
+        }
+        if (signal("finish")) {
+            check(resumed && ship.tick()>=415 && samples>=500,"rejoin and full outward leg");
+            Myriad.LOGGER.info("[realm-duo] dock tick={} samples={} drift={} / {} falls=0",ship.tick(),samples,drift[0],drift[1]);
+            gm.resetToLobby(server,true);
+            check(GameManager.skyBattle()==null && city.cleanup() && server.saveEverything(true,true,true),
+                    "recover active ferry");
+            city.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
         }
     }
 

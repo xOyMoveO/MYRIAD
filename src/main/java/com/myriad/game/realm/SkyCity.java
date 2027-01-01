@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.game.realm.RealmTerrain.Tile.*;
 import static com.myriad.game.realm.TerrainPatch.Result.*;
@@ -23,6 +25,8 @@ public final class SkyCity {
     private final List<SkyShuttle> ferries;
     private final List<SkyApproach> islands = new ArrayList<>();
     private final Path root;
+    private final java.util.Map<UUID,ReturnSeat> absent=new java.util.HashMap<>();
+    private record ReturnSeat(SkyShuttle ferry,SkyShuttle.Seat seat) {}
     private boolean active;
     private boolean owned;
 
@@ -57,6 +61,15 @@ public final class SkyCity {
 
     void refresh() {
         for (var island:islands) for (var entry:SkyApproach.Entry.values()) island.refresh(level,entry);
+    }
+
+    /** Continuous attachments need support at every sub-block phase of the trip. */
+    public static boolean canMount(ServerLevel level,Vec3 point) {
+        var city=active(level);
+        if (city==null) return true;
+        for (var ship:city.ferries)
+            if (ship.owns(point)) return ship.carries(point);
+        return true;
     }
 
     public List<RealmTerrain.Cell> cells() { return cells; }
@@ -186,6 +199,34 @@ public final class SkyCity {
         }
     }
 
+    void disconnect(ServerPlayer player) {
+        for (var ferry:ferries) {
+            var seat=ferry.disconnect(player);
+            if (seat!=null && player.isAlive() && !player.isSpectator() && ferry.carries(player.position()))
+                absent.put(player.getUUID(),new ReturnSeat(ferry,seat));
+        }
+    }
+
+    /** Called once for an accepted battle tick. A skipped tick must never sweep an entire route. */
+    void sail(List<ServerPlayer> players) {
+        if (!active) return;
+        for (var p:players) {
+            var old=absent.remove(p.getUUID());
+            if (old!=null) old.ferry.resume(old.seat,p);
+            for (var ferry:ferries) if (!ferry.riding(p) && p.getDeltaMovement().y<=.08) ferry.board(p);
+        }
+        for (var ferry:ferries) if (!ferry.unobstructed()) return;
+        if (!advance(ferries.getFirst().tick()+1))
+            com.myriad.Myriad.LOGGER.error("[realmfall-city] unauthorized or missing ferry cell, route stopped");
+    }
+
+    boolean nearFerry(Vec3 feet) {
+        if (!active || Math.abs(feet.y-99)>2) return false;
+        for (var ferry:ferries)
+            if (ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16) return true;
+        return false;
+    }
+
     public boolean advance(long tick) {
         if (!active) return false;
         for (var ferry : ferries) if (!ferry.step(tick)) {
@@ -197,6 +238,7 @@ public final class SkyCity {
 
     public boolean cleanup() throws IOException {
         active=false;
+        absent.clear();
         var owner=ACTIVE.get(level);
         if (owner!=null && owner.match.equals(match)) ACTIVE.remove(level);
         boolean clean=SkyFortress.recover(root,level,match,false,false);

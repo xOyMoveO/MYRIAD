@@ -181,6 +181,15 @@ public final class RealmTerrain {
         return true;
     }
 
+    /** Reserve a moving footprint with every column retracted. Only verified, published cells
+     * become landing surfaces. Hidden cells still exclude writers until the owner restores. */
+    boolean reserveMoving() throws IOException {
+        if (!reserve()) return false;
+        var deck=ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
+        for (var cell:expected.cells) deck.put(cell.pos(),new Support(path,expected.match,cell.tile,true));
+        return true;
+    }
+
     public TerrainPatch.Result install() throws IOException {
         if (!reserve()) return REJECTED;
         try {

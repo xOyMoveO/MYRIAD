@@ -118,6 +118,8 @@ public final class SkyBattle {
     }
 
     public void disconnect(ServerPlayer player) {
+        var city=SkyCity.active(player.level());
+        if (city!=null && player.level()==arena) city.disconnect(player);
         descent.forget(player.getUUID());
         interrupt(player);
         impacts.remove(player.getUUID());
@@ -231,8 +233,12 @@ public final class SkyBattle {
         }
         tick=now;
         var city=SkyCity.active(level);
-        if (city!=null && tick%20==0) city.refresh();
         var gm=GameManager.get();
+        if (city!=null && !snapshot().cherry()) {
+            if (tick%20==0) city.refresh();
+            city.sail(seats.stream().map(s->gm.participantPlayer(s.id()))
+                    .filter(p->CloudforgeEvents.live(p) && p.level()==level).toList());
+        }
         var actors=new HashMap<UUID,Actor>();
         var players=new HashMap<UUID,ServerPlayer>();
         var before=snapshot();
@@ -353,7 +359,8 @@ public final class SkyBattle {
             if (player==null) continue;
             var action=option(state,id,actors.get(id),player);
             var last=frames.get(id);
-            if (tick%4!=0 && last!=null && last.action()==action && last.phase()==state.phase()
+            if (tick%4!=0 && (city==null || !city.nearFerry(player.position()))
+                    && last!=null && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
                     && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD) && !beam && (strike==null || !strike.active())) continue;

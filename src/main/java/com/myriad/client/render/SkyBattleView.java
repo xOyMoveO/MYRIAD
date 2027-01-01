@@ -53,6 +53,8 @@ public final class SkyBattleView {
         }
         long now=level.getGameTime();
         var previous=stream.scope();
+        var decks=stream.transit();
+        long last=stream.tick();
         var result=stream.accept(next,mc.player.getUUID(),level.dimension().identifier().toString(),version(),now);
         if (result==RealmReceiver.Result.STALE) return;
         if (!next.scope().equals(previous)) RealmMapLayer.reset();
@@ -65,10 +67,29 @@ public final class SkyBattleView {
             RealmMapLayer.reset();
             if (next.kind()==RealmFramePayload.Kind.CLEAR) RealmJournalClient.clear();
         } else {
+            if (decks!=null && next.scope().equals(previous) && next.tick()==last+1 && visible())
+                carry(mc,decks,stream.transit());
             RealmMapLayer.update(stream.sky(),stream.hint(),stream.transit());
             if (stream.sky()!=null) RealmJournalClient.sky(stream.sky());
             else RealmJournalClient.hint(next.scope().session(),next.tick(),stream.hint());
         }
+    }
+
+    public static RealmFramePayload.Transit transit() { return visible()?stream.transit():null; }
+
+    // Mirror only a contiguous server step near the deck. Never teleport to a stale frame,
+    // cancel movement input, or pull a jumping player back to the surface.
+    private static void carry(Minecraft mc,RealmFramePayload.Transit before,RealmFramePayload.Transit after) {
+        var p=mc.player;
+        if (after==null || p.isPassenger() || Math.abs(p.getY()-99)>.01 || p.getDeltaMovement().y>.08) return;
+        boolean north=p.getZ()<0;
+        double z=north?-17.5:18.5;
+        double x=north?before.north():before.south();
+        double delta=(north?after.north():after.south())-x;
+        if (Math.abs(p.getX()-x)>1.5 || Math.abs(p.getZ()-z)>1.5 || Math.abs(delta)>.201 || delta==0
+                || !mc.level.getBlockState(p.blockPosition().below()).is(net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK))
+            return;
+        p.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(delta,0,0));
     }
 
     static boolean visible() {

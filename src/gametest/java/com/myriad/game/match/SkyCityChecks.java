@@ -34,6 +34,20 @@ final class SkyCityChecks {
                 }
             }
             SkySightChecks.survey(s,city.cells(),"CF-1");
+            for (int t=1;t<=820;t++) {
+                s.check(city.advance(t),"ferry step "+t);
+                if (t==160 || t==410 || t==820) for (var ship : city.ferries()) {
+                    var deck = ship.world(Vec3.ZERO);
+                    var dock = new Vec3(deck.x<0 ? -29.5 : 30.5,99,deck.z);
+                    for (int j=0;j<=5;j++) {
+                        var p = net.minecraft.core.BlockPos.containing(deck.lerp(dock,j/5.0));
+                        s.check(level.isEmptyBlock(p) && level.isEmptyBlock(p.above())
+                                && !level.isEmptyBlock(p.below()),"dock gap "+p);
+                    }
+                }
+            }
+            for (int t=821;t<=980;t++) s.check(city.advance(t),"next departure");
+            RealmHeroChecks.ferry(s,city);
             SkyCampChecks.run(s);
             SkyBattleChecks.run(s);
             SkyAwakeningChecks.run(s,false);
@@ -60,18 +74,6 @@ final class SkyCityChecks {
                 }
             }
             s.check(Math.abs(travel[0]-travel[1])<=2 && Math.abs(travel[2]-travel[3])<=2,"mirror travel");
-            for (int t=1;t<=820;t++) {
-                s.check(city.advance(t),"ferry step "+t);
-                if (t==160 || t==410 || t==820) for (var ship : city.ferries()) {
-                    var deck = ship.world(Vec3.ZERO);
-                    var dock = new Vec3(deck.x<0 ? -29.5 : 30.5,99,deck.z);
-                    for (int j=0;j<=5;j++) {
-                        var p = net.minecraft.core.BlockPos.containing(deck.lerp(dock,j/5.0));
-                        s.check(level.isEmptyBlock(p) && level.isEmptyBlock(p.above())
-                                && !level.isEmptyBlock(p.below()),"dock gap "+p);
-                    }
-                }
-            }
         } finally {
             var next = new SkyCity(s.world,level,new UUID(427,89));
             s.check(!next.install() && !next.cleanup(),"foreign sky owner");

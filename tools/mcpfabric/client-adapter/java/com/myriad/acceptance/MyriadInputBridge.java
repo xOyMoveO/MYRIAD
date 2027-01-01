@@ -409,6 +409,11 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("nativeMouseEvents", mouseEvents);
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
+        var decks=com.myriad.client.render.SkyBattleView.transit();
+        if (decks!=null) {
+            o.addProperty("northDeck",decks.north());
+            o.addProperty("southDeck",decks.south());
+        }
         var realm = com.myriad.client.render.SkyBattleView.currentHint();
         if (realm != null) {
             var hint = new JsonObject();

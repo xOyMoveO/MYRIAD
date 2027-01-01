@@ -1,4 +1,4 @@
-"""Managed loopback trial with two real clients, four lane AI and a new Cherry import.
+"""Managed loopback trial with two real clients, four lane AI and a fresh arena import.
 
 Run only in an isolated checkout with prepared dev-session assets and the project's
 existing EULA file. Never reuse a world. No client or credentials go into reports.
@@ -29,7 +29,7 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-def prepare():
+def prepare(shuttle):
     # Only create new files. The managed launcher reads its own accepted EULA as usual.
     check(not SERVER.is_symlink() and (not SERVER.exists() or
           all(p.name=='eula.txt' and not p.is_symlink() for p in SERVER.iterdir())), 'Use a fresh dedicated directory')
@@ -37,10 +37,10 @@ def prepare():
     check(any(f.is_file() and 'eula=true' in f.read_text().lower().splitlines() for f in accepted),
           'Existing project EULA acceptance required')
     out = subprocess.check_output(['uv','run','--offline','--with','nbtlib==2.0.4','python','-B',
-                                   'tools/realmfall/prepare_cherry.py'],cwd=ROOT,text=True)
+                                   'tools/realmfall/prepare_cloudforge.py' if shuttle else 'tools/realmfall/prepare_cherry.py'],cwd=ROOT,text=True)
     meta=json.loads(out)
     folder=ROOT/'run-fabric-gametest'/('map-'+meta['runId'])
-    check(meta['tempo']=='CHERRY_V3' and not (folder/'.started').exists(),'expected fresh Cherry import')
+    check(meta['tempo']==('CLOUDFORGE_V1' if shuttle else 'CHERRY_V3') and not (folder/'.started').exists(),'expected fresh map import')
     SERVER.mkdir(exist_ok=True)
     # dev-session will replace both ports and generate a new local RCON password.
     with (SERVER/'server.properties').open('x',encoding='utf-8') as f:
@@ -107,7 +107,7 @@ class LocalDelay:
             writer.close()
 
 
-def trial(run,delay,out,sid,gates):
+def trial(run,delay,out,sid,gates,shuttle):
     dev=CONTEXT
     ports=dev['require_session'](sid)
     check(ports.get('mode')=='duo' and ports['hidden'],'hidden pair required')
@@ -124,7 +124,7 @@ def trial(run,delay,out,sid,gates):
         c.ensure_active()
         s=c.state()
         check(s.get('sessionId')==sid and s.get('heldInputs')==0,'unexpected session or held input')
-        return {k:s.get(k) for k in ('realmHint','worldTick','clientTick','screen','phase','x','y','z',
+        return {k:s.get(k) for k in ('realmHint','northDeck','southDeck','worldTick','clientTick','screen','phase','x','y','z',
                 'dimension','character','fps','nativeKeyEvents','heldInputs')}
 
     def until(goal,criterion,seconds=25):
@@ -164,6 +164,8 @@ def trial(run,delay,out,sid,gates):
             dev['wait_for']('bounded key release',lambda: c.state().get('heldInputs')==0,
                             timeout=3,interval=.04)
 
+    if shuttle:
+        signal('shuttle')
     if gates:
         signal('gates')
     signal('start')
@@ -184,6 +186,40 @@ def trial(run,delay,out,sid,gates):
         observer.rpc('session.join',{})
         dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
 
+    if shuttle:
+        def on_deck(s):
+            return (s.get('northDeck') is not None and abs(s['x']-s['northDeck'])<1
+                    and abs(s['y']-99)<.01 and abs(s['z']+17.5)<1.1)
+        def trace(goal,arrived,limit=22):
+            deadline=time.monotonic()+limit
+            while time.monotonic()<deadline:
+                dev['require_session'](sid)
+                pair={k:sample(c) for k,c in clients.items()}
+                report.append(pair)
+                check(all(on_deck(s) for s in pair.values()),f'foot off deck {goal}: {pair}')
+                if all(arrived(s) for s in pair.values()):
+                    return
+                time.sleep(.07)
+            raise RuntimeError(f'timed out {goal}: {pair}')
+        until('on deck',on_deck)
+        trace('departing',lambda s:s['northDeck']>=-19)
+        for role in ROLES:
+            save(role,'departing')
+        trace('moving',lambda s:s['northDeck']>=-12)
+        reconnect()
+        until('rejoined ferry',on_deck,12)
+        for role in ROLES:
+            save(role,'reconnected')
+        trace('moored',lambda s:s['northDeck']>=25.49)
+        time.sleep(.65)
+        final={k:sample(c) for k,c in clients.items()}
+        report.append(final)
+        check(all(on_deck(s) and abs(s['x']-25.5)<.05 for s in final.values()),f'drift at dock: {final}')
+        for role in ROLES:
+            save(role,'moored')
+        check(len(report)>30,'insufficient deck samples')
+        (out/'shuttle.json').write_text(json.dumps(report,indent=2)+'\n')
+        print('max client drift', {r:max(abs(p[r]['x']-p[r]['northDeck']) for p in report) for r in ROLES},flush=True)
     if gates:
         before=until('locked gate warnings',lambda s:(s.get('realmHint') or {}).get('key')=='gate.last'
                      and s['realmHint']['canPress'] and 4<=s['realmHint']['remaining']<=25)
@@ -218,7 +254,7 @@ def trial(run,delay,out,sid,gates):
         (out/'portal.json').write_text(json.dumps(dict(before=before,crossed=crossed,outside=outside,
                                                      inside=inside,rejoined=rejoined),indent=2)+'\n')
 
-    for n,rtt in enumerate(() if gates else (0,80,150,250),1):
+    for n,rtt in enumerate(() if gates or shuttle else (0,80,150,250),1):
         delay.roundtrip=rtt
         signal('round-'+str(n))
         def usable(state,key):
@@ -255,7 +291,7 @@ def trial(run,delay,out,sid,gates):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=3 if gates else 16
+    expected=0 if shuttle else 3 if gates else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -272,7 +308,7 @@ async def run(args):
     out=args.output.resolve()
     out.mkdir(parents=True)
     args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
-    meta=prepare()
+    meta=prepare(args.shuttle)
     (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
     link=LocalDelay(args.port)
     async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
@@ -284,7 +320,7 @@ async def run(args):
         try:
             await asyncio.to_thread(session,'up','--mode','duo','--arena','3v3','--port',str(args.port),'--bridge-jar',str(bridge))
             sid=CONTEXT['load_state']()['sessionId']
-            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates)
+            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates,args.shuttle)
         finally:
             if sid and CONTEXT['load_state']().get('sessionId')==sid:
                 await asyncio.to_thread(session,'down')
@@ -294,7 +330,9 @@ async def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
-    parser.add_argument('--gates',action='store_true',help='Test simultaneous portal transit and hall disconnect')
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--shuttle',action='store_true',help='Track CF-1 ferry travel and reconnect on a moving deck')
+    mode.add_argument('--gates',action='store_true',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)
     args=parser.parse_args()
