@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.client.gui.polish.ButtonSkin;
 import com.myriad.client.gui.polish.ButtonSkin.Face;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -49,7 +50,6 @@ public final class HeroArchiveScreen extends PanelScreen {
     private static final String[] TABS = {"overview", "skills", "build", "combos", "story", "model", "personal"};
     private static final String[] CATEGORIES = {"passive_a", "passive_b", "regular_a", "regular_b",
             "main_a", "main_b", "ultimate_a", "ultimate_b"};
-    private static final String[] SLOTS = {"PA", "PB", "Q", "W", "EA", "EB", "RA", "RB"};
     private final HeroJournal journal = HeroJournal.get();
     private final HeroFilters filters = new HeroFilters();
     private final HeroStage stage = new HeroStage();
@@ -222,6 +222,14 @@ public final class HeroArchiveScreen extends PanelScreen {
             }) {
                 @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
                     boolean focus=isHoveredOrFocused();
+                    if (isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard())) {
+                        int viewport = HeroArchiveScreen.this.width;
+                        boolean after = x + w / 2 < viewport / 2;
+                        tipWidth = Math.min(212, after ? viewport - x - w - 10 : x - 10);
+                        tipLeft = after ? x + w + 4 : x - tipWidth - 4;
+                        tipTop = y;
+                        wallTip = tip;
+                    }
                     backdrop(g,Face.CARD,selected);
                     int side=Math.min(w-6,h-u(28));
                     CharacterPortrait.draw(g,role,x+(w-side)/2,y+3,side,1);
@@ -230,7 +238,8 @@ public final class HeroArchiveScreen extends PanelScreen {
                     Astral.label(g,note,x+w/2,y+h-u(7),w-4,scale*.9f,GOLD);
                 }
             });
-            card.setTooltip(Tooltip.create(tip));
+            // HallButton installs its own name tooltip for long titles. Only the anchored card should show.
+            card.setTooltip(null);
         }
         place("prev",ui.button(left,bottom,unit*2,unit,Component.literal("‹"),Kind.SECONDARY,()->wallBy(-1))).active=wallPage>0;
         place("next",ui.button(right-unit*2,bottom,unit*2,unit,Component.literal("›"),Kind.SECONDARY,()->wallBy(1))).active=wallPage+1<wallPages;
@@ -238,20 +247,44 @@ public final class HeroArchiveScreen extends PanelScreen {
         primary(roles.isEmpty() ? "search" : "role." +
                 (index >= 0 && index / per == wallPage ? hero : roles.get(wallPage * per)).getId());
     }
+    /** Blind pick shares the guide without loading a journal or match history. */
+    public static Component pickTooltip(CharacterType role) {
+        return roleTooltip(role, false, Component.empty());
+    }
+
     static Component roleTooltip(CharacterType role, boolean favorite, Component history) {
         var name = Component.translatable(role.nameKey()).withStyle(style -> style.withColor(GOLD).withBold(true));
         var roleName = label(AiHeroPool.roleOf(role).name()).copy().withStyle(style -> style.withColor(JADE));
         var difficulty = label(HeroFilters.difficulty(role)).copy().withStyle(style -> style.withColor(SkillTextFormatter.NUMBER));
         var roleLine = label("role", roleName, difficulty).copy().withStyle(style -> style.withColor(SkillTextFormatter.SUBTLE_TEXT));
-        return Component.empty().append(name).append(favorite ? Component.literal(" ★").withColor(GOLD) : Component.empty())
+        var tip = Component.empty().append(name).append(favorite ? Component.literal(" ★").withColor(GOLD) : Component.empty())
                 .append("\n").append(roleLine)
                 .append("\n").append(label("hoverDamage", SkillTextFormatter.format(HeroCatalog.damage(role).getString(), JADE)).copy()
-                        .withColor(SkillTextFormatter.SUBTLE_TEXT))
-                .append("\n").append(history.copy().withColor(MUTED))
-                .append("\n\n").append(label("hoverTip").copy().withStyle(style -> style.withColor(GOLD).withBold(true)))
-                .append("\n").append(SkillTextFormatter.format(t("entry." + role.getId()).getString(), SkillTextFormatter.BASE_TEXT));
+                        .withColor(SkillTextFormatter.SUBTLE_TEXT));
+        tip.append("\n").append(t("focus").copy().withColor(SkillTextFormatter.SUBTLE_TEXT));
+        for (int axis : HeroCatalog.of(role).highlights()) {
+            tip.append(Component.literal(" · ").withColor(MUTED))
+                    .append(t(HeroCatalog.AXES.get(axis)).copy().withColor(JADE));
+        }
+        if (!history.getString().isBlank()) tip.append("\n").append(history.copy().withColor(MUTED));
+        return tip;
     }
 
+    private Component wallTip;
+    private int tipLeft, tipTop, tipWidth;
+    private void drawWallTip(GuiGraphicsExtractor g) {
+        if (wallTip == null) return;
+        g.nextStratum();
+        var lines = font.split(wallTip, tipWidth - 12);
+        int count = Math.min(lines.size(), Math.max(1, (bottom - bodyY - 16) / 11));
+        int height = count * 11 + 12;
+        int y = Math.clamp(tipTop, bodyY, Math.max(bodyY, bottom - height - 2));
+        com.myriad.client.hud.TermHints.occlude(tipLeft, y, tipWidth, height);
+        g.fill(tipLeft, y, tipLeft + tipWidth, y + height, 0xFC071624);
+        g.outline(tipLeft, y, tipWidth, height, 0xFF9F8556);
+        for (int i = 0; i < count; i++) g.text(font, lines.get(i), tipLeft + 6, y + 6 + i * 11, WHITE);
+        if (count < lines.size()) g.text(font, "…", tipLeft + tipWidth - 12, y + height - 10, GOLD);
+    }
     private void wallBy(int by){
         int next=Math.clamp(wallPage+by,0,wallPages-1);
         if(next!=wallPage){wallPage=next;rebuildWidgets();}
@@ -399,22 +432,29 @@ public final class HeroArchiveScreen extends PanelScreen {
     }
     private void overview() {
         lines(Component.translatable(hero.nameKey()), GOLD);
-        lines(label("role", label(AiHeroPool.roleOf(hero).name()), label(HeroFilters.difficulty(hero))), JADE);
+        var position = label(AiHeroPool.roleOf(hero).name());
+        var difficulty = label(HeroFilters.difficulty(hero));
+        var roleLine = label("role", position, difficulty);
+        if (font.width(roleLine) * scale <= right - left - inset * 3) lines(roleLine, JADE);
+        else {
+            lines(Component.translatable("myriad.ui.hero_role", position), JADE);
+            lines(Component.translatable("myriad.ui.hero_difficulty", difficulty), JADE);
+        }
         int step=(right-left-16)/3;
         for(int i=0;i<3;i++) {
             int target=i;
             place("level"+i,ui.button(left+8+i*step,bodyY,step-2,unit,
-                    t(i==0?"welcome":i==1?"mechanics":"advanced"),Kind.SECONDARY,()->{tier=target;refresh();})).selected(tier==i);
+                    t(i==0?"welcome":i==1?"mechanics":"advanced"),Kind.SECONDARY,()->{tier=target;refresh();})).selected(tier==i).fitLabel();
         }
         bodyY+=unit+u(6);
-        lines(switch(tier) {
-            case 0 -> t("entry."+hero.getId());
-            case 1 -> Component.translatable("hero.guide."+hero.getId());
-            default -> t("timing."+hero.getId());
-        },WHITE);
-        lines(t("axes"),GOLD);
-        for(int i=0;i<6;i++)lines(HeroCatalog.of(hero).evidence(hero,i),i%2==0?JADE:WHITE);
-        lines(Component.translatable("hero.guide.reworked_controls"), MUTED);
+        String id = hero.getId();
+        if (tier == 0) {
+            richLines(t("entry." + id).getString(), SkillTextFormatter.BASE_TEXT, GOLD, 0x990C1D2A, true);
+        } else {
+            lines(tier == 1 ? Component.translatable("hero.guide." + id) : t("timing." + id), WHITE);
+        }
+        var catalog = HeroCatalog.of(hero);
+        for (int axis : catalog.highlights()) richLines(catalog.evidence(hero, axis).getString(), JADE, 0, 0, false);
         for (int level : new int[]{1, 20}) {
             var stats = FirstGroupGrowth.innateStats(hero, level);
             lines(label("stats", level, amount(FirstGroupGrowth.health(hero.getId(), level)),
@@ -500,6 +540,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         var levels = loadout != null && loadout.id().equals(hero.getId()) ? loadout.levels() : null;
         for (var ability : candidates) {
             int idx = ability.index(), x = start + idx * w + (idx / 2) * gap, y = bodyY;
+            String cap = skillCap(ability.slot()) + (FirstGroupSkills.opposite(idx) < 0 ? "" : (idx % 2 == 0 ? "·A" : "·B"));
             var state = status(ability, levels);
             boolean carried = state.carried();
             var desc = Component.translatable("screen.myriad.choose." + CATEGORIES[idx]).append(" · ")
@@ -516,7 +557,7 @@ public final class HeroArchiveScreen extends PanelScreen {
                         Astral.label(g, Component.literal(carried ? "✓" : "×"), x + u(6), y + u(6),
                                 u(9), scale, carried ? JADE : MUTED);
                     }
-                    Astral.label(g, Component.literal(SLOTS[idx]), x + w / 2, y + w + u(5), w - 3, scale,
+                    Astral.label(g, Component.literal(cap), x + w / 2, y + w + u(5), w - 3, scale,
                             selected ? GOLD : carried ? JADE : WHITE);
                 }
             });
@@ -683,7 +724,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         var route=HeroPlans.route(id,plan);
         for(int start=1;start<route.size();start+=5){
             var names=new ArrayList<String>();
-            for(int k=start;k<start+5;k++)names.add(SLOTS[FirstGroupSkills.byId(route.get(k)).index()]);
+            for(int k=start;k<start+5;k++)names.add(SkillTooltipDescriptions.abilityName(FirstGroupSkills.byId(route.get(k))));
             lines(Component.literal("Lv." +start+"–"+(start+4)+"   "+String.join(" → ",names)),JADE);
         }
         if (plan.advanced() != null) {
@@ -800,7 +841,9 @@ public final class HeroArchiveScreen extends PanelScreen {
                     (queueStrip.visible?queueStrip.getX():right-unit)-left-6,GOLD);
             if(roles.isEmpty()) Astral.label(g,label("empty"),width/2,(bodyY+bottom)/2,width-32,scale,MUTED);
             Astral.label(g,t("wallPosition",wallPage+1,wallPages),width/2,bottom+unit/2,100,scale,GOLD);
+            wallTip = null;
             super.extractRenderState(g,mx,my,partial);
+            drawWallTip(g);
             return;
         }
         Astral.vignette(g, width, height, 0.72f);
@@ -863,7 +906,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             }
             var row = content.get(i);
             if (y > bottom) break;
-            if (y > bodyY - lineHeight) {
+            if (y >= bodyY && y + 1 + Math.ceil(font.lineHeight * scale) <= bottom - 5) {
                 if (row.bg() != 0) {
                     g.fill(left + inset / 2, y, right - inset, y + lineHeight, row.bg());
                 }

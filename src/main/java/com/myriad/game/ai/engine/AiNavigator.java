@@ -1,7 +1,8 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.SkillChargeSystem;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,6 +18,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
@@ -156,7 +158,7 @@ public final class AiNavigator {
 
     public NavCommand step(
             ServerLevel level,
-            AiHeroPlayer self,
+            ServerPlayer self,
             AiObservation obs,
             Vec3 rawGoal,
             boolean avoidEnemyTowers,
@@ -165,7 +167,7 @@ public final class AiNavigator {
         return step(level, self, obs, rawGoal, avoidEnemyTowers, allowReplan, now, false);
     }
 
-    NavCommand step(ServerLevel level, AiHeroPlayer self, AiObservation obs, Vec3 rawGoal,
+    NavCommand step(ServerLevel level, ServerPlayer self, AiObservation obs, Vec3 rawGoal,
             boolean avoidEnemyTowers, boolean allowReplan, long now, boolean navigatingRetreat) {
         if (rawGoal == null || !obs.self().alive()) {
             clearRoute();
@@ -556,7 +558,7 @@ public final class AiNavigator {
         if (!needJump && sprint && forward > 0.94f
                 && !self.isUsingItem()
                 && self.onGround()
-                && travelJumpFaster(self)
+                && travelJumpFaster(walkingSpeed(self))
                 && horizDistSqr(pos, stepTarget) > 25.0
                 && rawDistSqr > 42.25
                 && stuckStage == 0
@@ -567,12 +569,7 @@ public final class AiNavigator {
                 && grid.tileClearanceAt(pos) >= 7
                 && isClearTransit(obs, pos, navigatingRetreat ? desiredDir : null)
                 && grid.hasSweptClearLine(pos, pos.add(desiredDir.scale(4.5)), obs, effectiveAvoidTowers, tempBlockedTiles, now, 0.38)
-                && AiArenaNavGrid.loaded(level, Mth.floor(Math.min(pos.x, pos.x + desiredDir.x * 4.5) - .32),
-                        Mth.floor(Math.min(pos.z, pos.z + desiredDir.z * 4.5) - .32),
-                        Mth.floor(Math.max(pos.x, pos.x + desiredDir.x * 4.5) + .32),
-                        Mth.floor(Math.max(pos.z, pos.z + desiredDir.z * 4.5) + .32))
-                && level.noBlockCollision(null, AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.25, pos.z, 0.32, 1.80)
-                        .expandTowards(desiredDir.scale(4.5)), true)) {
+                && jumpClear(level, pos, desiredDir.scale(4.5))) {
             needJump = true;
         }
         prevTickPos = pos;
@@ -581,12 +578,24 @@ public final class AiNavigator {
         return new NavCommand(new AiMotionController.MoveInput(forward, strafe, needJump, sprint, false), moveYaw, false);
     }
 
-    private static boolean travelJumpFaster(AiHeroPlayer self) {
+    /** Shared by seated runners and the independently moving twin. A jump also needs safe floor. */
+    public static boolean jumpClear(ServerLevel level, Vec3 pos, Vec3 travel) {
+        var corridor = AiArenaNavGrid.playerBoxAt(pos.x, pos.y + 1.25, pos.z, .32, 1.80).expandTowards(travel);
+        return AiArenaNavGrid.loaded(level, Mth.floor(corridor.minX), Mth.floor(corridor.minZ),
+                Mth.floor(corridor.maxX), Mth.floor(corridor.maxZ))
+                && level.noBlockCollision(null, corridor, true);
+    }
+
+    public static boolean travelJumpFaster(double walkingSpeed) {
+        return walkingSpeed < FLAT_SPRINT_CROSSOVER;
+    }
+
+    public static double walkingSpeed(LivingEntity self) {
         var speed = self.getAttribute(Attributes.MOVEMENT_SPEED);
         // Remove only last tick's vanilla sprint multiplier. Keep purchases, haste and slows.
         var sprint = speed.getModifier(SPRINT_MODIFIER);
         double multiplier = sprint == null ? 1.0 : 1.0 + sprint.amount();
-        return speed.getValue() < FLAT_SPRINT_CROSSOVER * multiplier;
+        return speed.getValue() / multiplier;
     }
 
     /** Only a retreat jump supplies a direction. A pursuit never qualifies for deferred planning. */
@@ -695,7 +704,7 @@ public final class AiNavigator {
         return macroPath.get(Math.min(macroCursor, macroPath.size() - 1));
     }
 
-    boolean canEvade(AiHeroPlayer player, AiObservation obs, Vec3 from, Vec3 to, long now) {
+    boolean canEvade(ServerPlayer player, AiObservation obs, Vec3 from, Vec3 to, long now) {
         if (!AiDuelTactics.permitsTravel(obs, to)) return false;
         var level = player.level();
         var grid = AiArenaNavGrid.active();
@@ -713,7 +722,7 @@ public final class AiNavigator {
 
     private static boolean hasDirectClearWalk(
             ServerLevel level,
-            AiHeroPlayer self,
+            ServerPlayer self,
             AiArenaNavGrid grid,
             Vec3 from,
             Vec3 to,
@@ -896,7 +905,7 @@ public final class AiNavigator {
     }
 
     private static boolean shouldJumpStepUp(
-            ServerLevel level, AiHeroPlayer self, Vec3 pos, Vec3 dir, Vec3 stepTarget) {
+            ServerLevel level, ServerPlayer self, Vec3 pos, Vec3 dir, Vec3 stepTarget) {
         if (!self.onGround() && !self.isInWater()) return false;
         // Only query the two collision boxes when there is a real step to climb.
         if (stepTarget != null && horizDistSqr(pos, stepTarget) <= 2.25) {

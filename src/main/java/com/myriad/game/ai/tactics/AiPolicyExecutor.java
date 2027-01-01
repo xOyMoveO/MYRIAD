@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -13,7 +15,6 @@ import com.myriad.combat.MagicBullet;
 import com.myriad.combat.VanillaMeleeAttack;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchTelemetry;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
@@ -82,12 +83,12 @@ final class AiPolicyExecutor {
         selection.reset();
     }
 
-    private static boolean busy(AiHeroPlayer player) {
+    private static boolean busy(ServerPlayer player) {
         return SkillChargeSystem.active(player) || AbilityRuntime.channeling(player)
                 || !AbilityRuntime.preparingSkill(player).isEmpty();
     }
 
-    UUID lockedTarget(AiHeroPlayer player) {
+    UUID lockedTarget(ServerPlayer player) {
         if (held != null && !selection.active() && !busy(player)) clearHold();
         return heldTarget;
     }
@@ -102,7 +103,7 @@ final class AiPolicyExecutor {
                 && (current.farm() == null || current.farm().kind() != AiFarmTarget.Kind.STRUCTURE);
     }
 
-    AimAndMoveOverride prepare(AiHeroPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
+    AimAndMoveOverride prepare(ServerPlayer player, PlayerData data, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, long now, TrackedEnemy focus, boolean retreat,
             boolean commit, AiMacroPlanner.Directive directive, boolean allowPressure, String raidSite, boolean securing) {
         pressuring = false;
@@ -112,6 +113,10 @@ final class AiPolicyExecutor {
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
         var c = new Context(player, obs, micro, now, memory.difficulty(),
                 progression.build(), focus, null, retreat, commit, ready);
+        if(hero==CharacterType.KEHENG&&type==0&&held==null&&!securing){
+            focus=AiKehengPolicy.choose(memory,focus,c);
+            c=new Context(player,obs,micro,now,memory.difficulty(),progression.build(),focus,null,retreat,commit,ready);
+        }
         AiFarmTarget farm = chooseFarm(c, directive, raidSite, securing);
         if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(),
                 c.build(), focus, farm, retreat, false, ready);
@@ -155,6 +160,9 @@ final class AiPolicyExecutor {
             Vec3 eye = plan.origin() != null ? plan.origin() : player.getEyePosition();
             if (c.enemy()) {
                 double height = plan.speed() <= 0 && c.distance() < 5 ? 1.25 : 1;
+                // A returning dart must clear the floor after passing through a nearby target.
+                if (hero == CharacterType.HUZUO && plan.slot() == AiHeroPolicy.CUSTOM
+                        && policy.customSlot(plan.code()) == AiHeroPolicy.BASIC && plan.speed() > 0) height = 1.25;
                 aim = memory.predictedAimPoint(focus.id, eye, focus.lastKnownPos.add(0, height, 0),
                         focus.lastKnownVel, flight);
             }
@@ -223,7 +231,7 @@ final class AiPolicyExecutor {
     /** A single decision can check a slot many times or none at all while travelling.
      * Resolve just the requested slots, sharing one defensive copy of this frame's ranks. */
     private final class Readiness implements IntPredicate {
-        private final AiHeroPlayer player;
+        private final ServerPlayer player;
         private final PlayerData data;
         private final AiObservation obs;
         private final long now;
@@ -231,7 +239,7 @@ final class AiPolicyExecutor {
         private Map<String, Integer> ranks;
         private int checked, ready, recasts;
 
-        Readiness(AiHeroPlayer player, PlayerData data, AiObservation obs, long now, int gap) {
+        Readiness(ServerPlayer player, PlayerData data, AiObservation obs, long now, int gap) {
             this.player = player;
             this.data = data;
             this.obs = obs;
@@ -261,10 +269,11 @@ final class AiPolicyExecutor {
             if (skill == null || !skill.baseAvailable() && data.skillLevel(skill.getId()) <= 0
                     && !JieState.innerKey(player, skill)) return false;
             if (!skill.canCastWhileControlled() && (obs.self().stunned() || obs.self().silenced())) return false;
+            if(hero==CharacterType.KEHENG && com.myriad.character.skills.keheng.KehengState.busy(player,skill.index()))return false;
             var cast = AbilityRuntime.context(player, skill);
             if (canRecast(cast, obs)) {
                 if (SkillChargeSystem.active(player) && !skill.recastDuringChannel()) return false;
-                if (hero != CharacterType.KEHENG && (obs.self().rooted() && !skill.recastWhileRooted()
+                if ((obs.self().rooted() && !skill.recastWhileRooted()
                         || AbilityRuntime.moving(player) && !skill.recastWhileMoving())) return false;
                 recasts |= 1 << slot;
                 return true;
@@ -276,7 +285,7 @@ final class AiPolicyExecutor {
         }
     }
 
-    void act(AiHeroPlayer player, AiActionGateway actions, long now) {
+    void act(ServerPlayer player, AiActionGateway actions, long now) {
         Context c = current;
         current = null;
         if (c == null || c.player() != player || c.now() != now) return;
@@ -289,6 +298,9 @@ final class AiPolicyExecutor {
         // Motion consumes the submitted keys after combat. On a conflict let that step run,
         // then decide afresh next tick so a retreat or loss of sight can cancel the dash.
         if (plan.alignKeys() && !directionReady(player, plan)) return;
+        // The final yaw can still differ from the planned ray after this tick's capped turn.
+        if (plan.alignKeys() && hero == CharacterType.JIE
+                && !AiJiePolicy.safeOverrun(c, Vec3.directionFromRotation(0, player.getYRot()))) return;
         if (pressuring) {
             if (!AiPressureShot.canRelease(player, c.focus().id)) return;
         } else if (plan.targeted() && c.enemy() && !AiPerceptionBuilder.mayCommitTarget(player, c.focus().id)) return;
@@ -301,6 +313,7 @@ final class AiPolicyExecutor {
             if (pressuring) tolerance = Math.min(5, tolerance);
             if (!AiSkillPlacement.isAimAligned(player, aim, tolerance)) return;
         }
+        if (!policy.aligned(c,plan))return;
         if (slot == AiHeroPolicy.CUSTOM) {
             int mapped = policy.customSlot(plan.code());
             boolean accepted = policy.custom(c, actions, plan.code());
@@ -329,7 +342,7 @@ final class AiPolicyExecutor {
         }
     }
 
-    private static boolean directionReady(AiHeroPlayer player, Plan plan) {
+    private static boolean directionReady(ServerPlayer player, Plan plan) {
         var keys = player.getLastClientInput();
         if (!keys.forward() && !keys.backward() && !keys.left() && !keys.right()) return true;
         var move = plan.moveOverride();
@@ -353,6 +366,7 @@ final class AiPolicyExecutor {
     private double rangedReach(Context c) {
         return switch (hero) {
             case XUANCHEN, YUNSHENG -> MagicBullet.MAX_RANGE;
+            case KEHENG -> com.myriad.character.skills.keheng.KehengBasic.RANGE;
             case YIKE -> YikeBasicAttack.RANGE;
             case QINUO, HUZUO -> policy.basicRange(c);
             default -> 0;
@@ -360,7 +374,7 @@ final class AiPolicyExecutor {
     }
 
     private void basic(Context c, AiActionGateway actions) {
-        AiHeroPlayer p = c.player();
+        ServerPlayer p = c.player();
         if (c.now() < basicRetry || !c.target() || c.obs().self().stunned() || busy(p)
                 || p.isUsingItem() || !BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))) return;
         double margin = c.farm() == null || hero == CharacterType.JIE ? 0 : switch (c.farm().kind()) {

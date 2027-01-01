@@ -258,9 +258,9 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                 || com.myriad.client.ClientDataHolder.buffTicks("g1_stun") > 0) return;
         if (lp.tickCount - lastHoldRangedTick < 2) return;
         String role = com.myriad.client.ClientDataHolder.characterId();
-        if ("yike".equals(role)) {
+        if ("yike".equals(role) || "keheng".equals(role)) {
             if (mc.options.keyAttack.isDown() && com.myriad.client.input.BasicAttackReadiness.canAttack(lp)
-                    && lp.getMainHandItem().is(com.myriad.registry.ModItems.HONG_LIE.get())) {
+                    && lp.getMainHandItem().is("keheng".equals(role) ? com.myriad.registry.ModItems.HENGKE.get() : com.myriad.registry.ModItems.HONG_LIE.get())) {
                 lastHoldRangedTick = lp.tickCount;
                 Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             }
@@ -350,7 +350,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         if("luoxia".equals(com.myriad.client.ClientDataHolder.characterId())){
             event.setSwingHand(false);event.setCanceled(true);return;
         }
-        if("yike".equals(com.myriad.client.ClientDataHolder.characterId()) || "jie".equals(com.myriad.client.ClientDataHolder.characterId())){
+        if("keheng".equals(com.myriad.client.ClientDataHolder.characterId()) || "yike".equals(com.myriad.client.ClientDataHolder.characterId()) || "jie".equals(com.myriad.client.ClientDataHolder.characterId())){
             lastHoldRangedTick = mc.player.tickCount;
             Packets.sendToServer(new NetworkSetup.BasicAttackPayload(-1));
             event.setSwingHand(false);event.setCanceled(true);return;
@@ -880,6 +880,16 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                     com.myriad.client.duel.DuelHud.draw(g);
                     com.myriad.client.render.CloudforgeOverlay.hud(g);
                     com.myriad.client.render.SkyView.hud(g);
+                });
+        net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.replaceElement(
+                net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.OVERLAY_MESSAGE, original -> (gui, delta) -> {
+                    int offset = com.myriad.client.input.InputFeedback.actionOffset(gui.guiWidth(), gui.guiHeight());
+                    if (offset == 0) original.extractRenderState(gui, delta);
+                    else {
+                        gui.pose().pushMatrix().translate(0, offset);
+                        original.extractRenderState(gui, delta);
+                        gui.pose().popMatrix();
+                    }
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);

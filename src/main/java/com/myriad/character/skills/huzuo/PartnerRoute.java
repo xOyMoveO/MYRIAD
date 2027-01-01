@@ -9,12 +9,12 @@ import net.minecraft.world.phys.Vec3;
 final class PartnerRoute {
     private static final int[] TURNS = {0, 1, -1, 2, -2, 3, -3, 4};
     private Path path;
-    private Vec3 target;
+    private Vec3 target, detour;
     private int retry;
 
     void clear() {
         path = null;
-        target = null;
+        target = detour = null;
         retry = 0;
     }
 
@@ -44,10 +44,18 @@ final class PartnerRoute {
     Vec3 next(ActorEntity actor, Vec3 goal) {
         if (retry > 0) retry--;
         var here = actor.position();
-        if (here.distanceToSqr(goal) <= 16 && Math.abs(here.y - goal.y) < .05
-                && NpcNavigation.clearWalk(actor, goal)) {
+        if (detour != null) {
+            if (here.distanceToSqr(detour) > .025 && actor.state.legal(detour)) return detour;
+            detour = null;
+        }
+        // Don't brake at every block centre on a straight sprint. Look only a few
+        // blocks ahead and fall back to the full path for bends, steps and gaps.
+        var delta = goal.subtract(here);
+        var direct = delta.lengthSqr() > 25 ? here.add(delta.normalize().scale(5)) : goal;
+        if (Math.abs(here.y - goal.y) < .05 && actor.state.legal(direct)
+                && NpcNavigation.clearWalk(actor, direct)) {
             clear();
-            return goal;
+            return direct;
         }
         if (path != null && !path.isDone() && path.getNextEntityPos(actor).distanceToSqr(here) > 16) clear();
         if (retry == 0 && (path == null || path.isDone() || target.distanceToSqr(goal) > 4)) {
@@ -61,9 +69,32 @@ final class PartnerRoute {
         }
         while (path != null && !path.isDone()) {
             var node = path.getNextEntityPos(actor);
-            if (here.subtract(node).horizontalDistanceSqr() > .025) return node;
+            if (here.subtract(node).horizontalDistanceSqr() > .025) {
+                // A cached node may now hang over a hole. Sidestep on the same floor before
+                // resuming at the next supported node. Never walk off the lip or skip a wall.
+                if (Math.abs(here.y - node.y) < .05 && !actor.state.legal(node)
+                        && bypass(actor, here, node)) return detour;
+                return node;
+            }
             path.advance();
         }
         return null;
+    }
+
+    private boolean bypass(ActorEntity actor, Vec3 here, Vec3 node) {
+        int next = path.getNextNodeIndex() + 1;
+        if (next >= path.getNodeCount()) return false;
+        Vec3 beyond = path.getEntityPosAtNode(actor, next);
+        if (Math.abs(here.y - beyond.y) > .05 || !actor.state.legal(beyond)) return false;
+        Vec3 along = beyond.subtract(node).normalize();
+        Vec3 side = new Vec3(-along.z, 0, along.x);
+        for (int sign : new int[]{1, -1}) {
+            Vec3 around = node.add(side.scale(sign));
+            if (!actor.state.legal(around) || !NpcNavigation.clearWalk(actor, around)) continue;
+            detour = around;
+            path.advance();
+            return true;
+        }
+        return false;
     }
 }

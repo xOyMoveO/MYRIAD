@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.game.ai.MatchControl;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
@@ -23,7 +25,6 @@ import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
@@ -70,7 +71,7 @@ public final class AiPerceptionBuilder {
 
     private AiPerceptionBuilder() {}
 
-    public static AiObservation observe(ServerLevel level, AiHeroPlayer self, MatchSeat seat, long now) {
+    public static AiObservation observe(ServerLevel level, ServerPlayer self, MatchSeat seat, long now) {
         MinecraftServer server = level.getServer();
         GameManager gm = GameManager.get();
         Faction myFaction = seat.faction();
@@ -239,8 +240,8 @@ public final class AiPerceptionBuilder {
         return new AiObservation(now, selfState, List.copyOf(allies), List.copyOf(visibleEnemies),
                 objectives, List.copyOf(camps), List.copyOf(barriers),
                 List.copyOf(hazards), List.copyOf(signals), arena, List.copyOf(cues), ownerHints(self, selfData),
-                actors, emplacements, duel ? List.of() : TeamSignals.ordersFor(self), self.aiConnection().warnings().observe(self, visibleEnemies, now),
-                self.aiConnection().benefits().observe(self, now), tactical
+                actors, emplacements, duel ? List.of() : TeamSignals.ordersFor(self), MatchControl.warnings(self).observe(self, visibleEnemies, now),
+                MatchControl.benefits(self).observe(self, now), tactical
                         ? new AiObservation.Scouting(duel ? duelBrushes() : VisionSystem.brushInfos(),
                                 TacticalSupplySystem.wardPositions(level, myFaction), TacticalSupplySystem.detectedDevices(self),
                                 VisionSystem.exposedInBrush(self))
@@ -252,8 +253,12 @@ public final class AiPerceptionBuilder {
                 VisionSystem.brushAt(Vec3.atBottomCenterOf(area.min())), area.min(), area.max())).toList();
     }
 
-    private static OwnerHints ownerHints(AiHeroPlayer p, PlayerData data) {
+    private static OwnerHints ownerHints(ServerPlayer p, PlayerData data) {
         if (data == null) return OwnerHints.NONE;
+        if ("jie".equals(data.getCharacterId())) {
+            var cue = JieState.riftCue(p);
+            return cue == null ? OwnerHints.NONE : new OwnerHints(0, 0, false, TwinQ.NONE, false, false, null, cue);
+        }
         if ("luoxia".equals(data.getCharacterId()) && data.skillLevel("luoxia_steady_dusk") > 0)
             return OwnerHints.ARCHER;
         if ("yinzhe".equals(data.getCharacterId())) {
@@ -263,14 +268,15 @@ public final class AiPerceptionBuilder {
         if ("rivet".equals(data.getCharacterId()) && data.getBuff("g1_rivet_tow_reachable") > 0) return OwnerHints.TOW;
         if ("huzuo".equals(data.getCharacterId())) {
             var twin = TwinControls.read(p);
-            if (twin != null && twin.secondQ()) {
-                return new OwnerHints(0, 0, false, twin.wei() ? TwinQ.LEAP : TwinQ.PULL, false);
+            if (twin != null) {
+                var prompts = twin.prompts();
+                return new OwnerHints(0, 0, false, prompts.pull() ? TwinQ.PULL : TwinQ.NONE, false, false, prompts, null);
             }
         }
         return OwnerHints.NONE;
     }
 
-    private static AiObservation.SelfState selfState(AiHeroPlayer self, MatchSeat seat, PlayerData selfData, Vec3 home, long now) {
+    private static AiObservation.SelfState selfState(ServerPlayer self, MatchSeat seat, PlayerData selfData, Vec3 home, long now) {
         String myCharId = selfData == null || selfData.getCharacterId() == null
                 ? seat.lockedCharacterId() : selfData.getCharacterId();
         CharacterType myType = CharacterType.byId(myCharId);
@@ -330,7 +336,7 @@ public final class AiPerceptionBuilder {
                 selfCtrl.stun() > 0,
                 selfCtrl.silence() > 0,
                 selfCtrl.root() > 0,
-                self.motion().isDashing(),
+                MatchControl.motion(self).isDashing(),
                 AbilityRuntime.channeling(self),
                 TacticalSupplySystem.hasActiveTrueSight(self),
                 blood, mana, ward, trueSight, trap, cds, lvls,
@@ -345,7 +351,7 @@ public final class AiPerceptionBuilder {
      * Mobility in reserve for the next exchange. Don't abandon a viable route during a brief
      * windup, dash or input recovery. The executor checks those locks again on the actual press.
      */
-    private static boolean canDisengage(AiHeroPlayer p, PlayerData data, CharacterType hero, Vec3 home,
+    private static boolean canDisengage(ServerPlayer p, PlayerData data, CharacterType hero, Vec3 home,
             Map<String, Integer> levels) {
         int slot = AiObservation.SelfState.escapeSlot(hero.getId());
         switch (hero) {
@@ -415,7 +421,7 @@ public final class AiPerceptionBuilder {
         return data.skillLevel(FirstGroupSkills.node(hero.getId(), index).getId()) > 0;
     }
 
-    private static boolean inReserve(AiHeroPlayer p, PlayerData data, CharacterType hero, int slot,
+    private static boolean inReserve(ServerPlayer p, PlayerData data, CharacterType hero, int slot,
             Map<String, Integer> levels) {
         if (!(FirstGroupSkills.resolve(hero, slot, levels) instanceof AbilitySkill skill)
                 || !skill.baseAvailable() && data.skillLevel(skill.getId()) <= 0) return false;
@@ -423,7 +429,7 @@ public final class AiPerceptionBuilder {
         return skill.cooldownReady(cast) && data.getMana() >= skill.manaCost(cast);
     }
 
-    private static List<AiObservation.ObjectiveView> objectives(ServerLevel level, AiHeroPlayer self, Faction myFaction) {
+    private static List<AiObservation.ObjectiveView> objectives(ServerLevel level, ServerPlayer self, Faction myFaction) {
         // A tower can reveal map terrain without revealing a wave. Match MapSystem's
         // team marker test at the minion's eye; a marker never grants a last-hit prompt.
         boolean tactical = VisionSystem.tactical(self);
@@ -471,7 +477,7 @@ public final class AiPerceptionBuilder {
 
     /** No enemy skill, inventory, purchase, resource, or cooldown lookup. */
     private static AiObservation.EnemyCue visibleCues(
-            AiHeroPlayer self, ServerPlayer enemy, AiObservation.EnemyHeroView view,
+            ServerPlayer self, ServerPlayer enemy, AiObservation.EnemyHeroView view,
             List<AiObservation.CampView> camps, boolean readPose, int level, int lead) {
         Vec3 toSelf = self.position().subtract(view.pos()).multiply(1, 0, 1);
         boolean facingSelf = readPose && toSelf.lengthSqr() <= 625.0
@@ -497,7 +503,7 @@ public final class AiPerceptionBuilder {
     }
 
     private static List<AiObservation.HazardView> collectIncomingHazards(
-            ServerLevel level, AiHeroPlayer self, Faction myFaction, GameManager gm, long now) {
+            ServerLevel level, ServerPlayer self, Faction myFaction, GameManager gm, long now) {
         List<AiObservation.HazardView> hazards = new ArrayList<>();
         var flights = AbilityRuntime.trackedProjectiles(level);
         for (var snap : flights) {
@@ -528,13 +534,13 @@ public final class AiPerceptionBuilder {
         return hazards;
     }
 
-    private static boolean visibleProjectile(ServerLevel level, AiHeroPlayer self, Vec3 pos) {
+    private static boolean visibleProjectile(ServerLevel level, ServerPlayer self, Vec3 pos) {
         return pos != null && self.distanceToSqr(pos) <= HAZARD_SCAN_RADIUS * HAZARD_SCAN_RADIUS
                 && VisionSystem.canSeePosition(self, pos) && clearRay(level, self, pos);
     }
 
     /** Commit-time veto for a released lock. Never feed live coordinates back to the brain. */
-    public static boolean mayCommitTarget(AiHeroPlayer player, UUID id) {
+    public static boolean mayCommitTarget(ServerPlayer player, UUID id) {
         if (id == null) return false;
         if (!VisionSystem.tactical(player)) return true;
         var target = AiMatchRuntime.resolveHero(player.level().getServer(), id);
@@ -542,7 +548,7 @@ public final class AiPerceptionBuilder {
                 && GameManager.get().factionOf(target) != GameManager.get().factionOf(player);
     }
 
-    private static boolean isFairlyVisibleEnemy(AiHeroPlayer viewer, ServerPlayer enemy, boolean tactical) {
+    private static boolean isFairlyVisibleEnemy(ServerPlayer viewer, ServerPlayer enemy, boolean tactical) {
         if (tactical) return VisionSystem.canSee(viewer, enemy) && !VisionSystem.invisibleTo(viewer, enemy);
         // True sight and traps publish a glow on the revealed target. Do not derive the position
         // from a private radius check before the reveal actually takes place.

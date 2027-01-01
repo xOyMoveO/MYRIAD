@@ -1,8 +1,9 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiActionGateway;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
@@ -170,7 +171,7 @@ public final class AiMapOrders {
         return current != null && current.serial() == serial && sent == Reply.COMING;
     }
 
-    void answer(AiHeroPlayer actor, AiActionGateway gateway, long now) {
+    void answer(ServerPlayer actor, AiActionGateway gateway, long now) {
         if (current == null || decision == null || sent == decision.reply || now >= current.until() || now < retry) return;
         var request = new SignalAckRequest(current.version(), current.serial(), decision.reply);
         retry = now + 10;

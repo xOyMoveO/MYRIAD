@@ -648,6 +648,19 @@ public final class NetworkSetup {
         }
     }
 
+    /** Private reply to a defense edit or an owned-dummy count request. */
+    public record DummyReply(long request, boolean edit, boolean ok, int count) implements CustomPacketPayload {
+        public static final Type<DummyReply> TYPE = new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "dummy_reply"));
+        public static final StreamCodec<FriendlyByteBuf, DummyReply> CODEC = StreamCodec.ofMember(
+                (reply, buf) -> {
+                    buf.writeLong(reply.request);
+                    buf.writeBoolean(reply.edit);
+                    buf.writeBoolean(reply.ok);
+                    buf.writeVarInt(reply.count);
+                }, buf -> new DummyReply(buf.readLong(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt()));
+        @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
+    }
+
     /** 右键训练假人后打开双防设置界面。 */
     public record OpenJiarenSettingsPayload(int entityId, float physicalDefense, float magicDefense)
             implements CustomPacketPayload {
@@ -665,17 +678,19 @@ public final class NetworkSetup {
     }
 
     /** 客户端提交训练假人双防；服务端重新验证实体、距离与数值范围。 */
-    public record SetJiarenDefensesPayload(int entityId, float physicalDefense, float magicDefense)
+    public record SetJiarenDefensesPayload(int entityId, float physicalDefense, float magicDefense, long request)
             implements CustomPacketPayload {
         public static final Type<SetJiarenDefensesPayload> TYPE =
                 new Type<>(Identifier.fromNamespaceAndPath(Myriad.MODID, "set_jiaren_defenses"));
         public static final StreamCodec<FriendlyByteBuf, SetJiarenDefensesPayload> STREAM_CODEC =
                 StreamCodec.ofMember(SetJiarenDefensesPayload::write, SetJiarenDefensesPayload::decode);
         private static void write(SetJiarenDefensesPayload payload, FriendlyByteBuf buf) {
+            buf.writeLong(payload.request());
             buf.writeInt(payload.entityId()); buf.writeFloat(payload.physicalDefense()); buf.writeFloat(payload.magicDefense());
         }
         private static SetJiarenDefensesPayload decode(FriendlyByteBuf buf) {
-            return new SetJiarenDefensesPayload(buf.readInt(), buf.readFloat(), buf.readFloat());
+            long id = buf.readLong();
+            return new SetJiarenDefensesPayload(buf.readInt(), buf.readFloat(), buf.readFloat(), id);
         }
         @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     }
@@ -1433,19 +1448,19 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(DeathRecapPayload.TYPE, DeathRecapPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(ControlStatusPayload.TYPE, ControlStatusPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TeamSignalRequest.TYPE, TeamSignalRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(TeamSignalRequest.TYPE, (payload, context) -> {
+        registerPlayerInput(TeamSignalRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.request(context.player(), payload)) TeamSignals.rejected(context.player(), false);
         });
         PayloadTypeRegistry.serverboundPlay().register(MapSignalRequest.TYPE, MapSignalRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(MapSignalRequest.TYPE, (payload, context) -> {
+        registerPlayerInput(MapSignalRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.request(context.player(), payload)) TeamSignals.rejected(context.player(), true);
         });
         PayloadTypeRegistry.serverboundPlay().register(SignalStatusRequest.TYPE, SignalStatusRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(SignalStatusRequest.TYPE, (payload, context) -> {
+        registerPlayerInput(SignalStatusRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.request(context.player(), payload)) TeamSignals.rejected(context.player(), true);
         });
         PayloadTypeRegistry.serverboundPlay().register(SignalAckRequest.TYPE, SignalAckRequest.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(SignalAckRequest.TYPE, (payload, context) -> {
+        registerPlayerInput(SignalAckRequest.TYPE, (payload, context) -> {
             if (!TeamSignals.acknowledge(context.player(), payload)) TeamSignals.rejected(context.player(), true);
         });
         PayloadTypeRegistry.clientboundPlay().register(RewardFloatPayload.TYPE, RewardFloatPayload.CODEC);
@@ -1469,6 +1484,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(CombatTelemetryPayload.TYPE, CombatTelemetryPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MatchResultsPayload.TYPE, MatchResultsPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenPickScreenPayload.TYPE, OpenPickScreenPayload.STREAM_CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(DummyReply.TYPE, DummyReply.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(OpenJiarenSettingsPayload.TYPE, OpenJiarenSettingsPayload.STREAM_CODEC);
         PayloadTypeRegistry.serverboundPlay().register(SetJiarenDefensesPayload.TYPE, SetJiarenDefensesPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(PickStatePayload.TYPE, PickStatePayload.STREAM_CODEC);
@@ -1526,7 +1542,7 @@ public final class NetworkSetup {
         PayloadTypeRegistry.clientboundPlay().register(TutorialPromptPayload.TYPE, TutorialPromptPayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(TutorialActionPayload.TYPE, TutorialActionPayload.CODEC);
 
-        ServerPlayNetworking.registerGlobalReceiver(RecallPayload.TYPE,
+        registerPlayerInput(RecallPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer p = context.player();
             com.myriad.game.lobby.RecallSystem.request(p);
@@ -1541,19 +1557,19 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             PlayerDataProvider.syncToClient(player);
         });
-        ServerPlayNetworking.registerGlobalReceiver(TideInputPayload.TYPE,(input,ctx) ->
+        registerPlayerInput(TideInputPayload.TYPE,(input,ctx) ->
                 com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input));
-        ServerPlayNetworking.registerGlobalReceiver(CrescentInputPayload.TYPE, (input, context) ->
+        registerPlayerInput(CrescentInputPayload.TYPE, (input, context) ->
                 com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge()));
-        ServerPlayNetworking.registerGlobalReceiver(GuReleasePayload.TYPE, (input, context) ->
+        registerPlayerInput(GuReleasePayload.TYPE, (input, context) ->
                 com.myriad.character.skills.yinzhe.YinzheRework.releaseKey(context.player()));
-        ServerPlayNetworking.registerGlobalReceiver(RivetInputPayload.TYPE, (input, context) ->
+        registerPlayerInput(RivetInputPayload.TYPE, (input, context) ->
                 com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input));
-        ServerPlayNetworking.registerGlobalReceiver(TwinInputPayload.TYPE,
+        registerPlayerInput(TwinInputPayload.TYPE,
                 (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload));
-        ServerPlayNetworking.registerGlobalReceiver(QinuoInputPayload.TYPE,
+        registerPlayerInput(QinuoInputPayload.TYPE,
                 (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload));
-        ServerPlayNetworking.registerGlobalReceiver(CastSkillPayload.TYPE,
+        registerPlayerInput(CastSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             if ("huzuo".equals(PlayerDataProvider.get(player).getCharacterId())) return;
@@ -1568,10 +1584,10 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(SetJiarenDefensesPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            if (!Float.isFinite(payload.physicalDefense())
-                    || !Float.isFinite(payload.magicDefense())) return;
-            net.minecraft.world.entity.Entity entity = player.level().getEntity(payload.entityId());
-            if (entity instanceof net.minecraft.world.entity.LivingEntity living
+            var entity = player.level().getEntity(payload.entityId());
+            float physical = payload.physicalDefense(), magic = payload.magicDefense();
+            if (physical >= 0 && physical <= 1000 && magic >= 0 && magic <= 1000
+                    && entity instanceof net.minecraft.world.entity.LivingEntity living
                     && com.myriad.game.arena.JiarenManager.mayEdit(player, living)
                     && player.distanceToSqr(living) <= 36.0) {
                 com.myriad.game.arena.JiarenManager.setDefenses(living,
@@ -1580,26 +1596,29 @@ public final class NetworkSetup {
                         "message.myriad.jiaren_defenses_set",
                         Math.round(com.myriad.game.arena.JiarenManager.physicalDefense(living)),
                         Math.round(com.myriad.game.arena.JiarenManager.magicDefense(living))));
+                Packets.sendToPlayer(player, new DummyReply(payload.request(), true, true, 0));
+            } else {
+                Packets.sendToPlayer(player, new DummyReply(payload.request(), true, false, 0));
             }
         });
-        ServerPlayNetworking.registerGlobalReceiver(ConfirmPlacementPayload.TYPE,
+        registerPlayerInput(ConfirmPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             com.myriad.character.CharacterActions.confirmPlacement(player);
         });
-        ServerPlayNetworking.registerGlobalReceiver(CancelPlacementPayload.TYPE,
+        registerPlayerInput(CancelPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             com.myriad.character.CharacterActions.cancelPlacement(player);
         });
-        ServerPlayNetworking.registerGlobalReceiver(MagicBulletFirePayload.TYPE,
+        registerPlayerInput(MagicBulletFirePayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             com.myriad.combat.MagicBullet.tryFire(player, player.getMainHandItem());
         });
-        ServerPlayNetworking.registerGlobalReceiver(LuoxiaBowInputPayload.TYPE,
+        registerPlayerInput(LuoxiaBowInputPayload.TYPE,
                 (payload,ctx) -> com.myriad.character.skills.luoxia.LuoxiaBow.input(ctx.player(), payload.action(), payload.gesture()));
-        ServerPlayNetworking.registerGlobalReceiver(BasicAttackPayload.TYPE,
+        registerPlayerInput(BasicAttackPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             if (!"luoxia".equals(PlayerDataProvider.get(player).getCharacterId()))
@@ -1607,18 +1626,18 @@ public final class NetworkSetup {
         });
         // The advertised receive channel also disables client preselection for the 0% test server.
         if (com.myriad.combat.BasicAttackAssist.enabled()) {
-            ServerPlayNetworking.registerGlobalReceiver(MeleeAssistPayload.TYPE,
+            registerPlayerInput(MeleeAssistPayload.TYPE,
                     (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryAssist(context.player()));
         }
-        ServerPlayNetworking.registerGlobalReceiver(BufferedMeleePayload.TYPE,
+        registerPlayerInput(BufferedMeleePayload.TYPE,
                 (payload, context) -> com.myriad.combat.VanillaMeleeAttack.tryBuffered(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(TrainActionPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             PlayerDataProvider.trainAction(player, payload.action(), payload.value());
         });
-        ServerPlayNetworking.registerGlobalReceiver(ProgressAction.TYPE, (payload, context) -> payload.handle(context.player()));
-        ServerPlayNetworking.registerGlobalReceiver(UpgradeSkillPayload.TYPE,
+        registerPlayerInput(ProgressAction.TYPE, (payload, context) -> payload.handle(context.player()));
+        registerPlayerInput(UpgradeSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             if (!com.myriad.character.FirstGroupSkills.active(PlayerDataProvider.get(player).getCharacterId()))
@@ -1659,14 +1678,14 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             com.myriad.game.arena.MapFacilityEditor.handle(player, payload);
         });
-        ServerPlayNetworking.registerGlobalReceiver(ShopBuyPayload.TYPE,
+        registerPlayerInput(ShopBuyPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             if (com.myriad.game.arena.TacticalSupplySystem.isSupply(payload.supplyId())) {
                 PlayerDataProvider.buySupply(player, payload.supplyId());
             }
         });
-        ServerPlayNetworking.registerGlobalReceiver(UseSupplyPayload.TYPE,
+        registerPlayerInput(UseSupplyPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
             com.myriad.game.arena.TacticalSupplySystem.tryUseBeltSlot(player, payload.slot());
@@ -1712,4 +1731,12 @@ public final class NetworkSetup {
     public static int phaseId(GameManager.Phase phase) {
         return phase == null ? 0 : phase == GameManager.Phase.PLAYING ? 1 : phase == GameManager.Phase.ENDED ? 2 : 0;
     }
+    private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload> void registerPlayerInput(
+            net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> type,
+            ServerPlayNetworking.PlayPayloadHandler<T> handler) {
+        ServerPlayNetworking.registerGlobalReceiver(type,(payload,context)->{
+            if (com.myriad.game.ai.MatchControl.allowAction(context.player())) handler.receive(payload,context);
+        });
+    }
+
 }

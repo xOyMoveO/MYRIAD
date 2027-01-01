@@ -647,15 +647,15 @@ public enum CharacterType {
     },
 
     KEHENG("keheng", Faction.GUARDIAN, "keheng", com.myriad.character.skills.keheng.KehengRework::bind, new Skill[0]) {
-        @Override public double initialHp(){return 600;}
-        @Override public double growthHp(){return 85;}
-        @Override public double initialAd(){return 65;}
-        @Override public double initialSp(){return 30;}
-        @Override public double initialMp(){return 700;}
-        @Override public double initialPd(){return 45;}
-        @Override public double initialMr(){return 45;}
-        @Override public double initialAs(){return .70;}
-        @Override public double initialMs(){return .10;}
+        @Override public double initialHp(){return 550;}
+        @Override public double growthHp(){return 75;}
+        @Override public double initialAd(){return 55;}
+        @Override public double initialSp(){return 45;}
+        @Override public double initialMp(){return 750;}
+        @Override public double initialPd(){return 35;}
+        @Override public double initialMr(){return 40;}
+        @Override public double initialAs(){return .75;}
+        @Override public double initialMs(){return .105;}
         @Override public double initialHpRegen(){return 2;}
         @Override public double initialManaRegen(){return 4;}
     },

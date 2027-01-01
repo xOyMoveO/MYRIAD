@@ -43,19 +43,6 @@ public final class AiDangerZone {
         return shape == Shape.CIRCLE && !pos.equals(from) ? circle(pos, radius) : this;
     }
 
-    /** Silver Wake punishes crossing in either direction. Keep the safe side already occupied. */
-    boolean crossesRing(Vec3 start, Vec3 end) {
-        if (shape != Shape.RING || Math.abs(start.y - from.y) > 1.25) return false;
-        double x = start.x - from.x, z = start.z - from.z;
-        double u = end.x - start.x, v = end.z - start.z;
-        double d2 = u * u + v * v;
-        if (d2 < 1e-8) return false;
-        boolean inside = x * x + z * z < radius * radius;
-        double t = inside ? 1 : Math.clamp(-(x * u + z * v) / d2, 0, 1);
-        double px = x + t * u, pz = z + t * v;
-        return inside != (px * px + pz * pz < radius * radius);
-    }
-
     static AiDangerZone sector(Vec3 from, Vec3 facing, double reach, double degrees) {
         return new AiDangerZone(Shape.SECTOR, from, facing, reach, degrees);
     }
@@ -77,7 +64,7 @@ public final class AiDangerZone {
             return Math.max(Math.max(-along, along - length), Math.max(across, vertical) - radius);
         }
         double edge = Math.sqrt(x * x + z * z) - radius;
-        if (shape == Shape.RING) return Math.max(Math.abs(edge), Math.abs(feet.y - from.y) - 1.25);
+        if (shape == Shape.RING) return Math.max(edge, Math.abs(feet.y - from.y) - 1.25);
         if (shape == Shape.SECTOR) edge = Math.max(edge, across * cos - along * sin);
         return Math.max(edge, Math.abs(feet.y - from.y) - Math.max(2, radius));
     }

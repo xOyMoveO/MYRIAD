@@ -2688,23 +2688,23 @@ public final class HeroGarbRenderer {
         boolean slim = p.getSkin().model() == PlayerModelType.SLIM;
         boolean hasHelmet = !p.getItemBySlot(EquipmentSlot.HEAD).isEmpty();
 
-        int marks;
+        int charges;
         boolean follow;
-        boolean grazeReady;
-        boolean theftFx;
-        int captured;
+        boolean echo;
+        boolean foresight;
+        int restoration;
         if (local) {
-            marks = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_marks"), 0, 3);
-            follow = ClientDataHolder.buffTicks("g1_keheng_follow") > 0;
-            grazeReady = ClientDataHolder.buffTicks("g1_keheng_graze_mark") > 0;
-            theftFx = ClientDataHolder.buffTicks("g1_keheng_theft_fx") > 0;
-            captured = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_captured"), 0, 4);
+            charges = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_charges"), 0, 3);
+            follow = ClientDataHolder.buffTicks("g1_keheng_field") > 0;
+            echo = ClientDataHolder.buffTicks("g1_keheng_echo") > 0;
+            foresight = ClientDataHolder.buffTicks("g1_keheng_preview") > 0;
+            restoration = Math.clamp(ClientDataHolder.syncedCounter("g1_keheng_heal") / 125, 0, 4);
         } else {
-            marks = f.burstWeight() > 0.15f ? 2 : (f.dashWeight() > 0.15f ? 1 : 0);
+            charges = f.burstWeight() > 0.15f ? 2 : (f.dashWeight() > 0.15f ? 1 : 0);
             follow = f.dashWeight() > 0.25f;
-            grazeReady = f.guardWeight() > 0.20f;
-            theftFx = f.burstWeight() > 0.22f;
-            captured = f.guardWeight() > 0.12f ? 2 : 0;
+            echo = f.guardWeight() > 0.20f;
+            foresight = f.burstWeight() > 0.22f;
+            restoration = f.guardWeight() > 0.12f ? 2 : 0;
         }
 
         float t = reduced ? 0f : f.clock();
@@ -2719,26 +2719,26 @@ public final class HeroGarbRenderer {
         // Dynamic Broken ~240° Precision Brass Timing Arc + Independently Escapement-Ticking Needle Hand!
         var poseGarb = com.myriad.client.firstperson.ranged.KehengRapierPoseTracker.sampleGarb(
                 p, f.clock() - (float) Math.floor(f.clock()));
-        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.guardWeight() > 0.10f
+        boolean highChrono = follow || echo || foresight || f.ultWeight() > 0.10f || f.guardWeight() > 0.10f
                 || poseGarb.ultWeight() > 0.10f || poseGarb.chronoPulse() > 0.35f;
         float bob = reduced ? 0f : 0.32f * (float) Math.sin(t * 0.14f);
-        float arcScale = 0.96f + 0.04f * marks + (highChrono ? 0.10f : 0f)
+        float arcScale = 0.96f + 0.04f * charges + (highChrono ? 0.10f : 0f)
                 + 0.08f * Math.max(f.chargeWeight(), poseGarb.chargeLock());
         float arcRoll = reduced
-                ? marks * 0.22f
+                ? charges * 0.22f
                 : escapementStep(t * 0.06f) * 0.14f + 0.08f * f.turn();
         kit.part(model.body, "arc", 0f, 2.5f + bob, 4.75f,
                 motion * 0.08f * f.runBlend(), motion * (-f.capeLag() * 0.16f), arcRoll, arcScale, arcScale);
 
-        // True watchmaker escapement needle: crisp discrete ratchet ticks accelerating with marks/theft/ult,
-        // locking razor-upright when charging Final Penetration (R-B)!
-        float tickFreq = 0.10f + 0.045f * marks + (theftFx || follow ? 0.12f : 0f)
-                + (grazeReady ? 0.08f : 0f) + 0.14f * Math.max(Math.max(f.ultWeight(), f.guardWeight()), poseGarb.ultWeight())
+        // True watchmaker escapement needle: crisp discrete ratchet ticks accelerating with charges/theft/ult,
+        // locking razor-upright when charging Independent Time (R-B)!
+        float tickFreq = 0.10f + 0.045f * charges + (foresight || follow ? 0.12f : 0f)
+                + (echo ? 0.08f : 0f) + 0.14f * Math.max(Math.max(f.ultWeight(), f.guardWeight()), poseGarb.ultWeight())
                 + 0.10f * poseGarb.chronoPulse();
         float tickPhase = reduced ? 0f : HeroGarbMotion.advancePhase(p, 0, f.clock() - (float) Math.floor(f.clock()), tickFreq);
         float handRoll = Math.max(f.chargeWeight(), poseGarb.chargeLock()) > 0.20f
                 ? 0f
-                : reduced ? (marks * 0.52f + (follow ? 1.04f : 0f))
+                : reduced ? (charges * 0.52f + (follow ? 1.04f : 0f))
                 : escapementStep(tickPhase) * ((float) Math.PI / 6f); // 30° crisp horological notch per beat!
         kit.part(model.body, "hand", 0f, 2.5f + bob, 5.25f,
                 motion * 0.08f * f.runBlend(), motion * (-f.capeLag() * 0.16f), handRoll, arcScale, arcScale);
@@ -2756,7 +2756,7 @@ public final class HeroGarbRenderer {
 
         if (distance <= 28.0) {
             submitBoneQuads(model.body,
-                    kehengDynamicQuads(f, marks, follow, grazeReady, theftFx, captured, arcRoll, handRoll, bob, reduced),
+                    kehengDynamicQuads(f, charges, follow, echo, foresight, restoration, arcRoll, handRoll, bob, reduced),
                     stack, out);
         }
     }
@@ -2773,16 +2773,16 @@ public final class HeroGarbRenderer {
 
     /** Pure-math chronometric vernier light-arcs, 3 Time-Mark ticks, frozen echo shards, and needle streaks for Keheng. */
     public static List<Quad> kehengDynamicQuads(
-            HeroGarbMotion.Frame f, int marks, boolean follow, boolean grazeReady, boolean theftFx,
-            int captured, float arcRoll, float handRoll, float bob, boolean reduced) {
+            HeroGarbMotion.Frame f, int charges, boolean follow, boolean echo, boolean foresight,
+            int restoration, float arcRoll, float handRoll, float bob, boolean reduced) {
         var quads = new ArrayList<Quad>(52);
         float t = reduced ? 0f : f.clock();
-        boolean highChrono = follow || grazeReady || theftFx || f.ultWeight() > 0.10f || f.chargeWeight() > 0.10f;
+        boolean highChrono = follow || echo || foresight || f.ultWeight() > 0.10f || f.chargeWeight() > 0.10f;
         double cy = (2.5 + bob) / 16.0;
         double cz = 5.45 / 16.0;
 
         // 1. Broken luminous chronometric-teal & brass vernier arc locked directly to the enlarged 5.25px 3D brass dial!
-        float arcPower = Math.clamp(0.48f + 0.14f * marks + (highChrono ? 0.34f : 0f) + 0.30f * f.guardWeight(), 0.45f, 1.0f);
+        float arcPower = Math.clamp(0.48f + 0.14f * charges + (highChrono ? 0.34f : 0f) + 0.30f * f.guardWeight(), 0.45f, 1.0f);
         double r = 0.35 + (highChrono ? 0.03 : 0.0);
         int segs = reduced ? 6 : 10;
         double startA = Math.PI * 0.42 + arcRoll;
@@ -2800,8 +2800,8 @@ public final class HeroGarbRenderer {
             prev = pt;
         }
 
-        // 2. Three discrete Time-Mark radial vernier diamonds lighting up individually as marks climb 1 -> 3!
-        int litMarks = Math.clamp(marks + (follow ? 3 : 0), 0, 3);
+        // 2. Three discrete Time-Mark radial vernier diamonds lighting up individually as charges climb 1 -> 3!
+        int litMarks = Math.clamp(charges + (follow ? 3 : 0), 0, 3);
         for (int i = 0; i < litMarks; i++) {
             double a = startA + span * (0.18 + i * 0.32);
             Vec3 pt = new Vec3(Math.cos(a) * (r + 0.09), cy + Math.sin(a) * (r + 0.09), cz + 0.02);
@@ -2817,17 +2817,17 @@ public final class HeroGarbRenderer {
                 highChrono ? 0xF2F6EA : 0x42D9BD, 0.82f * arcPower);
         addDiamond(quads, tip, 0.042, highChrono ? 0xF1C76B : 0x42D9BD, 0.92f);
 
-        // 4. Frozen-time captured echo shards orbiting silently during Delayed Boundary (E-A) / Beyond One Second (R-A).
-        int shards = Math.clamp(captured + (f.guardWeight() > 0.12f ? 2 : 0), 0, 4);
+        // 4. Frozen-time restoration echo shards orbiting silently during Delayed Boundary (E-A) / Beyond One Second (R-A).
+        int shards = Math.clamp(restoration + (f.guardWeight() > 0.12f ? 2 : 0), 0, 4);
         for (int i = 0; i < shards; i++) {
             double ang = (reduced ? 0.4 : -escapementStep(t * 0.08f) * 0.35) + i * (Math.PI * 2.0 / Math.max(1, shards));
             Vec3 pt = new Vec3(Math.cos(ang) * 0.62, cy + Math.sin(ang) * 0.46, 0.40);
             addDiamond(quads, pt, 0.056, i % 2 == 0 ? 0x8C7CA6 : 0x42D9BD, 0.88f);
         }
 
-        // 5. Sleek concentric outer broken gold-and-ivory vernier arc on Graze / Time Theft / Final Penetration!
-        if (grazeReady || theftFx || follow || f.chargeWeight() > 0.10f || f.ultWeight() > 0.10f) {
-            float fw = Math.clamp((grazeReady || theftFx || follow ? 0.88f : 0f) + Math.max(f.chargeWeight(), f.ultWeight()), 0.60f, 1.0f);
+        // 5. Sleek concentric outer broken gold-and-ivory vernier arc on Graze / Time Theft / Independent Time!
+        if (echo || foresight || follow || f.chargeWeight() > 0.10f || f.ultWeight() > 0.10f) {
+            float fw = Math.clamp((echo || foresight || follow ? 0.88f : 0f) + Math.max(f.chargeWeight(), f.ultWeight()), 0.60f, 1.0f);
             double outerR = 0.50;
             int outerSegs = reduced ? 6 : 10;
             double outerStart = startA - 0.18;

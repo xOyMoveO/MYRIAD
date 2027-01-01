@@ -427,6 +427,11 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         float near=recipe.kind()==AbilityVfxGeometry.RETICLE||recipe.kind()==AbilityVfxGeometry.INVALID?1:
                 (float)Math.clamp(distance/.9,.42,1);
+        if (recipe.theme() == com.myriad.character.skills.keheng.KehengVfx.THEME) {
+            reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<192;
+            near *= com.myriad.character.skills.keheng.KehengVfx.cameraOpacity(displayed, camera.position());
+            if (near <= 0) return;
+        }
         if (SwordVfxGeometry.planted(recipe)) {
             near *= SwordVfxGeometry.markerOpacity(recipe,camera.position());
             if (near<=0) return;

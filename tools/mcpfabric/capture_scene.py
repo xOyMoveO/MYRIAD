@@ -16,6 +16,8 @@ from scene_media import export
 
 PRESETS = {
     "chixiao-locked": ("g2_chixiao_ua", 3, ["locked"]),
+    "keheng-time": ("keheng_zhongke", 4, ["burst"]),
+    "keheng-q": ("keheng_chizhen", 4, ["hit", "miss"]),
     "chixiao-q": ("g2_chixiao_n1", 3, ["hit", "miss"]),
     "chixiao-wave": ("g2_chixiao_mb", 8, ["hit", "blocked"]),
     "lingyuan-fusion": ("g2_lingyuan_ub", 10, ["fusion"]),
@@ -33,7 +35,7 @@ def configuration(raw, only=None):
     config = dict(distance=distance, cases=cases, views=VIEWS, formats=["png", "mp4"])
     config.update(raw)
     d = config["distance"]
-    limit = {"chixiao-locked": (2, 5), "chixiao-q": (2, 5), "chixiao-wave": (6, 12), "lingyuan-fusion": (8, 12)}[preset]
+    limit = {"keheng-time": (3, 5), "keheng-q": (2, 7), "chixiao-locked": (2, 5), "chixiao-q": (2, 5), "chixiao-wave": (6, 12), "lingyuan-fusion": (8, 12)}[preset]
     if type(d) not in (float, int) or not limit[0] <= d <= limit[1]:
         raise ValueError(f"{preset}: distance must be in {limit}")
     for field, allowed in (("cases", cases), ("formats", ["png", "mp4"])):
@@ -163,7 +165,8 @@ def collect(folder, clients, config, case, report, performance):
     pilot, observer = clients["pilot"], clients["observer"]
     skill = PRESETS[config["preset"]][0]
     fusion = case == "fusion"
-    count = 36 if fusion else 20
+    burst = case == "burst"
+    count = 39 if burst else 36 if fusion else 20
     ids, cursors = {}, {}
     try:
         for role, client in clients.items():
@@ -171,7 +174,7 @@ def collect(folder, clients, config, case, report, performance):
             report["events"][role] = []
             report["frames"][role] = []
             if not performance:
-                ids[role] = client.rpc("myriad.capture", {"captureFrames": count, "intervalTicks": 1})["captureId"]
+                ids[role] = client.rpc("myriad.capture", {"captureFrames": count, "intervalTicks": 2 if burst else 1})["captureId"]
         if case == "blocked":
             report["wall"] = cast(observer, "g1_sulan_ma")
         time.sleep(.16)
@@ -185,6 +188,14 @@ def collect(folder, clients, config, case, report, performance):
         report["outcome"] = "not_cast"
         report["input"] = (locked_input(pilot, skill, before["pilot"]) if case == "locked"
                            else cast(pilot, skill))
+        if burst:
+            # Use the same native controls as a player. Cooldown receipt alone cannot establish damage timing.
+            start = report["input"]["worldTick"]
+            setup.wait_state(pilot, lambda s: s["worldTick"] >= start+11, "independent time opens")
+            report["peel"] = cast(pilot, "keheng_chizhen")
+            setup.wait_state(pilot, lambda s: s["worldTick"] >= report["peel"]["worldTick"]+5, "Q release")
+            report["cuts"] = cast(pilot, "keheng_chijie")
+            report["pendingSamples"] = []
         report["outcome"] = "unknown"
         deadline = time.monotonic() + 25
         complete = set()
@@ -197,13 +208,15 @@ def collect(folder, clients, config, case, report, performance):
                 if role == "pilot":
                     report["targetHealth"].append(player(st, "MyriadObserver")["health"])
                     ticks = st["clientTick"] - report["input"]["clientTick"]
+                    if burst:
+                        report["pendingSamples"].append([st["worldTick"],report["targetHealth"][-1]])
                 if not performance and role not in complete:
                     status = client.rpc("myriad.captureStatus", {"captureId": ids[role]})
                     if status.get("error"):
                         raise RuntimeError(status["error"])
                     if status["complete"]:
                         complete.add(role)
-            if ticks >= (42 if fusion else 18) and (performance or len(complete) == 2):
+            if ticks >= (65 if burst else 42 if fusion else 18) and (performance or len(complete) == 2):
                 break
             time.sleep(.09)
         else:
@@ -232,7 +245,30 @@ def collect(folder, clients, config, case, report, performance):
         raise RuntimeError(str(report["missing"]))
     if not performance:
         export(folder, report, config)
-    expected = "hit" if fusion else case
+    if burst:
+        opened = report["anchor"]["pilot"]["started"]
+        # Stationary pair, no opposing control or time dilation on the caster.
+        # Each cut is one BURST. Verify both timelines even while damage is deferred.
+        for role, events in report["events"].items():
+            contacts = [(e["angle"], e["started"]) for e in events
+                        if e["type"] == "ability_vfx" and e["owner"] == report["anchor"]["pilot"]["owner"]
+                        and e["variant"] == 4 and e["kind"] == 3]
+            report.setdefault("cutsByView", {})[role] = contacts
+        first = next((tick for stage, tick in report["cutsByView"]["pilot"] if stage == 220), None)
+        if first is None:
+            raise RuntimeError("Missing first Thousand Instants contact")
+        expected_cuts = sorted((stage + i, first + offset + tick)
+                               for stage, offset in ((220, 0), (226, 12))
+                               for i, tick in enumerate((0, 2, 4, 6, 8, 15)))
+        for role, contacts in report["cutsByView"].items():
+            if sorted(contacts) != expected_cuts:
+                raise RuntimeError(f"{role}: unexpected Thousand Instants contacts {contacts}")
+        samples = report["pendingSamples"]
+        early = [hp for tick, hp in samples if 24 <= tick-opened <= 43]
+        end = [hp for tick, hp in samples if tick-opened >= 55]
+        if not early or not end or min(early) < target["health"] or min(end) >= target["health"]:
+            raise RuntimeError("Expected delayed damage across the release boundary")
+    expected = "hit" if fusion or burst else case
     if report["outcome"] != expected:
         raise RuntimeError(f"Expected {expected}, observed {report['outcome']}")
 
@@ -263,6 +299,8 @@ def run(config, performance, state, clients, command, lobby_action, progress, ou
             progress("prepare " + case)
             fusion = case == "fusion"
             skills = ["g2_lingyuan_mb", skill] if fusion else [skill]
+            if case == "burst":
+                skills = ["keheng_kehen", "keheng_chizhen", "keheng_chijie", skill]
             locked = case == "locked"
             setup.prepare(pilot, hero, [] if locked else skills,
                           command, lobby_action, level=1 if locked else 20)

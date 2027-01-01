@@ -33,10 +33,32 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
                 template.defenseSpec(), template.cooldownSpec());
     }
 
+    /** Invest in the full relay against a support until pressure calls for defense. */
+    public static boolean duelRelay(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
+        if (hero != CharacterType.HUZUO || tactics.difficulty() != AiDifficulty.HARD
+                || tactics.alternate() || tactics.needMana()) return false;
+        var role = AiHeroPool.roleOf(opponent);
+        return role == AiHeroPool.Role.SUPPORT;
+    }
+
+    /** Use the skill path actually equipped, including mixed player branches during takeover. */
+    public int jieStyle() {
+        if (majorB) return 2;
+        return passiveB ? 0 : 1;
+    }
+
     /** Only public picks and the bot's previous round are available at preparation. */
     public static AiBranches duel(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
         if (tactics.difficulty() == AiDifficulty.EASY) return null;
+        if (duelRelay(hero, opponent, tactics)) return new AiBranches(false, false, false);
         var role = AiHeroPool.roleOf(opponent);
+        if (hero == CharacterType.HUZUO && tactics.difficulty() == AiDifficulty.HARD
+                && !AiHeroPool.isStealthHero(opponent)) {
+            // Frontliners can hit both bodies during Opening. Keep the decoy escape against them.
+            if (role == AiHeroPool.Role.VANGUARD) return new AiBranches(true, true, true);
+            return new AiBranches(!role.isRanged() || tactics.rangedPressure(), false, false);
+        }
+        if(hero==CharacterType.KEHENG)return new AiBranches(tactics.alternate(),false,true);
         return choose(hero, role.isRanged() || tactics.rangedPressure(),
                 role == AiHeroPool.Role.ASSASSIN || tactics.holdCenter(), role.isFrontline(),
                 false, false, tactics.needMana(), tactics.alternate());
@@ -59,12 +81,18 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             case TIANXING -> new AiBranches(tanks || !ranged, ranged && !pressured, dive || !tanks);
             case SHUO -> new AiBranches(dive || pressured, tanks || dive, !ranged || screen);
             case LINGYUAN -> new AiBranches(pressured || dive, tanks || carry, ranged && !dive);
-            case JIE -> new AiBranches(ranged, ranged || dive, tanks || screen);
+            case JIE -> {
+                // Fold against a front line or to protect a carry. Otherwise isolate a backliner.
+                boolean fold = tanks || dive && carry || ranged && (screen || pressured);
+                yield new AiBranches(fold || dive, fold, fold);
+            }
             case YIKE -> new AiBranches(pressured || dive, !screen || dive, ranged || tanks);
             case QINUO -> new AiBranches(tanks || screen, screen && !dive || ranged, tanks && !pressured);
-            case KEHENG -> new AiBranches(ranged || pressured, dive || !screen, tanks || !carry);
+            case KEHENG -> new AiBranches(pressured, screen && !dive, !pressured || tanks);
             case YINZHE -> new AiBranches(!ranged, pressured || dive, tanks || carry);
-            case HUZUO -> new AiBranches(ranged || dive, pressured || !screen, dive || carry);
+            // Use the bridge against ranged opponents and preserve the paired root behind a screen.
+            case HUZUO -> new AiBranches(dive || ranged && !screen, dive || pressured || !screen && !ranged,
+                    dive || pressured && !screen);
         };
     }
 }

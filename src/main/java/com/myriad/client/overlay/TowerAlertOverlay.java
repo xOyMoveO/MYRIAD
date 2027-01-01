@@ -28,7 +28,7 @@ public final class TowerAlertOverlay {
         startTick = Long.MIN_VALUE;
     }
 
-    public static void render(GuiGraphicsExtractor gui, Font font) {
+    public static void render(GuiGraphicsExtractor gui, Font font, int reserved) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || startTick == Long.MIN_VALUE) return;
         long age = minecraft.level.getGameTime() - startTick;
@@ -52,6 +52,17 @@ public final class TowerAlertOverlay {
         int width = Math.max(190, Math.max(font.width(title), font.width(subtitle)) + 34);
         int left = centerX - width / 2;
         int right = centerX + width / 2;
+        var pose = gui.pose();
+        float scale = pose.m11();
+        float screenY = pose.m21() + scale * y;
+        int top = Math.max(reserved, Math.round(screenY));
+        var control = ControlStatusOverlay.drawnBounds();
+        if (control != null && top + 38 * scale > control.y() - 3 && top < control.y() + control.h() + 3
+                && pose.m20() + right * scale > control.x() && pose.m20() + left * scale < control.x() + control.w()) {
+            int above = (int)Math.floor(control.y() - 38 * scale - 3);
+            top = above >= reserved ? above : control.y() + control.h() + 3;
+        }
+        y += (int)Math.ceil((top - screenY) / scale);
 
         gui.fill(left, y, right, y + 38, (alpha << 24) | 0x18090C);
         gui.fill(left, y, right, y + 2, (textAlpha << 24) | 0xE44C55);

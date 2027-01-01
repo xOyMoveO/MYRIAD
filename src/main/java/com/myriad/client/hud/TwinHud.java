@@ -1,5 +1,6 @@
 package com.myriad.client.hud;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.MyriadClient;
 import com.myriad.client.RespawnSpectatorView;
 import com.myriad.client.hud.CombatHudRoleStatus.Row;
@@ -18,16 +19,19 @@ final class TwinHud {
     private TwinHud() {}
     static int sec(int ticks) { return (ticks+19)/20; }
     static Component text(String key,Object... args) { return Component.translatable("opera."+key,args); }
+    private static String cooldown(int slot, int ticks) {
+        return skillCap(slot) + "·" + sec(ticks);
+    }
     static List<Row> rows(CombatHudState.Snapshot state) {
         var v=TwinClient.view();
         if (v==null) return List.of();
         int a=v.body()==0?v.hp():v.reserve(),b=v.body()==1?v.hp():v.reserve();
-        Row zuo = new Row(text("zuo",v.body()==0?"◆":"◇",a,sec(v.q1()),sec(v.w1()),sec(v.e1())),
+        Row zuo = new Row(text("zuo",v.body()==0?"◆":"◇",a,cooldown(0,v.q1()),cooldown(1,v.w1()),cooldown(2,v.e1())),
                 0xFFFF9978,a/(float)Math.max(1,v.max()));
-        Row wei = new Row(text("wei",v.body()==1?"◆":"◇",b,sec(v.q2()),sec(v.w2()),sec(v.e2())),
+        Row wei = new Row(text("wei",v.body()==1?"◆":"◇",b,cooldown(0,v.q2()),cooldown(1,v.w2()),cooldown(2,v.e2())),
                 0xFF72ECE0,b/(float)Math.max(1,v.max()));
         if (v.solo()>0) return List.of(zuo,wei);
-        var pair = text("pair",arrow(v),v.distance(),text("cmd"+v.mode()),sec(v.r()),v.attack());
+        var pair = text("pair",arrow(v),v.distance(),text("cmd"+v.mode()),cooldown(3,v.r()),v.attack());
         return List.of(zuo,wei,new Row(pair,0xFFFFD884));
     }
 

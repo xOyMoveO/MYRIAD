@@ -118,10 +118,10 @@ public final class SkillTextFormatter {
         if (segment.contains("二段") || segment.contains("Recast") || segment.contains("下次炮击") || segment.contains("Next shot")) {
             return TAG_GOLD;
         }
-        if (segment.contains("蓝耗") || segment.contains("Mana")) {
+        if (segment.contains("蓝耗") || segment.contains("法力") || segment.contains("Mana") || segment.contains("mana")) {
             return MANA;
         }
-        if (segment.contains("冷却") || segment.contains("CD") || segment.contains("Cooldown") || segment.contains("剩余") || segment.contains("left")) {
+        if (segment.contains("冷却") || segment.contains("CD") || segment.contains("Cooldown") || segment.contains("cooldown") || segment.contains("剩余") || segment.contains("left")) {
             return COOLDOWN;
         }
         return STAT_ACCENT;
@@ -149,6 +149,7 @@ public final class SkillTextFormatter {
         if (terms != atomicTerms) {
             atomicTerms = terms;
             atomicCluster = Pattern.compile("(?i:" + terms.pattern() + ")|" +
+            "按(?:住)?[ ]+[A-Za-z0-9_+.-]+[ ]*(?:打开|关闭|施放|选择|查看|使用|取消|切换|进入|返回|发出|释放|学习|购买|回城)|" +
             "[+\\-−±≥≤<>]?\\d+(?:\\.\\d+)?(?:[～~\\-–/]\\d+(?:\\.\\d+)?)*\\s*(?:%|°/秒|°|格/秒|格|秒|层|发|柄|枚|把|面|道|段|跳|轮|次|名|人|株|点|阶|级|个|倍|s\\b)?"
             + "|[A-Za-z][A-Za-z0-9_+\\-./]*"
             + "|.");

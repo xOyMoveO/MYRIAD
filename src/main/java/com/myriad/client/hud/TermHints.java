@@ -77,7 +77,7 @@ public final class TermHints {
                 "solo/独演/solo act",
                 "rift/入隙/Slip Between",
                 "time/缓时/time slow/time dilation",
-                "steal/窃时/time theft",
+                "advantage/时差优势/time advantage",
                 "bow/甜区/sweet spot/sweet-spot",
                 "arrow/流霞箭/Flowing Dusk Arrow/Flowing Dusk Arrows",
                 "gun/驻地炮/deployed turret/deployed cannon",
@@ -107,7 +107,7 @@ public final class TermHints {
                 "ink/墨印/ink mark",
                 "borrow/借风/Borrow Wind",
                 "moon/隙中隙/Inner Rift",
-                "mark/时痕/time mark/time marks",
+                "deferred/已记录的伤害/待结算伤害/recorded hits",
                 "instant/瞬弦流霞/instant draw",
                 "dusk/霞痕/dusk mark",
                 "brace/完全驻防/Fully Fortified",
@@ -339,6 +339,16 @@ public final class TermHints {
             else if (panelRight + w + 8 <= g.guiWidth()) x = panelRight + 4;
         }
         y = Math.clamp(y, 4, Math.max(4, g.guiHeight() - h - 4));
+        var respawn = com.myriad.client.RespawnSpectatorView.occupied(g.guiWidth(), g.guiHeight());
+        var control = com.myriad.client.overlay.ControlStatusOverlay.footprint();
+        if (respawn == null && control != null && com.myriad.client.overlay.ControlStatusOverlay.current().active())
+            respawn = new CombatHudLayout.Bounds(control.x(), control.y(), control.w(), control.h());
+        if (respawn != null && x < respawn.right() && x + w > respawn.x() && y < respawn.bottom() && y + h > respawn.y()) {
+            if (respawn.bottom() + h + 8 <= g.guiHeight()) y = respawn.bottom() + 4;
+            else if (respawn.y() >= h + 8) y = respawn.y() - h - 4;
+            else if (respawn.x() >= w + 8) x = respawn.x() - w - 4;
+            else if (respawn.right() + w + 8 <= g.guiWidth()) x = respawn.right() + 4;
+        }
         g.nextStratum();
         g.fill(x, y, x + w, y + h, 0xFC081725);
         g.outline(x, y, w, h, 0xFF508F98);

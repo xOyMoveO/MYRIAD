@@ -728,8 +728,9 @@ public final class ClientOptionsScreen extends PanelScreen {
         dw = Math.min(total, dialog == Dialog.HERO ? 540 : 390);
         dh = Math.min(height - 8, switch (dialog) {
             case HERO, EFFECT -> 300;
-            case PRESET -> 211;
-            default -> 156;
+            case PRESET -> 108 + draft.difference(proposal).size() * 17;
+            case LEAVE -> 74 + font.split(t("discardHint"), dw - 24).size() * (font.lineHeight + 2);
+            default -> 126;
         });
         dx = (width - dw) / 2;
         dy = (height - dh) / 2;
@@ -787,7 +788,7 @@ public final class ClientOptionsScreen extends PanelScreen {
             return;
         }
         var title = switch (dialog) {
-            case LEAVE -> t("dirty");
+            case LEAVE -> Component.translatable("myriad.ui.pending", draft.changeCount());
             case HERO -> t("choose");
             case RESET -> group == HOME ? ux("clearPins") : t("resetPage");
             case RESET_ALL -> t("resetAll");
@@ -854,11 +855,12 @@ public final class ClientOptionsScreen extends PanelScreen {
         int limit = y + h - (audio ? 55 : 31);
         int muted = contrast() ? TEXT : MUTED;
         Astral.icon(g, audio ? "music" : "settings", tx, y + 7, 12);
-        PolishDraw.text(g, t("preview"), tx + 16, y + 9, tw - 36, GOLD);
+        PolishDraw.text(g, label(row), tx + 16, y + 9, tw - 20, GOLD);
         int start = y + 25;
         g.enableScissor(tx, start, tx + tw, limit);
         int line = start - detailScroll;
-        line = previewLine(g, label(row), tx, line, tw, TEXT);
+        if (key != null || row.element() != null || row.id().equals("preset") || row.id().equals("hero"))
+            line = previewLine(g, value(row), tx, line, tw, TEXT);
         g.fill(tx, line, tx + tw, line + 1, RULE);
         line += 7;
         if (key == HERO_VOLUME || row.group() == HEROES || !row.hero().isEmpty()) {
@@ -920,7 +922,7 @@ public final class ClientOptionsScreen extends PanelScreen {
         if (titleEnd - left > 30) {
             Astral.icon(g, "gem", left, (top - 18) / 2, 18);
             var header = title.copy();
-            if (draft.dirty()) header.append(" *");
+            if (draft.dirty()) header.append(" · ").append(Component.translatable("myriad.ui.pending", draft.changeCount()));
             PolishDraw.text(g, header, left + 22, top / 2 - 4, titleEnd - left - 22, TEXT);
         }
         panel(g, left, top, side, h);

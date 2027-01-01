@@ -1,5 +1,9 @@
 package com.myriad.game.ai.tactics;
 
+import com.myriad.game.ai.MatchControl;
+
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupGrowth;
@@ -7,7 +11,6 @@ import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
@@ -87,7 +90,7 @@ public final class AiProgressionManager {
         this.hero = hero;
         for (int i = 0; i < paths.length; i++)
             paths[i] = com.myriad.character.HeroProgression.plan(hero.getId(), i, false).order();
-        alternate = alternateBuild;
+        alternate = hero == CharacterType.JIE && branches != null ? branches.majorB() : alternateBuild;
         policy = AiBrainFactory.policyFor(hero);
         var template = policy != null ? policy.build(alternate) : legacyBuild(hero, alternate);
         selectedBuild = branches == null ? template : branches.bind(hero, template);
@@ -205,7 +208,7 @@ public final class AiProgressionManager {
      * and disciplined fountain supplies strictly via {@link AiActionGateway}.
      */
     public void tickProgression(
-            AiHeroPlayer player,
+            ServerPlayer player,
             MatchSeat seat,
             AiObservation obs,
             AiActionGateway actions,
@@ -337,7 +340,7 @@ public final class AiProgressionManager {
         }
     }
 
-    private boolean buyWard(AiHeroPlayer player, AiActionGateway actions, long budget, long now) {
+    private boolean buyWard(ServerPlayer player, AiActionGateway actions, long budget, long now) {
         int price = TacticalSupplySystem.supplyPrice("scout_totem");
         if (now - lastWardBuyTick < 3600L || budget < price || !actions.buySupply(player, "scout_totem").accepted()) {
             return false;
@@ -347,7 +350,7 @@ public final class AiProgressionManager {
         return true;
     }
 
-    private boolean buyCharm(AiHeroPlayer player, AiActionGateway actions, long budget, long now) {
+    private boolean buyCharm(ServerPlayer player, AiActionGateway actions, long budget, long now) {
         int price = TacticalSupplySystem.supplyPrice("true_sight_charm");
         if (budget < price || !actions.buySupply(player, "true_sight_charm").accepted()) return false;
         supplySpent += price;
@@ -356,11 +359,11 @@ public final class AiProgressionManager {
     }
 
     /** Uses tactical supplies cleanly without spamming while buff is already active or wasting wards/pills in base! */
-    public void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+    public void tickSupplies(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now) {
         tickSupplies(player, obs, actions, now, null);
     }
 
-    void tickSupplies(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now,
+    void tickSupplies(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now,
             AiMicroEngine.Decision intent) {
         if (obs == null || !obs.self().alive()) return;
         // Keep observing nearby threats even while the trinket slot is empty.
@@ -429,7 +432,7 @@ public final class AiProgressionManager {
         }
     }
 
-    private boolean needsDetection(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision intent, long now) {
+    private boolean needsDetection(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision intent, long now) {
         var self = obs.self();
         boolean antiStealth = obs.arena().enemyTeamHasStealthHero() && lastSeenStealthThreat != now
                 && (now - lastSeenStealthThreat <= 32
@@ -492,8 +495,8 @@ public final class AiProgressionManager {
         return false;
     }
 
-    private void evaluate(AiHeroPlayer player, MatchSeat seat, AiObservation obs, long now) {
-        var history = player.adaptation();
+    private void evaluate(ServerPlayer player, MatchSeat seat, AiObservation obs, long now) {
+        var history = MatchControl.adaptation(player);
         if (!history.due(now)) return;
         int gap = 0;
         boolean contest = false, visible = false;
@@ -513,14 +516,21 @@ public final class AiProgressionManager {
         observedArmor = history.armor();
     }
 
+    /** The twin relay prioritizes Q and strength. The decoy route invests in survival and W. */
+    public static int standardStyle(CharacterType hero, boolean alternate, HeroBuild build) {
+        if (hero == CharacterType.JIE) return AiBranches.of(build).jieStyle();
+        if (hero == CharacterType.HUZUO) return AiBranches.of(build).passiveB() ? 2 : 0;
+        return alternate ? 2 : 1;
+    }
+
     /** Change only future priorities. Keep the actual policy's mutually exclusive branches. */
     private com.myriad.character.BuildOrder path() {
-        return paths[switch (focus) {
-            case GUARD -> 0;
-            case RESOURCE -> 2;
-            case PROTECT, PRESSURE -> 1;
-            case STANDARD -> alternate ? 2 : 1;
-        }];
+        if (focus == BuildAdaptation.Focus.STANDARD) return paths[standardStyle(hero, alternate, selectedBuild)];
+        if (hero == CharacterType.HUZUO) {
+            // The twin recommendations list relay, resource and defense in this order.
+            return paths[switch (focus) { case GUARD -> 2; case RESOURCE -> 1; default -> 0; }];
+        }
+        return paths[switch (focus) { case GUARD -> 0; case RESOURCE -> 2; default -> 1; }];
     }
 
     private String nextSkill(PlayerData data) {

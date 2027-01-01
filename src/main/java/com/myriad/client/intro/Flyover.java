@@ -1,5 +1,6 @@
 package com.myriad.client.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
@@ -12,7 +13,7 @@ public final class Flyover extends Screen {
     private ArmorStand camera;
     private int tick;
 
-    Flyover() { super(Component.literal("万象初境")); }
+    Flyover() { super(Component.literal(intro("first_realm"))); }
     @Override public boolean isPauseScreen() { return false; }
     @Override public void extractBackground(GuiGraphicsExtractor g,int x,int y,float dt) {}
     @Override protected void init() {
@@ -25,7 +26,7 @@ public final class Flyover extends Screen {
     @Override public void tick() {
         if (++tick>=160 || minecraft.player==null || !minecraft.player.isAlive() || camera==null
                 || camera.level()!=minecraft.level) { onClose(); return; }
-        double t=tick/160.0;
+        double t=com.myriad.client.gui.astral.Astral.motion() ? tick/160.0 : .6;
         double smooth=t*t*(3-2*t);
         // ClientLevel does not tick this entity. Supply both endpoints to Camera.alignWithEntity.
         camera.setOldPosAndRot();
@@ -40,7 +41,7 @@ public final class Flyover extends Screen {
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) { onClose(); return true; }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int x,int y,float dt) {
         g.fill(0,height-38,width,height,0xd6071529);
-        g.centeredText(font,"引星者 · 星璃     挑战者，星门已经打开了。",width/2,height-30,0xffffe2ad);
-        g.centeredText(font,"按任意键跳过",width/2,height-15,0xffa4d4ee);
+        g.centeredText(font,intro("xingli_the_gate_is_open_challenger"),width/2,height-30,0xffffe2ad);
+        g.centeredText(font,intro("press_any_key_to_skip_the_flyover"),width/2,height-15,0xffa4d4ee);
     }
 }

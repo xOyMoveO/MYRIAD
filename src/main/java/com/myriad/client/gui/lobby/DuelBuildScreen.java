@@ -1,12 +1,15 @@
 package com.myriad.client.gui.lobby;
 
-
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
+import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilitySkill;
 import com.myriad.client.duel.DuelAudio;
 import com.myriad.client.duel.DuelClient;
 import com.myriad.client.gui.astral.Astral;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import com.myriad.client.gui.polish.PanelScreen;
 import com.myriad.client.gui.polish.PolishButton;
 import com.myriad.client.gui.polish.PolishButton.Kind;
@@ -18,8 +21,11 @@ import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.duel.DuelBuild;
 import com.myriad.game.duel.DuelView;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -29,12 +35,17 @@ import static com.myriad.client.gui.astral.Astral.*;
 public final class DuelBuildScreen extends PanelScreen {
     private static final String[] TABS = {"skills", "attributes", "supplies", "plans"};
     private final ArrayDeque<DuelBuild> undo = new ArrayDeque<>();
-    private DuelBuild draft, initial;
+    private DuelBuild draft, initial, beforeFill;
     private int tab, x, y, w, h, body, step, buttonSize;
     private long revision;
     private boolean ready, locking, pending;
     private int waiting, rejected;
     private PolishButton lock;
+    private record Candidate(PolishButton button, AbilitySkill skill, int rank) {}
+    private final List<Candidate> candidates = new ArrayList<>();
+    private DraftSkillPreview preview;
+    private DraftSkillPreviewLayout layout;
+    private int scroll;
 
     public DuelBuildScreen() {
         super(t("title"), null);
@@ -68,12 +79,16 @@ public final class DuelBuildScreen extends PanelScreen {
     }
 
     @Override protected void buildPanel() {
+        candidates.clear();
+        preview = null;
+        layout = null;
         var view = DuelClient.view();
         if (!active(view)) return;
         if (initial == null || revision != view.revision()) {
             initial = draft = DuelBuild.decode(view.build());
             revision = view.revision();
             undo.clear();
+            beforeFill = null;
             locking = pending = false;
         }
         if (draft == null) return;
@@ -123,7 +138,9 @@ public final class DuelBuildScreen extends PanelScreen {
         if (draft.pointsLeft() != 0) {
             // Show all auto-assigned points before the user's final confirmation.
             tab = 0;
+            var previous = draft;
             change(draft.completed(), true);
+            beforeFill = previous;
             return;
         }
         locking = true;
@@ -138,6 +155,7 @@ public final class DuelBuildScreen extends PanelScreen {
             if (undo.size() >= 64) undo.removeLast();
             undo.push(draft);
         }
+        beforeFill = null;
         draft = next;
         waiting = rejected = 0;
         pending = true;
@@ -169,6 +187,7 @@ public final class DuelBuildScreen extends PanelScreen {
         if (ready != view.self().ready() || !pending && !ack) {
             DuelBuild server = DuelBuild.decode(view.build());
             if (server == null || server.hero() != draft.hero()) return;
+            beforeFill = null;
             draft = server;
             locking = pending = false;
             rebuildWidgets();
@@ -203,7 +222,8 @@ public final class DuelBuildScreen extends PanelScreen {
                 var b = button("node" + index, left + variant * area / count, top, area / count - 2,
                         buttonSize, name, Kind.ROW, editable(),
                         () -> { if (!selected) change(draft.edit("branch" + branch), true); }).selected(selected);
-                b.setTooltip(Tooltip.create(name.copy().append("\n").append(SkillTooltipDescriptions.previewSummary(candidate))));
+                b.setTooltip(null);
+                candidates.add(new Candidate(b, candidate, draft.rank(slot)));
             }
             if (slot >= 0) adjust("skill", slot, top);
         }
@@ -304,9 +324,55 @@ public final class DuelBuildScreen extends PanelScreen {
         }
         String hint = ready ? "lockedHint" : rejected > 0 ? "rejected" : TABS[tab] + "Hint";
         Component caption = DuelAudio.caption();
-        label(g, caption != null ? caption : t(hint), x + w / 2, y + h - 36, w - 6, 1,
+        var note = t(hint);
+        if (!ready && rejected == 0 && tab == 0) {
+            note = beforeFill == null ? Component.translatable("myriad.ui.lock")
+                    : Component.translatable("myriad.ui.filled", beforeFill.pointsLeft(), draft.spent() - beforeFill.spent());
+        }
+        label(g, caption != null ? caption : note, x + w / 2, y + h - 36, w - 6, 1,
                 caption != null ? GOLD : rejected > 0 ? RED : MUTED);
         super.extractRenderState(g, mx, my, partial);
+        drawPreview(g);
+    }
+
+    private void drawPreview(GuiGraphicsExtractor g) {
+        Candidate target = null;
+        for (var candidate : candidates) {
+            var button = candidate.button();
+            if (button.isHovered()) { target = candidate; break; }
+            if (button.isFocused() && minecraft.getLastInputType().isKeyboard()) target = candidate;
+        }
+        if (target == null) {
+            preview = null;
+            layout = null;
+            return;
+        }
+        int panelWidth = DraftSkillPreviewLayout.panelWidth(width);
+        if (preview == null || !preview.matches(target.skill(), panelWidth)) {
+            preview = new DraftSkillPreview(font, target.skill(), panelWidth, target.rank());
+            scroll = 0;
+        }
+        var button = target.button();
+        // Keep the clock, point balance and confirmation row visible even for a long skill.
+        layout = preview.duelLayout(new Box(0, y + 34, width, h - 60),
+                new Box(button.getX(), button.getY(), button.getWidth(), button.getHeight()));
+        preview.draw(g, layout, scroll);
+    }
+
+    @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (layout == null || layout.maxScroll() == 0 || dy == 0) return super.mouseScrolled(x, y, dx, dy);
+        scroll = Math.clamp(scroll - (int) Math.round(dy * 24), 0, layout.maxScroll());
+        return true;
+    }
+
+    @Override public boolean keyPressed(KeyEvent event) {
+        if (layout != null && layout.maxScroll() > 0
+                && (event.key() == InputConstants.KEY_PAGEUP || event.key() == InputConstants.KEY_PAGEDOWN)) {
+            int page = Math.max(12, layout.body().h() - font.lineHeight);
+            scroll = Math.clamp(scroll + (event.key() == InputConstants.KEY_PAGEUP ? -page : page), 0, layout.maxScroll());
+            return true;
+        }
+        return super.keyPressed(event);
     }
 
     private void drawRow(GuiGraphicsExtractor g, int i) {
@@ -316,8 +382,12 @@ public final class DuelBuildScreen extends PanelScreen {
         if (tab == 0) {
             var n = draft.node(i - 1);
             SkillIcon.drawArtwork(g, font, x + 2, cy - 8, 16, n);
-            label(g, Component.literal("PQWER".substring(i, i + 1)), x + 29, cy, 16, 1, JADE);
+            label(g, Component.literal(skillCap(i - 1)), x + 29, cy, 16, 1, JADE);
             count = draft.rank(i - 1);
+            if (beforeFill != null && count > beforeFill.rank(i - 1)) {
+                g.fill(x - 3, top, x, top + buttonSize, GOLD);
+                g.outline(x + w - 47, cy - 8, 22, 16, GOLD);
+            }
             if (i == 0) {
                 label(g, t("passive", count), x + w - 36, cy, 70, 1, GOLD);
                 return;

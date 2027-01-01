@@ -3,6 +3,7 @@ package com.myriad.client.gui.lobby;
 import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.client.ClientAssertions;
+import com.myriad.client.gui.choice.SkillChoiceLayout.Box;
 import com.myriad.game.duel.DuelBuild;
 
 /** Pure preview checks with an isolated journal. Does not select a hero or send an action. */
@@ -19,6 +20,24 @@ public final class DuelBuildClientChecks {
     }
 
     public static void verify(ClientAssertions h) {
+        for (int[] size : new int[][]{{320, 240}, {534, 300}, {960, 540}}) {
+            int w = size[0], height = size[1];
+            var area = new Box(0, 40, w, height - 72);
+            for (int x : new int[]{12, w / 2, w - 92}) {
+                for (int y : new int[]{66, height / 2, height - 70}) {
+                    Box anchor = new Box(x, y, 80, 18);
+                    for (int content : new int[]{28, 510}) {
+                        var layout = DraftSkillPreviewLayout.duel(area, anchor, 22, content, 14);
+                        var card = layout.panel();
+                        h.assertTrue(card.x() >= 0 && card.right() <= w && card.y() >= area.y() && card.bottom() <= area.bottom()
+                                && !card.overlaps(anchor) && layout.body().h() >= 10
+                                && layout.body().h() + layout.maxScroll() == content
+                                && (layout.footer().h() > 0) == (layout.maxScroll() > 0),
+                                "Duel preview stays off its button and scrolls to the last line " + anchor);
+                    }
+                }
+            }
+        }
         var journal = new HeroJournal();
         for (var hero : CharacterType.playableValues()) {
             var role = hero.getId();

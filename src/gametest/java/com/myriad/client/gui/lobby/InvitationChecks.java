@@ -1,73 +1,71 @@
 package com.myriad.client.gui.lobby;
 
 import com.myriad.client.ClientAssertions;
-import com.myriad.network.LobbyNetworking;
-import com.myriad.network.payload.AiLobbyActionPayload;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.AiStatAssist;
+import com.myriad.network.RoomProtocol.*;
 import io.netty.buffer.Unpooled;
+import java.nio.file.Files;
+import java.util.List;
+import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 
+/** Local plans never persist the inviter, badges, human readiness or live request tokens. */
 public final class InvitationChecks {
     private InvitationChecks() {}
-    private static void presets(ClientAssertions h) {
-        try {
-            var dir = java.nio.file.Files.createTempDirectory("myriad-ai-plans");
-            var path = dir.resolve("presets.json");
-            try {
-                var plans = new AiPlans(path);
-                var defaults = com.myriad.game.lobby.AiLobbyConfig.defaults();
-                var plan = new AiPlans.Plan("custom","manual",defaults.toJsonString());
-                for(int i=0;i<10;i++) h.assertTrue(plans.change(i,plan),"preset slot " + i);
-                h.assertTrue(!plans.change(10,plan) && new AiPlans(path).items().size()==10,"ten local slots");
-                var pinned = new AiPlans.Plan("pinned","random",defaults.setSlotPinnedRole(1,"hanze").toJsonString());
-                h.assertTrue(pinned.validated(true)!=null && pinned.validated(false)==null,"no multiplayer pinning");
-                h.assertTrue(!plans.change(0,new AiPlans.Plan("bad","manual","{")),"reject malformed preset");
-                h.assertTrue(plans.change(2,pinned) && plans.change(1,null)
-                        && new AiPlans(path).items().get(1).equals(pinned),"replace and delete");
-                java.nio.file.Files.writeString(path,"{\"version\":99}");
-                var unknown = new AiPlans(path);
-                h.assertTrue(unknown.damaged() && !unknown.change(0,plan)
-                        && java.nio.file.Files.readString(path).equals("{\"version\":99}"),"preserve unknown versions");
-            } finally {
-                java.nio.file.Files.deleteIfExists(path);
-                java.nio.file.Files.deleteIfExists(dir);
-            }
-        } catch(java.io.IOException ex) { throw new AssertionError(ex); }
+
+    static View sample(boolean member, List<Prompt> prompts) {
+        var host=new UUID(0,21);
+        var bot=new Bot(AiDifficulty.HARD,"chixiao",new AiStatAssist(150,95,100,75));
+        return new View(42,8,false,false,true,host,"Pilot",member,member,true,false,
+                false,false,true,false,"","",List.of(
+                    new Seat(host,"Pilot",null,true,0,false,25,false),
+                    new Seat(null,"AI",bot,true,0,false,26,false)),prompts,List.of(),Bot.NORMAL,
+                0,0,false,false,false,Control.NONE,List.of());
     }
+
     public static void verify(ClientAssertions h) {
-        presets(h);
-        var state = new InvitationState();
-        Object server = new Object(), other = new Object();
-        state.observe(server, 1, 15, 0);
-        h.assertTrue(state.actionable(10) == 0 && state.paint(20), "wait until painted");
-        h.assertTrue(!state.paint(20) && state.actionable(20) == 1, "only one delivery");
-        state.suspend();
-        h.assertTrue(state.actionable(21) == 0 && !state.paint(22), "pause for a match");
-        state.ignore(1);
-        state.observe(server, 1, 14, 1000);
-        h.assertTrue(!state.visible(1001) && state.actionable(1001) == 0, "ignore survives clock update");
-        state.observe(server, 2, 15, 2000);
-        h.assertTrue(state.actionable(2050) == 0 && state.join(server, 1, 2050) == 0, "old card or delayed guide");
-        h.assertTrue(state.paint(2050) && state.left(3000) == 14, "real elapsed time");
-        long id = state.join(server, 2, 3000);
-        h.assertTrue(id > 0 && state.join(server, 2, 3001) == 0 && state.actionable(3001) == 0, "one pending join");
-        h.assertTrue(state.refresh(5500) && !state.refresh(5600), "only one status refresh");
-        h.assertTrue(!state.reply(server, 1, id) && !state.reply(other, 2, id), "reject unrelated receipts");
-        state.observe(server, 2, 10, 16000);
-        h.assertTrue(state.left(17000) == 9, "accept server extension");
-        state.observe(server, 2, 10, 17500);
-        h.assertTrue(state.left(26000) == 0 && state.actionable(26000) == 0, "duplicates cannot extend clock");
-        state.observe(other, 2, 15, 30000);
-        h.assertTrue(!state.reply(server, 2, id) && !state.pending() && state.paint(30000), "reconnect resets ownership");
-        state.clear();
-        h.assertTrue(!state.visible(30000) && state.join(other, 2, 30000) == 0, "disconnect revokes key");
-        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        var prompt=new Prompt(15,"MOVE","Pilot",0,1,25);
+        var view=sample(true,List.of(prompt));
+        var host=new com.mojang.authlib.GameProfile(view.owner(),"Pilot");
+        var one=new com.mojang.authlib.GameProfile(new UUID(0,22),"Alpha");
+        var two=new com.mojang.authlib.GameProfile(new UUID(0,23),"CallAlpha");
+        var online=List.of(host,two,one);
+        h.assertTrue(RoomPlayerPicker.matches(online,view,false," AlP ").equals(List.of(one,two)),
+                "case-independent search ranks prefixes above substrings");
+        h.assertTrue(RoomPlayerPicker.matches(online,view,false,"").equals(List.of(one,two))
+                && RoomPlayerPicker.matches(online,view,true,"pil").equals(List.of(host)),
+                "admin can target owner, invites exclude room members");
+        h.assertTrue(RoomPlayerPicker.matches(online,view,true,"none").isEmpty(),"no unrelated completions");
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
         try {
-            var action = new AiLobbyActionPayload("invite_join",2,"","",id);
-            var reply = new LobbyNetworking.JoinResult(2,id,false,"stale_invite");
-            AiLobbyActionPayload.CODEC.encode(buf,action);
-            LobbyNetworking.JoinResult.CODEC.encode(buf,reply);
-            h.assertTrue(AiLobbyActionPayload.CODEC.decode(buf).equals(action), "request identity");
-            h.assertTrue(LobbyNetworking.JoinResult.CODEC.decode(buf).equals(reply) && !buf.isReadable(), "receipt identity");
+            for (var op:List.of(Op.ACCEPT,Op.DECLINE,Op.WITHDRAW,Op.INVITE_ALL)) {
+                var action=new RoomRequest(17,view.room(),view.revision(),op,0,1,"15");
+                RoomRequest.CODEC.encode(buf,action);
+                h.assertTrue(RoomRequest.CODEC.decode(buf).equals(action) && !buf.isReadable(),"preserve request token "+op);
+            }
+            var state=new RoomState(81,17,"",view);
+            RoomState.CODEC.encode(buf,state);
+            h.assertTrue(state.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable(),"complete room projection");
         } finally { buf.release(); }
+
+        try {
+            var dir=Files.createTempDirectory("myriad-room-plans");
+            var path=dir.resolve("slots.json");
+            try {
+                var slots=new RoomPresets(path);
+                for (int i=0;i<3;i++) h.assertTrue(slots.save(i,view),"save room preset "+i);
+                var reload=new RoomPresets(path);
+                h.assertTrue(!reload.damaged() && reload.get(2).equals(Bot.NORMAL.encode()+";-;hard,chixiao,150,95,100,75"),
+                        "separate income and XP, no human identity");
+                Files.writeString(path,"{\"version\":99}");
+                var damaged=new RoomPresets(path);
+                h.assertTrue(damaged.damaged() && !damaged.save(0,view)
+                        && Files.readString(path).equals("{\"version\":99}"),"preserve unreadable plans");
+            } finally {
+                Files.deleteIfExists(path);
+                Files.deleteIfExists(dir);
+            }
+        } catch (java.io.IOException ex) { throw new AssertionError(ex); }
     }
 }

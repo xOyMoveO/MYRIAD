@@ -106,10 +106,12 @@ public final class MapOptionsScreen extends Screen {
             for (int i = 0; i < 2; i++) {
                 int index = i;
                 var field = addRenderableWidget(new EditBox(font, x + i * (half + 4), y + 44, half, 18, label("color" + i)));
-                field.setMaxLength(6);
+                rgb[i] = field;
+                field.setMaxLength(7);
                 field.setValue(colors[i]);
-                field.setResponder(v -> colors[index] = v);
                 field.setEditable(mode == 4);
+                if (mode != 4) field.setValue(hex(MapPalette.color(mode, index == 0, 0, 0) & 0xFFFFFF));
+                field.setResponder(v -> colors[index] = v);
             }
         } else {
             int rows = Math.max(1, (bottom - 28 - y) / 22);
@@ -130,8 +132,8 @@ public final class MapOptionsScreen extends Screen {
             }
         }
         addRenderableWidget(LobbyTheme.button(x, bottom, half, 19, Component.translatable("gui.cancel"), b -> onClose()));
-        addRenderableWidget(LobbyTheme.primaryButton(x + half + 4, bottom, half, 19, settings == null ? label("apply") : Component.translatable("myriad.settings461.toDraft"), b -> {
-            if (draft.get(Option.MAP_PALETTE) == 4 && !valid()) { page = 1; init(); return; }
+        addRenderableWidget(LobbyTheme.primaryButton(x + half + 4, bottom, half, 19, settings == null ? Component.translatable("myriad.ui.apply_now") : Component.translatable("myriad.settings461.toDraft"), b -> {
+            if (draft.get(Option.MAP_PALETTE) == 4 && !valid()) { page = 1; init(); setFocused(rgb[colors[0].matches("[a-fA-F0-9]{6}") ? 1 : 0]); return; }
             if (valid()) {
                 draft.put(Option.MAP_ALLY, Integer.parseInt(colors[0], 16));
                 draft.put(Option.MAP_ENEMY, Integer.parseInt(colors[1], 16));
@@ -142,6 +144,13 @@ public final class MapOptionsScreen extends Screen {
         }));
     }
 
+    private final EditBox[] rgb = new EditBox[2];
+
+    private int previewColor(int i) {
+        if (colors[i].matches("[a-fA-F0-9]{6}")) return Integer.parseInt(colors[i], 16);
+        return draft.get(i == 0 ? Option.MAP_ALLY : Option.MAP_ENEMY);
+    }
+
     private boolean valid() { return colors[0].matches("[a-fA-F0-9]{6}") && colors[1].matches("[a-fA-F0-9]{6}"); }
 
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
@@ -149,7 +158,7 @@ public final class MapOptionsScreen extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor gui, int mx, int my, float dt) {
         LobbyTheme.beginFloating(gui, openedAtMs, width, height);
         LobbyTheme.panel(gui, false, left, top, w, h);
-        Component badge = page == 1 ? label(valid() ? "hint" : "invalid") : null;
+        Component badge = page == 2 ? Component.translatable("myriad.ui.multi") : page == 1 && draft.get(Option.MAP_PALETTE) == 4 ? label(valid() ? "hint" : "invalid") : null;
         LobbyTheme.header(gui, font, left, top, w, title, badge, valid() ? LobbyTheme.JADE : LobbyTheme.CRIMSON);
         LobbyTheme.divider(gui, left + 10, top + h - 33, w - 20);
         int inner = w - 24, x = left + 12, bodyY = top + 57, bodyH = h - 94;
@@ -160,13 +169,24 @@ public final class MapOptionsScreen extends Screen {
             for (int i = 0; i < 2; i++) {
                 int cx = x + i * (half + 4);
                 gui.text(font, label("color" + i), cx, bodyY + 30, LobbyTheme.GOLD);
-                int color = MapPalette.color(mode, i == 0, valid() ? Integer.parseInt(colors[0], 16) : 0,
-                        valid() ? Integer.parseInt(colors[1], 16) : 0);
-                LobbyTheme.subpanel(gui, cx, bodyY + 67, half, 12, false);
-                gui.fill(cx + 2, bodyY + 69, cx + half - 2, bodyY + 77, color);
+                int color = MapPalette.color(mode, i == 0, previewColor(0), previewColor(1));
+                boolean bad = mode == 4 && !colors[i].matches("[a-fA-F0-9]{6}");
+                rgb[i].setTextColor(bad ? 0xFFFF907C : LobbyTheme.JADE);
+                if (bad) gui.outline(cx - 1, bodyY + 43, half + 2, 20, LobbyTheme.CRIMSON);
+                int radius = Math.clamp((bodyH - 68) / 2, 9, 25);
+                int center = cx + half / 2, middle = bodyY + 66 + radius;
+                int portrait = (int)(radius * .62);
+                com.myriad.client.overlay.CharacterPortrait.draw(gui, com.myriad.character.CharacterType.TIANXING,
+                        center - portrait, middle - portrait, 2 * portrait, 1);
+                for (int dy = -radius; dy <= radius; dy++) {
+                    int edge = i == 0 ? (int)Math.round(Math.sqrt(radius * radius - dy * dy))
+                            : Math.min(radius, radius * 3 / 2 - Math.abs(dy));
+                    int stroke = i == 0 ? edge - (int)Math.sqrt(Math.max(0, (radius - 2)*(radius - 2) - dy*dy)) + 1
+                            : Math.abs(dy) >= radius - 1 ? edge + 1 : 2;
+                    gui.fill(center - edge, middle + dy, center - edge + stroke, middle + dy + 1, color);
+                    gui.fill(center + edge - stroke + 1, middle + dy, center + edge + 1, middle + dy + 1, color);
+                }
             }
-            gui.centeredText(font, label(valid() ? "hint" : "invalid"), width / 2, bodyY + 86,
-                    valid() ? LobbyTheme.JADE : LobbyTheme.CRIMSON);
         } else if (page == 2) {
             LobbyTheme.subpanel(gui, x - 2, bodyY, inner + 4, Math.max(24, bodyH), false);
             if (people.isEmpty()) gui.centeredText(font, label("empty"), width / 2, bodyY + 24, LobbyTheme.MUTED);

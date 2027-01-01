@@ -12,7 +12,6 @@ import com.myriad.client.gui.polish.PolishMotion;
 import com.myriad.client.gui.polish.PolishDraw;
 import com.myriad.client.audio.InterfaceAudio;
 import com.myriad.client.gui.astral.Astral;
-import com.myriad.client.gui.lobby.AiLobbyScreen;
 import com.myriad.client.gui.lobby.HeroStage;
 import com.myriad.client.gui.lobby.MenuMotion;
 import com.myriad.client.overlay.CharacterPortrait;
@@ -140,7 +139,7 @@ public final class MatchResultsScreen extends ResultView {
         stars.sort(java.util.Comparator.comparing(i->!entries.get(i).faction().equals(side)));
         for (boolean ally : new boolean[]{true, false}) for (int i = 0; i < entries.size(); i++)
             if (entries.get(i).faction().equals(side) == ally) order.add(i);
-        outcome = sheet.winner().isBlank() ? "draw" : self < 0 ? "table" : side.equals(sheet.winner()) ? "win" : "loss";
+        outcome = "interrupted".equals(sheet.aiSummary())?"interrupted":sheet.winner().isBlank() ? "draw" : self < 0 ? "table" : side.equals(sheet.winner()) ? "win" : "loss";
         arena = report == null ? "—" : map(report.arena());
         selected = self < 0 ? 0 : self;
         page = celebrate && report != null && !winners.isEmpty() && Astral.enabled() ? Page.PHOTO : Page.TABLE;
@@ -201,9 +200,7 @@ public final class MatchResultsScreen extends ResultView {
         action(x, bottom, bw, unit, tr("save"), Face.SECONDARY, () -> open(Page.SHARE));
         if (parent == null) {
             action(x+bw+gap, bottom, bw, unit, Component.translatable("lobby.myriad.results.lobby"), Face.BACK, LobbyClient::openLobby);
-            requeue = action(x+2*(bw+gap), bottom, bw, unit, sheet.hasAi() && !sheet.soloRematchAvailable()
-                    ? tr("ai") : Component.translatable(sheet.soloRematchAvailable()
-                    ? "lobby.myriad.results.solo_rematch" : "lobby.myriad.results.requeue"), Face.PRIMARY, this::requeue);
+            requeue = action(x+2*(bw+gap),bottom,bw,unit,com.myriad.client.gui.lobby.RoomClient.t("lobby"),Face.PRIMARY,this::requeue);
             partyHint = "";
             syncRequeue();
         } else {
@@ -238,8 +235,7 @@ public final class MatchResultsScreen extends ResultView {
         var state = LobbyClient.snapshot();
         if (!live() || state == null || state.participant() || state.position() > 0
                 || "disabled".equals(state.reason()) || minecraft.player == null) return false;
-        return acceptsParty(sheet.hasAi() || sheet.soloRematchAvailable(), state.capacity(),
-                LobbyClient.party().members(), minecraft.player.getUUID());
+        return true;
     }
 
     static boolean acceptsParty(boolean ai, int capacity, List<Member> party, java.util.UUID player) {
@@ -257,6 +253,9 @@ public final class MatchResultsScreen extends ResultView {
 
     private void syncRequeue() {
         requeue.active = canRequeue();
+        var room=com.myriad.client.gui.lobby.RoomClient.snapshot();
+        requeue.setMessage(com.myriad.client.gui.lobby.RoomClient.t(room!=null && room.room()!=0?"view":
+                room!=null && room.rematch() && room.create()?"replay":"lobby"));
         String key = requeue.active || LobbyClient.party().members().isEmpty() ? ""
                 : sheet.hasAi() || sheet.soloRematchAvailable() ? "aiSolo" : "notReady";
         if (!key.equals(partyHint)) {
@@ -267,10 +266,7 @@ public final class MatchResultsScreen extends ResultView {
 
     private void requeue() {
         if (!canRequeue()) return;
-        if (sheet.soloRematchAvailable()) LobbyClient.sendAiAction("solo_rematch", 0L, "", "");
-        else if (sheet.hasAi()) { minecraft.setScreenAndShow(new AiLobbyScreen(null)); return; }
-        else LobbyClient.send("requeue", "");
-        LobbyClient.openLobby();
+        com.myriad.client.gui.lobby.RoomClient.replay();
     }
 
     private void paginate(int count, int area, int minRow) {
@@ -374,16 +370,32 @@ public final class MatchResultsScreen extends ResultView {
             index = i;
             row = entries.get(i);
             role = CharacterType.byId(row.character());
-            title = row.ai() && !row.name().contains("AI") ? "[AI] " + row.name() : row.name();
+            title=row.ai()?com.myriad.client.gui.lobby.SeatMarks.display(row.name()):row.name();
             stats = kda(row);
             badge = firstHonor(i);
             identity = "Lv." + row.level() + "  " + hero(row.character());
             value = value(i, metric);
             max = order.stream().mapToInt(j -> value(j, metric)).max().orElse(1);
-            tooltip = Component.literal(title + " · " + identity + (row.ai() ? " · " + row.aiTag() : "")
-                    + "   " + stats + "   " + fmt(row.gold()) + "   " + honors(i))
+            var tip=Component.literal(title).withColor(WHITE).append("  ").append(Component.literal(identity).withColor(GOLD));
+            if (!row.aiTag().isBlank()) tip.append("\n").append(Component.literal(row.aiTag()).withColor(JADE));
+            tip.append("\n").append(Component.literal(stats+"   "+fmt(row.gold())+"   "+honors(i)).withColor(MUTED))
                     .append("\n").append(Component.translatable("screen.myriad.match_results.combat",
-                            row.heroDamage(), row.damageTaken(), row.healingReceived()));
+                            row.heroDamage(),row.damageTaken(),row.healingReceived()).withColor(JADE));
+            if (report!=null && report.seats().get(i).takeover()!=null) {
+                var seat=report.seats().get(i);
+                var bot=seat.takeover();
+                tip.append("\n").append(Component.translatable("room.myriad.byHuman",
+                        row.kills()-bot.kills(),row.deaths()-bot.deaths(),row.assists()-bot.assists(),
+                        fmt(row.gold()-bot.gold())).withColor(GOLD));
+                tip.append("\n").append(Component.translatable("room.myriad.byOrigin",
+                        fmt(row.heroDamage()-bot.damage()),fmt(row.damageTaken()-bot.taken()),
+                        fmt(seat.healing()-bot.healing())).withColor(MUTED));
+                tip.append("\n").append(Component.translatable("room.myriad.byBot",
+                        bot.kills(),bot.deaths(),bot.assists(),fmt(bot.gold())).withColor(JADE));
+                tip.append("\n").append(Component.translatable("room.myriad.byOrigin",
+                        fmt(bot.damage()),fmt(bot.taken()),fmt(bot.healing())).withColor(MUTED));
+            }
+            tooltip=tip;
         }
         @Override protected void extractContents(GuiGraphicsExtractor g, int mx, int my, float partial) {
             int x = getX(), y = getY(), w = getWidth(), h = getHeight();
@@ -400,7 +412,10 @@ public final class MatchResultsScreen extends ResultView {
             int nameW = w*36/100 - size - 9;
             float scale = Math.clamp(h / 28f, .9f, 1.6f);
             int dy = Math.round(5f * scale);
-            fit(g, Astral.body(Component.literal(title)), tx, h >= 21 ? cy-dy : cy, nameW, WHITE, scale, false);
+            boolean mark=row.ai() || !row.aiTag().isBlank();
+            int nameY=h>=21?cy-dy:cy;
+            fit(g,Astral.body(Component.literal(title)),tx,nameY,nameW-(mark?12:0),WHITE,scale,false);
+            if (mark) (row.ai() ? com.myriad.client.gui.lobby.SeatMarks.BOT : com.myriad.client.gui.lobby.SeatMarks.TAKEOVER).draw(g,tx+Math.min(nameW-11,Math.round(font.width(title)*scale)+3),nameY-4);
             if (h >= 21) fit(g, Astral.body(Component.literal(identity)), tx, cy+dy, nameW, MUTED, scale*.87f, false);
             if (page == Page.TABLE) {
                 fit(g, Astral.digits(Component.literal(stats)), x+w*36/100, cy, w*25/100, WHITE, scale*1.1f, true);
@@ -853,9 +868,18 @@ public final class MatchResultsScreen extends ResultView {
         var seat = report == null ? null : report.seats().get(i);
         String grade = i == self && report != null && !report.privateGrade().isBlank()
                 ? "   " + tr("grade", report.privateGrade()).getString() : "";
-        label(g, row.name() + "   " + hero(row.character()) + "   Lv." + row.level() + "   "
+        label(g, com.myriad.client.gui.lobby.SeatMarks.display(row.name()) + "   " + hero(row.character()) + "   Lv." + row.level() + "   "
                 + kda(row) + grade, x, top + 6, w, GOLD);
-        label(g, (row.ai() ? "AI   " + row.aiTag() : honors(i)), x, top + 17, w, JADE);
+        label(g, (row.ai() ? "AI   " + row.aiTag() : (row.aiTag()+" "+honors(i)).strip()), x, top + 17, w, JADE);
+        if (seat != null && seat.takeover() != null) {
+            var bot = seat.takeover();
+            var human = Component.translatable("room.myriad.byHuman", row.kills()-bot.kills(), row.deaths()-bot.deaths(),
+                    row.assists()-bot.assists(), fmt(row.gold()-bot.gold()));
+            var ai = Component.translatable("room.myriad.byBot", bot.kills(), bot.deaths(), bot.assists(), fmt(bot.gold()));
+            label(g, human.getString(), x, top+28, w, GOLD);
+            label(g, ai.getString(), x, top+39, w, JADE);
+            top += 22;
+        }
         int area = bottom - top - 50;
         int step = Math.clamp(area/4, 10, 18);
         String sources = seat == null ? "—" : fmt(seat.basicDamage()) + " / " + fmt(seat.skillDamage());

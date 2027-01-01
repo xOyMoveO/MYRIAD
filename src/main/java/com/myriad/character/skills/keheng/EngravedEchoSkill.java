@@ -1,56 +1,54 @@
 package com.myriad.character.skills.keheng;
 
+import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.FirstGroupSkills;
-import com.myriad.combat.DamageCalc;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
-import com.myriad.network.payload.WeaponPosePayload.Move;
-import java.util.List;
-import java.util.Map;
-import net.minecraft.server.level.ServerPlayer;
+import com.myriad.registry.*;
+import java.util.*;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.*;
+import static com.myriad.combat.DamageCalc.Kind.MAGIC;
 
-/** 被动 A：窃时错拍 — 窃时叠时痕、破招双倍、3 层引爆魔伤并赋予 2 秒 +15% 移速。 */
+/** Echoes reuse pre-mitigation cast attributes, never a previous damage receipt. */
 public final class EngravedEchoSkill extends KehengSkill {
-    public static final int WINDOW_TICKS = TimeTheft.MARK_WINDOW_TICKS;
-    public static final int TRIGGER_STACKS = TimeTheft.MAX_MARKS;
-    private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 55, 16f, .32f);
-
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE);
+    public EngravedEchoSkill(Definition d){super(d);}
+    @Override public void release(Cast c){}
+    public static float ratio(int rank){return .25f+.05f*rank;}
+    // A conservative first-contact estimate from the caster's own spells and released observations.
+    // Do not turn an uncertain future hit into a settled receipt or stop basic attacks on its account.
+    record Forecast(long until, float raw, java.util.function.BiPredicate<UUID,Vec3> covers) {}
+    public static double forecast(net.minecraft.server.level.ServerPlayer player, UUID target, Vec3 observed) {
+        double estimate=0;
+        long now=com.myriad.game.duel.DuelClock.now(player);
+        for(var echo:KehengState.of(player).echoes)
+            if(echo.until>now && echo.covers.test(target,observed))estimate+=echo.raw*.4;
+        return estimate;
     }
-
-    @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of(
-                "damage_rank_growth", DAMAGE.rankGrowth(),
-                "w_refund", TimeTheft.W_COOLDOWN_REFUND_TICKS / 20.0,
-                "q_refund", TimeTheft.Q_COOLDOWN_REFUND_TICKS / 20.0,
-                "icd", TimeTheft.HERO_THEFT_ICD_TICKS / 20.0,
-                "window", WINDOW_TICKS / 20.0,
-                "haste_pct", Math.round(TimeTheft.PA_HASTE_PERCENT * 100),
-                "haste_time", TimeTheft.PA_HASTE_TICKS / 20.0);
+    static void repeat(Cast c, Vec3 origin, float raw, java.util.function.BiPredicate<UUID,Vec3> covers,
+                       java.util.function.Consumer<Float> action) {
+        int rank=c.data.skillLevel("keheng_kehen");
+        if (rank<=0) return;
+        Vec3 feet=c.player.position(), facing=c.forward(1);
+        var forecast=new Forecast(c.now()+12,raw*ratio(rank),covers);
+        var echoes=KehengState.of(c.player).echoes;
+        echoes.add(forecast);
+        c.buff("g1_keheng_echo",12);
+        c.later(12,false,()->{
+            echoes.remove(forecast);
+            KehengVisuals.pulse(c,feet,.75);
+            AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,feet,feet.add(facing),2.2,85,c.skill.index()==2?9:19,false);
+            KehengAudio.playAt(c.player.level(),origin,"echo",.25f,1.26f);
+            action.accept(ratio(rank));
+        });
     }
-
-    public EngravedEchoSkill(Definition d) {
-        super(d);
-    }
-
-    @Override public void release(AbilityRuntime.Cast c) {}
-
-    public static void detonate(ServerPlayer keheng, LivingEntity target) {
-        var skill = FirstGroupSkills.node("keheng", 0);
-        if (skill == null) return;
-        var c = AbilityRuntime.context(keheng, skill);
-        WeaponPosePayload.play(c.player, Move.ECHO, 5);
-        KehengVisuals.mark(c, target, TRIGGER_STACKS, 5);
-        c.damage(target, DAMAGE.value(c), DamageCalc.Kind.MAGIC, false);
-        c.haste(TimeTheft.PA_HASTE_PERCENT, TimeTheft.PA_HASTE_TICKS);
-        c.buff("g1_keheng_haste", TimeTheft.PA_HASTE_TICKS);
-        com.myriad.player.PlayerDataProvider.syncToClient(keheng);
-        KehengAudio.playAt(keheng.level(), target.getBoundingBox().getCenter(), "echo", 0.48f, 1.0f);
-    }
-
-    public static void clear(ServerPlayer p) {
-        TimeTheft.clear(p);
+    /** Independent time records a contact without an immediate HP/shield receipt. */
+    static boolean hit(Cast c, LivingEntity target, float raw, float multiplier) {
+        float value=raw*multiplier*KehengTimeFields.bonus(c.player,target);
+        int before=KehengTimeFields.queuedHits(c.player,target);
+        boolean applied=multiplier<1 ? c.damage(target,value,MAGIC,false) : c.damageRapid(target,value,MAGIC);
+        return applied || KehengTimeFields.queuedHits(c.player,target)>before;
     }
 }

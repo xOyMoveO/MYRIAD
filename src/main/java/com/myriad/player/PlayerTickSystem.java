@@ -50,6 +50,7 @@ public final class PlayerTickSystem {
             return;
         }
         if (com.myriad.game.duel.Duels.frozen(player.getUUID())) return;
+        if (com.myriad.game.ai.MatchControl.recovering() && com.myriad.game.GameManager.get().isParticipant(player.getUUID())) return;
         if (!ModState.isActiveFor(player)) {
             return;
         }

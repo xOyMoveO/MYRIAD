@@ -73,7 +73,7 @@ public final class MatchHistoryScreen extends ResultView {
     }
     @Override protected void setInitialFocus() {
         var target = controls.get(focus);
-        if (target == null || !target.active) target = controls.get(!browsing() ? "cancel" : "mode");
+        if (target == null || !target.active) target = controls.get(firstMatch() ? "back" : !browsing() ? "cancel" : "mode");
         if (target != null && target.active && focus != null) setFocused(target);
         else if (target != null && target.active && minecraft.getLastInputType().isKeyboard()) setInitialFocus(target);
         else super.setInitialFocus();
@@ -125,10 +125,25 @@ public final class MatchHistoryScreen extends ResultView {
         }, minecraft);
     }
 
+    private boolean firstMatch() { return library != null && browsing() && library.games().isEmpty(); }
+
     @Override protected void init() {
         controls.clear();
         x = Math.max(10, (width - 620) / 2);
         w = width - x * 2;
+        if (firstMatch()) {
+            w = Math.min(w, 328);
+            x = (width - w) / 2;
+            int y = height / 2;
+            bind("limit", addRenderableWidget(Dropdown.panelButton(x+8, y+16, w/2-12, 19, tr("cap", library.limit()),
+                    LIMITS.size(), LIMITS.indexOf(library.limit()), i -> tr("cap", LIMITS.get(i)), i -> {
+                        proposed = LIMITS.get(i);
+                        message = "";
+                        refresh("cancel");
+                    }))).active = !busy;
+            bind("back", action(x+w/2+4, y+16, w/2-12, 19, Component.translatable("gui.back"), Face.BACK, this::onClose));
+            return;
+        }
         rows = Math.max(1, (height - 159) / 22);
         bind("back", action(x+w-68, 8, 68, 18, Component.translatable("gui.back"), Face.BACK, this::onClose))
                 .active = !busy || browsing();
@@ -269,7 +284,7 @@ public final class MatchHistoryScreen extends ResultView {
             var key = game.report().round();
             int y = 117 + 22*i;
             var line = Component.literal(game.date()+"  "+map(game.report().arena())+(game.sheet().hasAi() ? " AI" : "")+"  ")
-                    .append(tr(game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss"))
+                    .append(tr("interrupted".equals(game.sheet().aiSummary())?"interrupted":game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss"))
                     .append("  "+hero(game.self().character())+"  "+kda(game.self())+"  "+clock(game.sheet().durationSeconds()));
             var row = bind("row."+key, textButton(x, y, w-33, 20, line, Face.ROW, false, () -> {
                 focus = "row."+key;
@@ -410,13 +425,22 @@ public final class MatchHistoryScreen extends ResultView {
     }
 
     @Override public boolean mouseScrolled(double x, double y, double dx, double dy) {
-        if (dy == 0 || busy || library == null || !browsing() || Dropdown.active(this)) return false;
+        if (firstMatch() || dy == 0 || busy || library == null || !browsing() || Dropdown.active(this)) return false;
         turn(dy > 0 ? -1 : 1);
         return true;
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
         art.draw(g, width, height, PageArt.Theme.REPORT);
+        if (firstMatch()) {
+            int y = height / 2;
+            PolishDraw.panel(g, x - 4, y - 47, w + 8, 94);
+            heading(g, title.getString(), x + 8, y - 32, w - 16, GOLD, 1.25f);
+            center(g, ux("noGames").getString(), x + 6, y - 10, w - 12, MUTED);
+            if (!message.isEmpty()) center(g, message, x + 4, y + 3, w - 8, error ? PolishDraw.DANGER : JADE);
+            super.extractRenderState(g, mx, my, dt);
+            return;
+        }
         PolishDraw.panel(g, x-6, 4, w+12, height-8);
         heading(g, title.getString(), x+6, 17, library != null && browsing() ? w-183 : w-84, GOLD, 1.35f);
         if (library == null) {

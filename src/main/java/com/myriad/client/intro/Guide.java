@@ -1,5 +1,6 @@
 package com.myriad.client.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.client.gui.astral.Astral;
 import com.myriad.client.gui.astral.UiSounds;
 import com.myriad.client.state.ClientPreferences.Option;
@@ -45,7 +46,7 @@ final class Guide {
         model.setItemSlot(EquipmentSlot.LEGS,new ItemStack(Items.DIAMOND_LEGGINGS));
         model.setItemSlot(EquipmentSlot.FEET,new ItemStack(Items.GOLDEN_BOOTS));
         model.setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(ghost ? Items.IRON_SWORD : Items.NETHER_STAR));
-        model.setCustomName(Component.literal(ghost ? "操作示范" : "引星者 · 星璃"));
+        model.setCustomName(Component.literal(ghost ? intro("demo") : intro("guide_xingli")));
         model.setCustomNameVisible(ghost);
         level.addEntity(model);
         return model;
@@ -156,31 +157,31 @@ final class Guide {
 
     private static String line(Step step) {
         return switch(step) {
-            case DRILL -> "按目标逐项练习，需要帮助时按 Esc。";
-            case MOVE -> "沿着星光，来我这边。";
-            case BASIC -> "对准人偶，试着挥一剑。";
-            case LEARN -> "打中了！现在打开界枢。";
-            case CAST -> "瞄准人偶，让雷电落下。";
-            case HIT -> "看清落点，等电弧命中。";
-            case POWER -> "选中力量，买一点试试。";
-            case BUY -> "买一枚回灵丹，放进战术腰带。";
-            case DRINK -> "按住腰带键，选中回灵丹再松开。";
-            case GATHER -> "朝旗帜发出集合信号，叫队友过来。";
-            case ARRIVE -> "收到回应了，等他走到旗边。";
-            case NEAR -> "拉开弓，留意刻度。";
-            case FAR -> "给箭留足飞行距离。";
-            case SWEET -> "亮起来的时候松弦！";
-            case TRACK -> "看准它前进的方向，稍微往前瞄。";
-            case HEAL -> "看准少血的队友，别点到花苞。";
-            case BLOOM -> "留意阵边的花心，点苞让它绽放。";
-            case RESCUE -> "另一位队友更危险，转身救援。";
-            case BACKSTEP -> "拉开距离，再找机会射击。";
-            case KILL -> "保持距离，最后一箭交给你。";
-            case PROTECT -> "护住队友，再一起反击。";
-            case ULT -> "他来了。现在试试九天神雷！";
-            case TOWER -> "等塔锁定小兵，再出手。";
-            case CORE -> "最后一步，击破水晶！";
-            case DONE -> "做到了！欢迎你，正式踏入万象。";
+            case DRILL -> intro("follow_the_goals_press_esc_for_help");
+            case MOVE -> intro("follow_the_stars_to_me");
+            case BASIC -> intro("aim_at_the_dummy_and_swing");
+            case LEARN -> intro("a_hit_open_the_hub");
+            case CAST -> intro("aim_at_the_dummy_and_call_down");
+            case HIT -> intro("watch_where_the_bolt_lands");
+            case POWER -> intro("buy_one_point_of_strength");
+            case BUY -> intro("buy_a_mana_pill_for_your_belt");
+            case DRINK -> intro("hold_the_belt_key_select_the_pill");
+            case GATHER -> intro("signal_rally_at_the_flag");
+            case ARRIVE -> intro("acknowledged_wait_for_your_ally_to_reach");
+            case NEAR -> intro("draw_the_bow_and_watch_the_gauge");
+            case FAR -> intro("allow_time_for_the_arrow_to_travel");
+            case SWEET -> intro("release_when_it_lights_up");
+            case TRACK -> intro("aim_a_little_ahead_of_the_moving");
+            case HEAL -> intro("aim_at_the_injured_ally_away_from");
+            case BLOOM -> intro("target_the_bud_to_make_it_bloom");
+            case RESCUE -> intro("turn_to_help_the_ally_in_greater");
+            case BACKSTEP -> intro("make_space_before_firing_again");
+            case KILL -> intro("keep_your_distance_and_take_the_last");
+            case PROTECT -> intro("protect_your_ally_then_strike_together");
+            case ULT -> intro("here_he_comes_try_your_ultimate");
+            case TOWER -> intro("wait_for_the_tower_to_lock_on");
+            case CORE -> intro("one_last_step_destroy_the_crystal");
+            case DONE -> intro("you_did_it_welcome_to_myriad");
         };
     }
 
@@ -205,15 +206,15 @@ final class Guide {
 
     static String help() {
         if (previous==null || previous==DONE || previous==DRILL) return "";
-        if (age>=500) return "遇到困难？Esc 可选择减压或跳步";
-        if (age>=300) return "Esc 可观看操作示范";
+        if (age>=500) return intro("need_help_esc_for_assist_or_skip");
+        if (age>=300) return intro("esc_to_watch_a_demo");
         if (age>=200) return switch(previous) {
-            case DRINK -> "检查法力，满蓝时先施法";
-            case CAST,HIT,ULT -> "检查射程、法力与冷却，移开障碍";
-            case GATHER -> "走到距青旗 18 格以内，对准旗面";
-            case BLOOM -> "点选阵边花苞，确保队友在附近";
-            case RESCUE -> "面向另一侧血量更低的队友";
-            default -> "靠近地面光点，检查目标和距离";
+            case DRINK -> intro("check_mana_cast_first_if_full");
+            case CAST,HIT,ULT -> intro("check_range_mana_cooldown_and_sight_lines");
+            case GATHER -> intro("aim_at_the_blue_flag_from_within");
+            case BLOOM -> intro("target_the_outer_bud_with_an_ally");
+            case RESCUE -> intro("face_the_other_ally_with_lower_health");
+            default -> intro("approach_the_light_check_distance_and_aim");
         };
         return "";
     }
@@ -223,7 +224,7 @@ final class Guide {
     static void caption(GuiGraphicsExtractor g,Minecraft mc) {
         if (subtitle<=0 || previous==null) return;
         int cx=g.guiWidth()/2, y=Math.max(58,g.guiHeight()-89);
-        String text="✦ 星璃   "+line(previous);
+        String text=intro("xingli")+line(previous);
         int w=Math.min(mc.font.width(text)+18,g.guiWidth()-24);
         g.fill(cx-w/2,y-8,cx+w/2,y+8,0xe0071a34);
         Astral.label(g,Component.literal(text),cx,y,w-8,1,Astral.WHITE);

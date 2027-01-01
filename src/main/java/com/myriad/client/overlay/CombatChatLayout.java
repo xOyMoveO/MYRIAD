@@ -36,16 +36,24 @@ public record CombatChatLayout(int x, int width, int historyBottom, int inputTop
     public static CombatChatLayout create(int screenWidth, int screenHeight, Bounds hud, Bounds hotbar,
                                           Bounds minimap, Bounds team, boolean focused, boolean queued, boolean restricted,
                                           int vanillaWidth, int vanillaLines, float scale, int lineHeight) {
+        return create(screenWidth, screenHeight, hud, hotbar, minimap, team, null, focused,
+                queued, restricted, vanillaWidth, vanillaLines, scale, lineHeight);
+    }
+
+    static CombatChatLayout create(int screenWidth, int screenHeight, Bounds hud, Bounds hotbar,
+            Bounds minimap, Bounds team, Bounds alert, boolean focused, boolean queued, boolean restricted,
+            int vanillaWidth, int vanillaLines, float scale, int lineHeight) {
         if (hud == null || scale <= 0) return null;
         var viewport = new Bounds(HUD_GAP, HUD_GAP, screenWidth - 2 * HUD_GAP, screenHeight - 2 * HUD_GAP);
         var reticle = new Bounds(screenWidth / 2 - 10, screenHeight / 2 - 10, 20, 20);
         List<Bounds> free = subtract(List.of(viewport), outset(hud, HUD_GAP));
         free = subtract(free, hotbar);
         free = subtract(free, reticle);
+        if (alert != null) free = subtract(free, outset(alert, HUD_GAP));
         var space = new Space(focused, queued, restricted, vanillaWidth, vanillaLines, scale, lineHeight);
         // With a centered lower panel, keep passive chat in the free left column. Dialogue,
         // subtitles and countdowns may arrive in the same tick as the initial team list.
-        if (!focused && hud.x() >= MIN_WIDTH + 2 * HUD_GAP && hud.y() >= screenHeight / 2) {
+        if (alert == null && !focused && hud.x() >= MIN_WIDTH + 2 * HUD_GAP && hud.y() >= screenHeight / 2) {
             int w = Math.min(hud.x() - 2 * HUD_GAP, screenWidth / 3);
             int top = HUD_GAP;
             int bottom = hud.y() - HUD_GAP;

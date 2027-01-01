@@ -1,5 +1,6 @@
 package com.myriad.client.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.Myriad;
 import com.myriad.client.input.SkillKeyGuide;
 import com.myriad.game.intro.Trial;
@@ -45,10 +46,10 @@ public final class TrialClient {
     public static Component entry() {
         try {
             var p = profile().read();
-            if (p.started && !p.completed) return Component.literal("继续初境");
-            if (!p.completed) return Component.literal("✦ 新手教程");
+            if (p.started && !p.completed) return Component.literal(intro("continue_first_realm"));
+            if (!p.completed) return Component.literal(intro("tutorial"));
         } catch (Exception ignored) {}
-        return Component.literal("新手教程");
+        return Component.literal(intro("tutorial_short"));
     }
 
     public static void open(Screen parent) {
@@ -111,7 +112,7 @@ public final class TrialClient {
             g.pose().translate(0,Math.max(0,team.bottom()-26));
         g.fill(8,30,8+width,61,0xdb09162c);
         g.fill(8,30,10,61,0xffffd892);
-        g.text(mc.font,view.debug() ? "演练 · 不记录" : view.step()==com.myriad.game.intro.Course.Step.DRILL ? "万象初境 · 试炼" : "万象初境 · "+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
+        g.text(mc.font,view.debug() ? intro("practice_unranked") : view.step()==com.myriad.game.intro.Course.Step.DRILL ? intro("first_realm_trial") : intro("first_realm_detail")+Guide.milestone(view.step())+"/7",16,34,0xffffd892);
         g.text(mc.font,mc.font.plainSubstrByWidth(hint,width-12),16,47,Guide.highlight()?0xffffedaf:0xffebf9ff);
         if (!Guide.help().isEmpty()) g.text(mc.font,Guide.help(),12,65,0xffacf9ee);
         g.pose().popMatrix();
@@ -136,7 +137,7 @@ public final class TrialClient {
             return;
         }
         if (!launching && lease != null && mc.getSingleplayerServer() == null && mc.gui.screen() == retryScreen) {
-            warning = "加载失败，可重试或返回主菜单";
+            warning = intro("load_failed_retry_or_return_to_title");
             release();
         }
         if (lease != null && !launching && mc.getSingleplayerServer() == null
@@ -157,7 +158,7 @@ public final class TrialClient {
         offered.add(owner);
         try {
             TrialStore local = profile();
-            if (local.recover() != 0) warning = "已保留无法确认归属或仍在使用的目录";
+            if (local.recover() != 0) warning = intro("unverified_or_active_folder_retained");
             var p = local.read();
             if (!p.ask() || Boolean.getBoolean("myriad.acceptance") || Boolean.getBoolean("fabric.client.gametest")
                     || Boolean.getBoolean("myriad.clientChecksOnly")) return;
@@ -168,7 +169,7 @@ public final class TrialClient {
     }
 
     static void problem(Exception ex) {
-        warning = "初境读写失败，请检查存储后重试";
+        warning = intro("check_storage_and_retry");
         Myriad.LOGGER.warn("Trial unavailable", ex);
     }
 
@@ -177,7 +178,7 @@ public final class TrialClient {
         Trial.cancel();
         try {
             lease.close();
-            if (store.recover() != 0) warning = "保留了未通过安全检查的目录";
+            if (store.recover() != 0) warning = intro("unverified_folder_retained");
         } catch (Exception ex) { problem(ex); }
         lease = null;
         store = null;
@@ -211,7 +212,7 @@ public final class TrialClient {
             lease = store.create();
             Trial.prepare(lease.world(), SkillKeyGuide.profile(), store, p, course);
             var source = LevelStorageSource.createDefault(lease.root());
-            var settings = new LevelSettings("万象初境", GameType.ADVENTURE, LevelSettings.DifficultySettings.DEFAULT,
+            var settings = new LevelSettings(intro("first_realm"), GameType.ADVENTURE, LevelSettings.DifficultySettings.DEFAULT,
                     false, WorldDataConfiguration.DEFAULT);
             new WorldOpenFlows(mc, source).createFreshLevel("trial", settings, new WorldOptions(6, false, false),
                     WorldPresets::createTestWorldDimensions, retry);

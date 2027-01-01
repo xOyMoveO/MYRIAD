@@ -62,7 +62,7 @@ final class HeroFilters {
             case "favorites" -> journal.favorite(r.getId());
             case "recent" -> journal.recency(r.getId()) >= 0;
             case "PHYSICAL", "MAGIC", "TRUE" -> hasDamage(r, DamageCalc.Kind.valueOf(key()));
-            default -> difficulty(r).equals(key()) || AiHeroPool.roleOf(r).name().equals(key());
+            default -> r == CharacterType.KEHENG && key().equals("MAGE") || difficulty(r).equals(key()) || AiHeroPool.roleOf(r).name().equals(key());
         });
         if (key().equals("recent")) roles = roles.sorted(Comparator.comparingInt(r -> journal.recency(r.getId())));
         return roles.toList();

@@ -355,7 +355,7 @@ public final class InkPortals {
         double baseVelocity = speed * HeroProjectileTuning.SPEED;
         double padding = radius * HeroProjectileTuning.ENTITY_PADDING;
         UUID flightId = UUID.randomUUID();
-        int safetyTicks = Math.max(40, 8 * Math.max(1, (int) Math.ceil(range / baseVelocity)));
+        int safetyTicks = Math.max(40, HeroProjectileTuning.timeout(range / baseVelocity));
 
         final Vec3 launchEye = c.player.getEyePosition();
         final Vec3[] pos = {launchEye.add(initial.scale(0.4))};

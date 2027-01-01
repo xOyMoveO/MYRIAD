@@ -56,15 +56,16 @@ public final class AiBrainFactory {
                 if (role.isDamageCarry()) carries++;
             }
         }
+        var branches = AiBranches.choose(hero, enemyRanged >= 2, divers > 0, tanks > 0,
+                front > 0, carries > 0, false, false);
         boolean pick = switch (hero) {
             case CHIXIAO -> front > 0 && carries == 0;
             case QINGLUO -> enemyRanged >= 2 || front == 0;
             case HANZE -> enemyRanged >= 2 || front == 0;
             case LUOXIA -> enemyRanged >= 2;
+            case HUZUO -> branches.passiveB();
             default -> fallback;
         };
-        var branches = AiBranches.choose(hero, enemyRanged >= 2, divers > 0, tanks > 0,
-                front > 0, carries > 0, false, false);
         return assemble(seat, seed, pick, branches);
     }
 

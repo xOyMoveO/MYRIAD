@@ -1,8 +1,9 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.SkillChargeSystem;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiNavigator.NavCommand;
 import net.minecraft.world.phys.Vec3;
@@ -22,7 +23,7 @@ final class AiAreaAvoidance {
     void reset() { previous = Vec3.ZERO; }
 
     /** Null leaves the ordinary movement (including role-specific keys) untouched. */
-    NavCommand steer(AiHeroPlayer player, AiObservation obs, MoveInput requested,
+    NavCommand steer(ServerPlayer player, AiObservation obs, MoveInput requested,
             AiNavigator navigator, AiDifficulty tier, long now) {
         var self = obs.self();
         if (obs.dangerZones().isEmpty() || self.stunned() || self.rooted() || self.dashing()) {
@@ -59,7 +60,6 @@ final class AiAreaAvoidance {
             var dir = DIRECTIONS[i];
             var near = pos.add(dir.scale(.55));
             var end = pos.add(dir.scale(1.15));
-            if (crossesRing(obs, pos, end)) continue;
             double first = clearance(obs, near);
             double second = clearance(obs, end);
             double floor = Math.min(current, margin);
@@ -91,11 +91,6 @@ final class AiAreaAvoidance {
             if (obs.nearDanger(pos.add(dir.scale(length * i / 4)), margin)) return false;
         }
         return true;
-    }
-
-    private static boolean crossesRing(AiObservation obs, Vec3 pos, Vec3 end) {
-        for (var zone : obs.dangerZones()) if (zone.crossesRing(pos, end)) return true;
-        return false;
     }
 
     private static double clearance(AiObservation obs, Vec3 pos) {

@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.character.ability.AbilityRuntime;
@@ -7,8 +9,7 @@ import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
 import com.myriad.character.skills.hanze.FrozenExpanseSkill;
-import com.myriad.character.skills.keheng.BeyondOneSecondSkill;
-import com.myriad.character.skills.keheng.DelayedBoundarySkill;
+import com.myriad.character.skills.keheng.FollowingSecondSkill;
 import com.myriad.character.skills.tianxing.NineThunderSkill;
 import com.myriad.character.skills.xuanchen.PairedPortalSkill;
 import com.myriad.character.skills.xuanchen.SealedBoundarySkill;
@@ -17,7 +18,6 @@ import com.myriad.character.skills.yunsheng.CloudEscortSkill;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiReactionBuffer;
 import com.myriad.game.ai.engine.AiTerritorySafety;
@@ -31,16 +31,17 @@ public final class AiSkillPlacement {
 
     static final int W = 103;
     static final int E_A = 104;
+    static final int E_B = 105;
     static final int R_A = 106;
     static final int R_B = 107;
 
     /** Live placement range depends on the owner's rank and current covenant. */
-    public static double placementRange(AiHeroPlayer player, int placementType) {
+    public static double placementRange(ServerPlayer player, int placementType) {
         var skill = FirstGroupSkills.node(PlayerDataProvider.get(player).getCharacterId(), placementType - 100);
         return skill == null || !skill.needsPoint() ? 0 : skill.pointRange(AbilityRuntime.context(player, skill));
     }
 
-    static boolean isAimAligned(AiHeroPlayer p, Vec3 target, double angle) {
+    static boolean isAimAligned(ServerPlayer p, Vec3 target, double angle) {
         Vec3 to = target.subtract(p.getEyePosition());
         return p.getLookAngle().dot(to) >= Math.cos(Math.toRadians(angle)) * to.length();
     }
@@ -68,7 +69,7 @@ public final class AiSkillPlacement {
         boolean active() { return started >= 0; }
         void reset() { started = -1; }
 
-        Resolution step(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now,
+        Resolution step(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now,
                 Vec3 aim, boolean landing, boolean wall, Predicate<Vec3> safe) {
             long age = now - started;
             var data = PlayerDataProvider.get(player);
@@ -154,7 +155,7 @@ public final class AiSkillPlacement {
             case HANZE -> type == E_A ? AbsoluteZeroSkill.RADIUS : type == R_A ? FrozenExpanseSkill.RADIUS : 0;
             case TIANXING -> type == R_A ? NineThunderSkill.RADIUS : 0;
             case FENJUE -> type == E_A ? LavaCageSkill.RADIUS : 0;
-            case KEHENG -> type == E_A ? DelayedBoundarySkill.RADIUS : type == R_A ? BeyondOneSecondSkill.RADIUS : 0;
+            case KEHENG -> type == E_B ? FollowingSecondSkill.RADIUS : 0;
             case XUANCHEN -> type == R_B ? SealedBoundarySkill.RADIUS : 0;
             case YIKE -> type == R_A ? DistantBombardment.BLAST_RADIUS : 0;
             case YUNSHENG -> type == R_A ? ConvergingChorusSkill.RADIUS : 0;

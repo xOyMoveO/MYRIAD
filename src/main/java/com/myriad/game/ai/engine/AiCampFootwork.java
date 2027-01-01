@@ -1,7 +1,8 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation.CampView;
 import com.myriad.game.arena.CherryRiftAttackTiming;
 import com.myriad.game.arena.MonsterType;
@@ -11,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 final class AiCampFootwork {
     private AiCampFootwork() {}
 
-    static Vec3 steer(AiHeroPlayer player, AiObservation obs, Vec3 goal, AiNavigator navigator,
+    static Vec3 steer(ServerPlayer player, AiObservation obs, Vec3 goal, AiNavigator navigator,
                       AiDifficulty tier, long now) {
         var self = obs.self();
         if (goal == null || self.isCrowdControlled() || self.dashing() || self.casting()) return goal;

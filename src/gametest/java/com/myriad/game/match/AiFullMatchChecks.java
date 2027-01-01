@@ -5,6 +5,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.myriad.Myriad;
 import com.myriad.character.CharacterType;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiDifficulty;
@@ -209,8 +211,61 @@ public final class AiFullMatchChecks {
             return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
                     builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
         }
+        if (TeamExperiment.active()) return TeamExperiment.create(paired);
         return builds == null ? AiBrainFactory.create(paired)
                 : AiBrainFactory.createWithBuild(paired, builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
+    }
+
+    /** Observe the unique twin seat after its commands. No observations feed back into the policy. */
+    private static final class TwinTravel {
+        private UUID owner;
+        private int paired, near, assigned, arrived, swaps;
+        private boolean tracking, wei, moving;
+        private final java.util.Map<Object,Long> sampled = new java.util.IdentityHashMap<>();
+        private int relays, visible, marked, ready, inReach;
+
+        void sample(com.myriad.game.ai.AiHeroPlayer ai) {
+            if (owner != null && !owner.equals(ai.getUUID())) return;
+            var t = TwinControls.read(ai);
+            if (t != null) {
+                relays += com.myriad.character.skills.huzuo.TwinChecks.newRelays(ai, sampled);
+            }
+            if (t == null || t.solo() || t.partner() == null || !ai.isAlive()) {
+                tracking = moving = false;
+                return;
+            }
+            owner = ai.getUUID();
+            ++paired;
+            if (AiMatchRuntime.controller(owner) instanceof com.myriad.game.ai.engine.AiTacticalBrain brain) {
+                var intent = brain.lastMicroDecision();
+                var enemy = intent == null || intent.focusEnemyId() == null ? null
+                        : brain.reactionBuffer().trackedEnemy(intent.focusEnemyId());
+                if (enemy != null && enemy.isCurrentlyVisible() && enemy.hasLineOfSight) {
+                    ++visible;
+                    if (t.prompts().markTicks() > 0) {
+                        ++marked;
+                        if (t.canSwap() && ai.onGround()) {
+                            ++ready;
+                            if (t.partner().distanceTo(enemy.lastKnownPos) <= (t.wei() ? TwinRules.DART_RANGE : TwinRules.WEI_Q_DASH_RANGE)) ++inReach;
+                        }
+                    }
+                }
+            }
+            if (ai.position().distanceToSqr(t.partner()) <= 100) ++near;
+            if (tracking && wei != t.wei()) ++swaps;
+            if (!moving && t.positioning()) ++assigned;
+            if (moving && !t.positioning() && !t.blocked() && !t.following() && wei == t.wei()) ++arrived;
+            tracking = true;
+            wei = t.wei();
+            moving = t.positioning();
+        }
+
+        void report() {
+            if (paired > 0) Myriad.LOGGER.info("[twin-contact] relays={} focusTicks={} markTicks={} readyTicks={} inReachTicks={}",
+                    relays, visible, marked, ready, inReach);
+            if (paired > 0) Myriad.LOGGER.info("[twin-travel] pairedTicks={} nearTicks={} orders={} arrivals={} swaps={}",
+                    paired, near, assigned, arrived, swaps);
+        }
     }
 
     public static void run(GameTestHelper helper) {
@@ -227,6 +282,7 @@ public final class AiFullMatchChecks {
         String scenario = System.getProperty("myriad.aiScenario", "mirrored-mid-v1");
         String mapRun = System.getProperty("myriad.aiMapRun");
         try {
+            TeamExperiment.begin(buildOrder,mapRun,builds,seed,swap);
             if (mapRun == null) suite.install();
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
@@ -275,6 +331,7 @@ public final class AiFullMatchChecks {
                         "economic audit requires an imported six-seat match and a valid opponent");
                 com.myriad.game.ai.JungleLedger.start(AiMirrorFixture.active() ? AiMirrorFixture.opponent() : raider);
             }
+            var twins = draft.contains("huzuo") && !AiMirrorFixture.active() ? new TwinTravel() : null;
             var budget = new BudgetExperiment();
             var measured = budget.profile == null ? new ServerWindows() : null;
             budget.label();
@@ -293,6 +350,8 @@ public final class AiFullMatchChecks {
                     var players = AiMatchRuntime.aiPlayers();
                     if (players.size() != mixed.aiCount()) throw new IllegalStateException("Lost active match seat at " + elapsed);
                     for (var ai : players) {
+                        if (TeamExperiment.active()) TeamExperiment.sample(ai,elapsed);
+                        if (twins != null) twins.sample(ai);
                         long deadline = com.myriad.game.HeroRespawnSystem.deadline(ai.getUUID());
                         if (!AiMatchRuntime.isAuthoritativeInstance(server, ai)
                                 || (deadline < 0 ? !ai.isAlive() || ai.isSpectator() : now > deadline + 2)) {
@@ -318,6 +377,7 @@ public final class AiFullMatchChecks {
                     long now = server.overworld().getGameTime();
                     long elapsed = gm.getMatchElapsedTicks(now);
                     var phase = gm.getPhase();
+                    if (twins != null) twins.report();
                     if (measured != null) measured.publish();
                     if (phase == GameManager.Phase.PLAYING) {
                         suite.check(GameManager.combatTempo() == tempo, "active arena tempo " + tempo);
@@ -366,6 +426,7 @@ public final class AiFullMatchChecks {
                                 && seat.get("level").getAsInt() > 1 && seat.get("distanceTraveled").getAsDouble() > 40
                                 && seat.get("basicAccepted").getAsInt() > 0, "participation of seat " + index);
                     }
+                    TeamExperiment.finish(report);
                     Myriad.LOGGER.info("[ai-full] winner={} crystal={} report={}", report.get("winner"),
                             report.get("crystalTick"), file);
                     helper.succeed();
@@ -429,6 +490,7 @@ public final class AiFullMatchChecks {
     }
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
+        TeamExperiment.clear();
         AiMirrorFixture.clear();
         AiMatchRuntime.setDefaultControllerFactory(null);
         com.myriad.game.ai.JungleLedger.stop();

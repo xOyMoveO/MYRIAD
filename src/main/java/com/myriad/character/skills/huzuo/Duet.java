@@ -20,7 +20,7 @@ final class Duet extends AbilitySkill {
                 next=now+50;
                 return true;
             }
-            if (apply) { wei=fromWei; until=now+100; }
+            if (apply) { wei=fromWei; until=now+TwinRules.MARK_TICKS; }
             return false;
         }
     }

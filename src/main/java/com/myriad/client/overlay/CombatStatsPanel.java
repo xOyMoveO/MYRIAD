@@ -68,8 +68,11 @@ public final class CombatStatsPanel {
         for (Map.Entry<String, Integer> entry : healing.entrySet()) {
             if (shown++ >= 6) break;
             Component source = Component.translatable("hud.myriad.heal_source." + entry.getKey());
-            gui.text(font, Component.literal("  ").append(source).append(": +" + entry.getValue()),
-                    x + 7, line, 0xFFB8F3C8);
+            String amount = "+" + entry.getValue();
+            int end = x + width - font.width(amount) - 6;
+            com.myriad.client.gui.astral.Astral.label(gui, source, (x + 9 + end) / 2, line + 4,
+                    Math.max(1, end - x - 14), 1, 0xFFB8F3C8);
+            gui.text(font, amount, end, line, 0xFFB8F3C8);
             line += 11;
         }
         if (healing.isEmpty()) {

@@ -10,6 +10,7 @@ import com.myriad.character.skills.huzuo.TwinState;
 import com.myriad.character.skills.qinuo.OrbitRules.Gun;
 import com.myriad.character.skills.qinuo.QinuoControls;
 import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
@@ -67,7 +68,7 @@ final class AiSpecialPolicyChecks {
         play(f, Stance.POKE);
         f.check(guns.rounds() == reserve - 1, "the reserve never blocks ordinary fire in range");
 
-        var twin = f.setup("huzuo", false, 5.8);
+        var twin = f.setup("huzuo", false, 6.3);
         var twinData = PlayerDataProvider.get(twin);
         twinData.getSkillLevels().keySet().forEach(skill -> twinData.setCooldown(skill, 100));
         f.advance(1);
@@ -75,7 +76,7 @@ final class AiSpecialPolicyChecks {
         var mask = TwinControls.read(twin);
         f.check(!mask.wei() && mask.canAttack(), "Hu Zuo holds the ranged weapon");
         play(f, Stance.POKE);
-        f.check(!mask.canAttack(), "Hu Zuo can send a dart just past the ordinary five-block reach");
+        f.check(!mask.canAttack(), "Hu Zuo can send a dart just past the ordinary six-block reach");
 
         // Keep the original aim. Only the edge of the shifted target is within the swept width.
         for (double distance : new double[]{6.1, 6.4}) {
@@ -347,7 +348,12 @@ final class AiSpecialPolicyChecks {
         f.check(!t.wei() && PlayerDataProvider.get(p).getCooldown(FirstGroupSkills.node("huzuo", 5).getId()) > 0,
                 "A staged poke disguises the partners without committing Hu Wei");
         travel(f);
-        relay(f);
+        independentTravel(f);
+        position(f);
+        movingOrder(f);
+        hardRelay(f);
+        twinTiers(f);
+        openingLane(f);
         rescue(f);
         for (boolean alternate : new boolean[]{false, true}) {
             p = f.setup("huzuo", alternate, 4.5);
@@ -376,20 +382,41 @@ final class AiSpecialPolicyChecks {
         f.router().prepareAimAndMove(p, f.seat(), f.memory().latestAvailable().withSelf(f.obs().self()),
                 f.memory(), march, f.now());
         var step = f.router().travel(sprint, f.now());
-        f.check(t.walking() && !step.sprint() && step.forward() > 0 && step.strafe() > 0,
-                "Match a trailing partner without stopping or replacing the route");
+        f.check(t.walking() && step.equals(sprint),
+                "A moving reserve must not cancel sprint or scale navigation input");
         f.advance(1);
         f.think(Stance.RETREAT);
-        f.check(f.router().travel(sprint, f.now()).equals(sprint), "Retreat immediately restores full speed");
+        f.check(f.router().travel(sprint, f.now()).equals(sprint), "Retreat keeps full speed");
+
+        p = f.setup("huzuo", false, 4);
+        f.target().setPos(403.5, 64, 92.5);
+        f.advance(1);
+        t = TwinControls.read(p);
+        var start = p.position();
+        int airborne = 0;
+        double farthest = 0;
+        for (int i = 0; i < 50; i++) {
+            p.motion().submitMove(new MoveInput(1, 0, true, true, false), f.now());
+            f.drive(1);
+            farthest = Math.max(farthest, p.position().subtract(t.partner()).horizontalDistance());
+            if (t.partner().y > start.y + .25) airborne++;
+        }
+        f.check(p.getX() > start.x + 14 && airborne > 8 && farthest < 9,
+                "Keep up with held sprint-jump on the authoritative runner: travel=" + (p.getX()-start.x)
+                        + " airborne=" + airborne + " max gap=" + farthest);
+        var distance = p.getX() - start.x;
+        f.drive(42);
+        com.myriad.Myriad.LOGGER.info("[twin-runner] travel={} airborne={} maxGap={} settled={}",
+                distance, airborne, farthest, t.partner().distanceTo(p.position()));
+        f.check(t.partner().distanceTo(p.position()) < 3, "Settle back into the rear slot after the sprint");
     }
 
-    private static void relay(AiPolicyFixture f) {
+    private static void independentTravel(AiPolicyFixture f) {
         var p = f.setup("huzuo", true, 4);
         f.target().setPos(403.5, 64, 92.5);
         f.advance(1);
         var t = TwinControls.read(p);
         var level = p.level();
-        // The leader has jumped a one-block gap. Ordinary follow cannot walk across it.
         var lip = BlockPos.containing(t.partner().add(2, -1, 0));
         var top = level.getBlockState(lip);
         var below = level.getBlockState(lip.below());
@@ -397,27 +424,234 @@ final class AiSpecialPolicyChecks {
         level.setBlockAndUpdate(lip, Blocks.AIR.defaultBlockState());
         level.setBlockAndUpdate(lip.below(), Blocks.AIR.defaultBlockState());
         try {
-            f.prime();
-            for (int i = 0; i < 29 && !t.wei(); i++) {
-                play(f, Stance.POKE);
+            f.prime(AiDifficulty.HARD);
+            var start = p.position();
+            double detour = 0, longest = 0;
+            for (int i = 0; i < 80; i++) {
+                var before = t.partner();
+                var step = f.think(Stance.POKE);
+                f.check(step.moveOverride() == null, "Do not park the leader while the partner detours");
+                f.act();
                 f.advance(1);
+                detour = Math.max(detour, Math.abs(t.partner().z - start.z));
+                longest = Math.max(longest, before.distanceTo(t.partner()));
+                f.check(!t.wei() && p.position().equals(start), "Never swap backwards to collect the reserve");
             }
-            f.check(t.wei() && p.getX() < lip.getX() && t.partner().x > lip.getX(),
-                    "Take over a stranded partner before the delayed blocked icon");
-            f.check(t.canFollow() && f.think(Stance.POKE).moveOverride() == null,
-                    "The other body holds beyond the gap while the rescued one catches up");
-            f.advance(1);
-            p.setPos(t.partner().add(-2, 0, 0));
-            var resume = f.think(Stance.POKE).moveOverride();
-            f.check(resume != null && resume.sneak(), "Rejoin via Shift+F after both bodies have crossed");
-            p.motion().submitMove(resume, f.now());
-            f.drive(1);
-            play(f, Stance.POKE);
-            f.check(t.following() && t.wei(), "The relay resumes follow without a second exchange");
-            f.drive(1);
+            f.check(t.following() && t.partner().distanceTo(start) < 3 && longest < .8 && detour > .5,
+                    "Reserve walks around the gap, offset=" + t.partner().subtract(start)
+                            + " detour=" + detour + " longest=" + longest);
         } finally {
             level.setBlockAndUpdate(lip.below(), below);
             level.setBlockAndUpdate(lip, top);
+        }
+    }
+
+    private static void position(AiPolicyFixture f) {
+        var p = f.setup("huzuo", false, 13);
+        f.advance(1);
+        f.prime(AiDifficulty.HARD);
+        var t = TwinControls.read(p);
+        play(f, Stance.ENGAGE);
+        f.check(t.ordering() && t.following(), "The hard seat holds F before staging");
+        for (int i = 1; i <= TwinRules.HOLD_TICKS; ++i) {
+            f.advance(1);
+            play(f, Stance.ENGAGE);
+            f.check(!t.wei() && t.positioning() == (i == TwinRules.HOLD_TICKS),
+                    "Only the legal hold edge dispatches the partner: " + i);
+        }
+        double lateral = 0;
+        for (int i = 0; i < 55; i++) {
+            var prev = t.partner();
+            f.advance(1);
+            play(f, Stance.ENGAGE);
+            f.check(!t.following() && !t.blocked() && prev.distanceTo(t.partner()) < .8,
+                    "A live flank must walk and stay in place, step " + i);
+            lateral = Math.max(lateral, Math.abs(t.partner().z - p.getZ()));
+        }
+        f.check(t.canFollow() && lateral > 2 && t.partner().x > p.getX() + 5,
+                "Wait off-axis ahead of Hu Zuo, actual offset " + t.partner().subtract(p.position()));
+        var pulled = p.position().add(TwinRules.ROPE_STOP_DISTANCE, 0, 0);
+        double lunge = t.partner().distanceTo(pulled);
+        double bridge = t.partner().distanceTo(p.position());
+        f.check(lunge <= TwinRules.WEI_Q_DASH_RANGE && bridge <= 9,
+                "Team flank must allow a post-pull lunge and a bridge, lunge=" + lunge + " bridge=" + bridge);
+        com.myriad.Myriad.LOGGER.info("[twin-anchor] postPullLunge={} bridge={}", lunge, bridge);
+        f.target().setPos(p.position().add(9.5, 0, 0));
+        var data = PlayerDataProvider.get(p);
+        data.setCooldown(FirstGroupSkills.node("huzuo", 2).getId(), 80);
+        f.prime(AiDifficulty.HARD);
+        play(f, Stance.ENGAGE);
+        f.drive(10);
+        f.check(t.bridgeEnd() != null && p.distanceTo(f.target()) <= TwinRules.DART_RANGE,
+                "The staged partner anchors a bridge into dart range while Q is unavailable");
+        f.target().setPos(403.5, 64, 92.5);
+        f.prime(AiDifficulty.HARD);
+        var resume = f.think(Stance.POKE).moveOverride();
+        f.check(resume != null && resume.sneak(), "Resume follow after contact ends");
+        p.motion().submitMove(resume, f.now());
+        f.drive(1);
+        play(f, Stance.POKE);
+        f.check(t.following() && !t.wei(), "Resume through Shift+F, without a swap");
+        f.drive(1);
+
+        p = f.setup("huzuo", true, 12);
+        f.advance(1);
+        f.prime(AiDifficulty.HARD);
+        t = TwinControls.read(p);
+        play(f, Stance.POKE);
+        f.check(t.ordering(), "Start a second order");
+        f.advance(2);
+        play(f, Stance.RETREAT);
+        f.check(!t.ordering() && t.following() && !t.wei() && t.canSwap(),
+                "Retreat cancels the wheel without treating an early release as a tap");
+
+        p = f.setup("huzuo", false, 13);
+        f.advance(1);
+        f.prime(AiDifficulty.HARD);
+        t = TwinControls.read(p);
+        play(f, Stance.POKE);
+        f.check(t.ordering(), "Open the wheel with visible contact");
+        f.target().setPos(403.5, 64, 92.5);
+        f.advance(10);
+        play(f, Stance.POKE);
+        f.check(!t.ordering() && t.following() && !t.wei(), "No stale placement after loss of contact");
+    }
+
+    private static void movingOrder(AiPolicyFixture f) {
+        var p = f.setup("huzuo", true, 16);
+        f.advance(1);
+        f.prime(AiDifficulty.HARD);
+        var t = TwinControls.read(p);
+        var start = p.position();
+        var sprint = new MoveInput(1, 0, false, true, false);
+        for (int i = 0; i < 14 && !t.positioning(); ++i) {
+            var plan = f.think(Stance.ENGAGE);
+            var aim = plan.aimPoint();
+            if (aim != null) {
+                var delta = aim.subtract(p.getEyePosition());
+                p.motion().submitAim((float)Math.toDegrees(Math.atan2(-delta.x, delta.z)),
+                        (float)-Math.toDegrees(Math.atan2(delta.y, delta.horizontalDistance())),
+                        f.memory().profile().maxTurnDegPerTick(), f.now());
+            }
+            f.check(plan.moveOverride() == null, "The wheel leaves movement to the navigator");
+            p.motion().submitNavigation(f.router().travel(sprint, f.now()), -90, f.now());
+            f.act();
+            f.drive(1);
+        }
+        f.check(p.isSprinting() && p.getX() > start.x + 1 && t.positioning() && !t.wei(),
+                "Issue a real ground order at sprint speed with capped turns, travel=" + p.position().subtract(start));
+    }
+
+    private static void hardRelay(AiPolicyFixture f) {
+        var p = f.setup("huzuo", false, 12);
+        f.advance(1);
+        var data = PlayerDataProvider.get(p);
+        var q = FirstGroupSkills.node("huzuo", 2).getId();
+        f.prime(AiDifficulty.HARD);
+        var t = TwinControls.read(p);
+        for (int i = 0; i < 62; ++i) {
+            play(f, Stance.ENGAGE);
+            f.advance(1);
+        }
+        var stage = t.partner();
+        f.check(stage.x > p.getX() + 5 && !t.positioning(), "Hu Wei reached the agreed side");
+        f.target().setPos(p.position().add(8, 0, 0));
+        f.prime(AiDifficulty.HARD);
+        float before = f.target().getHealth();
+        boolean swapped = false, refreshed = false, hit = false, spent = false;
+        for (int i = 0; i < 65; ++i) {
+            play(f, Stance.ENGAGE);
+            f.drive(1);
+            if (!t.wei()) continue;
+            if (!swapped) f.check(p.position().distanceTo(stage) < .5, "Take over at the staged flank");
+            swapped = true;
+            if (data.getCooldown(q) > 0) spent = true;
+            if (spent && data.getCooldown(q) == 0 && f.target().getHealth() < before && p.distanceTo(f.target()) < 3)
+                refreshed = true;
+            if (refreshed && !t.canAttack()) hit = true;
+            if (hit && data.getCooldown(q) > 0) break;
+        }
+        f.check(swapped && refreshed && hit && data.getCooldown(q) > 0,
+                "Hard relay uses refreshed Q after the landing strike, swap=" + swapped + " refresh=" + refreshed
+                + " basic=" + hit + " cd=" + data.getCooldown(q) + " distance=" + p.distanceTo(f.target()));
+    }
+
+    private static void twinTiers(AiPolicyFixture f) {
+        for (var tier : AiDifficulty.values()) {
+            // Same seat, target, level, build, health and resources. Change only the reaction profile.
+            var p = f.setup("huzuo", false, 13);
+            f.advance(1);
+            f.prime(tier);
+            var t = TwinControls.read(p);
+            for (int i = 0; i < 65; i++) {
+                play(f, Stance.ENGAGE);
+                f.advance(1);
+            }
+            var flank = Math.abs(t.partner().z - p.getZ());
+            f.check(switch (tier) {
+                case EASY -> t.following() && flank < .1;
+                case NORMAL -> !t.following() && flank > 1 && flank < 2.4;
+                case HARD -> !t.following() && flank > 2.4;
+            }, tier + " chooses its own approach, lateral distance=" + flank);
+            f.target().setPos(p.position().add(4.5, 0, 0));
+            f.prime(tier);
+            var data = PlayerDataProvider.get(p);
+            var q = FirstGroupSkills.node("huzuo", 2).getId();
+            play(f, Stance.ENGAGE);
+            boolean dart = !t.canAttack();
+            f.check(dart == (tier == AiDifficulty.EASY), tier + " close opener, basic=" + dart);
+            int firstBlade = -1, firstLunge = -1, firstUltimate = -1;
+            var opening = FirstGroupSkills.node("huzuo", 6).getId();
+            for (int i = 1; i <= 60; i++) {
+                f.drive(1);
+                play(f, Stance.ENGAGE);
+                if (data.getCooldown(opening) > 0 && firstUltimate < 0) firstUltimate = i;
+                if (t.wei() && !t.canAttack() && firstBlade < 0) firstBlade = i;
+                if (t.wei() && data.getCooldown(q) > 0 && firstLunge < 0) firstLunge = i;
+                if (firstBlade >= 0 && firstLunge >= 0) break;
+            }
+            com.myriad.Myriad.LOGGER.info("[twin-tier] {} flank={} dart={} blade={} lunge={} ult={}",
+                    tier, flank, dart, firstBlade, firstLunge, firstUltimate);
+            f.check(switch (tier) {
+                case EASY -> firstUltimate > 0 && (firstBlade < 0 || firstUltimate < firstBlade);
+                case NORMAL -> firstBlade >= 0 && (firstLunge < 0 || firstBlade < firstLunge);
+                case HARD -> firstLunge >= 0 && firstBlade > firstLunge;
+            }, tier + " entry order: blade=" + firstBlade + " lunge=" + firstLunge);
+
+            p = f.setup("huzuo", true, 4.5);
+            f.advance(1);
+            p.setHealth(p.getMaxHealth() * .60f);
+            data = PlayerDataProvider.get(p);
+            data.setCooldown(q, 90);
+            f.prime(tier);
+            // Start from the same legal curtain for each difficulty.
+            f.check(AiActionGateway.INSTANCE.twinInput(p, 3), "Open the curtain on " + tier);
+            f.drive(19);
+            t = TwinControls.read(p);
+            var from = p.position();
+            f.check(!t.curtainPapers().isEmpty(), "Visible curtain papers are available");
+            play(f, Stance.RETREAT);
+            boolean decoy = p.position().distanceTo(from) > 2.5;
+            f.check(decoy == (tier == AiDifficulty.HARD),
+                    tier + " retreat uses an escape-side decoy only on hard, offset=" + p.position().subtract(from));
+        }
+    }
+
+    private static void openingLane(AiPolicyFixture f) {
+        for (boolean inside : new boolean[]{true, false}) {
+            var p = f.setup("huzuo", false, inside ? .7 : 4.5);
+            var data = PlayerDataProvider.get(p);
+            for (int slot : new int[]{2, 3, 4}) data.setCooldown(FirstGroupSkills.node("huzuo", slot).getId(), 120);
+            if (!inside) {
+                var blocker = f.target() == f.hero("chixiao") ? f.hero("hanze") : f.hero("chixiao");
+                blocker.setPos(p.position().add(2, 0, 0));
+            }
+            f.advance(1);
+            f.prime(AiDifficulty.HARD);
+            play(f, Stance.PEEL_ALLY);
+            f.check(!TwinControls.read(p).canAttack()
+                            && data.getCooldown(FirstGroupSkills.node("huzuo", 6).getId()) == 0,
+                    "Use an ordinary dart when Opening has no clear entry face, inside=" + inside);
         }
     }
 

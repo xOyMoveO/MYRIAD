@@ -2,6 +2,7 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.ability.*;
 import com.myriad.combat.effect.SilenceSystem;
+import com.myriad.game.ai.engine.AiNavigator;
 import com.myriad.game.lane.LaneSystem;
 import com.myriad.game.lobby.RecallSystem;
 import com.myriad.player.ModShieldSystem;
@@ -17,6 +18,7 @@ final class Partner {
     final TwinState s;
     int mode,priorLevel;
     private final PartnerRoute route = new PartnerRoute();
+    private final PartnerStride stride = new PartnerStride();
     private int stalled;
     private static final int RECOVER_TICKS = 60;
     long recall;
@@ -40,6 +42,7 @@ final class Partner {
     }
     private void resetRoute() {
         route.clear();
+        stride.reset(s.actor);
         stalled=0;
         waypoint=last=null;
     }
@@ -131,6 +134,8 @@ final class Partner {
             }
             recall=0;
         }
+        if (paused()) stride.reset(a);
+        else if (stride.airborne(s, mode==0 ? p.position() : destination)) return;
         // NoAI actors do not travel under vanilla gravity. A jump during possession
         // can otherwise strand the old body in mid-air, even on a hold order.
         if (fallSpeed>0 || !AbilityTargeting.supported(p,a.position())) {
@@ -162,11 +167,18 @@ final class Partner {
             if (recover(a)) return;
         } else if (++stalled>=40) { order(1); blocked=true; return; }
         if (stalled>0 && stalled%12==0) route.clear();
+        // Match purchases and active movement modifiers, removing the owner's sprint once.
+        double speed=AiNavigator.walkingSpeed(p);
+        if (stride.takeOff(s,goal,speed)) {
+            route.clear();
+            waypoint=goal;
+            last=null;
+            return;
+        }
         waypoint=route.next(a,goal);
-        if (waypoint==null) return;
+        if (waypoint==null) { stride.reset(a); return; }
         Vec3 delta=waypoint.subtract(a.position()).multiply(1,0,1);
-        double speed=.21*(1+(s.hasteUntil>s.now()?TwinRules.speed(s.rank(1)):0))*ActionTime.multiplier(a.getUUID(),s.now());
-        Vec3 step=delta.normalize().scale(Math.min(speed,delta.length()));
+        Vec3 step=delta.normalize().scale(Math.min(stride.ground(s,goal,speed),delta.length()));
         var at=a.position().add(step);
         if (!s.legal(at) && !s.legal(at.add(0,1,0)) && !s.legal(at.add(0,-1,0))) {
             // At the leading edge the body overlaps a step before its centre crosses the lip.

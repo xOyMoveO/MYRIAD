@@ -222,7 +222,7 @@ public final class TacticalSupplyWheel {
                     : Component.translatable("screen.myriad.supply_wheel.empty").getString();
             gui.centeredText(font, subText, cx, cy + 3, ownedCount > 0 ? SkillChoiceTheme.GOLD_BRIGHT : 0xFFB87070);
         } else {
-            gui.centeredText(font, Component.translatable("signal.myriad.cancel"), cx, cy - 4, 0xFFE3EDF5);
+            gui.centeredText(font, Component.translatable("signal.myriad.cancel"), cx, cy + 7, 0xFFE3EDF5);
         }
 
         // Virtual radial cursor dot + subtle direction indicator
@@ -231,15 +231,19 @@ public final class TacticalSupplyWheel {
                 : 0xFFE6D6B0;
         drawVirtualCursor(gui, cx, cy, cursorX, cursorY, accent);
 
-        // Bottom control hint
+        // Keep the resource row below the wheel free.
         String keyLabel = TacticalBeltOverlay.keyCap(MyriadClient.KEY_SUPPLY_POTION);
         if (keyLabel.isEmpty()) keyLabel = "Z";
         Component hint = Component.translatable("screen.myriad.supply_wheel.hold_hint", keyLabel);
-        int hintY = cy + outer + 10;
-        for (var line : font.split(hint, Math.max(120, width - 20))) {
-            gui.centeredText(font, line, cx, hintY, 0xFFE3EDF5);
-            hintY += 10;
-        }
+        hint(gui, font, hint, cx, cy - outer);
+    }
+
+    static void hint(GuiGraphicsExtractor gui, net.minecraft.client.gui.Font font, Component hint, int cx, int rim) {
+        int span = Math.max(80, gui.guiWidth() - 20);
+        int y = Math.max(3, rim - 18);
+        int width = Math.min(span, font.width(hint)) / 2 + 5;
+        gui.fill(cx - width, y - 3, cx + width, y + 11, 0xDC07141D);
+        com.myriad.client.gui.astral.Astral.label(gui, hint, cx, y + 4, span, 1, 0xFFE3EDF5);
     }
 
     static void drawRim(GuiGraphicsExtractor gui, int cx, int cy, int outer, int inner, int count) {

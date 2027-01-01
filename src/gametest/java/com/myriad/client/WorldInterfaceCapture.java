@@ -189,10 +189,10 @@ final class WorldInterfaceCapture {
         context.getInput().pressKey(MyriadClient.KEY_LOBBY);
         context.waitForScreen(LobbyScreen.class);
         if ("1".equals(System.getenv("MYRIAD_AI_EDITOR"))) {
-            com.myriad.client.gui.lobby.AiEditorCapture.capture(context);
+            com.myriad.client.gui.lobby.AiEditorCapture.capture(context,server);
             return;
         }
-        if ("1".equals(System.getenv("MYRIAD_LAB_MATRIX"))||"1".equals(System.getenv("MYRIAD_HUB_MATRIX"))) {
+        if ("1".equals(System.getenv("MYRIAD_UI_REVIEW")) || "1".equals(System.getenv("MYRIAD_LAB_MATRIX"))||"1".equals(System.getenv("MYRIAD_HUB_MATRIX"))) {
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"lobby.myriad.guide"));
             context.waitTicks(6);
             context.runOnClient(mc->InterfaceCapture.press(mc.gui.screen(),"character.myriad.tianxing"));
@@ -205,6 +205,10 @@ final class WorldInterfaceCapture {
             shot(context,"lab-admission");
             context.waitForScreen(com.myriad.client.gui.lobby.TrainingConsole.class);
             context.waitFor(mc->"tianxing".equals(ClientDataHolder.characterId()),160);
+            if ("1".equals(System.getenv("MYRIAD_UI_REVIEW"))) {
+                com.myriad.client.gui.lobby.UiReviewCapture.run(context, server);
+                return;
+            }
             if("1".equals(System.getenv("MYRIAD_HUB_MATRIX"))){FullHubCapture.check(context,server);return;}
             for(int i=0;i<7;i++){
                 int index=i;

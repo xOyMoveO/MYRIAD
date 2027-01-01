@@ -26,9 +26,25 @@ public final class PartyScreen extends PanelScreen {
     private PartyStatePayload state;
     private String target = "", chat = "", message = "";
     private boolean queued;
-    private long sent, confirmUntil, version;
+    private long sent, confirmUntil, version, memberLock;
+
+    private void reviewMember(PartyStatePayload.Member member, boolean promote) {
+        var members = java.util.List.copyOf(state.members());
+        long original = version;
+        var title = Component.translatable(promote ? "myriad.ui.promote" : "myriad.ui.remove");
+        var detail = Component.translatable(promote ? "myriad.ui.lead_confirm" : "myriad.ui.remove_confirm", member.name());
+        minecraft.gui.setScreen(new com.myriad.client.gui.polish.ActionReview(this, title, detail, title, () -> {
+            var lobby = LobbyClient.snapshot();
+            if (lobby == null || lobby.queueToken() != original || lobby.position() > 0
+                    || !members.equals(LobbyClient.party().members())) return;
+            memberLock = MenuMotion.nowMs() + 3000;
+            LobbyClient.send(promote ? "party_promote" : "party_kick", member.id().toString());
+            rebuildWidgets();
+        }));
+    }
     private void answer(long invitation, String action) {
-        if (invitation == 0 || sent == invitation || LobbyClient.party().invitation()!=invitation) return;
+        if (invitation == 0 || sent == invitation || !LobbyNotices.active(LobbyClient.party())
+                || LobbyClient.party().invitation()!=invitation) return;
         sent=invitation;
         if ("ignore".equals(action)) LobbyNotices.ignore(invitation);
         else Packets.sendToServer(new LobbyNetworking.Action(action,"",invitation));
@@ -50,10 +66,10 @@ public final class PartyScreen extends PanelScreen {
         version = s == null ? 0 : s.queueToken();
         queued = s != null && s.position() > 0;
         w = Math.min(width - 16, 420);
-        h = Math.min(height - 12, 275);
+        h = Math.min(height - 12, state.members().isEmpty() ? 114 : 116 + state.members().size() * 28);
         x = (width - w) / 2;
         y = (height - h) / 2;
-        row = Math.min(28, (h - 116) / 5);
+        row = Math.clamp((h - 116) / Math.max(1, state.members().size()), 18, 28);
         if (minecraft.player == null) return;
         UUID self = minecraft.player.getUUID();
         var me = state.members().stream().filter(m -> m.id().equals(self)).findFirst().orElse(null);
@@ -77,18 +93,17 @@ public final class PartyScreen extends PanelScreen {
                 else { LobbyClient.invite(info.getProfile().id()); message = ""; }
             });
         } else {
-            action(x + 9, y + 30, w - 18, me.ready() ? "unready" : "ready", !queued,
-                    () -> LobbyClient.send("party_ready", me.ready() ? "off" : "on"));
+            place("room",ui.button(x+9,y+30,w-18,18,RoomClient.main(),Kind.SECONDARY,RoomClient::open));
         }
         if (me != null) {
             if (me.leader()) for (int i = 0; i < state.members().size(); i++) {
                 var member = state.members().get(i);
                 if (member.leader()) continue;
                 int cy = y + 54 + i * row;
-                action(x + w - 116, cy, 57, "promote", !queued,
-                        () -> LobbyClient.send("party_promote", member.id().toString()));
-                action(x + w - 55, cy, 47, "kick", !queued,
-                        () -> LobbyClient.send("party_kick", member.id().toString()));
+                place("lead." + member.id(), ui.button(x + w - 148, cy, 68, 18, Component.translatable("myriad.ui.promote"),
+                        Kind.SECONDARY, () -> reviewMember(member, true))).active = !queued && memberLock == 0;
+                place("kick." + member.id(), ui.button(x + w - 70, cy, 62, 18, Component.translatable("myriad.ui.remove"),
+                        Kind.DANGER, () -> reviewMember(member, false))).active = !queued && memberLock == 0;
             }
             if (me.leader() && !queued) {
                 int leaderRow=state.members().indexOf(me);
@@ -120,7 +135,10 @@ public final class PartyScreen extends PanelScreen {
         var s = LobbyClient.snapshot();
         if (s == null || minecraft.player == null || s.participant()) { onClose(); return; }
         var live=LobbyClient.party();
-        if (!state.members().equals(live.members()) || state.invitation()!=live.invitation()
+        boolean changed = !state.members().equals(live.members());
+        boolean unlock = memberLock > 0 && (changed || MenuMotion.nowMs() >= memberLock);
+        if (unlock) memberLock = 0;
+        if (changed || unlock || LobbyNotices.active(state) != LobbyNotices.active(live) || state.invitation()!=live.invitation()
                 || queued!=(s.position()>0) || version!=s.queueToken() || confirmUntil!=0 && confirmUntil<=MenuMotion.nowMs()) {
             confirmUntil=0;
             rebuildWidgets();
@@ -130,13 +148,13 @@ public final class PartyScreen extends PanelScreen {
         art.draw(g,width,height,PageArt.Theme.LOBBY);
         Astral.panel(g, x, y, w, h);
         g.text(font, title, x + 12, y + 11, Astral.GOLD);
-        if (state.invitation()!=0) Astral.label(g,t("incoming",state.inviter(),state.inviteSeconds()),
+        if (LobbyNotices.active(state)) Astral.label(g,t("incoming",state.inviter(),state.inviteSeconds()),
                 x+(w-162)/2,y+39,w-180,1f,Astral.JADE);
         int cy = y + 54;
         for (var m : state.members()) {
             CharacterPortrait.draw(g, CharacterType.byId(m.showcase()), x + 9, cy, row - 2, 1);
-            var line = label("member", m.name(), label(m.leader() ? "leader" : m.ready() ? "prepared" : "pending"));
-            Astral.label(g, line, x + row + 10 + (w - 130 - row) / 2, cy + 9, w - 130 - row, 1, Astral.WHITE);
+            var line = label("member", m.name(), m.leader()?label("leader"):RoomClient.t("member"));
+            Astral.label(g, line, x + row + 10 + (w - 164 - row) / 2, cy + 9, w - 164 - row, 1, Astral.WHITE);
             cy += row;
         }
         if (state.members().isEmpty()) {

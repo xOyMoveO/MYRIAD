@@ -43,8 +43,8 @@ public final class HeroProgression {
             case "fenjue" -> new SkillGuide("32 423 235", "037");
             case "hanze" -> new SkillGuide("32 243 326", "126");
             case "huzuo" -> new SkillGuide("23 324 253", "037");
-            case "jie" -> new SkillGuide("32 234 326", "126");
-            case "keheng" -> new SkillGuide("42 324 253", "037");
+            case "jie" -> new SkillGuide("32 234 57", "107");
+            case "keheng" -> new SkillGuide("42 324 253", "407");
             case "lingyuan" -> new SkillGuide("23 423 253", "126");
             case "luoxia" -> new SkillGuide("32 243 325", "037");
             case "qingluo" -> new SkillGuide("32 423 352", "126");
@@ -71,7 +71,7 @@ public final class HeroProgression {
             case "hanze" -> "QWERQQWREQERQEEEEWWW QEWRQQERQEEREEEQWWWW WEQRWWERQWEREEEEWQQQ";
             case "huzuo" -> "QWERQQWREWQRQEEEEEWW EQWREEQRQEQREEEQWWWW WQERWQWRQEWREEEEEWQQ";
             case "jie" -> "QWERQQERQWERQEEEEWWW QEWRQEERQEEREEQQWWWW EQWREEWRQWEREEEWWQQQ";
-            case "keheng" -> "QWERQQERQWERQEEEEWWW QEWRQEERQEEREEQQWWWW WQERWQWRQEWREEEEEWQQ";
+            case "keheng" -> "QWERQQERQEQREEEEWWWW QWERQQERQEQREEEEWWWW QWERQQERQEQREEEEWWWW";
             case "lingyuan" -> "QEWRQQEREQERQEEEWWWW WQERWQERQEEREEEQQWWW EQWREEQRQEEREEWWWWQQ";
             case "luoxia" -> "QWERQQWRQEERQEEEEWWW EQWREEQRQQEREEEQWWWW WQERWQERQEWREEEEWWQQ";
             case "qingluo" -> "QEWRQQEREQERQEEEWWWW EQWREQEREQQREEEQWWWW WQERWQWREQEREEEEWWQQ";
@@ -150,17 +150,17 @@ public final class HeroProgression {
                         : recipe(0, 3, "0000 3333 0000 4444 3333 2222 55", "0043", "10101");
                 case 1 -> duel ? recipe(0, 4, "0000 4444 3333 5 0000 2222 3333", "0034", "10101")
                         : recipe(0, 4, "0000 4444 0000 3333 2222 55 3333", "0034", "10101");
-                case 2 -> duel ? recipe(0, 2, "0000 2222 3333 5 0000 4444 3333", "0034", "10201")
-                        : recipe(0, 2, "0000 2222 0000 3333 55 4444 3333", "0034", "10201");
+                case 2 -> duel ? recipe(0, 2, "0000 2222 4444 5 0000 3333 4444", "0024", "10201")
+                        : recipe(0, 2, "0000 2222 4444 0000 55 3333 4444", "0024", "10201");
                 default -> throw new IllegalArgumentException("Unknown style " + style);
             };
             case "keheng" -> switch (style) {
-                case 0 -> duel ? recipe(1, 3, "1111 3333 4444 5 1111 2222", "11423", "01101")
-                        : recipe(1, 3, "1111 3333 1111 4444 2222 55", "11423", "01101");
-                case 1 -> duel ? recipe(4, 1, "4444 1111 3333 5 4444", "41314", "01001")
-                        : recipe(4, 1, "4444 1111 4444 3333 55", "41314", "01001");
-                case 2 -> duel ? recipe(3, 1, "3333 1111 4444 5 3333 1111", "31314", "01001")
-                        : recipe(3, 1, "3333 1111 3333 1111 4444 55", "31314", "01001");
+                case 0 -> duel ? recipe(1, 4, "1111 4444 5 2222 3333 1111", "11423", "01101")
+                        : recipe(1, 4, "1111 4444 55 1111 2222 3333", "11423", "01101");
+                case 1 -> duel ? recipe(1, 4, "1111 4444 5 3333 1111", "11453", "01001")
+                        : recipe(1, 4, "1111 4444 55 3333 1111", "11453", "01001");
+                case 2 -> duel ? recipe(1, 4, "1111 4444 3333 5 1111", "11435", "01001")
+                        : recipe(1, 4, "1111 4444 3333 55 1111", "11435", "01001");
                 default -> throw new IllegalArgumentException("Unknown style " + style);
             };
             case "lingyuan" -> switch (style) {

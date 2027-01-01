@@ -227,7 +227,7 @@ public final class CombatHudOverlay {
         if(linked>0 && linked==stage)for(int i=0;i<linked;i++)gui.fill(x-5+i*4,y-1,x-3+i*4,y+2,0xFFFFF7DC);
         if(stage>0||counter>0||moon>0){
             boolean empowered=ClientDataHolder.buffTicks("g1_shuo_moon_gold")>0;
-            String window=counter>0?"W "+seconds(counter):"R "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
+            String window=counter>0?skillCap(1)+" "+seconds(counter):skillCap(3)+" "+stage+"/3"+(moon>0?" ↑ "+seconds(moon):"");
             int half=font.width(window)/2+4;
             gui.fill(x-half,y+10,x+half,y+22,0xA0101322);
             if(empowered)gui.outline(x-half,y+10,half*2,12,0xFFFFE7AB);
@@ -393,14 +393,14 @@ public final class CombatHudOverlay {
         int pipY = skillY + skillSize + 2;
 
         int hints = live && !RespawnSpectatorView.isActive() ? learningHints(ClientDataHolder.get(), state) : 0;
-        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, true, skin, 0, state);
+        drawSkillSlot(gui, font, state.passive(), passiveX, passiveY, passiveSize, true, skin, 0, state, (hints & PASSIVE_HINT) != 0);
         CombatHudTrim.drawCornerKeyTag(gui, font, passiveX, passiveY + passiveSize, PASSIVE_TAG.getString(), false);
-        if ((hints & PASSIVE_HINT) != 0) CombatHudTrim.learn(gui, passiveX, passiveY, false);
+        if ((hints & PASSIVE_HINT) != 0 && state.passive() != null && state.passive().status() != SkillStatus.LOCKED) CombatHudTrim.learn(gui, passiveX, passiveY, false);
         long now = net.minecraft.util.Util.getMillis();
         for (int i = 0; i < 4; i++) {
             int sx = firstSkillX + i * skillStep;
             Slot slot = state.activeSlots().get(i);
-            drawSkillSlot(gui, font, slot, sx, skillY, skillSize, false, skin, pipY, state);
+            drawSkillSlot(gui, font, slot, sx, skillY, skillSize, false, skin, pipY, state, (hints & (1 << i)) != 0);
             if (live) {
                 if (previousCooldown[i] > 0 && slot.status() == SkillStatus.READY) readyUntil[i] = now + 180;
                 previousCooldown[i] = slot.cooldownTicks();
@@ -409,7 +409,7 @@ public final class CombatHudOverlay {
                     border(gui, sx - 1, skillY - 1, skillSize + 2, skillSize + 2, 0xFFFFF5B6);
                 }
             }
-            if ((hints & (1 << i)) != 0) CombatHudTrim.learn(gui, sx, skillY, slot.rank() > 0);
+            if ((hints & (1 << i)) != 0 && slot.status() != SkillStatus.LOCKED) CombatHudTrim.learn(gui, sx, skillY, slot.rank() > 0);
         }
 
         // Right-side D/F style utility slots (Basic Attack + Gold)
@@ -600,6 +600,11 @@ public final class CombatHudOverlay {
                 HealthBarFx.drawHealPulse(gui, innerX, innerY, innerH, healX, hpEnd, healAlpha, false);
             }
         }
+        if (live && state.character() == com.myriad.character.CharacterType.KEHENG) {
+            int restore = com.myriad.client.ClientDataHolder.syncedCounter("g1_keheng_heal");
+            int projected = Math.min(innerX + interior, hpEnd + length(interior, restore / maxHp));
+            if (restore > 0 && projected > hpEnd) gui.fill(hpEnd, innerY, projected, innerY + innerH, 0xAA38E5CB);
+        }
         long hp = (long) Math.ceil(state.health());
         long max = (long) Math.ceil(state.maxHealth());
         int shieldLeft = bRight;
@@ -761,7 +766,7 @@ public final class CombatHudOverlay {
     }
 
     private static void drawSkillSlot(GuiGraphicsExtractor gui, Font font, Slot slot, int x, int y, int size,
-                                      boolean passive, boolean skin, int pipY, Snapshot state) {
+                                      boolean passive, boolean skin, int pipY, Snapshot state, boolean learnableNow) {
         gui.fill(x, y, x + size, y + size, 0xFF142228);
         if (slot != null) SkillIcon.drawArtwork(gui, font, x + 2, y + 2, size - 4, slot.skill());
         boolean ultimate = slot != null && slot.skill().isUltimate();
@@ -772,7 +777,10 @@ public final class CombatHudOverlay {
             gui.fill(x + 1, y + 1, x + size - 1, y + size - 1, 0xA80D151B);
             int lockSize = Math.min(12, size - 8);
             int lockOff = (size - lockSize) / 2;
-            if (skin) CombatHudSkin.LOCK.draw(gui, x + lockOff, y + lockOff, lockSize, lockSize);
+            if (learnableNow) {
+                gui.fill(x + lockOff, y + size / 2 - 1, x + lockOff + lockSize, y + size / 2 + 1, 0xFFFFDC88);
+                gui.fill(x + size / 2 - 1, y + lockOff, x + size / 2 + 1, y + lockOff + lockSize, 0xFFFFDC88);
+            } else if (skin) CombatHudSkin.LOCK.draw(gui, x + lockOff, y + lockOff, lockSize, lockSize);
             else {
                 border(gui, x + size / 2 - 3, y + size / 2 - 4, 6, 6, TEXT_DIM);
                 gui.fill(x + size / 2 - 4, y + size / 2, x + size / 2 + 4, y + size / 2 + 6, TEXT_DIM);
@@ -873,6 +881,14 @@ public final class CombatHudOverlay {
         int cw = font.width(ch);
         gui.fill(x + size - cw - 3, y + 1, x + size - 1, y + 9, 0xCC081218);
         gui.text(font, ch, x + size - cw - 2, y + 1, slot.charges() > 0 ? WHITE : TEXT_DIM, false);
+    }
+
+    /** Read the live binding at display time. Unassigned slots remain distinct in compact lists. */
+    public static String skillCap(int slot) {
+        if (slot < 0) return Component.translatable("hud.myriad.combat.tag_passive").getString();
+        var binding = com.myriad.client.overlay.KeyHintOverlay.skills().get(slot).binding();
+        if (binding.isUnbound()) return Component.translatable("hud.myriad.combat.slot", slot + 1).getString();
+        return keyCap(Minecraft.getInstance().font, binding.getTranslatedKeyMessage(), 24);
     }
 
     static String keyCap(Font font, Component binding, int size) {

@@ -83,6 +83,9 @@ public final class HudPreview {
         return box;
     }
 
+    private final java.util.Set<Element> clamped = java.util.EnumSet.noneOf(Element.class);
+    public boolean clamped(Element e) { box(e); return clamped.contains(e); }
+
     private Box resolve(Element e) {
         var s = states.get(e);
         if (e == COMBAT) {
@@ -118,6 +121,7 @@ public final class HudPreview {
             }
             if (anchor < height) y = anchor - 6 - h;
         }
+        if (x < 0 || y < 0 || x + w > width || y + h > height) clamped.add(e);
         Box b = new Box(Math.clamp(x, 0, width - w), Math.clamp(y, 0, height - h), w, h, scale);
         return e == KILL_FEED && s.x() == 1 && s.y() == 0 && states.get(MINIMAP).visible()
                 ? HudGeometry.besideMap(b, box(MINIMAP), width, height) : b;

@@ -1,80 +1,41 @@
 package com.myriad.character.skills.keheng;
 
-import com.myriad.game.duel.DuelClock;
+import com.myriad.character.*;
 import com.myriad.character.ability.*;
-import com.myriad.character.AttributeSpecializations;
-import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
-import com.myriad.network.payload.WeaponPosePayload.Move;
-import com.myriad.player.ModShieldSystem;
-import com.myriad.player.PlayerDataProvider;
-import com.myriad.registry.ModAttributes;
-import java.util.List;
-import java.util.Map;
+import com.myriad.registry.*;
+import java.util.*;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.*;
 
-/** 被动 B：恒步时护 — 入域 8s ICD 护盾（2.5s）；域内触发窃时每 2s 补 40% 护盾并回复 25 法力。 */
+/** 未来预演. Called after current shields and before any lethal health loss. */
 public final class ConstantStepSkill extends KehengSkill {
-    public static final int SHIELD_TICKS = 50, COOLDOWN_TICKS = 160, SUSTAIN_COOLDOWN_TICKS = 40;
-    public static final float SUSTAIN_SHIELD_RATIO = 0.40f, SUSTAIN_MANA = 25f;
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 75, 18, .3f);
-
-    @Override public List<SupportAmount> supportAmounts() { return List.of(SHIELD); }
-
-    @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of(
-                "shield_duration", SHIELD_TICKS / 20.0,
-                "icd", COOLDOWN_TICKS / 20.0,
-                "sustain_pct", Math.round(SUSTAIN_SHIELD_RATIO * 100),
-                "sustain_mana", SUSTAIN_MANA,
-                "sustain_icd", SUSTAIN_COOLDOWN_TICKS / 20.0);
-    }
-
-    public ConstantStepSkill(Definition d) { super(d); }
-
-    @Override public void release(AbilityRuntime.Cast c) {}
-
-    public static void entered(ServerPlayer p) {
-        var skill = FirstGroupSkills.node("keheng", 1);
-        var data = PlayerDataProvider.get(p);
-        if (skill == null || data.skillLevel(skill.getId()) <= 0) return;
-        var c = AbilityRuntime.context(p, skill);
-        if (c.memory().cooldown > c.now()) return;
-        c.memory().cooldown = c.now() + COOLDOWN_TICKS;
-        c.shield(p, SHIELD.value(c), SHIELD_TICKS);
-        WeaponPosePayload.play(p, Move.FIELD_SHIELD, 6);
-        KehengVisuals.watchShield(c, SHIELD_TICKS);
-        c.buff("g1_keheng_step_cd", COOLDOWN_TICKS);
-        KehengAudio.play(p, "shield");
-    }
-
-    /** 处于自身缓时域内触发窃时：补充 40% 恒步护盾值并回复 25 点法力（每 2s 至多 1 次）。 */
-    public static void onTimeTheft(ServerPlayer p) {
-        if (p == null) return;
-        var skill = FirstGroupSkills.node("keheng", 1);
-        var data = PlayerDataProvider.get(p);
-        if (skill == null || data.skillLevel(skill.getId()) <= 0) return;
-        long now = DuelClock.now(p);
-        if (!KehengTimeFields.insideOwnField(p, now)) return;
-        var c = AbilityRuntime.context(p, skill);
-        var sustainMem = c.memory("sustain");
-        if (sustainMem.cooldown > now) return;
-        sustainMem.cooldown = now + SUSTAIN_COOLDOWN_TICKS;
-
-        String source = skill.getId() + "/" + p.getUUID();
-        float full = AttributeSpecializations.allySupport(data, p, p, SHIELD.value(c));
-        float current = ModShieldSystem.sourceValue(p, source);
-        float replenished = Math.min(full, current + full * SUSTAIN_SHIELD_RATIO);
-        ModShieldSystem.removeSource(p, source);
-        ModShieldSystem.grantMaxSource(p, source, replenished, SHIELD_TICKS, null, p.getUUID());
-        AbilityVisuals.shield(c, p);
-        AbilityVisuals.maintainShield(c, p, SHIELD_TICKS);
-        KehengVisuals.watchShield(c, SHIELD_TICKS);
-
-        float maxMana = (float) p.getAttributeValue(ModAttributes.MAX_MANA);
-        data.setMana(Math.min(maxMana, data.getMana() + SUSTAIN_MANA));
-        WeaponPosePayload.play(p, Move.FIELD_SHIELD, 6);
-        KehengAudio.play(p, "shield");
+    public ConstantStepSkill(Definition d){super(d);}
+    @Override public void release(Cast c){}
+    public static boolean evade(ServerPlayer p,net.minecraft.world.damagesource.DamageSource src,float amount){
+        var d=PlayerDataProvider.get(p);
+        int rank=d.skillLevel("keheng_hengbu");
+        if(rank<=0||!"keheng".equals(d.getCharacterId())||!p.isAlive()||amount<p.getHealth()
+                ||src.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL)
+                ||src.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)
+                ||NpcCombat.fountain(src))return false;
+        if(d.getBuff("g1_keheng_preview")>0)return true;
+        if(d.getCooldown("keheng_hengbu")>0)return false;
+        var c=AbilityRuntime.context(p,FirstGroupSkills.node("keheng",1));
+        d.setCooldown(c.skill.getId(),AbilityRuntime.effectiveCooldownTicks(p,d,c.skill.getCooldownTicks(rank)));
+        c.buff("g1_keheng_preview",7);
+        WeaponPosePayload.play(p,WeaponPosePayload.Move.FIELD_SHIELD,7);
+        var forward=Vec3.directionFromRotation(0,p.getYRot());
+        KehengVisuals.send(c,KehengVisuals.recipe(c,AbilityVfxGeometry.TRAIL,p.position(),p.position().add(forward),2.2,90,7,-1,0));
+        KehengState.vanish(c,7);
+        KehengVisuals.impact(c,p.getEyePosition());
+        KehengAudio.play(p,"break");
+        KehengAudio.play(p,"foresight",.85f,1);
+        c.later(7,false,()->c.haste(.35f,30));
         PlayerDataProvider.syncToClient(p);
+        return true;
     }
 }

@@ -13,6 +13,9 @@ public final class KehengVfx {
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
     public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
             HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214,NEEDLE_TIP=215,SHATTER_SPLASH=216;
+    // One BURST per contact carries both the blade and its impact. Six consecutive stages per sequence.
+    public static final int CUT=220,ECHO_CUT=226,RIFT_HIT=232,RIFT_ECHO=233,PEEL_HIT=234;
+    private static final double[] CUT_ANGLES={-42,218,9,114,164,-78};
     // Packet classification and wake checks are shared across heroes. Only geometry needs the mesh.
     private static final class Mesh {
         static final RosterProjectileModels MODELS = RosterProjectileModels.load("keheng_projectiles_mesh.json");
@@ -33,8 +36,20 @@ public final class KehengVfx {
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC||p.kind()==CHARGE&&p.angle()==NEEDLE_TIP);}
     public static int modelFaces(boolean low){return Mesh.MODELS.faces(low?"needle_lod":"needle");}
     public static int modelParts(boolean low){return Mesh.MODELS.parts(low?"needle_lod":"needle");}
+    /** Fade the echo at its own eyes and soften close impacts without suppressing warnings. */
+    public static float cameraOpacity(AbilityVfxPayload p, Vec3 eye) {
+        if(p.theme()==THEME && p.kind()==BURST && p.angle()>=CUT && p.angle()<=PEEL_HIT)
+            return (float)Math.clamp((eye.distanceTo(p.from())-.35)/1.05,.16,1);
+        if (p.theme() != THEME || p.kind() != TRAIL || p.angle() < 85 || p.angle() > 90) return 1;
+        var offset = eye.subtract(p.from());
+        double height = Math.clamp(offset.y, 0, 2);
+        double distance = offset.subtract(0, height, 0).length();
+        return (float) Math.clamp((distance - .55) / .65, 0, 1);
+    }
+
     public static AABB bounds(AbilityVfxPayload p){
         double extent=p.kind()==FLIGHT?1.02*RosterVfxTuning.PROJECTILE_SCALE:p.radius()+.6;
+        if(p.kind()==BURST&&p.angle()>=CUT&&p.angle()<=PEEL_HIT)extent=1.9;
         // Frustum bounds include the full rotating sprite canvas, including its transparent corners.
         // Visible field alpha has its own exact-radius contract and is not enlarged here.
         if(p.kind()==SEAL)extent=Math.max(extent,p.radius()*1.45);
@@ -54,6 +69,56 @@ public final class KehengVfx {
         if(material==KEHENG_HD_VEIL)g.quad(from.subtract(s),from.add(s),to.add(s),to.subtract(s),0xFFFFFF,alpha,material);
         else g.quad(from.subtract(s),to.subtract(s),to.add(s),from.add(s),0xFFFFFF,alpha,material);
     }
+    /** A non-colliding silhouette driven by the recorded spell, independent of the caster's new facing. */
+    private static void afterimage(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 feet,Vec3 forward,Vec3 side){
+        boolean echo=p.angle()==85;
+        boolean transition=p.angle()>=88;
+        double progress=transition?(p.angle()==89?1-g.progress:g.progress):echo?g.progress:0;
+        double dissolve=transition?progress:echo?Math.max(0,(progress-.78)/.22):0;
+        double opacity=(echo?.53:p.angle()==87?.7:.35)*(1-dissolve);
+        int tint=p.angle()==90?0xA497BE:echo?0x72CFC4:GOLD;
+        if(transition){
+            var watch=feet.add(side.scale(-.45)).add(0,1.08-progress*progress,0);
+            stamp(g,watch,side,UP,.28,.28,KEHENG_HD_RING,1-dissolve);
+            strip(g,watch,watch.add(0,.27,0),forward,.045,KEHENG_HD_STREAM,opacity);
+            if(!g.reduced)for(int i=0;i<16;i++){
+                double a=i*Math.PI/8;
+                var shard=watch.add(side.scale(Math.cos(a)*(.22+dissolve)))
+                        .add(0,Math.sin(a)*(.22+dissolve),0);
+                stamp(g,shard,side,UP,.06,.12,KEHENG_HD_SPARK,Math.sin(progress*Math.PI));
+            }
+        }
+        double stroke=switch(p.variant()){
+            case 2 -> Math.sin(Math.PI*(progress-.45));
+            case 4 -> Math.sin(2*Math.PI*Math.min(2.5,g.age/4))-.7*Math.max(0,(g.age-11)/5);
+            case 5 -> Math.sin(3*Math.PI*progress);
+            default -> 0;
+        };
+        var hip=feet.add(0,.77,0);
+        var neck=feet.add(0,1.43,0).add(forward.scale(.05));
+        g.rod(hip,neck,.207,tint,tint,TEAL,opacity);
+        g.rod(neck.add(0,.04,0),neck.add(0,.47+.14*dissolve,0),.22,WHITE,tint,tint,opacity);
+        for(int sign:new int[]{-1,1}){
+            var foot=feet.add(side.scale(sign*.17)).add(forward.scale(sign*.16));
+            g.rod(foot,hip.add(side.scale(sign*.11)),.102,tint,tint,TEAL,opacity);
+            var shoulder=neck.add(side.scale(.29*sign)).add(0,-.09,0);
+            var hand=shoulder.add(forward.scale(sign==1?.53:.24)).add(side.scale(sign==1?.23*stroke:-.1))
+                    .add(0,sign==1?-.12-.18*stroke:-.49,0);
+            g.rod(shoulder,hand,.11,tint,tint,TEAL,opacity);
+            if(sign==1){
+                var axis=forward.scale(.91).add(side.scale(stroke)).add(0,.28-.35*stroke,0).normalize();
+                g.rod(hand,hand.add(axis.scale(1.37)),.026,WHITE,tint,GOLD,opacity+.1);
+                stamp(g,hand,side,UP,.19,.19,KEHENG_HD_RING,opacity);
+            }
+        }
+        stamp(g,neck.add(0,-.25,0),side,UP,.56,.56,KEHENG_HD_ARC,opacity*.82);
+        if(!g.reduced)for(int i=0;i<8;i++){
+            double a=i*2.4+progress;
+            var shard=circle(feet,.38+.45*dissolve,a,.18+i*.2+.27*dissolve);
+            stamp(g,shard,side,UP,.055,.1,KEHENG_HD_SPARK,opacity);
+        }
+    }
+
     private static void motes(AbilityMeshBuilder g,Vec3 at,Vec3 right,Vec3 up,double size,double age,double alpha){
         stamp(g,at.add(right.scale(Math.sin(age*.2)*size*.1)),right,up,size,size,KEHENG_HD_MOTES,alpha);
     }
@@ -97,6 +162,55 @@ public final class KehengVfx {
             flat(g,at.add(0,.028,0),r*.79,-elapsed*.027,KEHENG_HD_ARC,.66*deploy);
         }
     }
+    /** The contact normal comes from the actual attack, including echoes from a prior position.
+     * The blade crosses the incoming face, the curved wake turns away around the body.
+     * Only the sixth confirmed hit opens the watch dial. */
+    private static void strike(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 at,Vec3 d,Vec3 s,Vec3 up){
+        int stage=(int)p.angle();
+        boolean rift=stage==RIFT_HIT||stage==RIFT_ECHO;
+        boolean echo=stage>=ECHO_CUT&&stage<RIFT_HIT||stage==RIFT_ECHO;
+        int stroke=rift?0:stage-(echo?ECHO_CUT:CUT);
+        boolean last=stroke==5;
+        double angle=Math.toRadians(rift?90:CUT_ANGLES[stroke]);
+        var blade=s.scale(Math.cos(angle)*(echo?-1:1)).add(up.scale(Math.sin(angle)));
+        var across=blade.cross(d).normalize();
+        double t=g.progress,open=1-Math.pow(1-Math.min(1,g.age/2),3);
+        double reach=(rift?.78:last?1.38:1.04)*(.73+.27*open);
+        double power=echo?.37:.96;
+        double tail=Math.max(0,(t-.35)/.65);
+        var root=at.subtract(blade.scale(reach*(1-1.25*tail)));
+        var tip=at.add(blade.scale(reach));
+        int tint=echo?0xACA1FF:0xFFFFFF;
+        g.plane(root.lerp(tip,.5),blade,across,root.distanceTo(tip)*.5,(last?.53:.36)*(1-.6*t),
+                KEHENG_HD_STREAM,tint,power*(1-t*t));
+        double flash=(last?.57:.36)*(.65+.35*open);
+        g.plane(at.subtract(d.scale(.035)),blade,across,flash,flash,KEHENG_HD_IMPACT,tint,
+                power*Math.max(0,1-g.age/(last?4:2.6)));
+        g.plane(at.subtract(d.scale(.11)),d,up,flash*1.24,flash*.82,KEHENG_HD_SPARK,tint,
+                power*Math.max(0,1-g.age/3));
+        // Crossing the depth axis keeps the strike visible to side observers, also in low detail.
+        var tilt=across.scale(.46).add(d.scale(.888));
+        double sweep=last?2.28:1.86;
+        slicedArc(g,at.add(tilt.scale(.56)),blade,tilt,.73,-Math.PI/2-sweep*.5+(g.reduced?0:t*.55),
+                sweep,last?.48:.34,power*(1-t));
+        if(last){
+            var dial=at.subtract(d.scale(.08));
+            double turn=g.reduced?0:open*.5+t*.35;
+            var hand=s.scale(Math.cos(turn)).add(up.scale(Math.sin(turn)));
+            double size=g.reduced?.77:.49+.41*open;
+            g.plane(dial,hand,hand.cross(d),size,size,KEHENG_HD_RING,tint,power*(1-t));
+        }
+        if(g.reduced)return;
+        double travel=Math.min(1,g.age/2.3);
+        var glint=at.lerp(tip,travel).subtract(d.scale(.055));
+        stamp(g,glint,across,blade,.13,.25,KEHENG_HD_SPARK,power*(1-t));
+        if(g.age>.5){
+            var back=at.add(d.scale(.1)).add(across.scale(.09));
+            g.plane(back,blade,d,reach*.87,.38,KEHENG_HD_VEIL,tint,power*.5*(1-t));
+            motes(g,at.subtract(d.scale(.14)),blade,across,(last?1.13:.83)*(.46+.54*open),
+                    g.age,power*.67*(1-t));
+        }
+    }
     private static void contact(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 at,Vec3 d,Vec3 s,Vec3 up){
         double t=g.progress,small=p.angle()==BASIC?.22:.38;
         double open=1-Math.pow(1-t,3),turn=open*1.7;
@@ -122,6 +236,30 @@ public final class KehengVfx {
                 if(!reduced)motes(g,head.subtract(d.scale(.23)),s,up,.13,time,.42);
             }
             case TRAIL -> {
+                if(p.angle()>=85&&p.angle()<=90){
+                    afterimage(g,p,at,d,s);
+                    break;
+                }
+                if(p.angle()==83||p.angle()==84){
+                    boolean active=p.angle()==84;
+                    double t=g.progress;
+                    strip(g,at,end,UP,1.2,KEHENG_HD_VEIL,active?.89*(1-t):.16+.24*t);
+                    for(double sign:new double[]{-1,1}){
+                        double rail=.045;
+                        var offset=s.scale((r-rail*.5)*sign);
+                        g.line(at.add(offset),end.add(offset),UP,rail,GOLD,.92);
+                        if(!active&&!reduced){
+                            var marker=at.lerp(end,.5+sign*.45*(1-t)).add(0,.04,0);
+                            flat(g,marker,.15,0,KEHENG_HD_SPARK,.9);
+                        }
+                    }
+                    if(active){
+                        strip(g,at,end,UP,.7,KEHENG_HD_STREAM,.98);
+                        double height=reduced?.72:.48+.62*Math.sin(Math.PI*t);
+                        strip(g,at.add(0,height*.5,0),end.add(0,height*.5,0),s,height,KEHENG_HD_ARC,.84*(1-t));
+                    }
+                    break;
+                }
                 if(at.distanceToSqr(end)<1E-6)break;double alpha=1-g.progress;
                 if(p.variant()==2){
                     for(double sign:new double[]{-1,1})strip(g,at.add(s.scale(.035*sign)),end.add(s.scale(.018*sign)),up,.124,KEHENG_HD_STREAM,.72*alpha);
@@ -175,7 +313,18 @@ public final class KehengVfx {
                     break;
                 }
                 boundary(g,at,r,false,1);double deploy=Math.clamp((p.angle()+age+1)/6,0,1);
-                if(p.variant()==6){
+                if(p.variant()==7){
+                    double tilt=reduced?.08:.26;
+                    for(int i=0;i<12;i++){
+                        double a=Math.PI*i/6;
+                        var tangent=new Vec3(-Math.sin(a),0,Math.cos(a));
+                        var node=circle(at,r-.04,a,.35);
+                        g.line(node,node.add(0,i%3==0?1.24:.58,0),tangent,.112,GOLD,.95);
+                        stamp(g,node.add(0,.45,0),tangent,UP,.22,.65,KEHENG_HD_SPARK,.86);
+                        if(!reduced)slicedArc(g,at.add(0,1.0,0),X,new Vec3(0,tilt,1).normalize(),r-.12,a,.40,.21,.71);
+                    }
+                    if(!reduced)flat(g,at.add(0,.03,0),r*.9,0,KEHENG_HD_ARC,.55);
+                }else if(p.variant()==6){
                     int ribs=reduced?2:4;
                     for(int k=0;k<ribs;k++){
                         double yaw=k*Math.PI/ribs+phase*.22;
@@ -215,6 +364,13 @@ public final class KehengVfx {
                 }
             }
             case CHARGE -> {
+                if(p.variant()==2 && p.angle()==100){
+                    var base=at.add(0,-1.5,0);
+                    slicedArc(g,base,d,s,r,-Math.toRadians(50),Math.toRadians(100),.16,.92);
+                    for(int side:new int[]{-1,1})
+                        g.line(base,base.add(d.yRot((float)Math.toRadians(50*side)).scale(r)),UP,.045,TEAL,.8);
+                    break;
+                }
                 if(p.angle()==NEEDLE_TIP){
                     double focus=Math.clamp(.55+g.progress*.45,0,1);
                     Mesh.MODELS.append(models,"needle_lod",end,d,.58*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,(float)(.85*focus));
@@ -269,6 +425,16 @@ public final class KehengVfx {
                 if(age>=.75)motes(g,end.subtract(d.scale(.08)),s,up,.34,time,.62*brightness);
             }
             case ARC -> {
+                if(p.angle()==100&&p.variant()==2){
+                    var center=at.add(0,-.65,0);
+                    for(int i=0;i<3;i++)
+                        slicedArc(g,center,d,s,r*(.96-.23*i),-Math.toRadians(50),Math.toRadians(100),.28,.94-.2*i);
+                    for(int i=-5;i<=5;i++){
+                        var ray=d.yRot((float)Math.toRadians(i*10));
+                        g.line(center.add(ray.scale(Math.abs(i)==5?0:r-.45)),center.add(ray.scale(r)),UP,.057,GOLD,.9);
+                    }
+                    break;
+                }
                 double t=g.progress;
                 if(p.angle()==HOVER_RING){
                     int rings=reduced?2:3;
@@ -307,6 +473,10 @@ public final class KehengVfx {
                 if(!reduced)motes(g,at.add(0,.15,0),X,Z,r*.68,time,.40*(1-t));
             }
             case BURST -> {
+                if(p.angle()>=CUT&&p.angle()<=RIFT_ECHO){
+                    strike(g,p,at,d,s,up);
+                    break;
+                }
                 if(p.angle()==SHIELD_EXPIRE)break;
                 double t=g.progress;
                 if(p.angle()==SHIELD_BREAK){
@@ -332,7 +502,7 @@ public final class KehengVfx {
                     if(!reduced)motes(g,at,s,up,.72,time,.78*(1-t));break;
                 }
                 if(p.angle()==NATURAL_END||p.angle()==INTERRUPTED_END){
-                    boolean natural=p.angle()==NATURAL_END;if(p.variant()==7)break;
+                    boolean natural=p.angle()==NATURAL_END;
                     double size=r*(natural?Math.max(.04,1-t*1.6):1+.08*t);
                     flat(g,at,size,phase,KEHENG_HD_ARC,.60*(1-t));
                     if(p.variant()==6)for(int i=0;i<(reduced?3:5);i++){

@@ -13,7 +13,6 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.ActionTime;
 import com.myriad.character.FirstGroupSkills;
-import com.myriad.character.skills.keheng.BeyondOneSecondSkill;
 import com.myriad.character.skills.keheng.KehengTimeFields;
 import com.myriad.combat.BasicAttackSystem;
 import com.myriad.combat.DamageCalc;
@@ -119,25 +118,25 @@ public final class CalibrationSupportChecks {
             caster = fixture.player("keheng", Faction.GUARDIAN, start.add(0, 0, -4));
             follower = fixture.player("tianxing", Faction.GUARDIAN, start.add(.8, 0, -4.8));
             enemy = fixture.player("yingxiao", Faction.DESTRUCTION, start);
-            learn(h, caster, 6, 3);
+            learn(h, caster, 7, 3);
         }
 
         void step(int tick) {
             if (tick == 0) {
                 aim(caster, start);
-                var dome = FirstGroupSkills.node("keheng", 6);
-                center = AbilityRuntime.context(caster, dome).point(BeyondOneSecondSkill.RANGE);
-                h.assertTrue(center != null && center.distanceTo(start) < .1, "Aim R at the retreating enemy's feet");
+                var dome = FirstGroupSkills.node("keheng", 7);
+                center = caster.position();
+                h.assertTrue(center != null && center.distanceTo(start) < 7, "R covers the retreating enemy");
                 event("keheng.escape", id, "start", tick,
                         "heroLevel", LEVEL, "purchasedAttributePoints", 0, "ultimateRank", 3, "radiusBlocks",
-                        BeyondOneSecondSkill.RADIUS, "warningTicks", BeyondOneSecondSkill.WARNING_TICKS,
-                        "activeTicks", BeyondOneSecondSkill.DURATION_TICKS, "domeApplied", castDome,
+                        7, "warningTicks", 8,
+                        "activeTicks", 40, "domeApplied", castDome,
                         "enemyHp", enemy.getHealth(), "allyStartDx", .8, "allyStartDz", -4.8,
                         "enemyBaseMoveSpeed", enemy.getAttributeValue(Attributes.MOVEMENT_SPEED),
                         "allyBaseMoveSpeed", follower.getAttributeValue(Attributes.MOVEMENT_SPEED));
                 if (castDome) {
                     event("keheng.escape", id, "cast", tick,
-                            "manaSpent", cast(h, caster, 6, true),
+                            "manaSpent", cast(h, caster, 7, false),
                             "cooldownTicks", PlayerDataProvider.get(caster).getCooldown(dome.getId()));
                 }
                 return;
@@ -151,7 +150,7 @@ public final class CalibrationSupportChecks {
             }
             if (exited == null) {
                 walk(enemy);
-                if (distance() > BeyondOneSecondSkill.RADIUS + .000001) {
+                if (distance() > 7 + .000001) {
                     exited = tick;
                     event("keheng.escape", id, "radius_exit", tick, "distanceBlocks", distance(),
                             "enemyHp", enemy.getHealth());

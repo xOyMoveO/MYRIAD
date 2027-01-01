@@ -2,6 +2,18 @@
 
 #43 唯一玩法来源为 `main@8da79ddc329492155cea44f3166c97f0e37d86fc`。本目录的配置是从零编写的合成样本，不是正式/原始地图或其副本。技术验证不需要原图；原图导入、逐点对照和原图整局全部由人执行。全部视觉、听感、手感、流畅性与平衡仍为人工待验。
 
+## 房间制专服重启
+
+用下文生成器准备独立的空白合成服。在同一目录按顺序运行三个阶段，每次检查日志中的 `ARENA_FIXTURE_PASS`、阶段名和断言数。勿与下方兼容性用例复用存档。
+
+```sh
+bash ./gradlew --offline runArenaFixtureServer -PmyriadGameTests -ParenaFixtureStage=room-write
+bash ./gradlew --offline runArenaFixtureServer -PmyriadGameTests -ParenaFixtureStage=room-read
+bash ./gradlew --offline runArenaFixtureServer -PmyriadGameTests -ParenaFixtureStage=read-off
+```
+
+写档前经房间进入 3v3，另开下一间 1v1。重启应仅恢复已开始的比赛，在最多 120 秒的恢复窗口内等候加载确认。全员加载后提前恢复，关闭玩法检查原背包，最后一个进程核对停用状态。下方旧基线用例仍用测试入口覆盖 5v5，玩家模式选择里 5v5 暂未开放。
+
 ## 基线对应
 
 | 能力 | 生产入口与保持的规则 |

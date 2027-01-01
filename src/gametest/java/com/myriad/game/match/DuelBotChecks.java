@@ -30,8 +30,45 @@ final class DuelBotChecks {
                         && AiDuelTactics.improvesSafety(core, core.add(4, 20, 0), 6),
                 "dash and dodge gates permit partial re-entry and use horizontal distance");
         for (AiDifficulty tier : AiDifficulty.values()) {
+            brushDecisions(suite, tier);
             var first = new AiDuelTactics(tier, null);
             if (tier != AiDifficulty.EASY) {
+                var front = DuelBots.loadout(CharacterType.HUZUO, CharacterType.CHIXIAO, first);
+                var trick = DuelBots.loadout(CharacterType.HUZUO, CharacterType.YINGXIAO, first);
+                var chase = DuelBots.loadout(CharacterType.HUZUO, CharacterType.LUOXIA, first);
+                suite.check(trick.branches() == 7 && (chase.branches() & 2) == 0,
+                        tier + " brings decoys against stealth and a bridge against range");
+                if (tier == AiDifficulty.NORMAL) {
+                    suite.check(front.rank(0) == 5 && (front.branches() & 1) == 0,
+                            "Normal uses the original Q route against frontliners");
+                } else {
+                    var relay = DuelBots.loadout(CharacterType.HUZUO, CharacterType.QINGLUO, first);
+                    var melee = DuelBots.loadout(CharacterType.HUZUO, CharacterType.SHUO, first);
+                    suite.check(melee.branches() == 1 && melee.attribute(3) >= 4
+                                    && melee.specialization(3) == Option.STEELBONE.choice
+                                    && melee.specialization(4) == Option.COMBO.choice
+                                    && melee.rank(3) == 3 && melee.pointsLeft() == 0 && melee.spent() <= DuelBuild.BUDGET,
+                            "Hard twins retain bridge, opening and physical protection against a melee duel");
+                    suite.check(chase.branches() == 0 && chase.rank(0) == 5 && chase.attribute(2) == 4
+                                    && chase.specialization(2) == Option.LIGHTFOOT.choice
+                                    && chase.pointsLeft() == 0 && chase.spent() <= DuelBuild.BUDGET,
+                            "Hard twins chase a ranged carry with the full relay and attack speed");
+                    suite.check(front.branches() == 7 && front.attribute(3) == 4
+                                    && front.specialization(3) == Option.STEELBONE.choice && front.rank(0) < relay.rank(0)
+                                    && front.pointsLeft() == 0 && front.spent() <= DuelBuild.BUDGET,
+                            "Hard avoids exposing both bodies during Opening against a vanguard");
+                    suite.check(relay.branches() == 0 && relay.rank(0) == 5
+                                    && relay.rank(1) == 5 && relay.rank(2) == 2 && relay.rank(3) == 3
+                                    && relay.attribute(0) == 6 && relay.attribute(2) == 3
+                                    && relay.attribute(3) == 1 && relay.attribute(4) == 2
+                                    && relay.specialization(0) == Option.ARMOR_PIERCE.choice
+                                    && chase.attribute(3) >= 4 && trick.attribute(3) >= 4,
+                            "budgeted hard relay against supports, keep armor against carries and divers");
+                }
+                var jie = DuelBots.loadout(CharacterType.JIE, CharacterType.CHIXIAO, first);
+                suite.check(jie.branches() == 7 && jie.attribute(2) >= 4
+                                && jie.specialization(0) == Option.ARMOR_PIERCE.choice,
+                        tier + " builds attack speed and armor pierce for Rift Barrier against a frontliner");
                 var spell = DuelBots.loadout(CharacterType.HANZE, CharacterType.TIANXING, first);
                 var physical = DuelBots.loadout(CharacterType.HANZE, CharacterType.RIVET, first);
                 suite.check(spell.specialization(3) == 2 && physical.specialization(3) == 1
@@ -47,7 +84,10 @@ final class DuelBotChecks {
             suite.check(memory.latestAvailable() == null, tier + " does not read an unreleased enemy");
             memory.flushAvailable(23);
             var seen = memory.latestAvailable();
-            suite.check(first.decide(seen, memory, 23, 23, 24).focusEnemyId().equals(enemy.id()),
+            var trade = first.decide(seen, memory, 23, 23, 24);
+            suite.check(trade.moveGoal().distanceTo(enemy.pos()) < com.myriad.character.skills.luoxia.LuoxiaBow.NORMAL_RANGE,
+                    tier + " keeps normal arrows in range while weaving");
+            suite.check(trade.focusEnemyId().equals(enemy.id()),
                     tier + " acquires a visible enemy with no lane, crystal, team or fountain");
             var hidden = frame(24, center, 100, List.of());
             memory.ingest(hidden, 24);
@@ -96,15 +136,52 @@ final class DuelBotChecks {
         }
     }
 
+    private static void brushDecisions(ArenaFixtureChecks.Suite suite, AiDifficulty tier) {
+        var center = DuelArena.center();
+        var memory = new AiReactionBuffer(tier, 491);
+        var tactics = new AiDuelTactics(tier, null);
+        var bushes = DuelArena.brushes().stream().map(b -> new com.myriad.game.lane.VisionSystem.BrushInfo(
+                b.min().toString(), b.min(), b.max())).toList();
+        var clear = new AiObservation.Scouting(bushes, List.of(), List.of());
+        var exposed = new AiObservation.Scouting(bushes, List.of(), List.of(), true);
+        var start = frame(400, center, 100, List.of(), clear);
+        var search = tactics.decide(start, memory, 400, 400, 24);
+        String first = clear.brushAt(search.moveGoal());
+        suite.check(first != null && search.focusEnemyId() == null && !search.blindCastOpportunity(),
+                tier + " sweeps brush immediately without inventing a target");
+        var checked = frame(445, search.moveGoal(), 100, List.of(), clear);
+        var other = tactics.decide(checked, memory, 445, 445, 24);
+        suite.check(clear.brushAt(other.moveGoal()) != null && !first.equals(clear.brushAt(other.moveGoal())),
+                tier + " changes patches after clearing one");
+        var covered = new AiObservation.Scouting(bushes, List.of(search.moveGoal()), List.of());
+        var warded = new AiDuelTactics(tier, null).decide(frame(450, center, 100, List.of(), covered), memory, 450, 450, 24);
+        suite.check(other.moveGoal().equals(warded.moveGoal()), "Skip the patch already covered by our ward");
+        var wound = new AiDuelTactics(tier, null);
+        var wait = wound.decide(frame(460, search.moveGoal(), 25, List.of(), clear), memory, 460, 460, 24);
+        if (tier != AiDifficulty.EASY) suite.check(wait.protectConcealment(), "Hold only while actually concealed");
+        var leave = wound.decide(frame(461, search.moveGoal(), 25, List.of(), exposed), memory, 461, 461, 24);
+        suite.check(leave.stance() == Stance.RETREAT && !leave.protectConcealment() && leave.focusEnemyId() == null
+                        && clear.brushAt(leave.moveGoal()) == null && leave.moveGoal().distanceTo(search.moveGoal()) > 5,
+                tier + " abandons exposed cover without learning who found it");
+        var ring = tactics.decide(frame(1300, center, 100, List.of(), clear), memory, 1300, 1300, 9);
+        suite.check(ring.moveGoal().distanceTo(center) < 9, "Search never leaves the ring");
+    }
+
     private static AiObservation frame(long tick, Vec3 pos, float hp, List<AiObservation.EnemyHeroView> enemies) {
+        return frame(tick, pos, hp, enemies, AiObservation.Scouting.NONE);
+    }
+
+    private static AiObservation frame(long tick, Vec3 pos, float hp, List<AiObservation.EnemyHeroView> enemies,
+                                       AiObservation.Scouting scouting) {
         var self = new AiObservation.SelfState(new UUID(0, 1), Faction.DESTRUCTION, "luoxia",
                 AiHeroPool.Role.RANGED_DPS, pos, pos.add(0, 1.6, 0), Vec3.ZERO, 0, 0,
-                hp, 100, 0, 100, 100, 15, 0, 0, true, false, null,
+                hp, 100, 0, 100, 100, 15, 0, 0, true, false, scouting.brushAt(pos),
                 false, false, false, false, false, false, false, false, false, false, false,
                 new int[4], new int[]{5, 3, 4, 3});
         var arena = new AiObservation.ArenaContext(tick, MatchTempo.STANDARD,
                 null, null, null, null, List.of(), true, false, false, 1, 0);
         return new AiObservation(tick, self, List.of(), enemies, List.of(), List.of(), List.of(), List.of(),
-                List.of(), arena);
+                List.of(), arena, List.of(), AiObservation.OwnerHints.NONE, List.of(), List.of(), List.of(),
+                List.of(), List.of(), scouting);
     }
 }

@@ -1,5 +1,7 @@
 package com.myriad.game.ai;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.AttributeSpecializations;
 import com.myriad.character.CharacterActions;
 import com.myriad.character.CharacterType;
@@ -57,7 +59,7 @@ public final class AiActionGateway {
     private AiActionGateway() {}
 
     /** Dispatches the role's primary basic attack through authoritative validation. */
-    public ActionResult basicAttack(AiHeroPlayer player) {
+    public ActionResult basicAttack(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         PlayerData data = PlayerDataProvider.get(player);
         CharacterType role = data == null ? null : CharacterType.byId(data.getCharacterId());
@@ -65,34 +67,34 @@ public final class AiActionGateway {
         if (role == CharacterType.LUOXIA) {
             return ActionResult.rejected("use_bow_gesture");
         }
-        if (role == CharacterType.YIKE || role == CharacterType.JIE) return timedAttack(player);
+        if (role == CharacterType.KEHENG || role == CharacterType.YIKE || role == CharacterType.JIE) return timedAttack(player);
         if (MagicBullet.isMage(player)) {
             return magicBulletAttack(player);
         }
         return meleeAttack(player);
     }
 
-    public ActionResult meleeAttack(AiHeroPlayer player) {
+    public ActionResult meleeAttack(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         boolean accepted = VanillaMeleeAttack.tryAuthoritativeMelee(player);
         return record(player, "basic", -1, resultFrom(player, accepted, "melee_rejected"));
     }
 
-    public ActionResult meleeAttackBuffered(AiHeroPlayer player) {
+    public ActionResult meleeAttackBuffered(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         boolean accepted = VanillaMeleeAttack.tryBufferedAndReport(player);
         return record(player, "basic", -1, resultFrom(player, accepted, "melee_buffer_rejected"));
     }
 
-    public ActionResult magicBulletAttack(AiHeroPlayer player) {
+    public ActionResult magicBulletAttack(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         int beforeCd = MagicBullet.remaining(player);
         MagicBullet.tryFire(player, player.getMainHandItem());
         int afterCd = MagicBullet.remaining(player);
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         if (failure != null) {
             return record(player, "basic", -1, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
         }
@@ -100,14 +102,14 @@ public final class AiActionGateway {
         return record(player, "basic", -1, accepted ? ActionResult.OK : ActionResult.rejected("magic_bullet_rejected"));
     }
 
-    public ActionResult yikeBasicAttack(AiHeroPlayer player) {
+    public ActionResult yikeBasicAttack(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         if (!"yike".equals(PlayerDataProvider.get(player).getCharacterId())) return ActionResult.rejected("wrong_character");
         return timedAttack(player);
     }
 
-    private ActionResult timedAttack(AiHeroPlayer player) {
-        player.pollInputFailure();
+    private ActionResult timedAttack(ServerPlayer player) {
+        MatchControl.poll(player);
         int beforeCd = BasicAttackSystem.cooldownRemaining(player);
         BasicAttackSystem.tryAttack(player, -1);
         boolean accepted = BasicAttackSystem.cooldownRemaining(player) > beforeCd;
@@ -115,9 +117,9 @@ public final class AiActionGateway {
     }
 
     /** Submits Luoxia bow press / release / cancel gestures through LuoxiaBow.input. */
-    public ActionResult luoxiaBowInput(AiHeroPlayer player, int action, int gesture) {
+    public ActionResult luoxiaBowInput(ServerPlayer player, int action, int gesture) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         boolean wasDrawing = LuoxiaBow.drawing(player);
         if (gesture <= 0) {
             // Use server-owned monotonic gesture token when caller passes 0 (LuoxiaBow.input rejects token <= 0!).
@@ -125,7 +127,7 @@ public final class AiActionGateway {
         } else {
             LuoxiaBow.input(player, action, gesture);
         }
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         if (failure != null) {
             return ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
         }
@@ -141,11 +143,11 @@ public final class AiActionGateway {
     }
 
     /** Requests a skill cast on slot 0..4 through SkillSystem.cast. */
-    public ActionResult castSkill(AiHeroPlayer player, int slot) {
+    public ActionResult castSkill(ServerPlayer player, int slot) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null) return ActionResult.rejected("no_data");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         int beforeToken = AbilityRuntime.castToken(player);
         int beforePlacement = data.getPlacementType();
         CharacterType type = CharacterType.byId(data.getCharacterId());
@@ -160,7 +162,7 @@ public final class AiActionGateway {
 
         SkillSystem.cast(player, slot);
 
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         if (failure != null) {
             return record(player, "skill", slot, ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT)));
         }
@@ -193,16 +195,16 @@ public final class AiActionGateway {
     }
 
     /** Confirms a pending ground-placement skill using the AI's current authoritative eye/look ray. */
-    public ActionResult confirmPlacement(AiHeroPlayer player) {
+    public ActionResult confirmPlacement(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         PlayerData data = PlayerDataProvider.get(player);
         if (data == null || data.getPlacementType() == 0) return ActionResult.rejected("no_pending_placement");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         int beforeToken = AbilityRuntime.castToken(player);
         int beforePlacement = data.getPlacementType();
         var skill = FirstGroupSkills.node(data.getCharacterId(), beforePlacement - 100);
         CharacterActions.confirmPlacement(player);
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         boolean accepted = skill == null ? data.getPlacementType() != beforePlacement
                 : AbilityRuntime.castToken(player) != beforeToken;
         var result = failure != null ? ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT))
@@ -214,7 +216,7 @@ public final class AiActionGateway {
         return record(player, "placement_confirm", -1, result);
     }
 
-    public ActionResult cancelPlacement(AiHeroPlayer player) {
+    public ActionResult cancelPlacement(ServerPlayer player) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         PlayerData data = PlayerDataProvider.get(player);
         boolean hadPending = data != null && data.getPlacementType() != 0;
@@ -222,48 +224,52 @@ public final class AiActionGateway {
         return record(player, "placement_cancel", -1, hadPending ? ActionResult.OK : ActionResult.rejected("no_pending_placement"));
     }
 
-    public ActionResult crescentGesture(AiHeroPlayer player, int gesture,
+    public ActionResult crescentGesture(ServerPlayer player, int gesture,
             com.myriad.network.payload.CrescentInputPayload.Edge edge) {
         if (!eligibleActor(player) || edge == null) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         CrescentGesture.input(player, gesture, edge);
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         return failure == null ? ActionResult.OK
                 : ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    public ActionResult tideInput(AiHeroPlayer player, TideInputPayload input) {
+    public ActionResult tideInput(ServerPlayer player, TideInputPayload input) {
         if (!eligibleActor(player) || input == null) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         MeasureTide.input(player, input);
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         return failure == null ? ActionResult.OK
                 : ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
     }
 
-    public ActionResult rivetInput(AiHeroPlayer player, RivetInputPayload input) {
+    public ActionResult rivetInput(ServerPlayer player, RivetInputPayload input) {
         if (!eligibleActor(player) || input == null) return ActionResult.rejected("ineligible");
-        player.pollInputFailure();
+        MatchControl.poll(player);
         RivetRework.handleInput(player, input);
-        InputFailure failure = player.pollInputFailure();
+        InputFailure failure = MatchControl.poll(player);
         return failure == null ? ActionResult.OK
                 : ActionResult.rejected(failure.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     // These inputs include non-attacking edges. The policy identifies the committing edge.
-    public boolean qinuoInput(AiHeroPlayer player, int key) {
+    public boolean qinuoInput(ServerPlayer player, int key) {
         return eligibleActor(player) && QinuoControls.press(player, key);
     }
 
-    public boolean twinInput(AiHeroPlayer player, int key) {
+    public boolean twinInput(ServerPlayer player, int key) {
         return eligibleActor(player) && TwinControls.press(player, key);
     }
 
-    public void yinzheRelease(AiHeroPlayer player) {
+    public boolean twinOrder(ServerPlayer player, int key) {
+        return eligibleActor(player) && TwinControls.order(player, key);
+    }
+
+    public void yinzheRelease(ServerPlayer player) {
         if (eligibleActor(player)) YinzheRework.releaseKey(player);
     }
 
-    public ActionResult sheathe(AiHeroPlayer player) {
+    public ActionResult sheathe(ServerPlayer player) {
         if (!eligibleActor(player) || !(player.getMainHandItem().getItem() instanceof ShuoSwordItem)) {
             return ActionResult.rejected("ineligible");
         }
@@ -271,7 +277,7 @@ public final class AiActionGateway {
     }
 
     /** Learns a branch or upgrades a skill via the shared ProgressAction sequence & validation gate. */
-    public ActionResult learnOrUpgradeSkill(AiHeroPlayer player, String skillId) {
+    public ActionResult learnOrUpgradeSkill(ServerPlayer player, String skillId) {
         if (!eligibleForProgress(player) || skillId == null || skillId.isBlank()) {
             return ActionResult.rejected("ineligible");
         }
@@ -279,13 +285,13 @@ public final class AiActionGateway {
         String role = data == null ? null : data.getCharacterId();
         if (role == null || role.isBlank()) return ActionResult.rejected("no_character");
         int previousRank = data.skillLevel(skillId);
-        ProgressAction action = new ProgressAction(player.nextProgressSequence(), role, skillId, previousRank, 0L);
+        ProgressAction action = new ProgressAction(MatchControl.sequence(player), role, skillId, previousRank, 0L);
         return record(player, "skill_learn", -1,
-                action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("skill_upgrade_rejected"));
+                action.applyForController(player) ? ActionResult.OK : ActionResult.rejected("skill_upgrade_rejected"));
     }
 
     /** Purchases one attribute point using the authoritative quote and ProgressAction gate. */
-    public ActionResult buyAttribute(AiHeroPlayer player, String attributeKey) {
+    public ActionResult buyAttribute(ServerPlayer player, String attributeKey) {
         if (!eligibleForProgress(player) || attributeKey == null || attributeKey.isBlank()) {
             return ActionResult.rejected("ineligible");
         }
@@ -301,7 +307,7 @@ public final class AiActionGateway {
     }
 
     /** Explicit quote overload so tests and controllers can also exercise stale-quote rejection. */
-    public ActionResult buyAttributeWithQuote(AiHeroPlayer player, String attributeKey, int expectedRank, long quote) {
+    public ActionResult buyAttributeWithQuote(ServerPlayer player, String attributeKey, int expectedRank, long quote) {
         if (!eligibleForProgress(player) || attributeKey == null || attributeKey.isBlank()) {
             return ActionResult.rejected("ineligible");
         }
@@ -309,13 +315,13 @@ public final class AiActionGateway {
         String role = data == null ? null : data.getCharacterId();
         if (role == null || role.isBlank()) return ActionResult.rejected("no_character");
         ProgressAction action = new ProgressAction(
-                player.nextProgressSequence(), role, ProgressAction.ATTRIBUTE + attributeKey, expectedRank, quote);
+                MatchControl.sequence(player), role, ProgressAction.ATTRIBUTE + attributeKey, expectedRank, quote);
         return record(player, "attr_buy", -1,
-                action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("attribute_buy_rejected"));
+                action.applyForController(player) ? ActionResult.OK : ActionResult.rejected("attribute_buy_rejected"));
     }
 
     /** Chooses an attribute specialization at rank 4/8 via ProgressAction. */
-    public ActionResult chooseSpecialization(AiHeroPlayer player, String specializationActionId, int expectedRank) {
+    public ActionResult chooseSpecialization(ServerPlayer player, String specializationActionId, int expectedRank) {
         if (!eligibleForProgress(player) || specializationActionId == null
                 || AttributeSpecializations.fromAction(specializationActionId) == null) {
             return ActionResult.rejected("invalid_specialization");
@@ -324,12 +330,12 @@ public final class AiActionGateway {
         String role = data == null ? null : data.getCharacterId();
         if (role == null || role.isBlank()) return ActionResult.rejected("no_character");
         ProgressAction action = new ProgressAction(
-                player.nextProgressSequence(), role, specializationActionId, expectedRank, 0L);
-        return action.handleAndReport(player) ? ActionResult.OK : ActionResult.rejected("specialization_rejected");
+                MatchControl.sequence(player), role, specializationActionId, expectedRank, 0L);
+        return action.applyForController(player) ? ActionResult.OK : ActionResult.rejected("specialization_rejected");
     }
 
     /** Purchases a tactical supply item subject to fountain range, alive state, pill limit, and gold. */
-    public ActionResult buySupply(AiHeroPlayer player, String supplyId) {
+    public ActionResult buySupply(ServerPlayer player, String supplyId) {
         if (!eligibleForProgress(player) || supplyId == null || !TacticalSupplySystem.isSupply(supplyId)) {
             return ActionResult.rejected("invalid_supply");
         }
@@ -338,13 +344,13 @@ public final class AiActionGateway {
     }
 
     /** Uses a tactical belt slot or explicit supply item slot via TacticalSupplySystem. */
-    public ActionResult useSupplyBelt(AiHeroPlayer player, int beltSlot) {
+    public ActionResult useSupplyBelt(ServerPlayer player, int beltSlot) {
         if (!eligibleActor(player)) return ActionResult.rejected("ineligible");
         boolean used = TacticalSupplySystem.consumeBeltSlot(player, beltSlot);
         return record(player, "supply_use", beltSlot, used ? ActionResult.OK : ActionResult.rejected("supply_use_rejected"));
     }
 
-    public ActionResult requestRecall(AiHeroPlayer player) {
+    public ActionResult requestRecall(ServerPlayer player) {
         if (Duels.active() || !eligibleActor(player)) return ActionResult.rejected("ineligible");
         boolean wasChanneling = RecallSystem.isChanneling(player);
         RecallSystem.request(player);
@@ -352,7 +358,7 @@ public final class AiActionGateway {
         return record(player, "recall", -1, (!wasChanneling && nowChanneling) ? ActionResult.OK : ActionResult.rejected("recall_rejected"));
     }
 
-    public ActionResult cancelRecall(AiHeroPlayer player) {
+    public ActionResult cancelRecall(ServerPlayer player) {
         if (!eligibleActor(player)) {
             return ActionResult.rejected("ineligible");
         }
@@ -362,11 +368,11 @@ public final class AiActionGateway {
     }
 
     // P06 authorizes only the local escort's two signal actions, never a match combat or shop action.
-    private static boolean signalActor(AiHeroPlayer player) {
+    private static boolean signalActor(ServerPlayer player) {
         return !Duels.active() && (eligibleActor(player) || com.myriad.game.intro.Trial.mapMember(player));
     }
 
-    public ActionResult battlefield(AiHeroPlayer player, com.myriad.game.arena.CloudforgeEvents.Outlook view,
+    public ActionResult battlefield(ServerPlayer player, com.myriad.game.arena.CloudforgeEvents.Outlook view,
                                     int box, boolean start, long now) {
         if (!eligibleActor(player) || view == null || GameManager.cloudforgeEvents() == null
                 || start && !view.offers(box)) return ActionResult.rejected("ineligible");
@@ -376,45 +382,45 @@ public final class AiActionGateway {
         return ActionResult.OK;
     }
 
-    public ActionResult answerMapOrder(AiHeroPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
+    public ActionResult answerMapOrder(ServerPlayer player, com.myriad.network.payload.SignalAckRequest reply) {
         if (!signalActor(player) || reply == null || !com.myriad.game.arena.MapSight.enabled()
                 || Boolean.getBoolean("myriad.disableMapAI")) return ActionResult.rejected("ineligible");
         return TeamSignals.acknowledge(player, reply) ? ActionResult.OK : ActionResult.rejected("expired_or_limited");
     }
 
-    public ActionResult sendTeamSignal(AiHeroPlayer player, TeamSignalRequest request) {
+    public ActionResult sendTeamSignal(ServerPlayer player, TeamSignalRequest request) {
         if (!signalActor(player) || request == null) return ActionResult.rejected("ineligible");
         boolean sent = TeamSignals.request(player, request);
         return sent ? ActionResult.OK : ActionResult.rejected("signal_rejected");
     }
 
-    private static boolean eligibleActor(AiHeroPlayer player) {
+    private static boolean eligibleActor(ServerPlayer player) {
         return registered(player) && GameManager.get().getPhase() == GameManager.Phase.PLAYING
                 && (!Duels.active() || Duels.fighting() && Duels.participant(player.getUUID()));
     }
 
     /** ProgressAction and the shop still validate the individual action, price and position. */
-    private static boolean eligibleForProgress(AiHeroPlayer player) {
+    private static boolean eligibleForProgress(ServerPlayer player) {
         return !Duels.active() && registered(player) && (GameManager.get().getPhase() == GameManager.Phase.PLAYING
                 || GameManager.get().canPrepare(player));
     }
 
-    private static boolean registered(AiHeroPlayer player) {
+    private static boolean registered(ServerPlayer player) {
         return player != null
                 && !player.isRemoved()
                 && !player.hasDisconnected()
-                && AiMatchRuntime.isRegisteredAiForCurrentMatch(player);
+                && (AiMatchRuntime.isRegisteredAiForCurrentMatch(player) || MatchControl.driving(player));
     }
 
-    private static ActionResult record(AiHeroPlayer player, String kind, int slot, ActionResult res) {
+    private static ActionResult record(ServerPlayer player, String kind, int slot, ActionResult res) {
         if (player != null && res != null) {
             AiMatchTelemetry.recordAction(player.getUUID(), kind, slot, res.accepted(), res.reason());
         }
         return res;
     }
 
-    private static ActionResult resultFrom(AiHeroPlayer player, boolean accepted, String fallbackReason) {
-        InputFailure failure = player.pollInputFailure();
+    private static ActionResult resultFrom(ServerPlayer player, boolean accepted, String fallbackReason) {
+        InputFailure failure = MatchControl.poll(player);
         if (accepted) return ActionResult.OK;
         return ActionResult.rejected(failure == null
                 ? fallbackReason : failure.name().toLowerCase(java.util.Locale.ROOT));

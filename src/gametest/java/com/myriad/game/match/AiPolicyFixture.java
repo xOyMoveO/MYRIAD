@@ -116,15 +116,57 @@ public final class AiPolicyFixture {
         run(helper, List.of("cendu", "rivet", "shuo", "tianxing", "qingluo", "fenjue"), AiFrontPolicyChecks::run);
     }
 
+    public static void twinRotation(GameTestHelper helper) {
+        run(helper, List.of("huzuo", "qinuo", "yinzhe", "luoxia", "chixiao", "hanze"), TwinRotationChecks::run);
+    }
+
+    AiHeroPlayer fixedTwins(AiBranches branches, double distance, DuelBuild plan, AiDifficulty tier) {
+        var p = setup("huzuo", new AiProgressionManager(CharacterType.HUZUO, false, branches), distance);
+        target.setPos(403.5, 64, 92.5);
+        target = hero("luoxia");
+        target.setPos(p.position().add(distance, 0, 0));
+        target.setYRot(90);
+        face(target.getEyePosition());
+        plan.apply(p);
+        DuelBuild.recommended(CharacterType.LUOXIA).apply(target);
+        for (var body : List.of(p, target)) {
+            var data = PlayerDataProvider.get(body);
+            data.setGold(0);
+            data.setMana((float) body.getAttributeValue(ModAttributes.MAX_MANA));
+            body.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+            body.setHealth(body.getMaxHealth());
+            body.getRandom().setSeed(371L);
+            for (int slot = 1; slot <= 4; slot++) body.getInventory().removeItemNoUpdate(slot);
+        }
+        isolateDuel = true;
+        advance(1);
+        prime(tier);
+        return p;
+    }
+
+    /** Pin the target after displacement and refill only its health between accounting windows. */
+    double strikeDummy(Vec3 origin) {
+        suite.clock(++now);
+        actor.tickAuthoritative(now);
+        check(target.isAlive() && !target.isSpectator(), "Dummy must survive every single tick");
+        double damage = target.getMaxHealth() - target.getHealth();
+        target.tickAuthoritative(now);
+        target.setPos(origin);
+        target.setDeltaMovement(Vec3.ZERO);
+        target.setHealth(target.getMaxHealth());
+        memory.ingest(obs(), now);
+        return damage;
+    }
+
     public static void special(GameTestHelper helper) {
         run(helper, List.of("qinuo", "yinzhe", "huzuo", "chixiao", "luoxia", "hanze"), AiSpecialPolicyChecks::run);
     }
 
-    private interface Check {
+    interface Check {
         void run(AiPolicyFixture fixture) throws Exception;
     }
 
-    private static void run(GameTestHelper helper, List<String> heroes, Check test) {
+    static void run(GameTestHelper helper, List<String> heroes, Check test) {
         var server = helper.getLevel().getServer();
         var suite = new ArenaFixtureChecks.Suite(server);
         try {
@@ -135,7 +177,7 @@ public final class AiPolicyFixture {
             var seats = new ArrayList<MatchSeat.Spec>();
             for (String id : heroes) {
                 var side = seats.size() < 3 ? Faction.GUARDIAN : Faction.DESTRUCTION;
-                seats.add(MatchSeat.Spec.ai(side, AiDifficulty.NORMAL, AiStatAssist.NONE, id));
+                seats.add(MatchSeat.Spec.ai(side, CandidateChecks.tier(id), AiStatAssist.NONE, id));
             }
             suite.check(gm.startSeatedMatch(server, List.of(), seats), "enter 3v3 draft");
             long time = server.overworld().getGameTime();
@@ -246,6 +288,13 @@ public final class AiPolicyFixture {
     void check(boolean condition, String message) { suite.check(condition, message); }
     long now() { return now; }
     MatchSeat seat() { return AiMatchRuntime.seat(actor.getUUID()); }
+    void opponent(AiHeroPlayer chosen, double distance) {
+        target.setPos(403.5, 64, 92.5);
+        target = chosen;
+        target.setPos(actor.position().add(distance, 0, 0));
+        face(target.getEyePosition());
+    }
+
     AiHeroPlayer target() { return target; }
     AiHeroPlayer ally() { return ally; }
     AiReactionBuffer memory() { return memory; }
@@ -282,7 +331,7 @@ public final class AiPolicyFixture {
         return setup(id, new AiProgressionManager(CharacterType.byId(id), alternate), distance);
     }
 
-    private AiHeroPlayer setup(String id, AiProgressionManager progression, double distance) {
+    AiHeroPlayer setup(String id, AiProgressionManager progression, double distance) {
         now += 20;
         suite.clock(now);
         actor = hero(id);
@@ -364,7 +413,7 @@ public final class AiPolicyFixture {
                 isolateDuel = duel;
                 prime(tier);
                 float start = target.getHealth();
-                for (int step = 0; step < 45 && target.getHealth() >= start; step++) {
+                for (int step = 0; step < ("keheng".equals(data.getCharacterId()) ? 65 : 45) && target.getHealth() >= start; step++) {
                     var command = think(AiMicroEngine.Stance.ENGAGE);
                     if (command.aimPoint() != null) face(command.aimPoint());
                     act();
@@ -409,7 +458,7 @@ public final class AiPolicyFixture {
     void prime() { prime(AiDifficulty.NORMAL); }
 
     void prime(AiDifficulty tier) {
-        memory = new AiReactionBuffer(tier, 379L);
+        memory = new AiReactionBuffer(tier, CandidateChecks.seed());
         for (long t = now - 16; t <= now; t++) {
             memory.ingest(frame(t), t);
         }
@@ -444,6 +493,7 @@ public final class AiPolicyFixture {
     private void step(int ticks, boolean physics) {
         for (int i = 0; i < ticks; i++) {
             suite.clock(++now);
+            com.myriad.character.skills.keheng.KehengTimeFields.tick(actor.level());
             if (physics) actor.tickAuthoritative(now);
             else AbilityRuntime.tick(actor);
             memory.ingest(obs(), now);

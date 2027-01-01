@@ -1,6 +1,5 @@
 package com.myriad.client.overlay;
 
-import com.myriad.character.skills.keheng.TimeTheft;
 import com.myriad.character.skills.yike.RainbowCalibration;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.astral.Astral;
@@ -95,6 +94,8 @@ public final class ControlStatusOverlay {
 
     private static String seconds(int ticks) { return String.format(Locale.ROOT, "%.1f", ticks / 20d); }
     /** Screen-space footprint for this frame, so a projected tower cannot obscure the lock warning. */
+    public static HudGeometry.Box drawnBounds() { return footprint; }
+
     public static HudGeometry.Box footprint() {
         // The tactical map draws controls after the world plates, so never reuse the previous frame.
         if (com.myriad.client.input.TacticalMapInput.isOpen()
@@ -180,12 +181,7 @@ public final class ControlStatusOverlay {
     }
 
     private static void marks(List<Badge> list, Font font, String role) {
-        if ("keheng".equals(role)) {
-            int count = ClientDataHolder.syncedCounter("g1_keheng_marks");
-            int ticks = ClientDataHolder.buffTicks("g1_keheng_mark_window");
-            if (count > 0 && ticks > 0) badge(list, font, Component.translatable("control.myriad.time_marks", count).getString(),
-                    Astral.GOLD, ticks, TimeTheft.MARK_WINDOW_TICKS);
-        } else if ("luoxia".equals(role)) {
+        if ("luoxia".equals(role)) {
             int count = ClientDataHolder.syncedCounter("g1_luoxia_chase_stacks");
             int ticks = ClientDataHolder.buffTicks("g1_luoxia_chase_ticks");
             if (count > 0 && ticks > 0) badge(list, font, Component.translatable("control.myriad.chase", count).getString(),

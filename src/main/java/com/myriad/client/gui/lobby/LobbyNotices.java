@@ -42,7 +42,7 @@ public final class LobbyNotices extends PanelScreen {
             if (mc.gui.screen()!=null || mc.gui.overlay()!=null || lobby==null || lobby.participant()
                     || p.offer()!=0 || lobby.voteSeconds()>=0 || !active(p)) return;
             int width=Math.min(238,g.guiWidth()-16);
-            int top=AiInvitation.shown()?167:58;
+            int top=RoomClient.prompt()!=null?107:58;
             if(top+61>g.guiHeight()) return;
             g.nextStratum();
             notice(g,g.guiWidth()-8-width,top,width,58,
@@ -82,7 +82,7 @@ public final class LobbyNotices extends PanelScreen {
         if(next.offer()!=0 && next.offer()!=old.offer())
             record(Level.URGENT,"match:"+next.offer(),HeroArchiveScreen.label("match"));
         if(next.invitation()==0){
-            if(active(old))record(Level.INFO,"party:"+old.invitation(),t("ended"));
+            if(old.invitation()!=0 && old.invitation()!=hidden) record(Level.INFO,"party:"+old.invitation(),t("ended"));
             return next;
         }
         if(next.invitation()!=last){
@@ -141,7 +141,7 @@ public final class LobbyNotices extends PanelScreen {
         }));
         place("limit",ui.slider(left+16+half,top+32,half,20,t("limit"),0,120,5,
                 Option.PARTY_COOLDOWN.value(),v->t("seconds",v),Option.PARTY_COOLDOWN::set));
-        place("ai",ui.toggle(left+10,top+58,half,20,AiInvitation.text("alerts"),Option.AI_INVITES.on(),
+        place("ai",ui.toggle(left+10,top+58,half,20,RoomClient.t("alerts"),Option.AI_INVITES.on(),
                 v->Option.AI_INVITES.set(v?1:0)));
         place("blocks",ui.button(left+16+half,top+58,half,20,t("blocked"),Kind.SECONDARY,
                 ()->minecraft.gui.setScreen(new ProfileScreen(this,4))));

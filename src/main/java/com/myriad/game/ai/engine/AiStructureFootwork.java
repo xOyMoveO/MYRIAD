@@ -1,6 +1,7 @@
 package com.myriad.game.ai.engine;
 
-import com.myriad.game.ai.AiHeroPlayer;
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.game.ai.engine.AiMicroEngine.Decision;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.engine.AiObservation.ObjectiveView;
@@ -25,7 +26,7 @@ final class AiStructureFootwork {
         exposed = false;
     }
 
-    Decision adjust(AiHeroPlayer player, AiObservation obs, Decision action, boolean defending, float loss, long now) {
+    Decision adjust(ServerPlayer player, AiObservation obs, Decision action, boolean defending, float loss, long now) {
         var self = obs.self();
         if (self.role().isRanged() || action.stance() == Stance.PEEL_ALLY) return action;
         if (defending) {
@@ -81,7 +82,7 @@ final class AiStructureFootwork {
         return strikeTile == null ? action : move(action, strikeTile);
     }
 
-    private Decision defend(AiHeroPlayer player, AiObservation obs, Decision action, float loss, long now) {
+    private Decision defend(ServerPlayer player, AiObservation obs, Decision action, float loss, long now) {
         var self = obs.self();
         Vec3 crystal = obs.arena().ownCrystal();
         if (crystal == null || self.pos().distanceToSqr(crystal) > 25 * 25 || action.stance() == Stance.RETREAT)
@@ -127,7 +128,7 @@ final class AiStructureFootwork {
         return best;
     }
 
-    private static Vec3 strikePosition(AiHeroPlayer player, AiObservation obs, ObjectiveView tower,
+    private static Vec3 strikePosition(ServerPlayer player, AiObservation obs, ObjectiveView tower,
             Vec3 defender, boolean shift) {
         var grid = AiArenaNavGrid.active();
         if (grid == null) return null;

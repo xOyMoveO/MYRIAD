@@ -171,7 +171,8 @@ public final class ProfileScreen extends PanelScreen {
             var live=online.get(p.id());
             int y=top+31+(i-sheet.first())*29;
             String status=live==null?loaded?"offline":"sync":live.grouped()?"grouped":live.available()?"online":"busy";
-            var who=Component.literal(name(p)+"  ·  "+p.id().toString().substring(0,8));
+            var who=Component.literal(name(p)+"  ·  ").append(live != null && live.available()
+                    ? Component.translatable("myriad.ui.invite_ready").withColor(0x75E5C7) : t(status).copy().withColor(0xA6B5C4));
             if(!p.role().isEmpty()) who.append("  ").append(hero(p.role())).append("  ").append(t(p.ally()?"ally":"enemy"));
             var row=place("player"+p.id(),ui.button(x,y,w-150,26,who,Kind.ROW,()->{
                 query=p.id().toString();dirty=true;

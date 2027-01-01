@@ -196,8 +196,8 @@ final class AiWarningChecks {
                 "fire trail end caps are round");
         AbilityVisuals.finishInstance(enemy, flame.skill, 102);
 
-        var time = AbilityRuntime.context(enemy, FirstGroupSkills.node("keheng", 4));
-        KehengVisuals.warning(time, START, 3.5, 0, 103);
+        var time = AbilityRuntime.context(enemy, FirstGroupSkills.node("keheng", 7));
+        KehengVisuals.warning(time, START, 7, 0, 103);
         var artillery = AbilityRuntime.context(enemy, FirstGroupSkills.node("yike", 6));
         var mark = START.add(5, 0, 0);
         YikeVfx.event(artillery, "heavy_warning", mark, mark, 3.5f, 3);
@@ -213,11 +213,15 @@ final class AiWarningChecks {
         suite.check(observe(hero, seat, now).dangerZones().size() == 2, "mirror and main circles coexist");
         AbilityVisuals.cancelSkill(ink);
         var ring = AbilityRuntime.context(enemy, FirstGroupSkills.node("jie", 1));
-        AbilityVisuals.field(ring, START, 2.8, 40);
+        AbilityVisuals.field(ring, START, 3.5, 50);
         var boundary = observe(hero, seat, now);
-        suite.check(!boundary.nearDanger(START, .5) && boundary.nearDanger(START.add(2.8, 0, 0), .1)
-                        && boundary.unsafeDash(START.add(4, 0, 0)),
-                "a crossing ring has a safe interior and a hazardous boundary");
+        suite.check(boundary.nearDanger(START, 0) && boundary.nearDanger(START.add(3.5, 0, 0), .1)
+                        && !boundary.nearDanger(START.add(0, 1.5, 0), 0)
+                        && !boundary.unsafeDash(START.add(4, 0, 0)),
+                "Silver Wake covers the interior but allows an outward dash");
+        hero.aiConnection().warnings().spentSilverWake(enemy.getId(), ring.now());
+        suite.check(observe(hero, seat, now).dangerZones().isEmpty() && boundary.nearDanger(START, 0),
+                "Only future observations drop an already triggered Silver Wake");
         AbilityVisuals.cancelSkill(ring);
         var armor = AbilityRuntime.context(enemy, FirstGroupSkills.node("fenjue", 7));
         var original = enemy.position();

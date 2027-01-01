@@ -64,6 +64,8 @@ public final class PlayerDataProvider {
         int scaled = com.myriad.game.ai.AiMatchRuntime.scaleIncome(player, amount);
         if (scaled > 0) {
             data.addGold(scaled);
+            var manager=com.myriad.game.GameManager.get();
+            if (manager!=null) manager.report().earned(player.getUUID(),scaled);
         }
         return scaled;
     }

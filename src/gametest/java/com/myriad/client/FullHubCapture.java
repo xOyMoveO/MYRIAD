@@ -270,6 +270,7 @@ final class FullHubCapture {
         ctx.waitTicks(4);
         checkReturnAndSingle(ctx, gold - expected);
         trainingBuild(ctx, server);
+        cooldown(ctx, server);
         show(ctx,2);
         press(ctx,false,2);
         ctx.waitTicks(4);ctx.takeScreenshot("hub-ledger");
@@ -278,6 +279,51 @@ final class FullHubCapture {
         ctx.waitFor(mc->!LobbyClient.snapshot().training(),120);
         System.out.println("[hub] cancelled branch, uncharged preview, two acknowledged purchases. Debit "+expected);
     }
+    /** One real skill and the same open panel throughout the digit transitions. */
+    private static void cooldown(ClientGameTestContext ctx, TestServerContext server) {
+        show(ctx, 0);
+        ctx.runOnClient(mc -> {
+            var hub = mc.gui.screen();
+            var layout = NexusLayout.create(hub.width, hub.height, false, false);
+            var list = layout.list();
+            int stride = (list.h() - 38) / 4;
+            if (!hub.mouseClicked(new MouseButtonEvent(layout.x() + (list.x() + 22) * layout.scale(),
+                    layout.y() + (list.y() + 55 + stride) * layout.scale(),
+                    new MouseButtonInfo(InputConstants.MOUSE_BUTTON_LEFT, 0)), false))
+                throw new AssertionError("Missing Q tile");
+        });
+        for (int ticks : new int[]{2402, 206, 23, 0}) {
+            server.runOnServer(s -> {
+                var p = s.getPlayerList().getPlayers().getFirst();
+                var skill = com.myriad.character.FirstGroupSkills.node("tianxing", 2);
+                PlayerDataProvider.get(p).setCooldown(skill.getId(), ticks);
+                PlayerDataProvider.syncToClient(p);
+            });
+            ctx.waitFor(mc -> {
+                int cd = ClientDataHolder.cooldownTicks(0);
+                return ticks == 0 ? cd == 0 : cd > ticks - 20 && cd <= ticks;
+            }, 40);
+            ctx.waitTicks(2);
+            ctx.takeScreenshot("hub-cooldown-" + ticks);
+            if (ticks == 206) {
+                ctx.waitTicks(7);
+                ctx.takeScreenshot("hub-cooldown-single-digit");
+                ctx.runOnClient(mc -> {
+                    var hub = mc.gui.screen();
+                    var layout = NexusLayout.create(hub.width, hub.height, false, false);
+                    hub.mouseScrolled(layout.x() + (layout.details().x() + 30) * layout.scale(),
+                            layout.y() + (layout.details().y() + 60) * layout.scale(), 0, -30);
+                });
+                ctx.waitTicks(14);
+                ctx.takeScreenshot("hub-scrolled-running");
+            }
+            if (ticks == 0) {
+                ctx.waitTicks(5);
+                ctx.takeScreenshot("hub-scrolled-ready");
+            }
+        }
+    }
+
     private static void trainingBuild(ClientGameTestContext ctx, TestServerContext server) {
         // Existing manual orders bought three strength and one wisdom. Free training must leave both untouched.
         server.runOnServer(s -> {

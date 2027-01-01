@@ -27,16 +27,11 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Server-thread queue. A player keeps their original ticket when the host switches arenas. */
+/** Shared lobby navigation, party and draft views. MatchRooms owns all admission. */
 public final class QueueLobby {
-    private static final int PROPOSAL_TICKS = 15 * 20;
-    private static final int MAP_POLL_TICKS = 5 * 20;
-    private static final EnumMap<MatchArena.Mode, Line> lines = new EnumMap<>(MatchArena.Mode.class);
-    private static final Map<UUID, Ticket> lockedTickets = new HashMap<>();
+    private static final int MAP_POLL_TICKS=100;
     private static final Map<UUID, Long> actionTokens = new HashMap<>();
     private static final Map<UUID, LobbyNetworking.Snapshot> lastSent = new HashMap<>();
-    private record Ended(long token, String reason) {}
-    private static final Map<UUID, Ended> ended = new HashMap<>();
     private static final Map<UUID, PartyStatePayload> lastParty = new HashMap<>();
     private static MatchArena.Mode selected;
     private static boolean ready;
@@ -62,38 +57,6 @@ public final class QueueLobby {
             GameManager.Phase phase,
             boolean ready) {}
 
-    private record Ticket(UUID player, MatchArena.Mode arena, long joinedAt, long sequence) {}
-
-    private static final class Line {
-        final Map<UUID, Ticket> players = new LinkedHashMap<>();
-        long proposalToken;
-        long sequence;
-        long deadline = -1;
-        long failedStartToken = -1;
-        long checkedRoster = -1;
-        MatchOffer offer;
-        boolean waitingForFit;
-        Map<UUID, Integer> positions;
-
-        int position(UUID id) {
-            if (positions == null) {
-                positions = new HashMap<>();
-                for (UUID player : players.keySet()) positions.put(player, positions.size() + 1);
-            }
-            return positions.getOrDefault(id, 0);
-        }
-
-        void invalidateProposal() {
-            deadline = -1;
-            proposalToken = ++nextToken;
-            sequence = DuelLobby.sequence();
-            positions = null;
-            waitingForFit = false;
-            if (offer != null && !players.keySet().containsAll(offer.roster)) offer = null;
-            lobbyChanged = true;
-        }
-    }
-
     public static void initialize() {
         ServerTickEvents.END_SERVER_TICK.register(QueueLobby::tick);
         ServerPlayerEvents.JOIN.register(QueueLobby::sync);
@@ -102,14 +65,12 @@ public final class QueueLobby {
     }
 
     private static void clear() {
-        lines.clear();
+        MatchRooms.clear();
         actionTokens.clear();
         lastSent.clear();
         lastParty.clear();
-        ended.clear();
         PartyLobby.clear();
         DuelLobby.clear();
-        lockedTickets.clear();
         selected = null;
         ready = false;
         mapStamp = List.of();
@@ -117,7 +78,6 @@ public final class QueueLobby {
         publishedPhase = null;
         publishedSecond = -1;
         lobbyChanged = true;
-        AiLobbyManager.clear();
     }
 
     /** Explicit administrative reset invalidates all outstanding menu actions before returning. */
@@ -126,31 +86,16 @@ public final class QueueLobby {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) sync(player);
     }
 
-    private static Line line(MatchArena.Mode arena) {
-        return lines.computeIfAbsent(arena, key -> new Line());
-    }
-
-    public static boolean queued(UUID id) { return ticket(id) != null; }
     static void invalidateAction(UUID id) { actionTokens.remove(id); }
-
-    private static Ticket ticket(UUID player) {
-        for (Line queue : lines.values()) {
-            Ticket ticket = queue.players.get(player);
-            if (ticket != null) return ticket;
-        }
-        return null;
-    }
 
     public static void removeMember(UUID id) {
         if (id == null) return;
         DuelLobby.remove(id);
-        leave(id);
         PartyLobby.leave(id);
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
-        ended.remove(id);
-        AiLobbyManager.removeMember(null, id);
+        MatchRooms.exit(id);
     }
 
     public static void clearClient(ServerPlayer player) {
@@ -159,58 +104,30 @@ public final class QueueLobby {
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
-        ended.remove(id);
         Packets.sendToPlayer(player, new LobbyNetworking.Snapshot(
                 "", "", 0, 0, 0, 0, -1, "realm_clear",
                 false, false, false, 0, 0, "", false, false, 0,
                 List.of(), "", -1, -1, -1, -1, "", false, false, false));
-        AiLobbyManager.clearClient(player);
     }
     private static void onDisconnect(ServerPlayer player) {
         UUID id = player.getUUID();
         DuelLobby.remove(id);
-        leave(id);
         PartyLobby.leave(id);
         actionTokens.remove(id);
         lastSent.remove(id);
         lastParty.remove(id);
-        ended.remove(id);
-        AiLobbyManager.onDisconnect(player.level().getServer(), id);
-    }
-
-    private static void interrupted(MatchOffer offer, UUID leaving, String reason) {
-        if (offer == null || leaving != null && !offer.roster.contains(leaving)) return;
-        for (var member : offer.roster) ended.put(member, new Ended(offer.token, reason));
-    }
-
-    private static void leave(UUID id) {
-        Ticket previous = ticket(id);
-        if (previous == null) return;
-        Line queue = line(previous.arena);
-        if (queue.offer != null && queue.offer.roster.contains(id) && !ended.containsKey(id))
-            interrupted(queue.offer, id, "changed");
-        queue.players.remove(id);
-        queue.invalidateProposal();
-        actionTokens.remove(id);
+        MatchRooms.disconnect(player);
+        if (GameManager.get()!=null) GameManager.get().pickDisconnect(id);
     }
 
     private static void selectMode(MatchArena.Mode mode) {
-        if (selected == mode) return;
-        for (Line queue : lines.values()) {
-            queue.offer = null;
-            queue.invalidateProposal();
-        }
-        // A map change invalidates old join buttons; an existing ticket still authorizes leaving.
-        actionTokens.keySet().removeIf(id -> ticket(id) == null);
-        selected = mode;
-        lobbyChanged = true;
+        if (selected!=mode) { actionTokens.clear(); selected=mode; lobbyChanged=true; }
     }
 
     /** The selector has just validated this exact map. */
     public static void arenaSelected(MinecraftServer server) {
         selectMode(MatchArena.active());
         recordReadiness(server, selected != MatchArena.Mode.RIFT || MatchArena.refreshReadiness(server));
-        AiLobbyManager.onArenaModeOrReadinessChanged(server);
     }
 
     private static void ensureMode(MinecraftServer server) {
@@ -230,8 +147,7 @@ public final class QueueLobby {
         lastMapPoll = server.overworld().getGameTime();
         if (ready != available) {
             ready = available;
-            line(selected).offer = null;
-            line(selected).invalidateProposal();
+            lobbyChanged=true;
         }
     }
 
@@ -241,7 +157,7 @@ public final class QueueLobby {
             if (available != ready) recordReadiness(server,available);
             return;
         }
-        if (line(selected).players.isEmpty()) return;
+        if (!MatchRooms.waiting()) return;
         if (now >= lastMapPoll && now - lastMapPoll < MAP_POLL_TICKS) return;
         lastMapPoll = now;
         if (!mapStamp.equals(MatchArena.configurationStamp(server))) validateArena(server);
@@ -258,28 +174,8 @@ public final class QueueLobby {
         GameManager manager = GameManager.get();
         if (manager == null) return;
         PartyLobby.expire(now);
-        DuelLobby.poll(server, now);
-        if (manager.getPhase() == GameManager.Phase.WAITING) {
-            checkMapChanges(server, now);
-            AiLobbyManager.tick(server, ready);
-            var team = candidates(server, now);
-            var ai = AiLobbyManager.priority(now);
-            var line = line(selected);
-            var humans = team.isEmpty() ? null : new DuelLobby.Priority(team.size(),
-                    line.offer != null ? line.offer.confirmedAt : line.deadline, line.sequence);
-            boolean preferTeam = humans != null && (ai == null || humans.compareTo(ai) <= 0);
-            if (!DuelLobby.tryStart(server, preferTeam ? humans : ai)) {
-                if (preferTeam) startTeam(server, manager, team);
-                else if (ai != null) AiLobbyManager.tryLockInvite(server);
-            }
-        } else {
-            var queue = line(selected);
-            if (queue.offer != null && !queue.offer.complete() && now >= queue.offer.deadline) {
-                var expired = queue.offer;
-                interrupted(expired, null, "timeout");
-                for (var id : expired.roster) if (!expired.accepted(id)) withdraw(id);
-            }
-        }
+        MatchRooms.tick(server,now);
+        if (manager.getPhase()==GameManager.Phase.WAITING) checkMapChanges(server,now);
 
         var phase = manager.getPhase();
         long turn = manager.queuePickToken();
@@ -291,20 +187,14 @@ public final class QueueLobby {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 if (!RealmSession.isManaged() || RealmSession.isMember(player.getUUID())) {
                     sendChanged(player);
-                    AiLobbyManager.sendChanged(player);
+
                 }
             }
         } else {
             if (clockChanged) {
-                for (Line queue : lines.values()) {
-                    for (UUID id : queue.players.keySet()) sendOnline(server, id);
-                }
                 for(UUID id:PartyLobby.recipients()) {
                     var recipient=server.getPlayerList().getPlayer(id);
                     if(recipient!=null && ModState.isActiveFor(recipient)) syncParty(recipient,false);
-                }
-                if (AiLobbyManager.isInviteActive()) {
-                    AiLobbyManager.broadcastSnapshots(server);
                 }
             }
             if (clockChanged && manager.remakeView().active()) {
@@ -334,36 +224,6 @@ public final class QueueLobby {
         return ready;
     }
 
-    public static int pureQueueCount(MatchArena.Mode mode) {
-        Line q = lines.get(mode);
-        return q == null ? 0 : q.players.size();
-    }
-
-    public static java.util.Set<UUID> pureQueueMembers(MatchArena.Mode mode) {
-        Line q = lines.get(mode);
-        return q == null ? java.util.Set.of() : java.util.Set.copyOf(q.players.keySet());
-    }
-
-    public static boolean isProposalActive(MatchArena.Mode mode) {
-        Line q = lines.get(mode);
-        return q != null && q.deadline >= 0;
-    }
-
-    /** Removes only the matched humans after an AI-fill match locks atomically; preserves external FIFO order. */
-    public static void removeMatchedHumans(java.util.Collection<UUID> ids) {
-        if (ids == null || ids.isEmpty()) return;
-        for (UUID id : ids) {
-            Ticket prev = ticket(id);
-            if (prev != null) {
-                Line q = line(prev.arena);
-                q.players.remove(id);
-                q.invalidateProposal();
-            }
-            actionTokens.remove(id);
-        }
-        lobbyChanged = true;
-    }
-
     private static void sendOnline(MinecraftServer server, UUID id) {
         if (RealmSession.isManaged() && !RealmSession.isMember(id)) return;
         ServerPlayer player = server.getPlayerList().getPlayer(id);
@@ -374,113 +234,6 @@ public final class QueueLobby {
         var state = snapshot(player);
         if (!state.equals(lastSent.get(player.getUUID()))) send(player, state);
         else syncParty(player, false);
-    }
-
-    private static List<Ticket> candidates(MinecraftServer server, long now) {
-        Line queue = line(selected);
-        int capacity = selected.teamSize * 2;
-        boolean full = queue.players.size() >= capacity;
-        if (!ready || queue.failedStartToken == queue.proposalToken
-                || (!full && (queue.deadline < 0 || now < queue.deadline))) return List.of();
-        List<Ticket> candidates;
-        if (full) {
-            if (queue.offer == null && queue.checkedRoster != queue.proposalToken) {
-                queue.checkedRoster = queue.proposalToken;
-                var ids = PartyLobby.matching(queue.players.keySet().stream().limit(capacity).toList(), selected.teamSize);
-                queue.waitingForFit = ids.isEmpty();
-                if (!ids.isEmpty()) {
-                    ids.forEach(ended::remove);
-                    queue.offer = new MatchOffer(++nextToken, now, ids);
-                }
-                lobbyChanged = true;
-            }
-            var offer = queue.offer;
-            if (offer == null) return List.of();
-            if (!offer.complete() && now >= offer.deadline) {
-                interrupted(offer, null, "timeout");
-                for (var id : offer.roster) {
-                    if (!offer.accepted(id)) withdraw(id);
-                }
-                return List.of();
-            }
-            if (!offer.complete()) return List.of();
-            candidates = queue.players.values().stream().filter(t -> offer.roster.contains(t.player)).toList();
-        } else {
-            candidates = List.copyOf(queue.players.values());
-        }
-        return candidates;
-    }
-
-    private static void startTeam(MinecraftServer server, GameManager manager, List<Ticket> candidates) {
-        Line queue = line(selected);
-        queue.offer = null;
-        List<ServerPlayer> roster = new ArrayList<>(candidates.size());
-        for (Ticket candidate : candidates) {
-            ServerPlayer player = server.getPlayerList().getPlayer(candidate.player);
-            if (player == null) {
-                withdraw(candidate.player);
-                return;
-            }
-            roster.add(player);
-        }
-        // GameManager validates the active arena again immediately before locking this roster.
-        if (!manager.startQueuedMatch(server, roster)) {
-            if (!validateArena(server)) return;
-            // A rejected full roster must not retry and notify the same players every tick.
-            queue.invalidateProposal();
-            queue.failedStartToken = queue.proposalToken;
-            return;
-        }
-        if (candidates.stream().anyMatch(c -> AiLobbyManager.isInActiveInvite(c.player)))
-            AiLobbyManager.cancelOverlappingInvite(server);
-        lockedTickets.clear();
-        for (Ticket candidate : candidates) {
-            PartyLobby.admitted(candidate.player);
-            lockedTickets.put(candidate.player, candidate);
-            queue.players.remove(candidate.player);
-            actionTokens.remove(candidate.player);
-        }
-        queue.invalidateProposal();
-    }
-
-    /** Restore online seats in their original FIFO order if the match aborts during draft. */
-    public static void restoreRoster(MinecraftServer server, List<UUID> ids) {
-        MatchArena.Mode mode = MatchArena.active();
-        Line queue = line(mode);
-        long now = server.overworld().getGameTime();
-        for (UUID id : ids) {
-            if (server.getPlayerList().getPlayer(id) == null || ticket(id) != null) continue;
-            Ticket previous = lockedTickets.get(id);
-            queue.players.put(id, previous != null && previous.arena == mode ? previous
-                    : new Ticket(id, mode, now, ++nextToken));
-            actionTokens.remove(id);
-        }
-        var ordered = queue.players.values().stream().sorted(Comparator.comparingLong(Ticket::sequence)).toList();
-        queue.players.clear();
-        for (Ticket entry : ordered) queue.players.put(entry.player, entry);
-        queue.invalidateProposal();
-        lockedTickets.clear();
-    }
-
-    private static boolean eligibleCount(Line queue) {
-        int n = queue.players.size();
-        return (n == 2 || n == 4) && !PartyLobby.matching(List.copyOf(queue.players.keySet()), n / 2).isEmpty();
-    }
-
-    private static void withdraw(UUID id) {
-        leave(id);
-        if (PartyLobby.grouped(id)) PartyLobby.leave(id);
-    }
-
-    private static void join(ServerPlayer player, long now) {
-        UUID id = player.getUUID();
-        if (ticket(id) != null || DuelLobby.reserved(id)) return;
-        Line queue = line(selected);
-        ended.remove(id);
-        PartyLobby.enrolled(id);
-        queue.players.put(id, new Ticket(id, selected, now, ++nextToken));
-        queue.invalidateProposal();
-        actionTokens.remove(id);
     }
 
     public static void handle(ServerPlayer player, LobbyNetworking.Action request) {
@@ -499,6 +252,13 @@ public final class QueueLobby {
         long now = server.overworld().getGameTime();
         if (com.myriad.game.duel.Duels.spectator(player.getUUID())
                 && !"exit_realm".equals(request.action()) && !"stop_spectating".equals(request.action())) return;
+        if ("dummy_count".equals(request.action())) {
+            if (!manager.isParticipant(player.getUUID())) {
+                int count = com.myriad.game.arena.JiarenManager.ownedHere(player);
+                Packets.sendToPlayer(player, new com.myriad.network.NetworkSetup.DummyReply(request.token(), false, true, count));
+            }
+            return;
+        }
         if ("practice_stats".equals(request.action())) {
             com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
             return;
@@ -526,29 +286,9 @@ public final class QueueLobby {
                     ticks < 0 ? -1 : (int)(ticks / 20), roles));
             return;
         }
-        long deadline = line(selected).deadline;
-        if (deadline >= 0 && now >= deadline) tick(server);
         var before = snapshot(player);
         switch (request.action()) {
-            case "lane_map" -> {
-                if (!before.switchable() || request.token() != before.queueToken()) break;
-                if (!"cloudforge".equals(request.value()) && !"3v3".equals(request.value())) break;
-                if (MatchArena.switchLane(server, "cloudforge".equals(request.value()))) {
-                    actionTokens.clear();
-                    lobbyChanged = true;
-                } else player.sendSystemMessage(Component.translatable("message.myriad.arena_unavailable"));
-            }
-            case "accept_match", "decline_match" -> {
-                var offer = line(selected).offer;
-                if (before.participant() || offer == null || !offer.pending(player.getUUID(), request.token(), now)) break;
-                if ("decline_match".equals(request.action())) {
-                    interrupted(offer, player.getUUID(), "declined");
-                    withdraw(player.getUUID());
-                }
-                else offer.accept(player.getUUID(), request.token(), now);
-                lobbyChanged = true;
-            }
-            case "party_invite", "party_accept", "party_decline", "party_leave", "party_ready",
+            case "party_invite", "party_accept", "party_decline", "party_leave",
                     "party_kick", "party_promote", "party_disband", "party_chat", "showcase" -> {
                 boolean invitation = request.action().equals("party_accept") || request.action().equals("party_decline");
                 if (!before.participant() && (invitation || request.token() == before.queueToken())
@@ -561,10 +301,11 @@ public final class QueueLobby {
                     return;
                 }
             }
-            case "preselect", "lock", "show_pick" -> {
+            case "pass", "preselect", "lock", "show_pick" -> {
                 if (before.queuedMatch() && before.participant() && request.token() == before.pickToken()
                         && manager.getPhase() == GameManager.Phase.PICKING) {
-                    if ("preselect".equals(request.action())) manager.queuePreselect(player, request.value());
+                    if ("pass".equals(request.action())) manager.pass(player);
+                    else if ("preselect".equals(request.action())) manager.queuePreselect(player, request.value());
                     else if ("show_pick".equals(request.action())) manager.queueShowPick(player, request.value());
                     else manager.queueLock(player, request.value());
                 }
@@ -575,22 +316,9 @@ public final class QueueLobby {
                 }
             }
             case "remake" -> manager.requestRemake(player, request.value(), request.token());
-            case "propose" -> {
-                if (before.canPropose() && request.token() == before.proposalToken() && validateArena(server)) {
-                    Line queue = line(selected);
-                    queue.invalidateProposal();
-                    queue.deadline = now + PROPOSAL_TICKS;
-                }
-            }
-            case "join", "requeue", "leave", "train", "practice", "return", "spectate", "stop_spectating" -> {
+            case "train", "practice", "return", "spectate", "stop_spectating" -> {
                 if (before.participant() || request.token() != before.queueToken()) break;
                 switch (request.action()) {
-                    case "join", "requeue" -> {
-                        var party = PartyLobby.submission(player);
-                        if (party.isEmpty()) player.sendSystemMessage(Component.translatable("archive.myriad.notReady"));
-                        else for (var member : party) join(member, now);
-                    }
-                    case "leave" -> withdraw(player.getUUID());
                     case "spectate" -> {
                         if (MatchSpectators.enter(player)) actionTokens.remove(player.getUUID());
                     }
@@ -637,15 +365,9 @@ public final class QueueLobby {
         boolean enabled = ModState.isEnabled();
         if (enabled && server != null) ensureMode(server);
         MatchArena.Mode active = MatchArena.active();
-        Line queue = line(active);
-        GameManager manager = GameManager.get();
-        GameManager.Phase phase = manager == null ? GameManager.Phase.WAITING : manager.getPhase();
-        long now = server == null ? 0L : server.overworld().getGameTime();
-        int voteSeconds = enabled && phase == GameManager.Phase.WAITING && queue.deadline >= 0
-                ? secondsRemaining(queue.deadline, now) : -1;
-        boolean arenaReady = !enabled || (ready && queue.failedStartToken != queue.proposalToken);
-        return new HologramStatus(enabled, active, queue.players.size(), active.teamSize * 2,
-                voteSeconds, phase, arenaReady);
+        GameManager manager=GameManager.get();
+        var phase=manager==null?GameManager.Phase.WAITING:manager.getPhase();
+        return new HologramStatus(enabled,active,MatchRooms.occupied(),MatchRooms.capacity(),-1,phase,!enabled || ready);
     }
 
     public static LobbyNetworking.Snapshot snapshot(ServerPlayer player) {
@@ -655,9 +377,6 @@ public final class QueueLobby {
         MatchArena.Mode active = MatchArena.active();
         UUID id = player.getUUID();
         long now = server.overworld().getGameTime();
-        Ticket member = ticket(id);
-        MatchArena.Mode mode = member == null ? active : member.arena;
-        Line queue = line(mode);
         GameManager manager = GameManager.get();
         boolean occupied = manager == null || manager.getPhase() != GameManager.Phase.WAITING;
         boolean participant = manager != null && manager.isParticipant(id) && occupied;
@@ -665,14 +384,9 @@ public final class QueueLobby {
         if (!enabled) reason = "disabled";
         else if (participant) reason = "participant";
         else if (MatchSpectators.watching(player)) reason = "watching";
-        else if (mode != active) reason = "inactive";
-        else if (!ready || queue.failedStartToken == queue.proposalToken) reason = "unready";
-        else if (occupied) reason = "occupied";
-        else reason = "";
-        int position = member == null ? 0 : queue.position(id);
-        boolean proposal = member != null && queue.deadline >= 0;
-        boolean canPropose = member != null && mode == MatchArena.Mode.DUEL && reason.isEmpty()
-                && queue.deadline < 0 && eligibleCount(queue);
+        else if (!ready) reason="unready";
+        else if (occupied) reason="occupied";
+        else reason="";
         boolean queuedMatch = participant && manager.isQueuedMatch();
         String preselected = queuedMatch ? manager.queuePreselected(id) : "";
         boolean draft = queuedMatch && manager.getPhase() == GameManager.Phase.PICKING;
@@ -680,24 +394,19 @@ public final class QueueLobby {
                 : "watching".equals(reason) ? spectatorSkins(player, manager) : List.of();
         UUID picker = draft ? manager.queueCurrentPicker() : null;
         var remake = queuedMatch ? manager.remakeView() : EarlyRemake.View.NONE;
-        boolean canRemake = remake.side() != null && remake.side() == manager.queueFaction(id);
-        return new LobbyNetworking.Snapshot(active.id, member == null ? "" : mode.id,
-                queue.players.size(), mode.teamSize * 2, position,
-                member == null ? 0 : (int) Math.max(0, (now - member.joinedAt) / 20),
-                proposal ? secondsRemaining(queue.deadline, now) : -1,
-                reason, canPropose, participant, TrainingGround.isTraining(player),
+        boolean canRemake = remake.side() != null && remake.side() == manager.queueFaction(id) && !com.myriad.game.ai.MatchControl.absent(id);
+        return new LobbyNetworking.Snapshot(active.id,"",MatchRooms.occupied(),6,0,0,-1,
+                reason,false,participant,TrainingGround.isTraining(player),
                 actionTokens.computeIfAbsent(id, key -> ++nextToken), queuedMatch ? manager.queuePickToken() : 0,
                 preselected == null ? "" : preselected, queuedMatch, TrainingGround.isSparring(player),
-                canPropose || proposal ? queue.proposalToken : 0, seats, picker == null ? "" : picker.toString(),
+                0, seats, picker == null ? "" : picker.toString(),
                 draft ? secondsRemaining(manager.queueDeadline(), now) : -1,
                 draft ? secondsRemaining(manager.queuePreparationDeadline(), now) : -1,
                 Math.min(20, secondsRemaining(remake.readyAt(), now)), secondsRemaining(remake.offerUntil(), now),
                 canRemake ? remake.offerId() : "", RealmSession.isManaged() && RealmSession.isMember(id),
-                MatchArena.cloudforge(), enabled && !occupied && MatchArena.paired() && mode == active
-                        && queue.players.isEmpty() && !AiLobbyManager.isInviteActive() && !MatchSpectators.watching(player));
+                MatchArena.cloudforge(),false);
     }
 
-    /** Only identify the already public AI profiles for an admitted observer. Never send draft or score data. */
     private static List<LobbyNetworking.Seat> spectatorSkins(ServerPlayer viewer, GameManager manager) {
         if (manager == null || manager.getPhase() != GameManager.Phase.PLAYING || !manager.isAiMatch()
                 || !viewer.isSpectator() || TrainingGround.isTraining(viewer)
@@ -718,7 +427,12 @@ public final class QueueLobby {
             Faction faction = manager.queueFaction(seatId);
             var seatInfo = com.myriad.game.ai.AiMatchRuntime.seat(seatId);
             boolean isAi = seatInfo != null && seatInfo.isAi();
-            String aiTag = isAi ? GameManager.formatAiSeatTag(seatInfo) : "";
+            String aiTag="";
+            if (isAi) {
+                var a=seatInfo.statAssist();
+                aiTag=seatInfo.difficulty().id()+(a.isDefault()?"":" "+a.damagePercent()+"/"+a.tankinessPercent()+"/"+
+                        a.incomePercent()+"/"+a.xpPercent()+"%");
+            }
             String shown = manager.queueShownPickForViewer(seatId, viewerId);
             return new LobbyNetworking.Seat(seatId, manager.queueName(seatId),
                     faction == null ? "" : faction.getName(), manager.queuePickedRole(seatId),
@@ -747,26 +461,17 @@ public final class QueueLobby {
             return;
         }
         send(player, snapshot(player));
-        AiLobbyManager.sync(player);
+        MatchRooms.sync(player);
     }
 
     public static PartyStatePayload partyState(ServerPlayer player) {
         var server = player.level().getServer();
         if (!ModState.isActiveFor(player) || selected == null) return PartyStatePayload.EMPTY;
         UUID id = player.getUUID();
-        var queue = line(selected);
-        var offer = queue.offer;
-        boolean included = offer != null && offer.roster.contains(id);
-        boolean waiting = queue.players.containsKey(id) && queue.waitingForFit;
-        var failure = ended.get(id);
-        if (failure == null && !included && !waiting && !PartyLobby.grouped(id) && PartyLobby.invitation(id) == 0)
-            return PartyStatePayload.EMPTY;
-        return new PartyStatePayload(PartyLobby.view(server, id), PartyLobby.inviter(server, id), PartyLobby.invitation(id),
-                included ? offer.token : 0, included ? secondsRemaining(offer.deadline, server.overworld().getGameTime()) : -1,
-                included ? offer.count() : 0, included && offer.accepted(id), waiting,
-                PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),PartyLobby.inviteSize(id),
-                included ? offer.acceptedMask() : 0, failure == null ? 0 : failure.token(),
-                failure == null ? "" : failure.reason());
+        if (!PartyLobby.grouped(id) && PartyLobby.invitation(id)==0) return PartyStatePayload.EMPTY;
+        return new PartyStatePayload(PartyLobby.view(server,id),PartyLobby.inviter(server,id),PartyLobby.invitation(id),
+                0,-1,0,false,false,PartyLobby.inviterId(id),PartyLobby.remaining(id,server.overworld().getGameTime()),
+                PartyLobby.inviteSize(id),0,0,"");
     }
 
     private static void syncParty(ServerPlayer player, boolean force) {

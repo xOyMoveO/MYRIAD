@@ -14,7 +14,6 @@ import com.myriad.character.skills.shuo.ShuoSkillVfx;
 import com.myriad.character.skills.tianxing.ThunderGuardSkill;
 import com.myriad.character.skills.yike.YikeVfx;
 import com.myriad.game.GameManager;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.ArrayList;
@@ -38,7 +37,7 @@ public final class AiSkillWarnings {
 
     public void clear() { cues.clear(); }
 
-    public void accept(AiHeroPlayer viewer, AbilityVfxPayload p) {
+    public void accept(ServerPlayer viewer, AbilityVfxPayload p) {
         if (p.personal() || p.owner() == viewer.getId() || p.kind() == FLIGHT || !p.valid()) return;
         if (p.kind() == CANCEL) {
             if (!cues.isEmpty()) cues.removeIf(c -> canceled(c.packet, p));
@@ -69,6 +68,12 @@ public final class AiSkillWarnings {
         cues.add(new Cue(p, zone, layer, follows));
     }
 
+    /** A personal hit exhausts just this field for the recipient. Already released frames stay immutable. */
+    public void spentSilverWake(int owner, long started) {
+        cues.removeIf(c -> c.packet.owner() == owner && c.packet.theme() == JIE && c.packet.variant() == 1
+                && c.packet.kind() == SEAL && c.packet.started() == started);
+    }
+
     static boolean canceled(AbilityVfxPayload active, AbilityVfxPayload end) {
         return active.owner() == end.owner() && (end.angle() == 0
                 || active.theme() == end.theme() && active.variant() == end.variant()
@@ -82,7 +87,7 @@ public final class AiSkillWarnings {
     }
 
     /** Copy geometry only, into the same reaction buffer as the observed enemies and projectiles. */
-    public List<AiDangerZone> observe(AiHeroPlayer viewer, List<AiObservation.EnemyHeroView> visible, long now) {
+    public List<AiDangerZone> observe(ServerPlayer viewer, List<AiObservation.EnemyHeroView> visible, long now) {
         if (cues.isEmpty()) return List.of();
         var pos = viewer.position();
         List<AiDangerZone> seen = null;
@@ -119,7 +124,7 @@ public final class AiSkillWarnings {
         var a = p.from();
         var b = p.to();
         if (k == SEAL) {
-            if (p.theme() == JIE && v == 1 && stage == 360) return AiDangerZone.ring(a, r);
+            if (p.theme() == JIE && v == 1 && stage == 360) return AiDangerZone.ring(a.add(0, -.06, 0), r);
             if (p.theme() == FENJUE && v == 4 && (stage == 359 || stage == 360 && p.life() > 5))
                 return AiDangerZone.circle(a, LavaCageSkill.RIM_MAX_RADIUS);
             // Only a ripe bud detonates on enemy contact. An unripe one may be disarmed.
@@ -138,7 +143,7 @@ public final class AiSkillWarnings {
                 case CHIXIAO -> v == 6 && stage == 359; // Leap outline, exclude its growing fill
                 case YUNSHENG -> v == 4 && stage == 360 && p.life() > 5
                         || v == 6 && (stage == 359 || stage == 360 || stage == 31) && r >= 2;
-                case KEHENG -> v >= 3 && v <= 6 && p.instance() > 0; // Time fields
+                case KEHENG -> v == 7 && p.instance() > 0;
                 case YIKE -> v == 6 && stage == YikeVfx.HEAVY_WARNING;
                 case QINUO -> stage == 359; // Crossfire and fortress salvo
                 case YINZHE -> v == 4 && p.life() == 40 || v == 7 && r >= 6;
@@ -155,7 +160,7 @@ public final class AiSkillWarnings {
                 case LINGYUAN -> v == 7 ? AiDangerZone.strip(a, b, r) : null;
                 case CHIXIAO -> (v == 2 || v == 4) && p.anchor() == p.owner() ? AiDangerZone.sector(a, b, r, p.angle()) : null;
                 case SHUO -> v >= 4 && v <= 6 && stage == ShuoSkillVfx.CHARGING ? AiDangerZone.strip(a, b, r) : null;
-                case KEHENG -> v == 7 ? AiDangerZone.strip(a, b, r) : null;
+                case KEHENG -> v == 2 ? AiDangerZone.sector(a, b, r, 100) : null;
                 case RIVET -> v == 2 ? AiDangerZone.sector(a, b, r, ImpactHammer.ARC_DEGREES)
                         : v == 7 ? AiDangerZone.strip(a, b, r) : null;
                 case QINUO -> v == 6 ? AiDangerZone.strip(a, b, r) : null;
@@ -184,6 +189,7 @@ public final class AiSkillWarnings {
             return v == 3 ? AiDangerZone.capsule(a, b, r) : AiDangerZone.strip(a, b, r);
         }
         if (p.theme() == CENDU && v == 6 && k == ARC && p.life() == 3) return AiDangerZone.sector(a, b, r, p.angle());
+        if (p.theme() == KEHENG && v == 5 && k == TRAIL && stage == 83) return AiDangerZone.strip(a,b,r);
         if (p.theme() == JIE && v == 5 && k == TRAIL && (stage == 158 || stage == 202 || stage == 330))
             return AiDangerZone.strip(a, b, r);
         if (p.theme() == JIE && v == 7 && k == WALL) return AiDangerZone.strip(a, b, r);

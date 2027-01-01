@@ -90,8 +90,27 @@ def click_widget(client, *keys):
     click(client, *button_center(state, *keys))
 
 
+def ready_room(pilot, observer, lobby):
+    """Create a 1+1 lane room, using native widgets and waiting for authoritative receipts."""
+    for client in (pilot, observer):
+        lobby(client)
+    click_widget(pilot, "room.myriad.create")
+    wait_state(pilot, lambda s: s["screen"] == "RoomScreen", "open room")
+    if button_center(pilot.state(), "room.myriad.participate"):
+        click_widget(pilot, "room.myriad.participate")
+    wait_state(pilot, lambda s: (s.get("room") or {}).get("host"), "host receipt")
+    click_widget(pilot, "room.myriad.size")
+    click_widget(pilot, "room.myriad.perSide")
+    click_widget(pilot, "room.myriad.confirm")
+    wait_state(observer, lambda s: len(s["room"]["seats"]) == 2, "one seat per side")
+    click_widget(observer, "room.myriad.join")
+    click_widget(observer, "room.myriad.quick")
+    click_widget(observer, "room.myriad.ready")
+    wait_state(pilot, lambda s: button_center(s, "room.myriad.start"), "ready receipt")
+
+
 def train(client, lobby_action, level):
-    lobby_action(client, 2)  # Training follows Join and AI Match in the isolated lobby.
+    lobby_action(client, 2)  # Select the training widget on the lobby rail.
     current = wait_state(client, lambda s: s["screen"] in ("TrainingConsole", "TrainScreen"), "admitted to training")
     if current["screen"] == "TrainingConsole":
         click_widget(client, "myriad.lab.more")

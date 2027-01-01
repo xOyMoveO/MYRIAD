@@ -1,5 +1,9 @@
 package com.myriad.game.duel;
 
+import com.myriad.game.match.MatchRoomChecks;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.myriad.character.CharacterType;
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
@@ -101,9 +105,7 @@ public final class DuelJourneyChecks {
         var ordinary = MatchArena.active();
         send("refresh");
         phase("LOBBY");
-        send("ai:random:1:100:100");
-        suite.check(DuelLobby.reserved(human.getUUID()), "default AI challenge accepted");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"",false);
         phase("PICK");
         match = Duels.matchId();
         suite.check(!GameManager.get().requestCoopEnd(human) && Duels.active(),
@@ -208,12 +210,12 @@ public final class DuelJourneyChecks {
         send("report_ack " + match);
         Duels.deliver(human, false);
         suite.check(reports.size() == 1, "acknowledged result cannot be delivered again");
-        send("rematch");
-        suite.check(DuelLobby.reserved(human.getUUID()) && !Duels.active()
-                && view.ai() && view.damage() == 100 && view.durability() == 100,
-                "rematch reuses settings without jumping the queue");
-        send("cancel");
-        suite.check(!DuelLobby.reserved(human.getUUID()), "rematch ticket released");
+        MatchRoomChecks.action(suite,human,Op.REMATCH,-1,0,"");
+        var v=MatchRooms.view(human);
+        suite.check(v.duel() && v.host() && !Duels.active() && v.seats().get(1).bot().assist().isDefault(),
+                "rematch restores settings to a new waiting room");
+        MatchRoomChecks.action(suite,human,Op.LEAVE,-1,0,"");
+        suite.check(!MatchRooms.waiting(),"rematch room released");
     }
 
     private void fight(ServerPlayer ai, boolean blue, int bout) {

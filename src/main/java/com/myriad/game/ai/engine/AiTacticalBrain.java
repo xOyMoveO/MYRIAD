@@ -1,10 +1,12 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.Myriad;
+import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.game.GameManager;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController;
 import com.myriad.game.ai.AiSeatController;
 import com.myriad.game.ai.MatchSeat;
@@ -32,7 +34,7 @@ public final class AiTacticalBrain implements AiSeatController {
         /** The same revision as this seat's active movement goal. */
         default AiTeamCoordinator.TeamPlan teamPlan() { return AiTeamCoordinator.TeamPlan.EMPTY; }
 
-        default boolean interact(AiObservation obs, AiHeroPlayer player, AiActionGateway actions, long now) {
+        default boolean interact(AiObservation obs, ServerPlayer player, AiActionGateway actions, long now) {
             return false;
         }
 
@@ -87,7 +89,7 @@ public final class AiTacticalBrain implements AiSeatController {
         }
 
         default AimAndMoveOverride prepareAimAndMove(
-                AiHeroPlayer player,
+                ServerPlayer player,
                 MatchSeat seat,
                 AiObservation obs,
                 AiReactionBuffer memory,
@@ -97,7 +99,7 @@ public final class AiTacticalBrain implements AiSeatController {
         }
 
         void onTickCombat(
-                AiHeroPlayer player,
+                ServerPlayer player,
                 MatchSeat seat,
                 AiObservation obs,
                 AiReactionBuffer memory,
@@ -107,13 +109,13 @@ public final class AiTacticalBrain implements AiSeatController {
                 long gameTime);
 
         default void onProgressionTick(
-                AiHeroPlayer player,
+                ServerPlayer player,
                 MatchSeat seat,
                 AiActionGateway actions,
                 long gameTime) {}
 
         /** Keep progression and recovery available without acquiring a new offensive target. */
-        default void onConcealmentTick(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+        default void onConcealmentTick(ServerPlayer player, MatchSeat seat, AiObservation obs,
                 AiMicroEngine.Decision micro, AiActionGateway actions, long gameTime) {
             onProgressionTick(player, seat, actions, gameTime);
         }
@@ -177,7 +179,7 @@ public final class AiTacticalBrain implements AiSeatController {
     public long deferredMicros() { return deferredMicros; }
 
     @Override
-    public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+    public void tick(ServerPlayer player, MatchSeat seat, AiMotionController motion,
             AiActionGateway actions, long gameTime) {
         long startNs = System.nanoTime();
         try {
@@ -215,7 +217,7 @@ public final class AiTacticalBrain implements AiSeatController {
             if (duel != null) {
                 cachedMicro = duel.decide(effectiveObs, reactionBuffer, gameTime,
                         com.myriad.game.duel.Duels.elapsed(), com.myriad.game.duel.Duels.radius(),
-                        com.myriad.game.duel.DuelCombat.healthRatio(player));
+                        com.myriad.game.duel.DuelCombat.healthRatio(player), TwinControls.read(player));
                 microEvaluations++;
             } else {
                 refreshDecisions(player, effectiveObs, seat, gameTime, allowExpensivePlan);
@@ -363,7 +365,7 @@ public final class AiTacticalBrain implements AiSeatController {
                     && cachedMicro != null
                     && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT) {
                 double dist = player.position().distanceTo(aimPoint);
-                if (dist <= (effectiveObs.self().role().isRanged() ? 14.5 : 3.4)) {
+                if (dist <= (effectiveObs.self().role().isRanged() ? AiDefense.tradeRange(effectiveObs.self()) : 3.4)) {
                     if (tracked != null && tracked.isCurrentlyVisible() && tracked.hasLineOfSight
                             && AiPerceptionBuilder.mayCommitTarget(player, tracked.id)) actions.basicAttack(player);
                 }
@@ -392,7 +394,7 @@ public final class AiTacticalBrain implements AiSeatController {
         return false;
     }
 
-    private void refreshDecisions(AiHeroPlayer player, AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
+    private void refreshDecisions(ServerPlayer player, AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {
         int index = seat.seatIndex();
         AiDifficulty difficulty = reactionBuffer.difficulty();
         boolean tactical = cachedMicro == null || AiSchedulerBudget.shouldRunTactical(index, difficulty, now);
@@ -491,24 +493,24 @@ public final class AiTacticalBrain implements AiSeatController {
     }
 
     @Override
-    public void tickProgressionOnly(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {
+    public void tickProgressionOnly(ServerPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {
         if (heroPlugin != null) {
             heroPlugin.onProgressionTick(player, seat, actions, gameTime);
         }
     }
 
     @Override
-    public void onDeath(AiHeroPlayer player, MatchSeat seat) {
+    public void onDeath(ServerPlayer player, MatchSeat seat) {
         resetLife(true);
     }
 
     @Override
-    public void onRecover(AiHeroPlayer player, MatchSeat seat) {
+    public void onRecover(ServerPlayer player, MatchSeat seat) {
         resetLife(false);
     }
 
     @Override
-    public void onCleanup(AiHeroPlayer player, MatchSeat seat) {
+    public void onCleanup(ServerPlayer player, MatchSeat seat) {
         resetLife(false);
     }
 
@@ -546,7 +548,7 @@ public final class AiTacticalBrain implements AiSeatController {
     }
 
     @Override
-    public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+    public boolean isLegitimatelyWaiting(ServerPlayer player, long gameTime) {
         return legitimatelyWaiting || !player.isAlive() || player.isSpectator();
     }
 
@@ -565,7 +567,7 @@ public final class AiTacticalBrain implements AiSeatController {
      */
     public static boolean shouldInitiateMeleeJumpCrit(
             ServerLevel level,
-            AiHeroPlayer player,
+            ServerPlayer player,
             AiObservation obs,
             AiMicroEngine.Decision micro,
             Vec3 activeAimPoint) {

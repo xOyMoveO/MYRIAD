@@ -69,6 +69,7 @@
     "client.FogEffectMixin",
     "client.ShuoSoundMixin",
     "client.ShuoAmbienceMixin",
+    "client.KehengTimeViewMixin",
     "client.ShuoHeldLightMixin",
     "client.ClientAttackTimeMixin",
     "client.FlameHurtSoundMixin",

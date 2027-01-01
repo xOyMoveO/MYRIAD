@@ -15,6 +15,11 @@ import org.spongepowered.asm.mixin.injection.At;
 abstract class CharacterVoiceMixin {
     @Shadow public abstract Identifier getIdentifier();
 
+    @com.llamalad7.mixinextras.injector.ModifyReturnValue(method = "getVolume", at = @At("RETURN"))
+    private float myriad$localTimeVolume(float volume) {
+        return volume * com.myriad.client.state.ShuoAmbience.actionGain((AbstractSoundInstance)(Object)this);
+    }
+
     @ModifyExpressionValue(method = "getOrResolve", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/sounds/SoundManager;getSoundEvent(Lnet/minecraft/resources/Identifier;)Lnet/minecraft/client/sounds/WeighedSoundEvents;"))
     private WeighedSoundEvents myriad$localizedVoice(WeighedSoundEvents original, SoundManager manager) {

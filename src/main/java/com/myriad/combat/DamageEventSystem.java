@@ -176,7 +176,7 @@ public final class DamageEventSystem {
         LifestealSystem.onActualDamage(attacker, target, actualDamage, pending.type(), pending.skill());
         notifyHit(attacker, result, pending);
         com.myriad.character.SkillPresentation.hit(attacker, target, pending.crit());
-        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage);
+        if (GameManager.get() != null) GameManager.get().recordDamage(attacker, victim==null?target:victim, actualDamage, event.getSource().getDirectEntity());
         com.myriad.game.MatchReport.damage(attacker, victim == null ? target : victim, actualDamage, pending.skill());
         if (event.visibleTarget != null) sendActualDamageFloat(attacker, target, pending, actualDamage);
     }
@@ -198,7 +198,32 @@ public final class DamageEventSystem {
                 || JiarenManager.isJiaren(subject.getUUID());
     }
 
+    private static final ScopedValue<DamageContext> DEFERRED = ScopedValue.newInstance();
+
+    private static void replay(DamageContext original) {
+        var kind = original.attack == null ? DamageCalc.Kind.MAGIC : switch (original.attack.type()) {
+            case DamageFloater.TYPE_PHYSICAL -> DamageCalc.Kind.PHYSICAL;
+            case DamageFloater.TYPE_TRUE -> DamageCalc.Kind.TRUE;
+            default -> DamageCalc.Kind.MAGIC;
+        };
+        ScopedValue.where(DEFERRED,original).run(()->DeathRecaps.typedHurt(original.getEntity(),
+                original.getSource(),original.getAmount(),kind));
+    }
+
     public static void onIncomingDamage(DamageContext event) {
+        // Match both identities: shield callbacks and reflected damage can nest other transactions.
+        if(DEFERRED.isBound()){
+            var saved=DEFERRED.get();
+            if(saved.getEntity()==event.getEntity()&&saved.getSource()==event.getSource()){
+                event.attack=saved.attack;
+                event.incoming=saved.incoming;
+                event.setAmount(saved.getAmount());
+                if(event.getSource().getEntity() instanceof ServerPlayer player)
+                    event.visibleTarget=CombatImpactFeedback.visibleTarget(player,event.getEntity());
+                applyFinal(event,event.attack!=null&&event.attack.directBasic());
+                return;
+            }
+        }
         if (event.getEntity().level().isClientSide()) {
             return;
         }
@@ -453,12 +478,23 @@ public final class DamageEventSystem {
         // AI 数值辅助（伤害输出与坦度承伤换算）：在常规攻防结算后、护盾吸收前单次生效，不改动真人或机制规则。
         if (event.getAmount() > 0.0f) {
             float assisted = com.myriad.game.ai.AiMatchRuntime.applyCombatAssist(
-                    event.getSource().getEntity(), entity, event.getAmount());
+                    event.getSource().getEntity(), event.getSource().getDirectEntity(), entity, event.getAmount());
             if (assisted != event.getAmount()) {
                 event.setAmount(assisted);
             }
         }
-        // 模组护盾在全部攻防修正完成后吸收最终伤害；生命扣除阶段不再依赖原版吸收生命。
+        if(event.getAmount()>0 && com.myriad.character.skills.keheng.KehengTimeFields.active()
+                && event.getSource().getEntity() instanceof ServerPlayer player){
+            float amount=com.myriad.character.skills.keheng.KehengTimeFields.record(player,entity,event.getAmount(),
+                    AbilityRuntime.attributed(()->replay(event)));
+            if(amount==0){event.setCanceled(true);return;}
+            event.setAmount(amount);
+        }
+        applyFinal(event,basic);
+    }
+
+    private static void applyFinal(DamageContext event, boolean basic){
+        LivingEntity entity=event.getEntity();
         if (event.getAmount() > 0.0f) {
             event.postDefense=event.getAmount();
             float absorbed = event.consumeShield();
@@ -487,6 +523,11 @@ public final class DamageEventSystem {
         }
 
         event.setAmount(com.myriad.character.skills.yinzhe.GuState.limit(entity,event.getAmount()));
+        if(entity instanceof ServerPlayer p && com.myriad.character.skills.keheng.ConstantStepSkill.evade(p,event.getSource(),event.getAmount())){
+            event.setAmount(0);
+            settle(event,0);
+            return;
+        }
         if (entity instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
             float damage=com.myriad.character.skills.huzuo.TwinState.hurtActor(actor,event.getSource().getEntity(),event.getAmount());
             if (damage>0) {

@@ -132,6 +132,9 @@ public final class CombatRegressionTests {
         register("ai_caster_policies", com.myriad.game.match.AiPolicyFixture::casters);
         register("ai_blade_policies", com.myriad.game.match.AiPolicyFixture::blades);
         register("ai_front_policies", com.myriad.game.match.AiPolicyFixture::fronts);
+        register("ai_candidates", com.myriad.game.match.CandidateChecks::run);
+        register("ai_duel_experiment", com.myriad.game.duel.DuelExperiment::run);
+        register("ai_twin_rotation", com.myriad.game.match.AiPolicyFixture::twinRotation);
         register("ai_special_policies", com.myriad.game.match.AiPolicyFixture::special);
         register("ai_strategy", com.myriad.game.match.AiStrategyChecks::run);
         register("ai_full_match", com.myriad.game.match.AiFullMatchChecks::run);
@@ -155,6 +158,7 @@ public final class CombatRegressionTests {
             helper.succeed();
         });
         register("duel_pursuit", com.myriad.game.duel.DuelPursuitChecks::run);
+        register("keheng_duel", com.myriad.game.duel.KehengDuelChecks::run);
         register("duel_lobby", helper -> {
             com.myriad.game.duel.DuelLobbyChecks.run(helper);
             helper.succeed();

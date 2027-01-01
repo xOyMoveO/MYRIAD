@@ -63,7 +63,6 @@ public final class AbilityRuntime {
         final Task task;
         final Runnable destroyAction;
         final net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow;
-        final Set<UUID> grazedBy = new HashSet<>();
         Vec3 position;
         Vec3 prevPosition;
         Vec3 direction = Vec3.ZERO;
@@ -106,9 +105,27 @@ public final class AbilityRuntime {
     }
     private static final class Source {
         final String skill;final boolean direct;final int cast;boolean confirmed;
-        Source(String skill,boolean direct,int cast){this.skill=skill;this.direct=direct;this.cast=cast;}
+        final UUID actor;
+        final boolean takeover;
+        Source(String skill,boolean direct,int cast,UUID actor,boolean takeover){
+            this.actor=actor;
+            this.takeover=takeover;
+            this.skill=skill;this.direct=direct;this.cast=cast;}
     }
     private static final ThreadLocal<Source> SOURCE=new ThreadLocal<>();
+    public static boolean sourceController(ServerPlayer actor,boolean fallback) {
+        var source=SOURCE.get();
+        return source!=null && source.actor.equals(actor.getUUID())?source.takeover:fallback;
+    }
+    /** Preserve the original caster, skill, controller and cast token across a delayed settlement. */
+    public static Runnable attributed(Runnable receipt) {
+        var captured=SOURCE.get();
+        return ()->{
+            var previous=SOURCE.get();
+            SOURCE.set(captured);
+            try { receipt.run(); } finally { SOURCE.set(previous); }
+        };
+    }
     public static String sourceSkill(){var s=SOURCE.get();return s==null?"":s.skill;}
     public static boolean sourceDirect(){var s=SOURCE.get();return s==null||s.direct;}
     public static int sourceCast(){var s=SOURCE.get();return s==null?0:s.cast;}
@@ -187,6 +204,10 @@ public final class AbilityRuntime {
     /** Keep the same tasks, cast IDs, action progress and hit receipts across a duel reconnect. */
     public static void reconnect(ServerPlayer previous, ServerPlayer player) {
         var owner = OWNERS.get(player.getUUID());
+        if (owner != null && owner.player == previous && "keheng".equals(owner.role)) {
+            clear(previous);
+            owner = null;
+        }
         if (owner != null && owner.player == previous && owner.liveCasts != null) {
             owner.player = player;
             for (var cast : owner.liveCasts) cast.player = player;
@@ -209,6 +230,7 @@ public final class AbilityRuntime {
 
     private static void clear(ServerPlayer p, boolean died) {
         // A death snapshot still needs the current cast before the owner's tasks are released.
+        if (died) com.myriad.character.skills.keheng.KehengTimeFields.death(p);
         GuState.clear(p, died);
         Owner old=OWNERS.remove(p.getUUID());
         AbilityVisuals.cancel(p);
@@ -243,7 +265,7 @@ public final class AbilityRuntime {
         com.myriad.character.skills.fenjue.vfx.FlameHitVisuals.clear(p);
         SkillChargeSystem.clear(p);
         com.myriad.character.skills.keheng.KehengTimeFields.clear(p);
-        com.myriad.character.skills.keheng.TimeTheft.clear(p);
+        com.myriad.character.skills.keheng.KehengState.clear(p,died);
         ActionTime.clearOwner(p.getUUID());
         OWNERS.remove(p.getUUID());
         if(old!=null){if(old.preparing!=null)old.preparing.cancelCast();
@@ -263,7 +285,7 @@ public final class AbilityRuntime {
     public static void clearAll(){GuState.clearAll();for(var owner:new ArrayList<>(OWNERS.values()))clear(owner.player);
         com.myriad.character.skills.qinuo.QinuoState.clearAll();
         com.myriad.character.skills.huzuo.TwinState.clearAll();
-        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.TimeTheft.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
+        OWNERS.clear();ACTIVE_FLIGHTS.clear();ActionTime.clearAll();com.myriad.character.skills.shuo.ShuoBladeMarks.clearAll();com.myriad.character.skills.cendu.CenduTideCrests.clearAll();com.myriad.character.skills.rivet.RivetBarricades.clearAll();com.myriad.character.skills.rivet.RivetInertia.clearAll();com.myriad.character.skills.rivet.RivetInputBuffer.clearAll();com.myriad.character.skills.keheng.KehengTimeFields.clearAll();com.myriad.character.skills.sulan.WindEyes.clearAll();com.myriad.character.skills.sulan.GaleThrustSkill.clearAll();com.myriad.character.skills.sulan.SulanAudio.clearAll();com.myriad.character.skills.sulan.SulanDrill.clearAll();com.myriad.character.skills.fenjue.FurnaceHeat.clearAll();com.myriad.character.skills.fenjue.vfx.FlameTrails.clearAll();com.myriad.character.skills.lingyuan.EmbeddedSwords.clearAll();com.myriad.character.skills.tianxing.ThunderCircuit.clearAll();com.myriad.character.skills.chixiao.ChixiaoValor.clearAll();com.myriad.character.skills.hanze.FrostShatter.clearAll();com.myriad.character.skills.hanze.IceBarriers.clearAll();com.myriad.character.skills.qingluo.SpiritBuds.clearAll();com.myriad.character.skills.qingluo.BorrowedLife.clearAll();com.myriad.character.skills.rivet.RivetPush.clearAll();com.myriad.character.skills.yunsheng.CovenantLink.clearAll();com.myriad.character.skills.xuanchen.InkPortals.clearAll();com.myriad.character.skills.yingxiao.ShadowClones.clearAll();com.myriad.character.skills.yingxiao.DeathMark.clearAll();com.myriad.character.skills.yike.RefractionPrisms.clearAll();for(var d:DEBUFFS){var a=d.target.getAttribute(Attributes.MOVEMENT_SPEED);if(a!=null)a.removeModifier(d.id);}DEBUFFS.clear();}
     public static void cleanup(){
         ACTIVE_FLIGHTS.values().removeIf(flight -> flight.arrow != null
                 && (flight.arrow.isRemoved() || !flight.arrow.isAlive() || flight.arrow.level() != flight.level));
@@ -391,12 +413,6 @@ public final class AbilityRuntime {
         return snapshots;
     }
 
-    public static boolean markProjectileGrazed(UUID flightId, UUID kehengId) {
-        if (flightId == null || kehengId == null) return false;
-        ActiveFlight entry = ACTIVE_FLIGHTS.get(flightId);
-        return entry != null && !entry.shattered && entry.grazedBy.add(kehengId);
-    }
-
     public static boolean shatterProjectile(UUID flightId) {
         if (flightId == null) return false;
         ActiveFlight entry = ACTIVE_FLIGHTS.remove(flightId);
@@ -435,6 +451,7 @@ public final class AbilityRuntime {
         if(!skill.canCastWhileControlled() && control != null){control.send(p);return null;}
         if(!TrainingMode.isEnabled(p)&&!learned(d,skill)&&!com.myriad.character.skills.jie.JieState.innerKey(p,skill)){InputFailure.UNLEARNED.send(p);return null;}
         Cast c=context(p,skill);Owner o=c.owner;
+        if (skill.role().equals("keheng") && com.myriad.character.skills.keheng.KehengState.blocked(c)) return null;
         int recovery = inputRecoveryRemaining(p, skill);
         long ready = c.now() + recovery;
         if(ShuoCombat.blocked(p)){
@@ -442,10 +459,8 @@ public final class AbilityRuntime {
             InputFailure.LINK.send(p);return null;
         }
         if(skill.recastAvailable(c)&&(!SkillChargeSystem.active(p)||skill.recastDuringChannel())){
-            if(!skill.role().equals("keheng")){
-                if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
-                if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
-            }
+            if(d.getBuff("g1_root")>0&&!skill.recastWhileRooted()){InputFailure.ROOT.send(p);return null;}
+            if(moving(p)&&!skill.recastWhileMoving()){InputFailure.LINK.send(p);return null;}
             ShuoCombat.discardInput(p);
             com.myriad.game.arena.CloudforgeEvents.interrupt(p);
             skill.recast(c);SkillPresentation.cast(p,skill);PlayerDataProvider.syncToClient(p);return null;}
@@ -482,6 +497,7 @@ public final class AbilityRuntime {
         boolean parallel=o.preparing!=null&&skill.castsDuringWindup(c);
         var control = controlFailure(p,d);
         if(control!=null){control.send(p);return;}
+        if (skill.role().equals("keheng") && com.myriad.character.skills.keheng.KehengState.busy(p, skill.index())) return;
         if(ChixiaoValor.isBracing(p)||(!parallel&&o.channelUntil>c.now())){InputFailure.CHANNEL.send(p);return;}
         if(moving(p)||(!parallel&&inputRecoveryRemaining(p,skill)>0)){InputFailure.LINK.send(p);return;}
         var resource = resourceFailure(c);
@@ -512,7 +528,6 @@ public final class AbilityRuntime {
         if(!valid(p)||!FirstGroupSkills.active(PlayerDataProvider.get(p).getCharacterId())){if(OWNERS.containsKey(p.getUUID()))clear(p);else{com.myriad.character.skills.yingxiao.ShadowClones.clear(p);com.myriad.character.skills.yingxiao.DeathMark.clear(p);com.myriad.character.skills.sulan.WindEyes.clear(p);com.myriad.character.skills.fenjue.FurnaceHeat.clear(p);com.myriad.character.skills.fenjue.vfx.FlameTrails.clear(p);com.myriad.character.skills.lingyuan.EmbeddedSwords.clear(p);com.myriad.character.skills.tianxing.ThunderCircuit.clear(p);com.myriad.character.skills.chixiao.ChixiaoValor.clear(p);com.myriad.character.skills.hanze.FrostShatter.clear(p);com.myriad.character.skills.hanze.IceBarriers.clear(p);com.myriad.character.skills.qingluo.SpiritBuds.clear(p);com.myriad.character.skills.qingluo.BorrowedLife.clear(p);com.myriad.character.skills.xuanchen.InkPortals.clear(p);}return;}
         com.myriad.character.skills.qingluo.BorrowedLife.tick(p);
         com.myriad.character.skills.keheng.KehengTimeFields.refreshActor(p);
-        com.myriad.character.skills.keheng.TimeTheft.tick(p, DuelClock.now(p));
         Owner o=owner(p);long now=DuelClock.now(p);var d=PlayerDataProvider.get(p);
         if(o.channelUntil>=now&&o.channelUntil>0&&(d.getBuff("g1_stun")>0
                 ||com.myriad.combat.effect.SilenceSystem.isSilenced(p)
@@ -532,6 +547,7 @@ public final class AbilityRuntime {
                     if(prevOwner==null)CURRENT_OWNER.remove();else CURRENT_OWNER.set(prevOwner);}
             }
         }
+        com.myriad.character.skills.keheng.KehengState.tick(p);
         GuState.tick(p);
         com.myriad.character.skills.qinuo.QinuoState.tick(p);
         com.myriad.character.skills.huzuo.TwinState.tick(p);
@@ -792,7 +808,6 @@ public final class AbilityRuntime {
             var active=FirstGroupSkills.resolve(CharacterType.byId(data.getCharacterId()),slot,data.getSkillLevels());
             if(active instanceof AbilitySkill a&&data.skillLevel(a.getId())>0)a.onHit(hitObj);
         }
-        com.myriad.character.skills.keheng.TimeTheft.onDirectHit(hitObj);
         com.myriad.character.skills.chixiao.ChixiaoValor.onOutgoingHit(p,target,damage,basic,source,direct);
         if(kind==0&&direct){
             var origin=com.myriad.character.skills.yingxiao.ShadowClones.currentAttackOrigin(p);
@@ -836,6 +851,7 @@ public final class AbilityRuntime {
     public static final class Cast {
         public ServerPlayer player;public final PlayerData data;public final AbilitySkill skill;public final int rank;
         public final float totalPhysicalAttack, totalSpellPower, bonusPhysicalAttack, purchasedSpellPower;
+        private final boolean takeover;
         private final Owner owner;private int castToken;public Vec3 point;
         private float windupProgress;
         private Phase phase=Phase.REQUESTED;private boolean accepted,committed,parallel;private int windupToken;
@@ -894,6 +910,7 @@ public final class AbilityRuntime {
                 data.setBuff("g1_channel",0);SkillChargeSystem.clear(player);}
         }
         private Cast(ServerPlayer p,PlayerData data,AbilitySkill skill,Owner owner){this.player=p;this.data=data;this.skill=skill;this.owner=owner;
+            takeover=com.myriad.game.ai.MatchControl.driving(p);
             if (owner.liveCasts != null) owner.liveCasts.add(this);
             rank=Math.clamp(Math.max(1,data.skillLevel(skill.getId())),1,skill.maxRank());
             totalPhysicalAttack=(float)p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK);
@@ -950,7 +967,7 @@ public final class AbilityRuntime {
         }
         private boolean damage(LivingEntity target,float amount,DamageCalc.Kind kind,boolean direct,boolean rapid){
             if(amount<=0||!target.isAlive()||!SkillTargets.enemy(player,target))return false;
-            Source old=SOURCE.get(),receipt=new Source(skill.getId(),direct,castToken);SOURCE.set(receipt);
+            Source old=SOURCE.get(),receipt=new Source(skill.getId(),direct,castToken,player.getUUID(),takeover);SOURCE.set(receipt);
             try{if(rapid)DamageCalc.dealUncriticalSkillDamage(player,target,amount,kind,skill.slot()<0?4:skill.slot());
                 else DamageCalc.dealSkillDamage(player,target,amount,kind,skill.slot());
                 return receipt.confirmed;
@@ -1211,7 +1228,7 @@ public final class AbilityRuntime {
                 long lastTick=now();double flightAge;
                 public void cancel(){if(actionId!=null)ActionTime.clearTarget(actionId);}
                 void shatterDestroy(){if(!ended){ended=true;owner.tasks.remove(this);cancel();AbilityVisuals.finishFlight(Cast.this,visual);}}
-                final int safetyTicks=4*(returning?160:Math.min(160,Math.max(1,(int)Math.ceil(range/velocity))));
+                final int safetyTicks=com.myriad.combat.HeroProjectileTuning.timeout(returning?160:Math.min(160,Math.max(1,(int)Math.ceil(range/velocity))));
                 boolean finish(boolean dissipate){if(!ended){ended=true;cancel();AbilityVisuals.finishFlight(Cast.this,visual);if(dissipate)AbilityVisuals.dissipate(Cast.this,pos);if(onEnd!=null)onEnd.accept(pos);}return false;}
                 public boolean tick(long now){
                     if(ended)return false;

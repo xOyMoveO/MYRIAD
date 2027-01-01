@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.CharacterType;
 import com.myriad.character.skills.cendu.MeasureTide;
 import com.myriad.character.skills.cendu.TideRange;
@@ -28,7 +30,6 @@ import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.character.skills.yike.YikeStance;
 import com.myriad.character.skills.yingxiao.ShadowDaggerSkill;
 import com.myriad.combat.MagicBullet;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.engine.AiObservation.EnemyHeroView;
 import com.myriad.game.ai.engine.AiObservation.ObjectiveView;
 import java.util.Map;
@@ -38,12 +39,13 @@ import net.minecraft.world.phys.Vec3;
 public final class AiDefense {
     private AiDefense() {}
 
-    static double weapon(AiHeroPlayer player, CharacterType hero, Map<String,Integer> ranks) {
+    static double weapon(ServerPlayer player, CharacterType hero, Map<String,Integer> ranks) {
         if (hero == null) return 0;
         return switch (hero) {
             case LUOXIA -> ranks.getOrDefault("luoxia_steady_dusk", 0) > 0
                     ? LuoxiaRework.STEADY_RANGE : LuoxiaBow.NORMAL_RANGE;
             case HANZE, QINGLUO, XUANCHEN, YUNSHENG -> MagicBullet.MAX_RANGE;
+            case KEHENG -> com.myriad.character.skills.keheng.KehengBasic.RANGE;
             case YIKE -> YikeStance.active(player) ? 0 : YikeBasicAttack.RANGE;
             case QINUO -> {
                 var view = QinuoControls.read(player);
@@ -62,8 +64,18 @@ public final class AiDefense {
         };
     }
 
+    // A ready spell may extend counterReach. It must not make ordinary attacks reach farther.
+    static double tradeRange(AiObservation.SelfState self) {
+        return switch (self.characterId()) {
+            case "hanze", "qingluo", "xuanchen", "yunsheng" -> MagicBullet.MAX_RANGE - .25;
+            case "yike" -> YikeBasicAttack.RANGE - .25;
+            case "luoxia" -> LuoxiaBow.NORMAL_RANGE - .5;
+            default -> 14.5;
+        };
+    }
+
     // Attacks which can answer from cover. Do not count a dash, a ward, a shield or a tether to an ally.
-    static double poke(AiHeroPlayer player, String skill) {
+    static double poke(ServerPlayer player, String skill) {
         return switch (skill) {
             case "g1_yingxiao_n1" -> ShadowDaggerSkill.RANGE;
             case "g1_tianxing_n2" -> ThunderArcSkill.RANGE;
@@ -101,7 +113,8 @@ public final class AiDefense {
             case "lingyuan" -> SwordVolleySkill.RANGE;
             case "yingxiao", "chixiao" -> 15;
             case "sulan" -> SpiritWindMarkSkill.RANGE;
-            case "keheng", "fenjue" -> 12;
+            case "keheng" -> 7;
+            case "fenjue" -> 12;
             case "cendu", "rivet" -> 10;
             case "huzuo" -> 11;
             case "jie" -> 6.5;

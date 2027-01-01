@@ -59,7 +59,7 @@ public final class HealFloater {
             int color = (alpha << 24) | 0x55FF55;
             String text = "+" + e.amount();
             int x = baseX + 20;
-            int y = baseY - 30 - (int) (age * 1.2f) - 7 * --index;
+            int y = baseY - 30 - (com.myriad.client.gui.astral.Astral.motion() ? (int) (age * 1.2f) : 0) - 11 * --index;
             gui.text(font, text, x, y, color);
         }
     }

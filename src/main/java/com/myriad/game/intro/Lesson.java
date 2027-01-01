@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.Myriad;
 import com.myriad.game.BaseRules;
 import com.myriad.game.lane.LaneSystem;
@@ -49,7 +50,7 @@ final class Lesson {
         this.repeat = progress.practised.contains(course.id());
         var level = player.level();
         Island.build(level);
-        Trial.stage("正在准备角色");
+        Trial.stage(intro("preparing_hero"));
         reset(safeCheckpoint(progress.checkpoint));
         if (!Trial.aborting()) {
             progress.started=true;
@@ -173,7 +174,7 @@ final class Lesson {
                 if (support()) escort.ally.setHealth(escort.ally.getMaxHealth()*.4f);
             } else if (escort.stuck()) {
                 reset("GATHER");
-                player.sendSystemMessage(net.minecraft.network.chat.Component.literal("队友受阻，请重新集合"),true);
+                player.sendSystemMessage(net.minecraft.network.chat.Component.literal(intro("ally_blocked_rally_again")),true);
             }
         }
         if (step()==BACKSTEP || step()==KILL || step()==PROTECT) {
@@ -282,15 +283,15 @@ final class Lesson {
     void finish(ExerciseRun finished,int score) {
         if (finished!=run || step()!=DRILL) return;
         cursor.accept(DRILL,0);
-        outcome=RecordBook.grade(score)+" · "+score+" 分"
-                +(finished.assisted?" · 辅助":"")+" · "+finished.ticks/20+" 秒";
+        outcome=RecordBook.displayGrade(score)+" · "+score+intro("pts")
+                +(finished.assisted?intro("assisted_short"):"")+" · "+finished.ticks/20+intro("s");
         if (!debug) {
             progress.book.record(course,finished.mode,finished.assisted,score,finished.ticks,finished.longest,
                     finished instanceof Cooperation coop ? coop.facts() : null);
             boolean title=progress.book.badges.contains(2);
             if (!(finished instanceof Cooperation) || !finished.assisted && finished.mode!=Exercise.Mode.GUIDED && score==100)
                 progress.book.unlock(progress);
-            if (!title && progress.book.badges.contains(2)) outcome+=" · 获得星途行者";
+            if (!title && progress.book.badges.contains(2)) outcome+=intro("starwalker_unlocked");
             save("");
         }
         publish();
@@ -329,8 +330,8 @@ final class Lesson {
     }
 
     private void publish() {
-        lastHint=run==null ? step().hint : step()==DONE ? outcome==null?"仅观摩":outcome : run.hint();
-        Trial.publish(new Trial.View(step(),pendingSave!=null?"保存失败，请暂停后重试":lastHint,debug,repeat,pendingSave==null,
+        lastHint=run==null ? intro(step().hint) : step()==DONE ? outcome==null?intro("observation_only"):outcome : run.hint();
+        Trial.publish(new Trial.View(step(),pendingSave!=null?intro("save_failed_pause_and_retry"):lastHint,debug,repeat,pendingSave==null,
                 run instanceof Cooperation coop ? coop.flag() : null));
     }
 }

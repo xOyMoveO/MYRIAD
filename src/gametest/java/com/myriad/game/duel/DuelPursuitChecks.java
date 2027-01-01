@@ -1,9 +1,23 @@
 package com.myriad.game.duel;
 
+import com.myriad.game.match.MatchRoomChecks;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.myriad.Myriad;
+import com.myriad.character.skills.huzuo.TwinChecks;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
+import com.myriad.combat.DamageCalc;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.network.RoomProtocol.Op;
 import com.myriad.combat.CombatImpactFeedback;
 import com.myriad.combat.effect.ControlStatusSystem;
 import com.myriad.game.GameManager;
+import com.myriad.game.ai.engine.AiMicroEngine;
+import com.myriad.game.arena.TacticalSupplySystem;
+import com.myriad.player.PlayerDataProvider;
+import com.myriad.registry.ModItems;
 import com.myriad.game.ModState;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -69,6 +83,18 @@ public final class DuelPursuitChecks {
                 try {
                     exercise.play();
                     exercise.beacon();
+                    Duels.abort(server);
+                    exercise.brush();
+                    Duels.abort(server);
+                    exercise.soloHunt();
+                    Duels.abort(server);
+                    exercise.coverPartner();
+                    Duels.abort(server);
+                    exercise.twinPressure(false);
+                    Duels.abort(server);
+                    exercise.twinPressure(true);
+                    Duels.abort(server);
+                    exercise.relay();
                 } finally {
                     Duels.abort(server);
                     if (exercise.match != null) DuelReport.ack(exercise.human, exercise.match.toString());
@@ -96,8 +122,7 @@ public final class DuelPursuitChecks {
     private void play() {
         send("refresh");
         suite.check(view != null && view.phase().equals("LOBBY"), "duel entry available");
-        send("ai:fenjue:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"fenjue",false);
         match = Duels.matchId();
         suite.check(match != null && view.phase().equals("PICK") && view.rival().hero().isEmpty(),
                 "named challenge starts only after arbitration with private locks");
@@ -157,8 +182,7 @@ public final class DuelPursuitChecks {
         DuelReport.ack(human, match.toString());
         report = null;
         send("refresh");
-        send("ai:yunsheng:1:100:100");
-        QueueLobby.tick(suite.server);
+        MatchRoomChecks.duel(suite,human,null,"yunsheng",false);
         match = Duels.matchId();
         suite.check(match != null, "Yunsheng duel starts");
         var ai = AiMatchRuntime.aiPlayers().getFirst();
@@ -186,6 +210,196 @@ public final class DuelPursuitChecks {
             if (distance <= 4 && com.myriad.player.ModShieldSystem.value(ai) > 0) return;
         }
         throw new AssertionError("The lone support must receive the actual beacon shield");
+    }
+
+    private AiHeroPlayer challenge(String hero, String opponent) {
+        send("refresh");
+        MatchRoomChecks.action(suite, human, Op.CREATE, 0, 0, "1v1");
+        MatchRoomChecks.action(suite, human, Op.AI, 1, 0, "hard," + hero + ",100,100,100,100");
+        MatchRoomChecks.action(suite, human, Op.START, 0, 0, "");
+        match = Duels.matchId();
+        suite.check(match != null, hero + " challenge starts");
+        var ai = AiMatchRuntime.aiPlayers().getFirst();
+        send("pick:" + opponent);
+        send("lock");
+        step(ai);
+        send("ready");
+        for (int i = 0; i < 100 && !Duels.fighting(); i++) step(ai);
+        suite.check(Duels.fighting() && AiMatchRuntime.seat(ai.getUUID()).difficulty() == AiDifficulty.HARD
+                        && view.rival().hero().equals(hero), hero + " reaches combat on hard");
+        return ai;
+    }
+
+    /** Only a real solo takeover can turn Opening into a hunt. */
+    private void soloHunt() {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        human.setPos(center.add(5, 0, 0));
+        TwinState.actors(ai).getFirst().setPos(center.add(0, 0, 1));
+        var t = TwinControls.read(ai);
+        var data = PlayerDataProvider.get(ai);
+        String ult = com.myriad.character.FirstGroupSkills.node("huzuo", 6).getId();
+        suite.check(data.getCooldown(ult) == 0 && com.myriad.character.skills.huzuo.Solo.intercept(ai, human),
+                "Hu Zuo goes down with the ultimate available");
+        TwinState.finishDuelTick(ai);
+        suite.check(t.wei() && t.solo(), "Hu Wei takes over");
+        for (int i = 0; i < 20 && data.getCooldown(ult) == 0; i++) step(ai);
+        suite.check(data.getCooldown(ult) > 0, "Hu Wei hunts his visible opponent before the solo deadline");
+    }
+
+    /** Disable the opener so a dart and a hit on the other body are the only new cues. */
+    private void coverPartner() {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        ai.setYRot(-90);
+        human.setPos(center.add(3.5, 0, 0));
+        var t = TwinControls.read(ai);
+        var partner = TwinState.actors(ai).getFirst();
+        partner.setPos(center.add(0, 0, 2));
+        var data = PlayerDataProvider.get(ai);
+        data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 200));
+        for (int i = 0; i < 20 && t.canAttack(); i++) step(ai);
+        suite.check(!t.canAttack() && !t.wei() && t.canSwap(), "Hu Zuo opens without swapping on a healthy partner");
+        var hp = t.partnerHealth();
+        DamageCalc.dealSkillDamage(human, partner, 300, DamageCalc.Kind.PHYSICAL, 0);
+        suite.check(t.partnerHealth() < hp && t.reserve() > .6, "Visible rival wounds the reserve");
+        for (int i = 0; i < 14 && !t.wei(); i++) step(ai);
+        suite.check(t.wei(), "Take over the threatened reserve while the dart is cooling down");
+    }
+
+    /** The same wound should lead to a safe handoff or a withdrawal, depending on the reserve. */
+    private void twinPressure(boolean bothLow) {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        ai.setYRot(-90);
+        human.setPos(center.add(3.5, 0, 0));
+        var t = TwinControls.read(ai);
+        var partner = TwinState.actors(ai).getFirst();
+        partner.setPos(center.add(0, 0, 2));
+        ai.setHealth(ai.getMaxHealth() * .28f);
+        if (bothLow) t.loseHealth(ai.getMaxHealth() * .80f);
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(ai.getUUID());
+        var memory = brain.reactionBuffer();
+        memory.resetForNewLife();
+        boolean withdraw = false;
+        for (int tick = 0; tick < 24 && !t.wei(); tick++) {
+            step(ai);
+            var plan = brain.lastMicroDecision();
+            if (plan != null && human.getUUID().equals(plan.focusEnemyId())
+                    && plan.stance() == AiMicroEngine.Stance.RETREAT) withdraw = true;
+        }
+        suite.check(bothLow ? withdraw && !t.wei() : !withdraw && t.wei(),
+                "Twin pressure: bothLow=" + bothLow + " withdrew=" + withdraw + " wei=" + t.wei()
+                        + " partner=" + t.partner() + " decision=" + brain.lastMicroDecision());
+    }
+
+    /** No forced focus, positions, damage or aim. The stationary rival can still be pulled. */
+    private void relay() {
+        var ai = challenge("huzuo", "chixiao");
+        var marks = new java.util.IdentityHashMap<Object, Long>();
+        int swaps = 0, relays = 0, orders = 0, firstHit = -1, start = GameManager.get().heroDamageOf(ai.getUUID());
+        boolean wei = false, moving = false;
+        int tick = 0;
+        for (; tick < 1000 && Duels.fighting(); tick++) {
+            step(ai);
+            if (firstHit < 0 && GameManager.get().heroDamageOf(ai.getUUID()) > start) firstHit = tick + 1;
+            var t = TwinControls.read(ai);
+            if (t == null || t.solo()) continue;
+            if (t.wei() != wei) swaps++;
+            if (!moving && t.positioning()) orders++;
+            relays += TwinChecks.newRelays(ai, marks);
+            wei = t.wei();
+            moving = t.positioning();
+        }
+        Myriad.LOGGER.info("[duel-relay] ticks={} firstHit={} damage={} orders={} swaps={} relays={} ended={}",
+                tick, firstHit, GameManager.get().heroDamageOf(ai.getUUID()) - start, orders, swaps, relays,
+                !Duels.fighting());
+        suite.check(firstHit > 0 && swaps > 0 && relays > 0, "Unassisted hard relay from the opposite gate");
+    }
+
+    /** Script contact and its loss. The bot turns, scouts and exits via normal player controls. */
+    private void brush() {
+        var ai = challenge("hanze", "luoxia");
+        var center = DuelArena.center();
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(ai.getUUID());
+        var side = AiMatchRuntime.seat(ai.getUUID()).faction();
+        var data = PlayerDataProvider.get(ai);
+        var q = com.myriad.character.FirstGroupSkills.node("hanze", 2).getId();
+        data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 200));
+        ai.setPos(center.add(-10, 0, 17));
+        ai.setYRot(-90);
+        human.setPos(center.add(-3, 0, 17));
+        var memory = brain.reactionBuffer();
+        for (int i = 0; i < 12 && memory.trackedEnemy(human.getUUID()) == null; i++) step(ai);
+        suite.check(memory.trackedEnemy(human.getUUID()) != null && ai.getInventory().countItem(ModItems.SCOUT_TOTEM.get()) == 1,
+                "Scout has contact and the purchased totem");
+        human.setPos(center.add(2, 0, 19));
+        suite.check(!VisionSystem.canSee(ai, human), "Opponent vanished into south brush");
+        int blind = -1, planted = -1;
+        boolean unlocked = false;
+        for (int i = 0; i < 70; i++) {
+            var last = memory.trackedEnemy(human.getUUID());
+            if (last != null && !last.isCurrentlyVisible() && !unlocked) {
+                data.setCooldown(q, 0);
+                unlocked = true;
+            }
+            step(ai);
+            last = memory.trackedEnemy(human.getUUID());
+            if (blind < 0 && last != null && last.blindCastUsed && data.getCooldown(q) > 0) blind = i;
+            var wards = TacticalSupplySystem.wardPositions(ai.level(), side);
+            if (!wards.isEmpty()) {
+                suite.check(DuelArena.brushId(wards.getFirst()) == 2
+                                && ai.getInventory().countItem(ModItems.SCOUT_TOTEM.get()) == 0,
+                        "Actual belt consumption covers the south grass");
+                planted = i;
+                break;
+            }
+        }
+        suite.check(blind >= 0 && planted > blind, "One legal blind Q then a ward, Q=" + blind
+                + " ward=" + planted + " pos=" + ai.position() + " decision=" + brain.lastMicroDecision());
+
+        // Forget the previous exchange. The south patch is warded, so search the north one.
+        memory.resetForNewLife();
+        ai.setPos(center);
+        ai.setDeltaMovement(Vec3.ZERO);
+        human.setPos(center.add(1, 0, -18));
+        int scout = -1;
+        for (int i = 0; i < 42; i++) {
+            step(ai);
+            if (memory.latestAvailable() == null) continue;
+            var plan = brain.lastMicroDecision();
+            suite.check(memory.trackedEnemy(human.getUUID()) == null && plan.focusEnemyId() == null
+                            && !plan.blindCastOpportunity() && DuelArena.brushId(plan.moveGoal()) == 1,
+                    "Search unwarded brush on the first empty observation, decision=" + plan);
+            if (ai.getZ() < center.z - 3) { scout = i; break; }
+        }
+        suite.check(scout >= 0, "Actually leave center to search, position=" + ai.position());
+
+        // Reveal the wounded bot while its opponent remains outside the north patch.
+        ai.setPos(center.add(0, 0, -17));
+        ai.setDeltaMovement(Vec3.ZERO);
+        ai.setHealth(ai.getMaxHealth() * .28f);
+        human.setPos(center.add(7, 0, -17));
+        memory.resetForNewLife();
+        VisionSystem.revealCombatant(ai, 80);
+        suite.check(VisionSystem.exposedInBrush(ai), "The duel sends the actual exposure warning");
+        Vec3 start = ai.position();
+        int left = -1;
+        for (int i = 0; i < 48; i++) {
+            step(ai);
+            if (!DuelArena.brush(ai.position()) && ai.position().distanceTo(start) > 3) {
+                left = i;
+                break;
+            }
+        }
+        suite.check(left >= 0 && brain.lastMicroDecision().stance() == AiMicroEngine.Stance.RETREAT,
+                "Exposed low-health bot physically leaves brush, position=" + ai.position()
+                        + " decision=" + brain.lastMicroDecision());
+        Myriad.LOGGER.info("[duel-brush] blindQ={} ward={} scout={} leave={} travel={}", blind, planted, scout, left,
+                start.distanceTo(ai.position()));
     }
 
     private void step(AiHeroPlayer ai) {

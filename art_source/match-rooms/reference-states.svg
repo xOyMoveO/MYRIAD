@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1680" height="1180" viewBox="0 0 1680 1180" role="img" aria-labelledby="title description">
+<title id="title">万象对局房间 · 关键交互</title>
+<desc id="description">AI 编辑、换位请求、恢复连接、开局状态和跳过选择等操作的视觉参考。</desc>
+<defs>
+<linearGradient id="field" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#101f35"/><stop offset="1" stop-color="#070f1a"/></linearGradient>
+<linearGradient id="lane" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#1c547b"/><stop offset=".55" stop-color="#1e3040"/><stop offset="1" stop-color="#683344"/></linearGradient>
+</defs>
+<g id="layout" font-family="PingFang SC, Microsoft YaHei, sans-serif">
+
+<rect x="0" y="0" width="1680" height="1180" rx="0" fill="url(#field)" stroke="none" />
+<g id="header">
+<path d="M67 36l19.439999999999998 27l-19.439999999999998 27l-19.439999999999998 -27Z" stroke="#f0cd83" stroke-width="2" fill="none"/>
+<circle cx="67" cy="63" r="6.75" fill="#f0cd83"/>
+<text x="109" y="73" fill="#f0cd83" font-size="30" font-weight="600" text-anchor="start">万象  /  MYRIAD</text>
+<path d="M390,37 L390,88" stroke="#354b60" stroke-width="1"/>
+<text x="420" y="75" fill="#e6eff6" font-size="36" font-weight="600" text-anchor="start">关键交互</text>
+<text x="1622" y="72" fill="#a9bfd1" font-size="23" font-weight="400" text-anchor="end">状态示例    /    各场景独立</text>
+</g>
+<g id="editor">
+<rect x="48" y="120" width="558" height="1012" rx="14" fill="#101f30" stroke="#42576f" />
+<text x="80" y="173" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="start">01</text>
+<text x="136" y="174" fill="#e6eff6" font-size="27" font-weight="600" text-anchor="start">房主编辑 AI</text>
+<path d="M80,200 L574,200" stroke="#354b60" stroke-width="1"/>
+<text x="80" y="249" fill="#ff967f" font-size="22" font-weight="600" text-anchor="start">毁灭  /  3 号位</text>
+<rect x="80" y="274" width="494" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="327.0" y="306.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">赤霄   ·   更换角色   ›</text>
+<text x="80" y="375" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">难度</text>
+<rect x="80" y="396" width="158" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="159.0" y="428.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">简单</text>
+<rect x="248" y="396" width="158" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="327.0" y="428.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">普通</text>
+<rect x="416" y="396" width="158" height="50" rx="7" fill="#163834" stroke="#6cf3cf" />
+<text x="495.0" y="428.35" fill="#6cf3cf" font-size="21" font-weight="600" text-anchor="middle">困难</text>
+<text x="80" y="503" fill="#e6eff6" font-size="23" font-weight="600" text-anchor="start">数值辅助</text>
+<text x="574" y="503" fill="#f0cd83" font-size="19" font-weight="400" text-anchor="end">已自定义</text>
+<text x="80" y="562" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">综合强度</text>
+<text x="574" y="562" fill="#e6eff6" font-size="19" font-weight="400" text-anchor="end">各项不同    /    统一调节  ›</text>
+<text x="80" y="634" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">伤害输出</text>
+<path d="M214,628 L436,628" stroke="#415772" stroke-width="5"/>
+<path d="M214,628 L362.0,628" stroke="#6cf3cf" stroke-width="5"/>
+<circle cx="362.0" cy="628" r="8" fill="#6cf3cf"/>
+<rect x="464" y="605" width="110" height="46" rx="6" fill="#081420" stroke="#435a71" />
+<text x="519" y="635" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="middle">150%</text>
+<rect x="460" y="601" width="118" height="54" rx="9" fill="none" stroke="#f0cd83" stroke-width="2"/>
+<text x="80" y="706" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">坦度</text>
+<path d="M214,700 L436,700" stroke="#415772" stroke-width="5"/>
+<path d="M214,700 L288.0,700" stroke="#6cf3cf" stroke-width="5"/>
+<circle cx="288.0" cy="700" r="8" fill="#6cf3cf"/>
+<rect x="464" y="677" width="110" height="46" rx="6" fill="#081420" stroke="#435a71" />
+<text x="519" y="707" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">100%</text>
+<text x="80" y="778" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">金币获取</text>
+<path d="M214,772 L436,772" stroke="#415772" stroke-width="5"/>
+<path d="M214,772 L288.0,772" stroke="#6cf3cf" stroke-width="5"/>
+<circle cx="288.0" cy="772" r="8" fill="#6cf3cf"/>
+<rect x="464" y="749" width="110" height="46" rx="6" fill="#081420" stroke="#435a71" />
+<text x="519" y="779" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">100%</text>
+<text x="80" y="850" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">经验获取</text>
+<path d="M214,844 L436,844" stroke="#415772" stroke-width="5"/>
+<path d="M214,844 L288.0,844" stroke="#6cf3cf" stroke-width="5"/>
+<circle cx="288.0" cy="844" r="8" fill="#6cf3cf"/>
+<rect x="464" y="821" width="110" height="46" rx="6" fill="#081420" stroke="#435a71" />
+<text x="519" y="851" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">100%</text>
+<path d="M80,894 L574,894" stroke="#354b60" stroke-width="1"/>
+<text x="80" y="940" fill="#f0cd83" font-size="22" font-weight="600" text-anchor="start">输出  100%  →  150%</text>
+<text x="80" y="978" fill="#a9bfd1" font-size="20" font-weight="400" text-anchor="start">仅修改本席 AI，真人保持准备。</text>
+<rect x="80" y="1030" width="143" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="151.5" y="1062.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">恢复默认</text>
+<rect x="243" y="1030" width="120" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="303.0" y="1062.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">取消</text>
+<rect x="383" y="1030" width="191" height="50" rx="7" fill="#143732" stroke="#307e70" />
+<text x="478.5" y="1062.35" fill="#6cf3cf" font-size="21" font-weight="600" text-anchor="middle">保存更改</text>
+</g>
+<g id="swap">
+<rect x="638" y="120" width="994" height="308" rx="14" fill="#101f30" stroke="#42576f" />
+<text x="670" y="173" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="start">02</text>
+<text x="726" y="174" fill="#e6eff6" font-size="27" font-weight="600" text-anchor="start">换位请求</text>
+<path d="M670,200 L1600,200" stroke="#354b60" stroke-width="1"/>
+<text x="670" y="250" fill="#e6eff6" font-size="22" font-weight="400" text-anchor="start">星野想与你交换位置</text>
+<rect x="670" y="278" width="274" height="50" rx="7" fill="#152f49" stroke="#385f84" />
+<text x="807.0" y="310.35" fill="#83ccff" font-size="21" font-weight="600" text-anchor="middle">你   ·   守护 2</text>
+<text x="981" y="312" fill="#a9bfd1" font-size="28" font-weight="400" text-anchor="middle">⇄</text>
+<rect x="1019" y="278" width="274" height="50" rx="7" fill="#342534" stroke="#774654" />
+<text x="1156.0" y="310.35" fill="#ff967f" font-size="21" font-weight="600" text-anchor="middle">星野   ·   毁灭 1</text>
+<text x="670" y="381" fill="#f0cd83" font-size="20" font-weight="400" text-anchor="start">同意后，双方都需要重新准备。</text>
+<rect x="1335" y="289" width="112" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="1391.0" y="321.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">拒绝</text>
+<rect x="1463" y="289" width="137" height="50" rx="7" fill="#143732" stroke="#307e70" />
+<text x="1531.5" y="321.35" fill="#6cf3cf" font-size="21" font-weight="600" text-anchor="middle">同意换位</text>
+</g>
+<g id="start">
+<rect x="638" y="452" width="994" height="320" rx="14" fill="#101f30" stroke="#42576f" />
+<text x="670" y="505" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="start">03</text>
+<text x="726" y="506" fill="#e6eff6" font-size="27" font-weight="600" text-anchor="start">开局与失败恢复</text>
+<path d="M670,532 L1600,532" stroke="#354b60" stroke-width="1"/>
+<text x="670" y="587" fill="#a9bfd1" font-size="21" font-weight="600" text-anchor="start">检查场地</text>
+<text x="810" y="587" fill="#e6eff6" font-size="20" font-weight="400" text-anchor="start">所有席位已就绪，正在加载云铸峡。</text>
+<rect x="1416" y="554" width="184" height="46" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="1508.0" y="583.65" fill="#a9bfd1" font-size="19" font-weight="600" text-anchor="middle">正在开局…</text>
+<text x="670" y="649" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="start">开局失败</text>
+<text x="810" y="649" fill="#e6eff6" font-size="20" font-weight="400" text-anchor="start">场地未能载入，已保留阵容与准备。</text>
+<rect x="1416" y="616" width="184" height="46" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="1508.0" y="645.65" fill="#f0cd83" font-size="19" font-weight="600" text-anchor="middle">重试开局</text>
+<text x="670" y="711" fill="#6cf3cf" font-size="21" font-weight="600" text-anchor="start">已可开始</text>
+<text x="810" y="711" fill="#e6eff6" font-size="20" font-weight="400" text-anchor="start">上一局已结束，全员已准备。</text>
+<rect x="1416" y="678" width="184" height="46" rx="7" fill="#143732" stroke="#307e70" />
+<text x="1508.0" y="707.65" fill="#6cf3cf" font-size="19" font-weight="600" text-anchor="middle">开始游戏</text>
+</g>
+<g id="draft">
+<rect x="638" y="796" width="994" height="336" rx="14" fill="#101f30" stroke="#42576f" />
+<text x="670" y="849" fill="#f0cd83" font-size="21" font-weight="600" text-anchor="start">04</text>
+<text x="726" y="850" fill="#e6eff6" font-size="27" font-weight="600" text-anchor="start">正式选角</text>
+<path d="M670,876 L1600,876" stroke="#354b60" stroke-width="1"/>
+<text x="670" y="928" fill="#83ccff" font-size="24" font-weight="600" text-anchor="start">守护方   ·   轮到你选择</text>
+<text x="1600" y="928" fill="#f0cd83" font-size="24" font-weight="600" text-anchor="end">剩余 12 秒</text>
+<text x="670" y="981" fill="#e6eff6" font-size="21" font-weight="400" text-anchor="start">跳过后由星野先选。你将在队尾补选，限时 10 秒。</text>
+<rect x="670" y="1027" width="163" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="751.5" y="1059.35" fill="#a9bfd1" font-size="21" font-weight="600" text-anchor="middle">跳过展示</text>
+<rect x="1014" y="1027" width="163" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="1095.5" y="1059.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">跳过选择</text>
+<rect x="1193" y="1027" width="163" height="50" rx="7" fill="#1c3149" stroke="#466079" />
+<text x="1274.5" y="1059.35" fill="#e6eff6" font-size="21" font-weight="600" text-anchor="middle">队内亮选</text>
+<rect x="1372" y="1027" width="228" height="50" rx="7" fill="#143732" stroke="#307e70" />
+<text x="1486.0" y="1059.35" fill="#6cf3cf" font-size="21" font-weight="600" text-anchor="middle">锁定角色</text>
+</g>
+</g></svg>

@@ -185,8 +185,6 @@ public final class DuelResults extends PanelScreen {
                 Kind.SECONDARY, this::onClose));
         primary("back");
         if (live) {
-            if (!match.ai()) place("search", ui.button(x + width + 4, foot, width, 19, t("search"),
-                    Kind.SECONDARY, () -> request("search")));
             place("rematch", ui.button(x + w - width, foot, width, 19, t("rematch"), Kind.PRIMARY,
                     () -> request("rematch")));
         }
@@ -194,8 +192,7 @@ public final class DuelResults extends PanelScreen {
 
     private void request(String action) {
         if (minecraft.getConnection() != connection || !inLobby() || minecraft.gui.screen() != this) return;
-        DuelClient.send(action);
-        DuelClient.open();
+        com.myriad.client.gui.lobby.RoomClient.replay();
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
@@ -212,8 +209,11 @@ public final class DuelResults extends PanelScreen {
         int me = match.seat(owner);
         var self = match.seats().get(me);
         var rival = match.seats().get(1 - me);
-        var heading = t("title").copy().append("  ·  ").append(outcome(match.winner(), me))
-                .append("   " + self.wins() + " – " + rival.wins() + "   " + time(match.durationTicks()));
+        var result = "surrender".equals(match.reason()) && match.winner() >= 0
+                ? Component.translatable(match.winner() == me ? "myriad.ui.forfeit_win" : "myriad.ui.conceded")
+                : outcome(match.winner(), me);
+        var heading = result.copy().append("  ·  ").append(Component.translatable("myriad.ui.score", self.wins(), rival.wins()))
+                .append("   " + time(match.durationTicks()));
         text(g, heading, x + 9, top + 8, w - 18, GOLD);
         var reason = t("reason." + match.reason());
         if (bout >= 0) {
@@ -269,7 +269,7 @@ public final class DuelResults extends PanelScreen {
         int stride = Math.min(22, (bottom - y) / count);
         for (int i = 0; i < count; i++) {
             Component line;
-            if (detail == 1) line = Component.literal("PQWER".charAt(i) + " " + b.rank(i - 1) + "  ")
+            if (detail == 1) line = Component.literal(b.rank(i - 1) + "  ")
                     .append(DuelBuildScreen.skill(b, i - 1));
             else if (detail == 2) {
                 var name = DuelBuildScreen.attribute(i).copy().append(" " + b.attribute(i));

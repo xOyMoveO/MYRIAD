@@ -1,11 +1,12 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
@@ -14,6 +15,7 @@ import com.myriad.game.ai.engine.AiReactionBuffer.TrackedEnemy;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.IntPredicate;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -30,8 +32,11 @@ abstract class AiHeroPolicy {
     double clearRange(Context c) { return 0; }
     void reset() {}
     MoveInput travel(MoveInput step, long now) { return step; }
-    boolean needsFountain(AiHeroPlayer player, AiObservation obs) { return false; }
+    boolean needsFountain(ServerPlayer player, AiObservation obs) { return false; }
     void accepted(Context c, Plan p) {}
+
+    /** Check the current aim and terrain just before issuing a committed input. */
+    boolean aligned(Context c, Plan plan) { return true; }
 
     /** Optional real basic input when this policy would only track an out-of-range enemy. */
     Plan pressureBasic(Context c, double speed) { return null; }
@@ -41,7 +46,7 @@ abstract class AiHeroPolicy {
     /** Report only the committing edge, never a preview, hold tick or cancellation. */
     int customSlot(int code) { return CUSTOM; }
 
-    record Context(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
+    record Context(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
             AiDifficulty difficulty, AiProgressionManager.HeroBuild build,
             TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
         boolean passiveB() { return FirstGroupSkills.byId(build.passiveId()).index() == 1; }
@@ -85,6 +90,35 @@ abstract class AiHeroPolicy {
         }
     }
 
+    static boolean firstInLine(Context c) {
+        Vec3 from = c.obs().self().pos();
+        Vec3 line = c.focus().lastKnownPos.subtract(from).multiply(1, 0, 1);
+        double length = line.length();
+        Vec3 direction = line.normalize();
+        for (var body : c.obs().visibleEnemies()) {
+            if (!body.id().equals(c.focus().id) && body.lineOfSight()
+                    && inFront(from, direction, length, body.pos())) return false;
+        }
+        for (var unit : c.obs().objectives()) {
+            if (unit.isMinion() && unit.health() > 0 && unit.faction() != c.obs().self().faction()
+                    && inFront(from, direction, length, unit.pos())) return false;
+        }
+        return true;
+    }
+
+    private static boolean inFront(Vec3 from, Vec3 direction, double length, Vec3 body) {
+        var offset = body.subtract(from);
+        double along = offset.dot(direction);
+        return along > 0 && along < length - .3 && Math.abs(offset.y) < 1.8
+                && Math.abs(offset.x * direction.z - offset.z * direction.x) < .9;
+    }
+
+    static boolean insideTarget(Context c) {
+        // Cast.target needs an entering face. Estimate the standing hitbox from released sight only.
+        var center = c.focus().lastKnownPos.add(0, .9, 0);
+        return AABB.ofSize(center, .6, 1.8, .6).inflate(.65).contains(c.obs().self().eyePos());
+    }
+
     static final int BASIC = -1, CUSTOM = -2, IDLE = -3;
     record Plan(int slot, int code, Vec3 point, boolean targeted, double speed, Vec3 origin,
             MoveInput moveOverride, boolean alignKeys, UUID beneficiary) {
@@ -113,14 +147,14 @@ abstract class AiHeroPolicy {
         if (!branches.matches("[AB]{3}")) throw new IllegalArgumentException(branches);
         String id = hero.getId();
         var attributes = List.of(stats);
-        // Only teammate support benefits from Blessing. Keheng's shields are personal.
+        // Only teammate support benefits from Blessing.
         boolean allySupport = hero == CharacterType.YUNSHENG || (hero == CharacterType.XUANCHEN && b);
         return new AiProgressionManager.HeroBuild(id + (b ? "_b" : "_a"),
                 FirstGroupSkills.node(id, branches.charAt(0) - 'A').getId(),
                 FirstGroupSkills.node(id, 2).getId(), FirstGroupSkills.node(id, 3).getId(),
                 FirstGroupSkills.node(id, 4 + branches.charAt(1) - 'A').getId(),
                 FirstGroupSkills.node(id, 6 + branches.charAt(2) - 'A').getId(), attributes,
-                b ? Option.PURSUIT : Option.ARMOR_PIERCE,
+                b && hero != CharacterType.JIE ? Option.PURSUIT : Option.ARMOR_PIERCE,
                 allySupport ? Option.BLESSING : Option.MAGIC_PIERCE,
                 b ? Option.LIGHTFOOT : Option.FLURRY,
                 b ? Option.SPIRIT_ARMOR : Option.STEELBONE, b && hero != CharacterType.QINUO ? Option.BREATH : Option.COMBO);

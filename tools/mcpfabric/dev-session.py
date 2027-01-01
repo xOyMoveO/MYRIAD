@@ -11,7 +11,7 @@ Subcommands:
   smoke       Render test frames in each dimension and exit.
   capture-*   Run a scene, first-person or lobby capture and exit.
   capture-match Record a real-time 1v1 in a running synthetic duo, including the result transition.
-  start-match Drive H-lobby queue -> 1v1 proposal -> PLAYING (and optional --wave N) on a duo session.
+  start-match Drive H-lobby room -> manual start -> PLAYING (and optional --wave N) on a duo session.
   cmd         Run a server command (via loopback RCON in duo mode, or command.run in single mode).
   shot        Capture a raw PNG via myriad.capture and copy it to --out.
   status      Report process/bridge/game state for the current session.
@@ -535,11 +535,11 @@ def click_lobby_action(client: BridgeClient, button_index: int) -> None:
     if "uiButtons" in st:
         from scene_setup import click_widget
         if button_index == 0:
-            keys = ("lobby.myriad.join", "lobby.myriad.results.requeue")
+            keys = ("room.myriad.join", "room.myriad.create", "room.myriad.return")
         elif (st.get("lobby") or {}).get("training"):
             keys = ("lobby.myriad.training_controls",)
         else:
-            keys = ("lobby.myriad.propose",)
+            keys = ("lobby.myriad.train",)
         click_widget(client, *keys)
         return
     x, y = lobby_button_coords(int(st["guiWidth"]), int(st["guiHeight"]), button_index)
@@ -769,45 +769,18 @@ def cmd_start_match(args: argparse.Namespace) -> int:
 
     arena = args.arena or state.get("arena", "3v3")
     if arena != "3v3":
-        raise SystemExit("2-client start-match only supports 3v3 (1v1 early proposal); 5v5 requires 10 players.")
+        raise SystemExit("2-client start-match only supports 3v3 (one seat per side); 5v5 requires 10 players.")
 
     rcon.command("myriad mod on")
     rcon.command("myriad arena 3v3")
     time.sleep(0.3)
 
-    # Queue both clients via native LobbyScreen click.
-    for client in (pilot, observer):
-        if int((client.state().get("lobby") or {}).get("position", 0)) == 0:
-            click_lobby_action(client, 0)
-            wait_for(
-                f"{client.role} to join queue",
-                lambda c=client: int((c.state().get("lobby") or {}).get("position", 0)) > 0,
-                timeout=15.0,
-                interval=0.3,
-            )
+    from scene_setup import ready_room, click_widget
+    ready_room(pilot, observer, open_lobby_screen)
+    click_widget(pilot, "room.myriad.start")
+    wait_for("both players drafting", lambda: all(c.state().get("screen") == "DraftScreen"
+                                                    for c in (pilot, observer)), timeout=10.0)
 
-    # Wait until early 1v1 proposal becomes available, then propose on pilot.
-    wait_for(
-        "1v1 proposal availability",
-        lambda: bool((pilot.state().get("lobby") or {}).get("canPropose")) or pilot.state().get("phase") != "WAITING",
-        timeout=15.0,
-        interval=0.3,
-    )
-    if pilot.state().get("phase") == "WAITING":
-        lobby = pilot.state().get("lobby") or {}
-        if int(lobby.get("voteSeconds", -1)) < 0:
-            # Action index 1 is "propose" (index 0 is "leave" while queued, assuming no remake offer).
-            propose_idx = 2 if lobby.get("remakeOfferId") else 1
-            click_lobby_action(pilot, propose_idx)
-            wait_for(
-                "1v1 proposal countdown",
-                lambda: int((pilot.state().get("lobby") or {}).get("voteSeconds", -1)) >= 0
-                or pilot.state().get("phase") != "WAITING",
-                timeout=10.0,
-                interval=0.25,
-            )
-
-    # Sprint through proposal countdown + draft auto-pick + 200-tick preparation until PLAYING.
     for _ in range(4):
         if pilot.state().get("phase") == "PLAYING":
             break
@@ -1203,7 +1176,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_scene = sub.add_parser("capture-scene", help="Record a two-client scenario in outputs/scenes")
     selector = p_scene.add_mutually_exclusive_group(required=True)
-    selector.add_argument("preset", nargs="?", help="chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
+    selector.add_argument("preset", nargs="?", help="keheng-q, keheng-time, chixiao-q, chixiao-wave, chixiao-locked or lingyuan-fusion")
     selector.add_argument("--file", type=Path, help="Short JSON preset configuration")
     p_scene.add_argument("--case", help="Run one case only, e.g. blocked")
     p_scene.add_argument("--performance", action="store_true", help="Separate frame time sampling, no PNG/MP4")
@@ -1215,7 +1188,7 @@ def build_parser() -> argparse.ArgumentParser:
         entry.add_argument("--panel", action=argparse.BooleanOptionalAction, help="One-click stop window (default: hidden up only)")
     p_duo = sub.add_parser("capture-match", help="Record an existing synthetic duo without starting or stopping JVMs")
     p_duo.add_argument("--ending-only", action="store_true", help="Resume at PLAYING on the active synthetic match")
-    p_duo.add_argument("--party", action="store_true", help="After results, check invitations, ready, group queue and withdrawal")
+    p_duo.add_argument("--party", action="store_true", help="After results, check invitations, group creation, ready and departure")
     p_duo.add_argument("--png-only", action="store_true", help="Skip the optional silent ffmpeg pair")
     p_duo.set_defaults(func=cmd_capture_match)
     p_match = sub.add_parser("start-match", help="Queue both clients, propose 1v1, and sprint into PLAYING (duo mode)")

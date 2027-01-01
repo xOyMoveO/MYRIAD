@@ -7,7 +7,7 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.skills.keheng.KehengBasic;
 import com.myriad.character.skills.keheng.KehengTimeFields;
-import com.myriad.character.skills.keheng.TimeTheft;
+import com.myriad.character.skills.keheng.KehengState;
 import com.myriad.client.firstperson.ranged.KehengHeldView;
 import com.myriad.client.firstperson.ranged.KehengView;
 import com.myriad.client.state.ClientPreferences.Option;
@@ -129,27 +129,27 @@ final class KehengPoseCapture {
             resetPose(client, server, false, false, false, 3.0, false);
             recordBasicCombo(client, server, out, "fp-basic", 2, completed, total);
 
-            // Q: Delayed Needle (windup 4t + thrust 6t + recover 6t)
+            // Q: Time Peel (windup 3t + sweep 6t + recover 6t)
             resetPose(client, server, false, false, false, 6.0, false);
             recordQ(client, server, out, "fp-q", completed, total);
 
-            // W: Offbeat Step (directional dash + relax)
+            // W: Blink (directional dash + relax)
             resetPose(client, server, false, false, false, 0.0, false);
             recordW(client, server, out, "fp-w", completed, total);
 
-            // E-A: Delayed Boundary (aim + confirm release)
+            // E-A: Thousand Instants (locked target)
             resetPose(client, server, false, false, false, 0.0, false);
             recordEA(client, server, out, "fp-ea", completed, total);
 
-            // E-B: Following Second (windup + sustained follow + settle)
+            // E-B: Time Rift (three fixed rifts)
             resetPose(client, server, false, true, false, 0.0, false);
             recordEB(client, server, out, "fp-eb", completed, total);
 
-            // R-A: Beyond One Second (aim + confirm dome release)
+            // R-A: Rewind (60t history)
             resetPose(client, server, false, false, false, 0.0, true);
             recordRA(client, server, out, "fp-ra", completed, total);
 
-            // R-B: Final Penetration (16t channel + 8t aimed corridor thrust)
+            // R-B: Independent Time (8t start, 40t field)
             resetPose(client, server, false, false, true, 6.0, false);
             recordRB(client, server, out, "fp-rb", completed, total);
 
@@ -255,31 +255,31 @@ final class KehengPoseCapture {
             setThirdPersonView(client, HOME.add(-2.15, 1.42, 2.20), HOME.add(0, 1.00, 0.30));
             recordBasicCombo(client, server, out, "tp-basic", 2, completed, total);
 
-            // TP Q: Delayed Needle
+            // TP Q: Time Peel
             resetPose(client, server, false, false, false, 6.0, false);
             setThirdPersonView(client, HOME.add(-2.20, 1.44, 2.30), HOME.add(0, 1.02, 0.30));
             recordQ(client, server, out, "tp-q", completed, total);
 
-            // TP W: Offbeat Step (dynamic camera follows player dash)
+            // TP W: Blink (dynamic camera follows player dash)
             resetPose(client, server, false, false, false, 0.0, false);
             recordWTp(client, server, out, "tp-w", completed, total);
 
-            // TP E-A: Delayed Boundary
+            // TP E-A: Thousand Instants
             resetPose(client, server, false, false, false, 0.0, false);
             setThirdPersonView(client, HOME.add(-2.25, 1.46, 2.35), HOME.add(0, 1.02, 0.25));
             recordEA(client, server, out, "tp-ea", completed, total);
 
-            // TP E-B: Following Second
+            // TP E-B: Time Rift
             resetPose(client, server, false, true, false, 0.0, false);
             setThirdPersonView(client, HOME.add(-2.25, 1.46, 2.35), HOME.add(0, 1.02, 0.25));
             recordEB(client, server, out, "tp-eb", completed, total);
 
-            // TP R-A: Beyond One Second
+            // TP R-A: Rewind
             resetPose(client, server, false, false, false, 0.0, true);
             setThirdPersonView(client, HOME.add(-2.35, 1.50, 2.45), HOME.add(0, 1.05, 0.25));
             recordRA(client, server, out, "tp-ra", completed, total);
 
-            // TP R-B: Final Penetration (16t channel + 8t corridor thrust)
+            // TP R-B: Independent Time (8t start, 40t field)
             resetPose(client, server, false, false, true, 6.0, false);
             setThirdPersonView(client, HOME.add(-2.30, 1.44, 2.40), HOME.add(0, 1.04, 0.30));
             recordRB(client, server, out, "tp-rb", completed, total);
@@ -314,7 +314,7 @@ final class KehengPoseCapture {
                 p.setMainArm(originalHand);
                 AbilityRuntime.clear(p);
                 KehengTimeFields.clear(p);
-                TimeTheft.clear(p);
+                KehengState.clear(p);
                 ModShieldSystem.clearFor(p);
                 JiarenManager.clearOwned(p);
                 TrainingMode.setNoCooldown(false);
@@ -354,25 +354,13 @@ final class KehengPoseCapture {
             var p = s.getPlayerList().getPlayers().getFirst();
             AbilityRuntime.clear(p);
             KehengTimeFields.clear(p);
-            TimeTheft.clear(p);
+            KehengState.clear(p);
             ModShieldSystem.clearFor(p);
             JiarenManager.clearOwned(p);
             setupBuild(p, pb, eb, rb);
             var data = PlayerDataProvider.get(p);
             if (highChrono) {
-                data.setBuff("g1_keheng_marks", 3);
-                data.setBuff("g1_keheng_mark_window", 160);
-                data.setBuff("g1_keheng_follow", 160);
-                data.setBuff("g1_keheng_graze_mark", 160);
-                data.setBuff("g1_keheng_theft_fx", 160);
-                data.setBuff("g1_keheng_captured", 4);
             } else {
-                data.setBuff("g1_keheng_marks", 0);
-                data.setBuff("g1_keheng_mark_window", 0);
-                data.setBuff("g1_keheng_follow", 0);
-                data.setBuff("g1_keheng_graze_mark", 0);
-                data.setBuff("g1_keheng_theft_fx", 0);
-                data.setBuff("g1_keheng_captured", 0);
             }
             p.setDeltaMovement(Vec3.ZERO);
             p.setSprinting(false);
@@ -483,32 +471,35 @@ final class KehengPoseCapture {
                                  String prefix, AtomicInteger completed, int[] total) {
         server.runOnServer(s -> {
             var p = s.getPlayerList().getPlayers().getFirst();
-            p.connection.teleport(HOME.x, HOME.y, HOME.z, 0f, 18f);
+            p.connection.teleport(HOME.x, HOME.y, HOME.z, 0f, 7f);
+            var target=com.myriad.game.arena.JiarenManager.createPracticeTarget(p);
+            if(target!=null)target.setPos(HOME.add(0,0,4));
             SkillSystem.cast(p, 2);
         });
         recordTicks(client, out, prefix, 0, 4, 1, completed, total);
-        server.runOnServer(s -> AbilityRuntime.confirm(s.getPlayerList().getPlayers().getFirst()));
-        recordTicks(client, out, prefix, 4, 12, 1, completed, total);
+        recordTicks(client, out, prefix, 4, 30, 1, completed, total);
     }
 
     private static void recordEB(ClientGameTestContext client, TestServerContext server, Path out,
                                  String prefix, AtomicInteger completed, int[] total) {
         server.runOnServer(s -> {
             var p = s.getPlayerList().getPlayers().getFirst();
-            SkillSystem.cast(p, 2);
+            p.connection.teleport(HOME.x,HOME.y,HOME.z,0,22);
+            SkillSystem.cast(p,2);
+            AbilityRuntime.confirm(p);
         });
-        recordTicks(client, out, prefix, 0, 16, 1, completed, total);
+        recordTicks(client, out, prefix, 0, 30, 1, completed, total);
     }
 
     private static void recordRA(ClientGameTestContext client, TestServerContext server, Path out,
                                  String prefix, AtomicInteger completed, int[] total) {
+        client.waitTicks(63);
         server.runOnServer(s -> {
             var p = s.getPlayerList().getPlayers().getFirst();
-            p.connection.teleport(HOME.x, HOME.y, HOME.z, 0f, 16f);
+            p.connection.teleport(HOME.x, HOME.y, HOME.z+4, 0f, 16f);
             SkillSystem.cast(p, 3);
         });
         recordTicks(client, out, prefix, 0, 4, 1, completed, total);
-        server.runOnServer(s -> AbilityRuntime.confirm(s.getPlayerList().getPlayers().getFirst()));
         recordTicks(client, out, prefix, 4, 16, 1, completed, total);
     }
 
@@ -518,7 +509,7 @@ final class KehengPoseCapture {
             var p = s.getPlayerList().getPlayers().getFirst();
             SkillSystem.cast(p, 3);
         });
-        recordTicks(client, out, prefix, 0, 28, 1, completed, total);
+        recordTicks(client, out, prefix, 0, 52, 1, completed, total);
     }
 
     private static void recordInspect(ClientGameTestContext client, Path out, String prefix,

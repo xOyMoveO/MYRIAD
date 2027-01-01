@@ -307,10 +307,10 @@ final class AiTeamDecisionChecks {
                 Role.RANGED_DPS, MID, MID.add(0, 1.62, 0), Vec3.ZERO, 0, 0, 100, 100, 0, 100, 100, 7, 100, 0,
                 true, false, null, false, false, false, false, false, false, false, false, false, false, false,
                 new int[5], new int[]{1, 1, 1, 1, 1});
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             boolean direct = i != 2, full = i != 1;
             var tier = i == 3 ? AiDifficulty.NORMAL : AiDifficulty.HARD;
-            var enemy = enemy(3, 21, 88, direct, NOW);
+            var enemy = enemy(3, i == 4 ? 23 : 21, 88, direct, NOW);
             var cue = new EnemyCue(enemy.id(), enemy.role(), enemy.pos(), 88, 100, 0, 7, true, true,
                     false, false, false, false, false, false, false, 2.1f, i == 3 ? -1 : 0);
             var wave = unit(81, "MINION", Faction.DESTRUCTION, point(-2));

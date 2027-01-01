@@ -1,5 +1,7 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import static com.myriad.game.ai.tactics.AiSkillPlacement.isAimAligned;
 
 import com.myriad.character.CharacterType;
@@ -31,7 +33,6 @@ import com.myriad.combat.HeroProjectileTuning;
 import com.myriad.combat.MagicBullet;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.AiMotionController;
@@ -168,12 +169,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     @Override
-    public void onProgressionTick(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long now) {
+    public void onProgressionTick(ServerPlayer player, MatchSeat seat, AiActionGateway actions, long now) {
         progression.tickProgression(player, seat, null, actions, now);
     }
 
     @Override
-    public void onConcealmentTick(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+    public void onConcealmentTick(ServerPlayer player, MatchSeat seat, AiObservation obs,
             AiMicroEngine.Decision micro, AiActionGateway actions, long now) {
         clearChoice();
         cancelBow(player, actions);
@@ -185,7 +186,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
     @Override
-    public AimAndMoveOverride prepareAimAndMove(AiHeroPlayer player, MatchSeat seat, AiObservation obs,
+    public AimAndMoveOverride prepareAimAndMove(ServerPlayer player, MatchSeat seat, AiObservation obs,
             AiReactionBuffer memory, AiMicroEngine.Decision micro, long now) {
         clearChoice();
         if (obs == null || !obs.self().alive()) return AimAndMoveOverride.NONE;
@@ -349,13 +350,13 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 && !macro.isDisengaging() && !macro.isRecoveringToFountain();
     }
 
-    private boolean canPressure(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro,
+    private boolean canPressure(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision micro,
             double reach, long now) {
         return allowPressure() && pressure.ready(obs, focus, micro, directive(), reach, now)
                 && AiPressureShot.canRelease(player, focus.id);
     }
 
-    private boolean shouldBrakeForRecall(AiHeroPlayer player, AiObservation obs, long now) {
+    private boolean shouldBrakeForRecall(ServerPlayer player, AiObservation obs, long now) {
         return macro != null && now >= retryRecallAfter && now - lastRecallAttemptTick >= (macro.isDefendingBase() ? 40 : 140)
                 && !obs.self().casting() && !obs.self().dashing() && !RecallSystem.isChanneling(player)
                 && !obs.nearDanger(obs.self().pos(), .5)
@@ -387,7 +388,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 ? new AiMotionController.MoveInput(-1, 0, false, false, false) : null;
     }
 
-    private AimAndMoveOverride aimAtEnemy(AiHeroPlayer player, AiReactionBuffer memory, AiMotionController.MoveInput move) {
+    private AimAndMoveOverride aimAtEnemy(ServerPlayer player, AiReactionBuffer memory, AiMotionController.MoveInput move) {
         double speed = switch (hero) {
             case TIANXING -> {
                 // Both shots sample the reticle at release. During windup readiness is
@@ -433,13 +434,13 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return new AimAndMoveOverride(predictedChest, Vec3.ZERO, flight, true, move, focus.id);
     }
 
-    private AiSupportPlan triage(AiHeroPlayer player, AiObservation obs, boolean heal, boolean shield, boolean rescue) {
+    private AiSupportPlan triage(ServerPlayer player, AiObservation obs, boolean heal, boolean shield, boolean rescue) {
         return AiSupportPlan.choose(obs, difficulty, groundSupport(), grove(), heal, shield, rescue, supportRecipient,
                 point -> hasClearLos(player, point));
     }
 
     @Override
-    public void onTickCombat(AiHeroPlayer player, MatchSeat seat, AiObservation obs, AiReactionBuffer memory,
+    public void onTickCombat(ServerPlayer player, MatchSeat seat, AiObservation obs, AiReactionBuffer memory,
             AiMicroEngine.Decision micro, AiMotionController motion, AiActionGateway actions, long now) {
         if (retreat) cancelBow(player, actions);
         // 1. Dynamic progression (skill upgrades, Rank-4 attribute rush, supplies) + clean non-spam supply usage.
@@ -545,7 +546,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void confirmPlacement(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+    private void confirmPlacement(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now) {
         int type = PlayerDataProvider.get(player).getPlacementType();
         if (type == 0) return;
         boolean leap = AiSkillPlacement.leap(hero, type);
@@ -569,7 +570,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private boolean aimedAtSupport(AiHeroPlayer player) {
+    private boolean aimedAtSupport(ServerPlayer player) {
         // The ability uses a 0.65-block inflated box, not the whole camera cone.
         Vec3 delta = support.aim().subtract(player.getEyePosition());
         double along = player.getLookAngle().dot(delta);
@@ -586,7 +587,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private int coverSlot(AiHeroPlayer player, AiObservation obs, double d, double margin) {
+    private int coverSlot(ServerPlayer player, AiObservation obs, double d, double margin) {
         if (d < 7 - margin || d > 17.8 + margin) return -1;
         return switch (hero) {
             case TIANXING -> blinkAim == null && (obs.self().rooted() || isNearOwnStructure(obs)
@@ -600,7 +601,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         };
     }
 
-    private boolean coverAvailable(AiHeroPlayer player, AiObservation obs, double d, AiReactionBuffer memory) {
+    private boolean coverAvailable(ServerPlayer player, AiObservation obs, double d, AiReactionBuffer memory) {
         // Allow a few steps either side of the launch boundary while turning. This
         // margin only affects the camera. A cast still requires the actual range.
         boolean watching = isAimAligned(player, chest(), 90);
@@ -614,7 +615,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         int turn = (int) Math.ceil(180 / memory.profile().maxTurnDegPerTick());
         // Keep a useful angle until we have enough time to turn away and back.
         int window = watching ? 2 * turn : turn;
-        if (staff && MagicBullet.remaining(player) <= window) return true;
+        if (staff && d <= MagicBullet.MAX_RANGE + margin && MagicBullet.remaining(player) <= window) return true;
         if (staff && self.manaRatio() <= .22f) return false;
         if (ready(slot)) return true;
         return slot < self.skillLevels().length && self.skillLevels()[slot] > 0
@@ -622,7 +623,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 && self.skillCooldowns()[slot] <= window && self.mana() > 0;
     }
 
-    private void defendWhileRetreating(AiHeroPlayer player, AiObservation obs, AiActionGateway actions, long now) {
+    private void defendWhileRetreating(ServerPlayer player, AiObservation obs, AiActionGateway actions, long now) {
         double d = player.position().distanceTo(focus.lastKnownPos);
         // Backpedal while firing at pursuit. Never turn a retreat into a forward dash or a long windup.
         boolean canTrade = predictedChest != null && difficulty != AiDifficulty.EASY
@@ -634,7 +635,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 cast(player, slot, actions, now);
                 return;
             }
-            if (slot >= 0 && staff) {
+            if (slot >= 0 && staff && d <= MagicBullet.MAX_RANGE) {
                 magic(player, actions);
                 return;
             }
@@ -687,7 +688,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     private boolean groundSupport() { return "g2_qingluo_ma".equals(progression.build().majorId()); }
     private boolean thunderSlash() { return "g1_tianxing_mb".equals(progression.build().majorId()); }
 
-    private void chixiao(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void chixiao(ServerPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
         int valor = ChixiaoValor.valor(p);
         boolean incoming = isThreatIncomingAtSelf(obs, now);
         boolean shield = focus.lastKnownShield > 25;
@@ -730,7 +731,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void fenjue(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void fenjue(ServerPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
         int heat = FurnaceHeat.heat(p);
         boolean red = FurnaceHeat.isRedBlade(p);
         boolean reserveStep = difficulty != AiDifficulty.EASY && (protectBackline(obs, focus)
@@ -764,7 +765,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private static boolean canHeat(AiHeroPlayer p, int gain) {
+    private static boolean canHeat(ServerPlayer p, int gain) {
         return FurnaceHeat.isLockedRed(p) || FurnaceHeat.heat(p) + gain < FurnaceHeat.MAX_HEAT;
     }
 
@@ -772,7 +773,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return redBlade ? FlameSlashSkill.WAVE_RANGE - .2 : 4.1;
     }
 
-    private void hanze(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+    private void hanze(ServerPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
             double d, AiActionGateway a, long now) {
         // Three stacks clear immediately at freeze. Read the visible control window, not live enemy state.
         boolean frozen = focus.crowdControlled;
@@ -815,7 +816,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private void luoxia(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+    private void luoxia(ServerPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
             double d, AiActionGateway a, long now) {
         if (LuoxiaBow.hasInstantSweetSpot(p) && d <= basicRange(p)) {
             drawBow(p, chest(), BowUse.HERO, a, now);
@@ -895,7 +896,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private boolean safeStepBack(AiHeroPlayer p, AiObservation obs) {
+    private boolean safeStepBack(ServerPlayer p, AiObservation obs) {
         if (!retreat && !isAimAligned(p, chest(), 24)) return false;
         // W runs before this tick's movement. A stale chase input or a no-input
         // backstep while facing home can launch us toward the pursuer.
@@ -910,7 +911,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 && isDashPathOpen(p, obs, next);
     }
 
-    private void qingluo(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+    private void qingluo(ServerPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
             double d, AiActionGateway a, long now) {
         if (ready(1) && d <= 14.8 && aligned(p, d)
                 && (difficulty == AiDifficulty.EASY || d > 8 || !focus.freshControl(5))
@@ -921,7 +922,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void tianxing(AiHeroPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
+    private void tianxing(ServerPlayer p, AiObservation obs, double d, AiActionGateway a, long now) {
         if (blinkAim != null) {
             tryBlink(p, obs, a, now, false);
             return;
@@ -955,7 +956,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void tryBlink(AiHeroPlayer p, AiObservation obs, AiActionGateway a, long now, boolean escaping) {
+    private void tryBlink(ServerPlayer p, AiObservation obs, AiActionGateway a, long now, boolean escaping) {
         if (!isAimAligned(p, blinkAim, 12)) return;
         Vec3 actual = ThunderBlinkSkill.landing(p);
         if (actual == null || actual.distanceToSqr(blinkAim) > 6.25) {
@@ -978,7 +979,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 && (seen.drawingBow() || seen.casting()) && seen.facingSelf();
     }
 
-    private boolean fleeing(AiHeroPlayer p) {
+    private boolean fleeing(ServerPlayer p) {
         return difficulty != AiDifficulty.EASY && focus.lastKnownVel.multiply(1, 0, 1)
                 .dot(focus.lastKnownPos.subtract(p.position()).normalize()) > .08;
     }
@@ -1035,7 +1036,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return allies + 1 >= threats || effectiveLife(enemy) < .34 || health > .75f && enemy.crowdControlled;
     }
 
-    private boolean safeDash(AiHeroPlayer p, AiObservation obs, double range) {
+    private boolean safeDash(ServerPlayer p, AiObservation obs, double range) {
         if (!canCommit(obs, focus) || !isAimAligned(p, chest(), 17)) return false;
         Vec3 forward = p.getLookAngle().multiply(1, 0, 1).normalize();
         Vec3 landing = p.position().add(forward.scale(range));
@@ -1045,7 +1046,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     // An escape is still useful outnumbered or at low HP. Try the retreat route if the
     // direct path home is blocked, without applying the offensive commitment checks.
-    private Vec3 escapeDirection(AiHeroPlayer p, AiObservation obs, Vec3 route) {
+    private Vec3 escapeDirection(ServerPlayer p, AiObservation obs, Vec3 route) {
         Vec3 home = obs.arena().ownFountain() != null ? obs.arena().ownFountain() : route;
         if (home == null) return null;
         Vec3 back = home.subtract(p.position()).multiply(1, 0, 1);
@@ -1056,7 +1057,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return escapePathOpen(p, obs, via) ? route.add(0, .5, 0) : null;
     }
 
-    private boolean escapePathOpen(AiHeroPlayer p, AiObservation obs, Vec3 direction) {
+    private boolean escapePathOpen(ServerPlayer p, AiObservation obs, Vec3 direction) {
         double distance = hero == CharacterType.CHIXIAO ? SoulPursuitSkill.DASH_RANGE : FlameStepSkill.DISTANCE;
         Vec3 flat = direction.multiply(1, 0, 1).normalize();
         return flat.lengthSqr() > .01 && isDashPathOpen(p, obs, p.position().add(flat.scale(distance)));
@@ -1064,7 +1065,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
 
     /** Preflight may read static terrain and released barrier clues only. Actual dash collision
      * is still checked by the skill against current walls, barricades and bodies on every step. */
-    public static boolean isDashPathOpen(AiHeroPlayer player, AiObservation obs, Vec3 landing) {
+    public static boolean isDashPathOpen(ServerPlayer player, AiObservation obs, Vec3 landing) {
         if (landing == null || !com.myriad.game.ai.engine.AiDuelTactics.permitsTravel(obs, landing)
                 || obs.unsafeDash(landing)) return false;
         Vec3 firstStep = landing.subtract(player.position()).scale(1.0 / 6.0);
@@ -1102,7 +1103,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return false;
     }
 
-    private static boolean hasClearLos(AiHeroPlayer player, Vec3 targetFeetPos) {
+    private static boolean hasClearLos(ServerPlayer player, Vec3 targetFeetPos) {
         return AiPerceptionBuilder.hasClearLineOfSight(player.level(), player, targetFeetPos);
     }
 
@@ -1127,7 +1128,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
     }
 
 
-    private double basicRange(AiHeroPlayer player) {
+    private double basicRange(ServerPlayer player) {
         return switch (hero) {
             case LUOXIA -> steadyBow() ? LuoxiaRework.STEADY_RANGE - .5 : LuoxiaBow.NORMAL_RANGE - .25;
             case HANZE, QINGLUO -> MagicBullet.MAX_RANGE - .25;
@@ -1135,7 +1136,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         };
     }
 
-    private double clearRange(AiHeroPlayer p, AiObservation obs) {
+    private double clearRange(ServerPlayer p, AiObservation obs) {
         if (!ready(clearSlot()) || (hero != CharacterType.FENJUE && obs.self().manaRatio() <
                 (difficulty == AiDifficulty.EASY ? .35 : .25))) return 0;
         if ((macro == null || !macro.isDefendingBase()) && !AiCombatTiming.affordClear(
@@ -1155,7 +1156,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return hero == CharacterType.TIANXING ? 1 : 0;
     }
 
-    private void attackFarmTarget(AiHeroPlayer p, AiObservation obs, AiActionGateway a, long now) {
+    private void attackFarmTarget(ServerPlayer p, AiObservation obs, AiActionGateway a, long now) {
         if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(p)) {
             drawBow(p, farm.aim(), BowUse.FARM, a, now);
             return;
@@ -1187,7 +1188,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void drawBow(AiHeroPlayer p, Vec3 aim, BowUse use, AiActionGateway a, long now) {
+    private void drawBow(ServerPlayer p, Vec3 aim, BowUse use, AiActionGateway a, long now) {
         boolean farming = use == BowUse.FARM;
         if (use != BowUse.PRESSURE) pressureDrawTarget = null;
         if (!LuoxiaBow.drawing(p)) {
@@ -1212,14 +1213,14 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private boolean releaseBow(AiHeroPlayer p, AiActionGateway a, long now) {
+    private boolean releaseBow(ServerPlayer p, AiActionGateway a, long now) {
         boolean released = a.luoxiaBowInput(p, LuoxiaBow.RELEASE, 0).accepted();
         resetLuoxiaDraw();
         luoxiaNextDrawTick = now + switch (difficulty) { case HARD -> 3; case NORMAL -> 4; case EASY -> 6; };
         return released;
     }
 
-    private void cancelBow(AiHeroPlayer p, AiActionGateway a) {
+    private void cancelBow(ServerPlayer p, AiActionGateway a) {
         if (hero == CharacterType.LUOXIA && LuoxiaBow.drawing(p)) {
             a.luoxiaBowInput(p, LuoxiaBow.CANCEL, 0);
             resetLuoxiaDraw();
@@ -1232,7 +1233,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         luoxiaSweetEnteredTick = -1L;
     }
 
-    private void meleeIfClose(AiHeroPlayer p, double d, AiActionGateway a, long now) {
+    private void meleeIfClose(ServerPlayer p, double d, AiActionGateway a, long now) {
         double reach = p.entityInteractionRange();
         Vec3 aim = chest();
         double distance = p.getEyePosition().distanceTo(aim);
@@ -1243,7 +1244,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         melee(p, distance, a, now);
     }
 
-    private boolean extendedRayReaches(AiHeroPlayer p, Vec3 aim, double reach) {
+    private boolean extendedRayReaches(ServerPlayer p, Vec3 aim, double reach) {
         // Project only the released track's horizontal lead. Do not query the live target.
         double feet = focus.lastKnownPos.y;
         double half = EntityTypes.PLAYER.getWidth() * .5;
@@ -1256,12 +1257,12 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                         body, reach > 4.5, BasicAttackAssist.DEFAULT_FRACTION) != null;
     }
 
-    private boolean canSwing(AiHeroPlayer p, long now) {
+    private boolean canSwing(ServerPlayer p, long now) {
         return now >= meleeRetryAfter && !p.isUsingItem() && p.getAttackStrengthScale(.5f) >= 1
                 && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p));
     }
 
-    private void melee(AiHeroPlayer p, double d, AiActionGateway a, long now) {
+    private void melee(ServerPlayer p, double d, AiActionGateway a, long now) {
         if (screened || !canSwing(p, now)) return;
         if (!p.onGround() && p.fallDistance <= 0 && p.getDeltaMovement().y > .04 && d <= 3.15) return;
         Vec3 aim = farm != null ? farm.aim() : chest();
@@ -1271,14 +1272,14 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         }
     }
 
-    private void mageAttack(AiHeroPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
+    private void mageAttack(ServerPlayer p, AiObservation obs, AiMicroEngine.Decision micro,
             double distance, AiActionGateway a, long now) {
         boolean outside = distance > MagicBullet.MAX_RANGE;
         if (outside && (!isAimAligned(p, chest(), 5) || !canPressure(p, obs, micro, MagicBullet.MAX_RANGE, now))) return;
         if (magic(p, a) && outside) pressure.fired(p, now);
     }
 
-    private static boolean magic(AiHeroPlayer p, AiActionGateway a) {
+    private static boolean magic(ServerPlayer p, AiActionGateway a) {
         return MagicBullet.remaining(p) <= 0 && BasicAttackSystem.canAttackNow(p, PlayerDataProvider.get(p))
                 && a.basicAttack(p).accepted();
     }
@@ -1291,7 +1292,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return predictedChest == null ? focus.lastKnownPos.add(0, 1, 0) : predictedChest;
     }
 
-    private boolean aligned(AiHeroPlayer p, double distance) {
+    private boolean aligned(ServerPlayer p, double distance) {
         double tolerance = switch (difficulty) { case EASY -> 22; case NORMAL -> 17; case HARD -> 14; };
         return isAimAligned(p, chest(), distance < 4 ? 24
                 : AiCombatTiming.releaseAngle(difficulty, distance, tolerance));
@@ -1301,7 +1302,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         return (readyMask & (1 << slot)) != 0;
     }
 
-    private int readySkills(AiHeroPlayer p, PlayerData data, AiObservation obs, long now) {
+    private int readySkills(ServerPlayer p, PlayerData data, AiObservation obs, long now) {
         var self = obs.self();
         if (self.casting() || self.stunned() || self.silenced() || self.dashing()
                 || AbilityRuntime.moving(p) || SkillChargeSystem.active(p) || now < skillRetryAfter) return 0;
@@ -1337,7 +1338,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         };
     }
 
-    private boolean cast(AiHeroPlayer p, int slot, AiActionGateway actions, long now) {
+    private boolean cast(ServerPlayer p, int slot, AiActionGateway actions, long now) {
         if (!actions.castSkill(p, slot).accepted()) {
             // A collision can still occur after the observation. Let movement change the
             // angle before trying W again, without delaying a parry or counterattack.

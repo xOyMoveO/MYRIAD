@@ -130,6 +130,14 @@ public final class KehengHeldView {
                 .translate(0f, -KehengRapierPose.GRIP_Y, 0f);
     }
 
+    /** The dial sits against the knuckles. Rotate about the off-hand grip, never about the torso. */
+    public static Matrix4f watchArmLocalMatrix(RigPose rig, boolean leftMain, boolean slim) {
+        float side=leftMain?-1f:1f;
+        return new Matrix4f().translation(side*(slim?.5f:1f)/16f, 9f/16f, 0f)
+                .rotateX(-.87f*rig.offX()).rotateY(-side*.16f)
+                .translate(0,0,-.155f).rotateX((float)Math.PI).scale(.24f);
+    }
+
     /** Pure-math third-person skeletal rig sampler shared by rendering and quantitative MotionChecks. */
     public static RigPose sampleRig(Snapshot snap, boolean reduced) {
         float t = reduced ? 0f : (float) snap.clockTicks();
@@ -257,7 +265,7 @@ public final class KehengHeldView {
                 }
             }
 
-            // Q Delayed Needle Windup: taut coiled fencer gather pointing needle forward-right.
+            // Q Time Peel windup: taut coiled fencer gather pointing needle forward-right.
             case Q_WINDUP -> {
                 RigPose coil = new RigPose(
                         0.48f, 0.08f, 0.04f,
@@ -268,11 +276,11 @@ public final class KehengHeldView {
                 yield base.lerp(coil, (float) KehengRapierPoseTracker.smooth(u / 0.55));
             }
 
-            // Q Delayed Needle Thrust: lightning-fast extended needle snap.
+            // Time Peel sweeps across the locked horizontal sector.
             case Q_THRUST -> threeBeat(base,
-                    new RigPose(0.42f, 0.08f, 0.03f, -0.96f, 0.32f, 0.20f, -0.78f, 0.12f, -0.16f, 0.36f, 2.52f, 0.10f, -0.10f, 0.25f),
-                    new RigPose(-0.38f, 0.16f, -0.03f, -1.58f, 0.02f, 0.04f, 0.62f, -0.38f, -0.48f, 0.50f, 3.08f, -0.04f, 0.04f, 0.15f),
-                    u, 0.15, 0.56);
+                    new RigPose(.48f,.08f,.04f,-1.07f,.58f,.23f,-.87f,.11f,-.18f,.34f,2.57f,.40f,-.2f,1.95f),
+                    new RigPose(-.42f,.13f,-.03f,-1.34f,-.22f,.10f,-.68f,-.38f,-.34f,.45f,2.80f,-.56f,.23f,2.68f),
+                    u,.10,.52);
 
             // Q Calibrate: crisp escapement flick upward-outward.
             case Q_CALIBRATE -> threeBeat(base,
@@ -311,7 +319,7 @@ public final class KehengHeldView {
                     0.22f,
                     1.86f, 0.12f, -0.10f, 0.35f), (float) (1.0 - KehengRapierPoseTracker.smooth(u)));
 
-            // E-A Aim: poised horological ground calibration.
+            // Ground aim for rift placement.
             case EA_AIM -> {
                 RigPose aim = new RigPose(
                         0.16f, 0.06f, 0.01f,
@@ -322,11 +330,16 @@ public final class KehengHeldView {
                 yield base.lerp(aim, (float) KehengRapierPoseTracker.smooth(Math.min(1.0, u / 0.20)));
             }
 
-            // E-A Delayed Boundary: sweeping downward-outward rapier seal carving the time boundary.
-            case EA_BOUNDARY -> threeBeat(base,
-                    new RigPose(0.28f, -0.02f, 0.02f, -1.28f, 0.34f, 0.22f, -0.96f, 0.26f, -0.12f, 0.22f, 1.54f, 0.14f, -0.12f, 0.30f),
-                    new RigPose(-0.24f, 0.16f, -0.02f, -0.78f, 0.44f, 0.32f, -1.16f, 0.14f, -0.14f, 0.34f, 2.34f, 0.22f, -0.24f, 0.65f),
-                    u, 0.20, 0.56);
+            case EA_BOUNDARY -> {
+                var k=KehengRapierPose.cuts(u);
+                float cross=k.sweep();
+                var flurry=new RigPose(.14f+.14f*cross,.09f,.028f*cross,
+                        -1.23f-.16f*cross,.19f+.24f*cross,.18f+.08f*cross,
+                        -1.06f,-.08f,-.18f,.32f,2.70f+.09f*cross,.38f*cross,-.23f*cross,2.32f+.32f*cross);
+                var lift=new RigPose(.45f,.01f,.04f,-1.71f,.46f,.28f,-1.35f,.11f,-.21f,.26f,2.1f,.12f,.15f,2.03f);
+                var plunge=new RigPose(-.38f,.20f,-.06f,-1.17f,.03f,.06f,-.48f,-.25f,-.29f,.49f,3.03f,-.16f,.09f,2.56f);
+                yield base.lerp(flurry,k.reach()).lerp(lift,k.gather()).lerp(plunge,k.finish());
+            }
 
             // E-B Following Second Windup: upright blade raise calling the trailing chrono field (abducted clear of cheek).
             case EB_WINDUP -> {
@@ -339,7 +352,7 @@ public final class KehengHeldView {
                 yield base.lerp(raise, (float) KehengRapierPoseTracker.smooth(u / 0.55));
             }
 
-            // E-B Close Field: crisp diagonal cut snapping the active chrono field shut.
+            // E-B: diagonal cut sets the rifts in place.
             case EB_CLOSE -> threeBeat(base,
                     new RigPose(0.26f, 0.02f, 0.02f, -1.24f, 0.38f, 0.26f, -0.92f, 0.22f, -0.16f, 0.24f, 1.72f, 0.18f, -0.18f, 0.45f),
                     new RigPose(-0.26f, 0.10f, -0.02f, -0.92f, 0.06f, 0.22f, -0.74f, -0.24f, -0.24f, 0.30f, 2.28f, -0.14f, 0.18f, 0.85f),
@@ -356,13 +369,13 @@ public final class KehengHeldView {
                 yield base.lerp(aim, (float) KehengRapierPoseTracker.smooth(Math.min(1.0, u / 0.20)));
             }
 
-            // R-A Beyond One Second: grand skyward rapier salute opening the frozen time dome (abducted clear of head!).
+            // R-A: raise the blade away from the head while the watch reverses.
             case RA_DOME -> threeBeat(base,
                     new RigPose(0.24f, 0.04f, 0.02f, -1.10f, 0.38f, 0.26f, -0.84f, 0.20f, -0.14f, 0.24f, 1.62f, 0.16f, -0.14f, 2.32f),
                     new RigPose(0.14f, -0.10f, 0.02f, -2.42f, 0.44f, 0.34f, -1.36f, -0.34f, -0.34f, 0.36f, 2.54f, 0.20f, -0.18f, 2.45f),
                     u, 0.24, 0.64);
 
-            // R-B Final Penetration Windup: disciplined fencer sightline lock — right arm poised outward-level
+            // R-B Independent Time: raise the watch as the field locks in place, sword arm
             // clear of chest (NO arm-crossing clip!), left hand sighting underneath, needle locked straight along aimYaw.
             case RB_WINDUP -> {
                 float lock = (float) KehengRapierPoseTracker.smooth(u / 0.30);
@@ -374,7 +387,7 @@ public final class KehengHeldView {
                         -1.36f - 0.10f * tension,
                         0.24f + aimTurnRad * 0.55f,
                         0.20f,
-                        -1.12f,
+                        -1.12f - .33f * tension,
                         0.08f,
                         -0.22f,
                         0.38f + 0.08f * tension,
@@ -385,11 +398,10 @@ public final class KehengHeldView {
                 yield base.lerp(aim, lock);
             }
 
-            // R-B Final Penetration Release: full-body sniping corridor thrust extending needle razor-straight forward.
-            case RB_LINE -> threeBeat(base,
-                    new RigPose(0.46f, 0.08f, 0.03f, -1.44f, 0.22f + aimTurnRad * 0.55f, 0.18f, -1.06f, 0.06f, -0.20f, 0.44f, 2.96f, 0.02f, -0.04f, 2.20f),
-                    new RigPose(-0.42f, 0.18f, -0.04f, -1.58f, 0.04f + aimTurnRad * 0.65f, 0.06f, 0.68f, -0.44f, -0.52f, 0.56f, 3.10f, -0.02f, 0.02f, 2.15f),
-                    u, 0.12, 0.58);
+            // The field stays open for 40 ticks. Free the hand early for the next input.
+            case RB_LINE -> base.lerp(new RigPose(.52f,.10f,.03f,-1.46f,.24f+aimTurnRad*.55f,.20f,
+                    -1.45f,.08f,-.22f,.46f,3f,.04f,-.06f,2.20f),
+                    1-(float)KehengRapierPoseTracker.smooth(u/.3));
 
             // Passive accents: subtle horological snap without disrupting stance.
             case ACCENT_ECHO -> threeBeat(base,
@@ -565,12 +577,25 @@ public final class KehengHeldView {
         Snapshot snap = KehengRapierPoseTracker.sample(actor, partial);
         RigPose rig = sampleRig(snap, LobbyClient.reducedMotion());
         ModelPart mainBone = left ? model.leftArm : model.rightArm;
+        if (actor.getOffhandItem().isEmpty()) {
+            stack.pushPose();
+            try {
+                ModelPart offBone = left ? model.rightArm : model.leftArm;
+                offBone.translateAndRotate(stack);
+                stack.mulPose(watchArmLocalMatrix(rig,left,slim));
+                KehengWatch.draw(actor,stack,collector,light,snap,actor==mc.player,LobbyClient.reducedMotion());
+            } finally {stack.popPose();}
+        }
 
         stack.pushPose();
         try {
             mainBone.translateAndRotate(stack);
-            stack.mulPose(rapierArmLocalMatrix(rig, left, slim));
-            ClientItemRenderer.submit(actor, item, ItemDisplayContext.NONE, stack, collector, light);
+            var weapon=rapierArmLocalMatrix(rig,left,slim);
+            if(snap.action()==Action.BASIC_THRUST&&snap.active())
+                KehengWatch.swing(weapon,actor,snap,left?-1:1,LobbyClient.reducedMotion());
+            stack.mulPose(weapon);
+            if(!KehengWatch.reconstruct(actor,stack,collector,light,snap.inspectProgress(),LobbyClient.reducedMotion()))
+                ClientItemRenderer.submit(actor,item,ItemDisplayContext.NONE,stack,collector,light);
         } finally {
             stack.popPose();
         }

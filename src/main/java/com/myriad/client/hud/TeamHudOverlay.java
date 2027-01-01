@@ -245,7 +245,11 @@ public final class TeamHudOverlay {
         String lvText = m.level() > 0 ? "Lv." + m.level() : "";
         int lvWidth = lvText.isEmpty() ? 0 : font.width(lvText);
         int nameBudget = BAR_W - (lvWidth > 0 ? lvWidth + 3 : 0);
-        String nameText = fitText(font, m.name(), Math.max(8, nameBudget));
+        var controller = com.myriad.client.gui.lobby.SeatMarks.controller(m.id());
+        boolean automated = controller != null;
+        String nameText=fitText(font,automated?com.myriad.client.gui.lobby.SeatMarks.display(m.name()):m.name(),
+                Math.max(8,nameBudget-(automated?12:0)));
+        if (automated) controller.draw(gui,BAR_X+font.width(nameText)+2,y+2);
         gui.text(font, nameText, BAR_X, y + 2, inactive ? TEXT_DEAD : TEXT_PRIMARY);
         if (!lvText.isEmpty()) {
             gui.text(font, lvText, BAR_X + BAR_W - lvWidth, y + 2, dead ? RESPAWN_COLOR : TEXT_DIM);

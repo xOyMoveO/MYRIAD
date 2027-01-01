@@ -163,6 +163,27 @@ final class HealthPlate {
                 HealthBarFx.drawShieldBreak(g, 0, h, end, r, Math.min(w, motion.anim.brokenShield() * unit), shRem);
             }
         }
+        if (!self && "keheng".equals(com.myriad.client.ClientDataHolder.characterId())) {
+            int bits=com.myriad.client.ClientDataHolder.syncedCounter("g1_keheng_due/"+e.playerId());
+            float pending=Float.intBitsToFloat(bits);
+            if(Float.isFinite(pending)&&pending>0){
+                float left=Math.max(0,e.health()-Math.max(0,pending-e.shield()));
+                int forecast=l+Math.clamp(Math.round(left*unit),0,hp);
+                g.fill(forecast,0,end,h,0xAAEAC577);
+                g.fill(forecast,0,forecast+1,h,0xFFFFF5DB);
+                number=Math.round(e.health())+" → "+Math.round(left);
+                if(left==0){
+                    int cx=r+7;
+                    for(int i=0;i<12;i++){
+                        double a=i*Math.PI/6;
+                        int x=cx+(int)Math.round(5*Math.sin(a)),y=h/2-(int)Math.round(5*Math.cos(a));
+                        g.fill(x,y,x+1,y+1,0xFFFFCC66);
+                    }
+                    g.fill(cx,h/2-4,cx+1,h/2+1,0xFFFFF5DB);
+                    g.fill(cx-2,h/2+1,cx,h/2+2,0xFFEAC577);
+                }
+            }
+        }
         if (flash > 0.30F && !soft && (hero || boss || e.kind() == Kind.DUMMY)) {
             int rimA = Math.clamp(Math.round(130 * flash * (alpha / 255f)), 0, 155);
             g.fill(l - 1, -1, r + 1, 0, (rimA << 24) | 0xFFF2CC);
@@ -234,7 +255,16 @@ final class HealthPlate {
             return;
         }
         if (!number.isEmpty()) g.centeredText(font,number,0,boss ? 1 : -12,white);
-        if (!name.isEmpty()) g.centeredText(font,name,0,number.isEmpty() || boss ? -12 : -22,white);
+        if (!name.isEmpty()) {
+            int ty=number.isEmpty() || boss?-12:-22;
+            var controller = com.myriad.client.gui.lobby.SeatMarks.controller(e.playerId());
+            boolean automated = controller != null;
+            if (automated) {
+                name=com.myriad.client.gui.lobby.SeatMarks.display(name);
+                controller.draw(g, font.width(name)/2-3, ty, alpha);
+            }
+            g.centeredText(font,name,automated?-6:0,ty,white);
+        }
     }
 
     /** Stone battlements and a glass bevel. Keep both map glyphs outside the health scale. */

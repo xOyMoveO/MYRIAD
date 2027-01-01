@@ -404,50 +404,45 @@ class Client:
         time.sleep(0.4)
         self.capture_raw("08_astrolabe_lobby_screen.png", "右键万象枢打开 2D 大厅面板（LobbyScreen）")
 
-        # --- Check C: Join queue via LobbyScreen & verify top-center queue HUD banner ---
-        coords = lobby_screen_coords(opened_lobby["guiWidth"], opened_lobby["guiHeight"])
-        mx, my = button_center(self.state(), "lobby.myriad.join") or coords["main_action"]
-        self.action("myriad.input", kind="mouse", button=0, x=mx, y=my)
-        queued_state = wait_for_state(
-            self,
-            "queue position >= 1 after clicking Join",
-            lambda st: (st.get("lobby") or {}).get("position", 0) >= 1,
-            10,
-        )
-        self.action("screen.close")
-        wait_for("screen closed after joining queue", lambda: self.state().get("screen") == "none", 10)
-        time.sleep(0.4)
-        hud_queued = self.state()
-        assert_true(bool(hud_queued.get("lobbyNotice")), "lobbyNotice banner text is non-empty while queued")
-        assert_true(hud_queued["combatHudHidden"] is True and hud_queued["vanillaStatusSuppressed"] is True,
-                    "combat & vanilla bars stay hidden while queue banner is shown")
-        self.capture_raw("09_lobby_queue_hud_banner.png", "大厅队列中实机 HUD（顶部队列提示条可见，战斗与原版状态栏隐藏）")
+        # --- Check C: closing and reopening the UI must retain the host's seat. ---
+        def press_room(action):
+            key = "room.myriad." + action
+            screen = wait_for_state(self, key, lambda st: button_center(st, key), 10)
+            mx, my = button_center(screen, key)
+            self.action("myriad.input", kind="mouse", button=0, x=mx, y=my)
 
-        checks["astrolabe_and_queue_banner"] = {
+        press_room("create")
+        created = wait_for_state(self, "room creation", lambda st: (
+            (st.get("room") or {}).get("host") or button_center(st, "room.myriad.participate")
+        ), 10)
+        if not created["room"]["host"]:
+            press_room("participate")
+        room = wait_for_state(self, "host receipt", lambda st: (st.get("room") or {}).get("host"), 10)["room"]
+        press_room("lobby")
+        wait_for("back to lobby", lambda: self.state()["screen"] == "LobbyScreen", 10)
+        self.action("screen.close")
+        wait_for("screen closed", lambda: self.state()["screen"] == "none", 10)
+        time.sleep(0.4)
+        hud = self.state()
+        assert_true(hud["room"]["room"] == room["room"] and hud["room"]["member"], "host seat retained")
+        assert_true(hud["combatHudHidden"] and hud["vanillaStatusSuppressed"], "combat & vanilla bars hidden")
+        self.capture_raw("09_lobby_room_hud.png", "保留房主席位时的大厅 HUD")
+        self.action("myriad.input", kind="key", key="key.myriad.lobby")
+        press_room("return")
+        press_room("disband")
+        press_room("confirm")
+        wait_for("room closed", lambda: self.state()["room"]["room"] == 0, 10)
+        self.action("screen.close")
+        wait_for("screen closed", lambda: self.state()["screen"] == "none", 10)
+        checks["astrolabe_and_waiting_room"] = {
             "passed": True,
             "aimedTargetType": aimed_astro.get("aimedTargetType"),
             "aimedTargetPos": [aimed_astro.get("aimedTargetX"), aimed_astro.get("aimedTargetY"), aimed_astro.get("aimedTargetZ")],
             "openedScreen": opened_lobby.get("screen"),
-            "queuePosition": queued_state["lobby"]["position"],
-            "queueCount": queued_state["lobby"]["count"],
-            "queueCapacity": queued_state["lobby"]["capacity"],
-            "lobbyNotice": hud_queued.get("lobbyNotice"),
-            "combatHudHidden": hud_queued["combatHudHidden"],
-            "vanillaStatusSuppressed": hud_queued["vanillaStatusSuppressed"],
+            "roomCapacity": len(room["seats"]),
+            "combatHudHidden": hud["combatHudHidden"],
+            "vanillaStatusSuppressed": hud["vanillaStatusSuppressed"],
         }
-
-        # Leave queue via LobbyScreen so state is clean before reduced-motion & portal tests
-        self.action("myriad.input", kind="key", key="key.myriad.lobby")
-        wait_for("LobbyScreen reopen to leave queue", lambda: self.state().get("screen") == "LobbyScreen", 10)
-        mx, my = button_center(self.state(), "lobby.myriad.leave") or (mx, my)
-        self.action("myriad.input", kind="mouse", button=0, x=mx, y=my)
-        wait_for(
-            "queue left",
-            lambda: (self.state().get("lobby") or {}).get("position", 0) == 0,
-            10,
-        )
-        self.action("screen.close")
-        wait_for("screen closed", lambda: self.state().get("screen") == "none", 10)
 
         # --- Check D: Reduced motion before & after (screenshots + objective telemetry) ---
         self.set_gamemode("spectator")

@@ -1,27 +1,54 @@
 package com.myriad.character.skills.keheng;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
-import com.myriad.character.ability.*;
-import com.myriad.combat.DamageCalc;
-import java.util.List;
+import com.myriad.registry.*;
+import java.util.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.*;
+import static com.myriad.combat.DamageCalc.Kind.MAGIC;
+
+/** 时隙. Placement and axes stay fixed even if the caster blinks. */
 public final class FollowingSecondSkill extends KehengSkill {
-    public static final int WINDUP_TICKS = 5;
-    public static int durationTicks(int rank) { return 50 + 3 * (rank - 1); }
-    public static double actionRate(int rank) { return .75 - .025 * (rank - 1); }
-    private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 90, 22.5f, .5f);
-
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE);
-    }
-
+    public static final double RANGE=10, RADIUS=3;
+    private static final AbilityDamageFormula SLIT=AbilityDamageFormula.spellPower(MAGIC,60,9,.30f).segment("skill.myriad.damage.keheng_slit",3);
     public FollowingSecondSkill(Definition d){super(d);}
-    @Override public void windupPose(AbilityRuntime.Cast c, boolean active) {
-        WeaponPosePayload.windup(c, Move.FOLLOW_READY, 5, active);
-    }
-    @Override public void release(AbilityRuntime.Cast c){c.windup(WINDUP_TICKS,1,()->{
+    @Override public boolean needsPoint(){return true;}
+    @Override public double pointRange(Cast c){return RANGE;}
+    @Override public double previewRadius(Cast c){return RADIUS;}
+    @Override public List<AbilityDamageFormula> damageFormulas(){return List.of(SLIT);}
+    @Override public void release(Cast c){
         c.offensiveAction();
-        KehengTimeFields.follow(c,durationTicks(c.rank),actionRate(c.rank),DAMAGE.value(c));
-    });}
-    @Override public boolean recastAvailable(AbilityRuntime.Cast c){return KehengTimeFields.following(c.player);}
-    @Override public void recast(AbilityRuntime.Cast c){KehengTimeFields.cancelFollowing(c.player);}
+        var center=c.point.add(0,.1,0);
+        var dir=c.forward(1);
+        var side=new Vec3(-dir.z,0,dir.x);
+        WeaponPosePayload.play(c.player,Move.CLOSE_FIELD,8);
+        var eye=c.player.getEyePosition();
+        place(c,center,side,eye,1);
+        EngravedEchoSkill.repeat(c,c.player.position(),SLIT.value(c),
+                (id,pos)->center.distanceToSqr(pos)<.81,m->place(c,center,side,eye,m));
+    }
+    private static void place(Cast c,Vec3 center,Vec3 side,Vec3 eye,float scale){
+        int delay=8;
+        for(double angle:new double[]{0,Math.PI/4,-Math.PI/4}){
+            var line=side.yRot((float)angle).scale(RADIUS);
+            var start=center.subtract(line);
+            var end=center.add(line);
+            KehengVisuals.rift(c,start,end,delay,false);
+            c.later(delay,false,()->{
+                KehengVisuals.rift(c,start,end,5,true);
+                for(var t:c.player.level().getEntitiesOfClass(LivingEntity.class,new AABB(start,end).inflate(1,2,1),
+                        t->SkillTargets.enemy(c.player,t)&&t.getBoundingBox().inflate(.6,1,.6).clip(start,end).isPresent()
+                                &&KehengTimeFields.clear(c.player,center,t.getBoundingBox().getCenter())))
+                    if(EngravedEchoSkill.hit(c,t,SLIT.value(c),scale))
+                        KehengVisuals.contact(c,t,eye,scale<1?KehengVfx.RIFT_ECHO:KehengVfx.RIFT_HIT,5);
+            });
+            delay+=4;
+        }
+    }
 }
