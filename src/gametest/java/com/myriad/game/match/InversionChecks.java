@@ -53,6 +53,7 @@ final class InversionChecks {
         try {
             for (int i = 0; i < members.size(); i++) place(members.get(i), site.center().add(i - 3, 0, 9));
             for (var direction : List.of(DOWN, NORTH, SOUTH, EAST, WEST)) face(site, a, direction);
+            exit(site, a);
             mirror(site, a);
             stones(site, a, b);
         } finally {
@@ -86,6 +87,32 @@ final class InversionChecks {
         } finally {
             scene.close(site);
             check(p.isNoGravity() == initial, "gravity not restored");
+        }
+    }
+
+    private static void exit(Site site, Member a) {
+        var scene = new Inversion();
+        var crew = List.of(a);
+        var p = a.player();
+        var oldShift = p.isShiftKeyDown();
+        var oldGravity = p.isNoGravity();
+        place(a,site.center());
+        try {
+            scene.tick(new Frame(site,5400,crew,Set.of()));
+            scene.tick(new Frame(site,5500,crew,Set.of()));
+            check(scene.up(a.id()) == DOWN && p.isNoGravity(), "arrival on inverted deck");
+            p.setShiftKeyDown(true);
+            scene.tick(new Frame(site,5510,crew,Set.of()));
+            check(scene.hint(a).key().equals("inversion.descend") && scene.hint(a).actionable(),"return hint");
+            scene.tick(new Frame(site,5511,crew,Set.of(a.id())));
+            scene.tick(new Frame(site,5561,crew,Set.of()));
+            check(p.getY() > site.center().y + 2, "must traverse the whole return path");
+            scene.tick(new Frame(site,5611,crew,Set.of()));
+            check(scene.up(a.id())==UP && p.isNoGravity()==oldGravity
+                    && Math.abs(p.getY()-site.center().y)<.01, "return with original gravity");
+        } finally {
+            p.setShiftKeyDown(oldShift);
+            scene.close(site);
         }
     }
 

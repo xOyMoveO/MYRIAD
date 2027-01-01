@@ -5926,5 +5926,6 @@
   "myriad.realm.market.north": "Footsteps nearby to the north",
   "myriad.realm.market.south": "Footsteps nearby to the south",
   "realmfall.sky.south_dock": "Awakening · Wind terraces move south in 8s",
-  "realmfall.sky.north_dock": "Awakening · Wind terraces move north in 8s"
+  "realmfall.sky.north_dock": "Awakening · Wind terraces move north in 8s",
+  "myriad.realm.inversion.descend": "Descend to the ground through the weightless sea"
 }

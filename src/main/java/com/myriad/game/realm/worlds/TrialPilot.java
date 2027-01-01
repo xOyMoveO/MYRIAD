@@ -74,9 +74,19 @@ final class TrialPilot {
             boolean aboard=trial.seated(hero.getUUID());
             var key=hint==null ? "" : hint.key();
             boolean lane=returnToLane(feet,deck,aboard,key,now) || policy.withdraw();
+            // The normal A* return assumes there is a floor beneath the actor. On a
+            // reversed surface use the same crouch + interaction and swept transfer as a player.
+            if (lane && deck && key.startsWith("inversion.") && hero.isNoGravity()) {
+                hero.motion().submitMove(new MoveInput(0,0,false,false,true),now);
+                if (key.equals("inversion.descend") && hint.actionable() && now>=nextPress) {
+                    RealmTrial.request(hero,site.session(),trial.tick());
+                    nextPress=now+8;
+                }
+                return true;
+            }
             // Do not undo the outgoing team's own work or disembark a moving service on
             // its first frame. Remain available to contest the exit after the warning.
-            boolean hold = key.equals("whale.brace") || key.equals("gate.detrain") && !policy.withdraw();
+            boolean hold = key.equals("inversion.flip") || key.equals("whale.brace") || key.equals("gate.detrain") && !policy.withdraw();
             if (!hold && hint!=null && hint.actionable() && now>=nextPress && (!lane || aboard)) {
                 RealmTrial.request(hero,site.session(),trial.tick());
                 nextPress=now+(policy.easy()?12:policy.hard()?4:7);

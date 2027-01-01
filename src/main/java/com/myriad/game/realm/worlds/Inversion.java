@@ -100,6 +100,8 @@ public final class Inversion implements RealmScene {
         if (switching() || warning() >= 0) return point(m, switching() ? "sea" : "warning", site.center(),
                 switching() ? tick < RETURN ? FLIP + 100 : FINAL : warning(), false);
         if (seat.busy()) return point(m, "turn", m.feet(), seat.until(), false);
+        if (seat.up() != UP && m.player().isShiftKeyDown() && !forced.contains(m.id()))
+            return point(m, "descend", m.feet(), tick + 100, seat.canReach(m.player(), UP));
         if (power != null) {
             Vec3 anchor = level(m, 0, -gateZ(site), seat.up() == DOWN);
             if (winner != m.guardian()) {
@@ -171,6 +173,7 @@ public final class Inversion implements RealmScene {
                     var surface = seat.aim(m.player(), tick, tick >= OPEN);
                     if (surface != null && surface.soles().distanceToSqr(a.point) < .001) seat.start(surface, tick);
                 }
+                case "descend" -> seat.cross(m.player(), UP, tick);
                 case "cross", "bridge" -> seat.cross(m.player(), seat.up() == DOWN ? UP : DOWN,
                         tick - (a.action.equals("bridge") ? 80 : 0));
                 case "mirror" -> {
