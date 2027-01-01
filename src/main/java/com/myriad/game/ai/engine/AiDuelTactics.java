@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.character.skills.luoxia.LuoxiaBow;
 import com.myriad.character.skills.luoxia.LuoxiaRework;
 import com.myriad.game.ai.AiDifficulty;
@@ -57,13 +59,13 @@ public final class AiDuelTactics {
     boolean returning() { return returning; }
 
     public Decision decide(AiObservation obs, AiReactionBuffer memory, long now, int elapsed, double radius) {
-        return decide(obs, memory, now, elapsed, radius, obs.self().hpRatio());
+        return decide(obs, memory, now, elapsed, radius, obs.self().hpRatio(), null);
     }
 
     /** Only the owner's two bodies can provide an exact combined timeout score. */
     Decision decide(AiObservation obs, AiReactionBuffer memory, long now, int elapsed, double radius,
-                    double ownScore) {
-        Decision plan = choose(obs, memory, now, elapsed, radius, ownScore);
+                    double ownScore, TwinControls twins) {
+        Decision plan = choose(obs, memory, now, elapsed, radius, ownScore, twins);
         if (returning || plan.protectConcealment()) return plan;
         Vec3 dodge = footwork.evade(obs, difficulty, plan.moveGoal(), now);
         if (dodge == plan.moveGoal()) return plan;
@@ -72,7 +74,7 @@ public final class AiDuelTactics {
     }
 
     private Decision choose(AiObservation obs, AiReactionBuffer memory, long now, int elapsed, double radius,
-                            double ownScore) {
+                            double ownScore, TwinControls twins) {
         var self = obs.self();
         Vec3 here = self.pos();
         Vec3 center = DuelArena.center();
@@ -81,9 +83,12 @@ public final class AiDuelTactics {
                 .findFirst().orElse(null);
         double distance = enemy == null ? Double.POSITIVE_INFINITY : horizontal(here, enemy.pos());
         // Debounce damage packets from the same exchange. Count a ranged hit only with a visible source.
-        boolean hurt = sampled && self.hpRatio() < lastHp;
+        // A swap changes the active bar without losing health. Count damage to either body once.
+        boolean hardTwins = twins != null && difficulty == AiDifficulty.HARD;
+        float health = hardTwins ? (float) ownScore : self.hpRatio();
+        boolean hurt = sampled && health < lastHp;
         sampled = true;
-        if (self.hpRatio() < lastHp && now >= nextHitSample) {
+        if (health < lastHp && now >= nextHitSample) {
             if (offset > 17 || self.isCrowdControlled() && offset > 9) cornerHits++;
             if (enemy != null && distance > 7) farHits++;
             nextHitSample = now + 12;
@@ -92,7 +97,7 @@ public final class AiDuelTactics {
             drySamples++;
             nextManaSample = now + 40;
         }
-        lastHp = self.hpRatio();
+        lastHp = health;
 
         // Reserve travel time for a detour around a pillar. Re-enter deeply enough that
         // the next strafe cannot take us straight back through the edge.
@@ -143,8 +148,16 @@ public final class AiDuelTactics {
         boolean pressured = self.hpRatio() + .12 < enemy.hpRatio() && waiting
                 || self.hpRatio() < .42 && self.hasHealingPill()
                 || self.hpRatio() < .6 && enemy.stealthCapable() && !self.escapeReady();
+        if (hardTwins && canContinueRelay(obs, twins, enemy, distance, now)) {
+            // Do not sit out an entire mark or leave the reserve alone for a healing pill.
+            pressured = false;
+            withdrawUntil = 0;
+        }
         if (!urgent && !protectLead && pressured && now >= nextWithdrawal && elapsed < 1480) {
-            withdrawUntil = now + (self.hasHealingPill() ? 128 : 45);
+            // In Solo a full potion retreat gives up much of the rescue deadline. Against
+            // a melee rival, briefly break contact so the survivor can turn and counter.
+            boolean counter = hardTwins && twins.solo() && !enemy.role().isRanged();
+            withdrawUntil = now + (counter ? 22 : self.hasHealingPill() ? 128 : 45);
             nextWithdrawal = withdrawUntil + 90;
         }
         Vec3 away = here.subtract(enemy.pos()).multiply(1, 0, 1).normalize();
@@ -169,14 +182,46 @@ public final class AiDuelTactics {
             case "jie" -> self.counterReach() > 10 ? 7.5 : 2.85;
             default -> ranged ? 8 : 1.65;
         };
+        if (hardTwins && enemy.role().isRanged()) {
+            // Close through the dart's outer edge before the target's next strafe.
+            spacing = twins.wei() ? 1.6 : 2.8;
+        } else if (hardTwins && enemy.role().isFrontline() && enemy.shield() > 0) {
+            spacing = twins.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE;
+        }
         if (urgent) spacing = ranged ? 3.8 : 1.4;
         else if (waiting && ranged && !"luoxia".equals(self.characterId())) spacing += 2;
         boolean commit = urgent || !ranged || enemy.crowdControlled() || enemy.hpRatio() < .24;
         Vec3 goal = enemy.pos().add(away.scale(spacing));
-        if (difficulty != AiDifficulty.EASY && !urgent && distance <= spacing + 4) {
+        if (hardTwins && enemy.role().isRanged() && !enemy.crowdControlled() && distance > spacing + 1) {
+            var track = memory.trackedEnemy(enemy.id());
+            if (track != null && track.isCurrentlyVisible()) goal = goal.add(track.lead(6, 2, difficulty));
+        } else if (difficulty != AiDifficulty.EASY && !urgent && distance <= spacing + 4) {
             goal = goal.add(side.scale(ranged ? 2.6 : 1.05));
         }
         return against(enemy, commit ? Stance.ENGAGE : Stance.POKE, clipped(goal, safe));
+    }
+
+    private static boolean canContinueRelay(AiObservation obs, TwinControls twins,
+                                            AiObservation.EnemyHeroView enemy, double distance, long now) {
+        var self = obs.self();
+        if (self.isCrowdControlled() || obs.nearDanger(self.pos(), .5)) return false;
+        var partner = twins.partner();
+        if (partner == null) {
+            if (!twins.solo()) return false;
+            // Solo has a deadline. Stay for a reachable finish, not a chase across the court.
+            return distance <= (twins.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE)
+                    && (enemy.hpRatio() < .30 || self.hpRatio() > .35);
+        }
+        var prompts = obs.ownerHints().twins();
+        boolean marked = prompts != null && prompts.markTicks() > now - obs.tick();
+        boolean ready = twins.reserve() > .30 && twins.canSwap() && !obs.nearDanger(partner, .35)
+                && permitsTravel(obs, partner)
+                && partner.distanceTo(enemy.pos()) <= (twins.wei() ? TwinRules.DART_RANGE : TwinRules.WEI_Q_DASH_RANGE);
+        if (enemy.role().isFrontline() && enemy.shield() > 0 && !ready) return false;
+        if (ready && (marked || twins.reserve() > self.hpRatio() + .16)) return true;
+        if (self.hpRatio() < .22 || self.hpRatio() + twins.reserve() < .6) return false;
+        return distance <= TwinRules.DART_RANGE || ready || marked && distance <= TwinRules.WEI_Q_DASH_RANGE + 1
+                || enemy.role().isRanged() && distance <= 12 && self.manaRatio() > .14;
     }
 
     private Decision search(AiObservation obs, AiReactionBuffer memory, long now, int elapsed, double safe) {
