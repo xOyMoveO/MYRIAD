@@ -81,8 +81,8 @@ final class SkyCityChecks {
                 city.cells().size());
     }
 
-    private static int walk(AiHeroPlayer actor, Vec3 target, int tick) {
-        for (int i=0;i<240;i++) {
+    static int walk(AiHeroPlayer actor, Vec3 target, int tick) {
+        for (int i=0;i<320;i++) {
             var difference = target.subtract(actor.position());
             if (actor.onGround() && difference.lengthSqr()<.16) return tick;
             float yaw=(float)Math.toDegrees(Math.atan2(-difference.x,difference.z));

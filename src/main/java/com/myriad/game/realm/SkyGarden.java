@@ -1,0 +1,111 @@
+package com.myriad.game.realm;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
+
+import static com.myriad.game.realm.RealmTerrain.Tile.*;
+
+/** Cherry's crab court sits southeast of mid. A rotated copy of the Cloudforge spans would miss it.
+ * Keep the two last approaches separate and equal in length. Never rely on the distant scenery for support.
+ */
+public final class SkyGarden {
+    public static final String FRONTLINE="28944c8891348900c1e58f1fe5f9ecf77601d9048c30b959d85d760c8273fe6c";
+    public static final Vec3 ALTAR=feet(29,103,46);
+    private final LinkedHashMap<BlockPos,RealmTerrain.Cell> blocks=new LinkedHashMap<>();
+
+    public SkyGarden() {
+        for (int s:new int[]{-1,1}) {
+            garden(s);
+            var path=route(s);
+            for (int j=3;j<path.size();j++) bridge(path.get(j-1),path.get(j));
+        }
+        court();
+    }
+
+    private static Vec3 feet(int x,int y,int z) { return new Vec3(x+.5,y,z+.5); }
+
+    public static List<Vec3> route(int s) {
+        if (Math.abs(s)!=1) throw new IllegalArgumentException("Unknown garden");
+        var path=new ArrayList<>(List.of(feet(s*12,81,s*12),feet(s*30,95,s*12),
+                feet(s*30,103,0),feet(s*8,103,0)));
+        if (s<0) path.add(feet(-8,103,46));
+        else path.addAll(List.of(feet(8,103,26),feet(37,103,26),feet(37,103,46)));
+        path.add(ALTAR);
+        return List.copyOf(path);
+    }
+
+    public List<RealmTerrain.Cell> cells() { return List.copyOf(blocks.values()); }
+    public static boolean authorized(BlockPos pos) {
+        int x=pos.getX(),y=pos.getY(),z=pos.getZ();
+        if (y<81 || y>110) return false;
+        if (y>=102) return x>=-33 && x<=40 && z>=-3 && z<=54;
+        if (y>=99 && Math.abs(x-29)<=7 && Math.abs(z-46)<=7) return true;
+        int side=Integer.signum(x);
+        int u=x*side,v=z*side;
+        return u>=13 && u<=26 && Math.abs(v-12)<=1 && y==u+68
+                || u>=27 && u<=33 && v>=9 && v<=15 && y>=91
+                || u>=29 && u<=31 && v>=1 && v<=8 && y==103-v;
+    }
+
+    private void at(int x,int y,int z,RealmTerrain.Tile tile) {
+        var cell=new RealmTerrain.Cell(x,y,z,tile);
+        blocks.put(cell.pos(),cell);
+    }
+
+    private void garden(int s) {
+        for (int i=1;i<=14;i++) for (int d=-1;d<=1;d++)
+            at(s*(12+i),80+i,s*12+d,s>0?EAST:WEST);
+        for (int a=-3;a<=3;a++) for (int b=-3;b<=3;b++) {
+            int x=s*(30+a),z=s*(12+b);
+            int r=Math.abs(a)+Math.abs(b);
+            at(x,94,z,r==6 ? LIGHT : r==3 ? INLAY : a*b==0 ? CARVED : TRIM);
+            if (r<=2) at(x,93,z,TEAL);
+            if (r<=1) at(x,92,z,INLAY);
+            if (r==0) at(x,91,z,LIGHT);
+            if (a==3 || b==3 && a!=-3) {
+                at(x,95,z,RIB);
+                if (r==6) at(x,96,z,LIGHT);
+            }
+        }
+        for (int i=1;i<=8;i++) for (int d=-1;d<=1;d++)
+            at(s*30+d,94+i,s*(9-i),s>0?NORTH:SOUTH);
+    }
+
+    private void bridge(Vec3 from,Vec3 to) {
+        int dx=Double.compare(to.x,from.x),dz=Double.compare(to.z,from.z);
+        int distance=(int)from.distanceTo(to);
+        for (int i=0;i<=distance;i++) {
+            int x=(int)Math.floor(from.x)+i*dx,z=(int)Math.floor(from.z)+i*dz;
+            for (int w=-1;w<=1;w++) {
+                int bx=x+w*dz,bz=z+w*dx;
+                if (Math.abs(bx)>=29 && Math.abs(bx)<=31 && bz==Integer.signum(bx)) continue;
+                at(bx,102,bz,i%8==0 ? INLAY : w==0?CARVED:MARBLE);
+                if (w==0 || i<3 || i>distance-3 || i%8>=5) continue;
+                int ex=x+w*dz*2,ez=z+w*dx*2;
+                at(ex,102,ez,TEAL);
+                at(ex,103,ez,i%8==0?INLAY:TRIM);
+                if (i%8==0) at(ex,104,ez,LIGHT);
+            }
+        }
+    }
+
+    private void court() {
+        for (int a=-7;a<=7;a++) for (int b=-7;b<=7;b++) {
+            int x=29+a,z=46+b,r=a*a+b*b;
+            if (r>49) continue;
+            at(x,102,z,r>=36 ? TEAL : r>=25 || r<=2 ? INLAY : a*b==0 ? RIB : TRIM);
+            if (r<=25) at(x,101,z,CARVED);
+            if (r<=9) at(x,100,z,TEAL);
+            if (r<=2) at(x,99,z,LIGHT);
+            if (Math.abs(b)>=5 && r>=36) at(x,103,z,MARBLE);
+            if (Math.abs(a)==3 && Math.abs(b)==5) {
+                for (int y=103;y<=108;y++) at(x,y,z,y==103 || y==108 ? INLAY : RIB);
+                at(x,109,z,LIGHT);
+                for (int w=-1;w<=1;w++) at(x+w,110,z,w==0 ? CARVED : TEAL);
+            }
+        }
+    }
+}

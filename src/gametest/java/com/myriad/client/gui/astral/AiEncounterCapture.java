@@ -5,6 +5,9 @@ import com.myriad.client.ClientDataHolder;
 import com.myriad.client.render.SkyView;
 import com.myriad.client.render.SkyBattleView;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.RealmTerrain;
+import com.myriad.game.realm.TerrainPatch;
 import com.myriad.network.payload.SkyBattlePayload.Action;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.network.MinimapProjection;
@@ -58,7 +61,8 @@ public final class AiEncounterCapture {
     public static void record(ClientGameTestContext client) {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
-        if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
+        boolean garden="cherry".equals(System.getenv("MYRIAD_REALMFALL"));
+        if (garden || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             var refresh=client.computeOnClient(mc->{
                 mc.getLanguageManager().setSelected("zh_cn");
                 return mc.reloadResourcePacks();
@@ -95,6 +99,10 @@ public final class AiEncounterCapture {
                 var source = server.createCommandSourceStack().withSuppressedOutput();
                 for (var command : List.of("time set noon", "weather clear")) server.getCommands().performPrefixedCommand(source, command);
             });
+            if (garden) {
+                skyGarden(client,server,host);
+                return;
+            }
             if ("1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
                 cloudforge(client,server,host);
                 return;
@@ -175,6 +183,85 @@ public final class AiEncounterCapture {
     }
 
     /** Opt-in combined fixture only, inside the freshly created bundled world. */
+    private static void skyGarden(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        client.waitTicks(15);
+        execute(client,server,()->draft(server,host,GROUPS.getFirst()));
+        client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.PLAYING
+                && mc.level.dimension()==MatchArena.ARENA_3V3_KEY,850);
+        client.runOnClient(mc->mc.gui.setScreen(null));
+        client.waitTicks(32);
+        var arena=MatchArena.arenaLevel(server);
+        var root=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var garden=new SkyGarden();
+        var patch=new RealmTerrain(root.resolve("sky-garden.json"),arena,UUID.randomUUID(),
+                SkyGarden.FRONTLINE,garden.cells(),SkyGarden::authorized);
+        execute(client,server,()->{
+            if (GameManager.combatTempo()!=MatchTempo.CHERRY_V3 || VisionSystem.brushInfos().size()!=8
+                    || AiMatchRuntime.aiPlayers().size()!=5) throw new AssertionError("Invalid garden match");
+            for (var c:garden.cells()) arena.getChunkAt(c.pos());
+            try {
+                if (patch.install()!=TerrainPatch.Result.APPLIED) throw new AssertionError("Garden occupied");
+            } catch (IOException e) { throw new AssertionError(e); }
+        });
+        try {
+            for (int side:new int[]{-1,1}) {
+                var path=SkyGarden.route(side);
+                var first=path.getFirst();
+                execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                        first.x,first.y,first.z,Set.of(),-90*side,-24,true));
+                client.waitFor(mc->mc.player.position().distanceToSqr(first)<.5
+                        && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(first.add(side,0,0)))
+                        .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
+                client.waitTicks(10);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-entry-"+side));
+                var forward=com.mojang.blaze3d.platform.InputConstants.KEY_W;
+                client.getInput().holdKey(forward);
+                try {
+                    client.waitFor(mc->mc.player.getY()>=94.99 && (mc.player.getX()-.5)*side>28,240);
+                } finally {
+                    client.getInput().releaseKey(forward);
+                }
+                client.waitTicks(10);
+                execute(client,server,()->{
+                    var p=server.getPlayerList().getPlayer(host);
+                    if (!p.onGround() || p.position().distanceToSqr(path.get(1))>9)
+                        throw new AssertionError("Missed garden "+p.position());
+                    System.out.println("[realmfall-client] garden landing "+p.position());
+                });
+            }
+            // Fixed viewpoints are for occlusion and proportion, not route or jump acceptance.
+            for (var name:List.of("west","east","altar","plan")) {
+                execute(client,server,()->{
+                    var p=server.getPlayerList().getPlayer(host);
+                    switch (name) {
+                        case "west" -> p.teleportTo(arena,-7.5,103,39.5,Set.of(),-73,8,true);
+                        case "east" -> p.teleportTo(arena,37.5,103,29.5,Set.of(),26,9,true);
+                        case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,4,true);
+                        case "plan" -> {
+                            p.setGameMode(GameType.SPECTATOR);
+                            p.teleportTo(arena,3.5,165,20.5,Set.of(),180,90,true);
+                        }
+                    }
+                });
+                client.waitTicks(25);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
+            }
+        } finally {
+            execute(client,server,()->{
+                GameManager.get().resetToLobby(server,true);
+                if (server.getPlayerList().getPlayer(host).level()==arena)
+                    throw new AssertionError("Garden still occupied");
+                try {
+                    if (patch.restore()!=TerrainPatch.Result.CLEAN || !server.saveEverything(true,true,true))
+                        throw new AssertionError("Failed garden restore");
+                    patch.releaseAfterSave();
+                } catch (IOException e) { throw new AssertionError(e); }
+            });
+        }
+        client.waitFor(mc->ClientDataHolder.phase()==GameManager.Phase.WAITING,240);
+        System.out.println("[realmfall-client] PASS both garden stairs, return, restore and save");
+    }
+
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
         execute(client,server,()->GameManager.get().startSkyTrial());

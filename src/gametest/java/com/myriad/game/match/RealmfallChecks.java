@@ -152,10 +152,16 @@ public final class RealmfallChecks {
         var s=new ArenaFixtureChecks.Suite(h.getLevel().getServer());
         s.command("myriad mod on");
         s.command("myriad arena 3v3");
-        check(AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"))==MatchTempo.CLOUDFORGE_V1,"CF1");
-        check(com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
-                java.nio.file.Path.of("arena-map.json"))).getAsJsonObject().get("mapSha256").getAsString()
-                .equals(com.myriad.game.realm.SkyApproach.CF1), "CF-1 fingerprint");
+        var tempo=AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"));
+        var hash=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+                java.nio.file.Path.of("arena-map.json"))).getAsJsonObject().get("mapSha256").getAsString();
+        if (tempo==MatchTempo.CHERRY_V3) {
+            check(hash.equals(com.myriad.game.realm.SkyGarden.FRONTLINE),"Cherry fingerprint");
+            SkyGardenChecks.run(s);
+            return;
+        }
+        check(tempo==MatchTempo.CLOUDFORGE_V1 && hash.equals(com.myriad.game.realm.SkyApproach.CF1),
+                "CF-1 fingerprint");
         var level=s.server.overworld();
         var cells=new ArrayList<BlockPos>();
         for (BlockPos p : BlockPos.betweenClosed(-33,94,-33,-27,94,-27)) cells.add(p.immutable());
