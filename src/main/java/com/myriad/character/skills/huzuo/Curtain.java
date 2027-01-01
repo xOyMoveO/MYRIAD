@@ -5,6 +5,8 @@ import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
 import net.minecraft.world.phys.Vec3;
+import java.util.HashSet;
+import java.util.UUID;
 
 final class Curtain extends HuzuoRework.Art {
     Curtain(Definition d) { super(d); }
@@ -28,6 +30,7 @@ final class Curtain extends HuzuoRework.Art {
             s.cue("curtain",from,.80f,1f);
             WeaponPosePayload.play(s.p, Move.DOME, 13);
             int count=TwinRules.actors(c.rank);
+            stage(s,c,from);
             var troupe=s.company;
             int ticks=80+20*c.rank;
             troupe.until=s.now()+ticks;
@@ -44,7 +47,28 @@ final class Curtain extends HuzuoRework.Art {
                 s.hide(20);
                 s.actor.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY,20,0,false,false));
             }
-            AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,from.add(0,.055,0),from.add(s.forward()).add(0,.055,0),3,360,20,false);
+        });
+    }
+
+    /** A fixed stage, independent of paper movement. Only those caught on both beats are rooted. */
+    private static void stage(TwinState s,Cast c,Vec3 from) {
+        c.offensiveAction();
+        var floor=from.add(0,.055,0);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,floor,floor.add(s.forward()),TwinRules.STAGE_RADIUS,
+                360,TwinRules.STAGE_TICKS,false);
+        var caught=new HashSet<UUID>();
+        for (var target:c.enemies(from,TwinRules.STAGE_RADIUS)) {
+            if (!s.clear(from.add(0,1,0),target.getEyePosition())) continue;
+            caught.add(target.getUUID());
+            c.slow(target,(float)TwinRules.STAGE_SLOW,TwinRules.STAGE_TICKS);
+        }
+        c.later(TwinRules.STAGE_TICKS,false,()->{
+            if (!s.partnerAlive() || s.solo.pending() || s.solo() || s.company.until<=s.now()) return;
+            AbilityVisuals.burst(c,from,TwinRules.STAGE_RADIUS);
+            for (var target:c.enemies(from,TwinRules.STAGE_RADIUS)) {
+                if (caught.contains(target.getUUID()) && s.clear(from.add(0,1,0),target.getEyePosition()))
+                    c.root(target,TwinRules.stageRoot(c.rank),false);
+            }
         });
     }
 }

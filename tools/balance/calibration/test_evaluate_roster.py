@@ -147,6 +147,51 @@ class SnapshotReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 case_report(self.rules, self.defaults, config, combination, "solo", "human_default", script)
 
+    def test_twin_relay_consumes_once_and_preserves_the_next_mark(self):
+        role = named(self.rules["roles"])["huzuo"]
+        config = load(roster.SCENARIOS / "huzuo.json")
+        for passive in ("huzuo_duet", "huzuo_trick"):
+            combo = next(c for c in role["legalBranches"]["terminalCombinations"] if passive in c)
+            trial = replay_type("huzuo")(self.rules, self.defaults, config, combo, "solo", "human_default")
+            enemy = trial.enemies[0]
+            trial.swap_ready = 40
+            self.assertFalse(trial.try_relay(enemy, False, True))
+            self.assertTrue(trial.try_relay(enemy, True, True))
+            self.assertIsNone(trial.mark_owner)
+            self.assertEqual(trial.swap_ready, 10 if passive == "huzuo_duet" else 20)
+            trial.tick = 1
+            self.assertFalse(trial.try_relay(enemy, True, True))
+            trial.tick = 49
+            self.assertFalse(trial.try_relay(enemy, False, True))
+            self.assertIs(trial.mark_owner, True)
+            trial.tick = 50
+            self.assertTrue(trial.try_relay(enemy, False, False))
+            first, repeat = (damage for _, damage in enemy.damage)
+            self.assertAlmostEqual(repeat, first * (1.17 if passive == "huzuo_duet" else 1))
+
+    def test_twin_manual_landing_and_fixed_stage(self):
+        role = named(self.rules["roles"])["huzuo"]
+        config = load(roster.SCENARIOS / "huzuo.json")
+        combo = next(c for c in role["legalBranches"]["terminalCombinations"]
+                     if "huzuo_masks" in c and "huzuo_curtain" in c)
+        for escape in (False, True):
+            trial = replay_type("huzuo")(self.rules, self.defaults, config, combo, "solo", "human_default")
+            enemy = trial.enemies[0]
+            trial.cast_body_skill("huzuo_double", False)
+            self.assertEqual(len(enemy.damage), 0)
+            trial.tick = trial.action_progress = 10
+            self.assertTrue(trial.execute({"action": "recast", "skill": "w"}))
+            self.assertFalse(trial.execute({"action": "recast", "skill": "w"}))
+            self.assertEqual(len(enemy.damage), 1)
+            trial.cast_body_skill("huzuo_masks", False)
+            self.assertTrue(any(row[2] == "silence" for row in enemy.controls))
+            trial.apply("huzuo_curtain", {"kind": "huzuo_curtain"}, None, 0, None)
+            if escape:
+                enemy.position += 5
+            trial.tick += 20
+            trial.process_events()
+            self.assertEqual(any(row[2] == "root" for row in enemy.controls), not escape)
+
     def test_jie_hunt_and_seam_damage(self):
         role = named(self.rules["roles"])["jie"]
         config = load(roster.SCENARIOS / "jie.json")

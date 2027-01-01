@@ -38,7 +38,6 @@ final class Opening extends HuzuoRework.Art {
         final float amount;
         double progress;
         int phase;
-        boolean crossed;
         Show(TwinState s,Cast c,LivingEntity t) {
             this.s=s; this.c=c; target=t;
             origin=t.position();
@@ -62,11 +61,7 @@ final class Opening extends HuzuoRework.Art {
                 return;
             }
             progress+=ActionTime.multiplier(s.p.getUUID(),s.now());
-            if (s.wei && phase>=1 && !crossed && target.position().subtract(origin).dot(back)>1) {
-                crossed=true;
-                c.slow(target,35,20);
-            }
-            if (progress<10*(phase+1)) return;
+            if (progress<TwinRules.OPENING_BEAT*(phase+1)) return;
             if (phase==0) {
                 c.offensiveAction();
                 if (com.myriad.game.lane.VisionSystem.tactical(s.p))
@@ -82,12 +77,7 @@ final class Opening extends HuzuoRework.Art {
             if (phase==0) { s.cue(s.wei?"cross":"rope_pull",target.position(),.64f,1f); WeaponPosePayload.play(s.p, Move.THIRD, 11); }
             else if (phase==1) { s.cue(s.wei?"blade":"dart",target.position(),.62f,1.05f); WeaponPosePayload.play(s.p, Move.CLEAVE, 11); }
             else { s.cue("applause",target.position(),.84f,.98f); WeaponPosePayload.play(s.p, Move.IAI_WIN, 14); }
-            if (phase==0 && hit && !s.wei) c.root(target,12,false);
-            if (phase==0 && s.wei) {
-                var mid=origin.add(back);
-                var side=new Vec3(back.z,0,-back.x).scale(2.5);
-                AbilityVisuals.beam(c,mid.add(side),mid.subtract(side),.13);
-            }
+            if (phase==0 && hit) c.root(target,TwinRules.stun(c.rank),true);
             if (hit) OperaCues.contact(s,target,phase==2 ? OperaCues.FINALE
                     : s.wei == (phase==0) ? OperaCues.CUT : OperaCues.DART);
             if (++phase==3) finish();

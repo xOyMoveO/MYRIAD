@@ -28,13 +28,24 @@ public final class TwinRules {
     public static final double ROPE_SPEED=1.8, ROPE_PADDING=.36;
     public static final int WEI_ATTACK_BONUS=6, WEI_DEFENSE_BONUS=2;
     public static final double PURCHASE_HP=.68;
+    public static final double PAPER_RADIUS=3, PAPER_SLOW=.35, PAPER_AD=.55;
+    public static final int PAPER_SLOW_TICKS=30, LINE_TICKS=60;
+    public static final double LINE_WIDTH=.8, MASK_RADIUS=3.5, MASK_AD=.50;
+    public static final double STAGE_RADIUS=4, STAGE_SLOW=.40;
+    public static final int STAGE_TICKS=20, OPENING_BEAT=10;
+    public static double paperHit(int rank,double ad) { return 30+12*rank+PAPER_AD*ad; }
+    public static double maskHit(int rank,double ad) { return 25+10*rank+MASK_AD*ad; }
+    public static int snare(int rank) { return 11+rank; }
+    public static int silence(int rank) { return 10+2*rank; }
+    public static int stun(int rank) { return 12+4*rank; }
+    public static int stageRoot(int rank) { return 16+4*rank; }
     public record Switch(int ticks,int cooldown,boolean close,boolean lockUltimate) {}
     public static Switch tier(double distance, int trick, boolean injured) {
         double fast=10+(injured && trick>0 ? 1+trick : 0);
         if (distance<=fast) return new Switch(3,40,true,false);
         if (distance<=25) return new Switch(5,80,true,false);
-        if (distance<=40) return new Switch(16,140,false,false);
-        return new Switch(50,240,false,true);
+        if (distance<=40) return new Switch(10,100,false,false);
+        return new Switch(30,160,false,true);
     }
     public static int cost(int index,boolean wei) {
         return switch(index) {

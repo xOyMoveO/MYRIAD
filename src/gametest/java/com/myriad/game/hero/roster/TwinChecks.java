@@ -355,7 +355,7 @@ public final class TwinChecks {
                     "Hu Zuo still throws a dart without a selected target");
         });
         double[] distances={10,10.001,25,25.001,40,40.001};
-        int[] ticks={3,5,5,16,16,50},cd={40,80,80,140,140,240};
+        int[] ticks={3,5,5,10,10,30},cd={40,80,80,100,100,160};
         for (int i=0;i<ticks.length;i++) {
             var tier=TwinRules.tier(distances[i],0,false);
             h.assertTrue(tier.ticks()==ticks[i] && tier.cooldown()==cd[i] && tier.close()==(i<3)

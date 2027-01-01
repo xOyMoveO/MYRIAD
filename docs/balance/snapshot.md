@@ -11,7 +11,7 @@ python tools/balance/evaluate.py --snapshot build/balance/balance-snapshot.json 
 
 [全阵容与对局模式](roster-modes.md)说明如何比较两个快照、复核场景假设和读取交互报告。当前快照登记 20 名角色、160 个候选技能及 160 套合法终局分支，L3 连招模型已覆盖全部 20 人并提供跨定位六维横向对照。可计算性逐字段判断，具体角色机制还需查[受压试验与整局复核](ai-and-roster-evaluation.md)。
 
-诡戏双生的 `basicAttack.forms` 分开列出两人的普攻系数、胡为的攻防成长、生命购点倍率及换身时间。技能的 `twins` 逐阶记录胡为的独立冷却与蓝耗、合印和独演派生规则。
+诡戏双生的 `basicAttack.forms` 分开列出两人的普攻系数、胡为的攻防成长、生命购点倍率及换身时间。技能的 `twins` 逐阶记录胡为的独立冷却与蓝耗、合印和独演派生规则。胡作换位落地伤害与面具震击分别用 `landing`、`pulse` 记录基础值和总物攻系数。控场字段以刻为单位，纸人阵的 `stageRadius` 是控场半径，`range` 是换位射程。
 
 奇诺的 `basicAttack.forms` 按随身、左驻、右驻、双驻导出弹量、权重、射程与换弹窗口。技能的 `orbit` 规则按阶排列，时间单位为刻。射击、飞行与蓄力受局部缓时影响，冷却、维修与展开后的存续时间按真实时间推进。
 

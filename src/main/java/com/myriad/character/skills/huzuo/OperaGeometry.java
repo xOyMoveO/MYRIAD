@@ -190,13 +190,10 @@ public final class OperaGeometry {
 
     private void stage() {
         boolean opening = p.variant()==6;
-        if (opening) {
-            mesh.ring(a,r,.055,RED,.97);
-            trim(a,r,.94);
-        } else {
-            // Curtain is a spawn flourish, not a damage area.
-            trim(a,r*(.38+.62*t),.77);
-        }
+        // Keep the gameplay boundary fixed while the inner trim closes on the second beat.
+        mesh.ring(a,r,.055,opening ? RED : JADE,.97);
+        trim(a,r,.94);
+        if (!opening && !low) trim(a,r*(.38+.62*t),.77);
         int n = opening ? 4 : 6;
         for (int i=0; i<n; i++) {
             double angle = Math.PI*(.25+2.0*i/n);

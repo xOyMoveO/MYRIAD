@@ -48,6 +48,7 @@ public final class TwinState {
     TwinRules.Switch transition;
     LivingEntity rope;
     Vec3 lineA,lineB;
+    final Set<UUID> lineCaught=new HashSet<>();
     Opening.Show show;
     float reserve,previousMax;
     boolean inFlightBasic;
@@ -434,7 +435,7 @@ public final class TwinState {
         }
         if (show!=null) show.tick();
         if (ropeUntil>now && !Invitation.linked(this)) ropeUntil=0;
-        if (lineUntil>now && now%3==0) AbilityVisuals.emit(context(4),AbilityVfxGeometry.BEAM,lineA,lineB,.065,0,3,false);
+        if (lineUntil>now) Tightrope.trip(this);
         if (veilUntil>now) {
             boolean seen=!context(3).enemies(p.position(),3).stream().filter(t->t instanceof ServerPlayer).toList().isEmpty();
             if (seen) p.removeEffect(MobEffects.INVISIBILITY);

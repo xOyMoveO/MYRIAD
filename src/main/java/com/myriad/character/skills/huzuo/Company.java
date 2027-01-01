@@ -51,9 +51,9 @@ final class Company {
                 && (!ult || p.actor.getBoundingBox().inflate(.45).clip(from,to).isPresent()))
                 .min(Comparator.comparingDouble(p->p.actor.distanceToSqr(s.p))).orElse(null);
     }
-    void exchange(boolean ult) {
+    boolean exchange(boolean ult) {
         var p=target(ult);
-        if (p==null || s.controlled() || !s.free()) return;
+        if (p==null || s.controlled() || !s.free()) return false;
         var at=s.p.position();
         s.reveal();
         s.move(p.actor.position(),s.p.getYRot(),s.p.getXRot());
@@ -64,6 +64,7 @@ final class Company {
         s.cue("swap_paper",at,ult?.66f:.60f,ult?1.04f:1f);
         OperaCues.costume(s.context(ult ? 7 : 3),at,OperaCues.PAPER,false);
         s.learn(5);
+        return true;
     }
     void tick() {
         for (var it=papers.iterator();it.hasNext();) {

@@ -558,7 +558,8 @@ final class HuzuoPoseCapture {
                                  net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server,
                                  Path out, String prefix, AtomicInteger completed, int[] total) {
         server.runOnServer(s -> TwinControls.press(s.getPlayerList().getPlayers().getFirst(), 3));
-        recordTicks(client, out, prefix, 0, 20, completed, total);
+        // Include the second beat after 7 ticks of windup and the 20-tick escape window.
+        recordTicks(client, out, prefix, 0, 34, completed, total);
     }
 
     private static void recordSwap(ClientGameTestContext client,
