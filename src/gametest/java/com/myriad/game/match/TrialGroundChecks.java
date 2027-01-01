@@ -320,9 +320,13 @@ final class TrialGroundChecks {
             s.check(input.frame.matches(pair.getFirst(),first.hint().key())
                     && !input.frame.matches(pair.getFirst(),other.hint().key())
                     && input.frame.matches(pair.getLast(),other.hint().key()), "preserve the offered verb per recipient");
+            s.check(!trial.hint(a.getUUID()).actionable() && !packets.get(a.getUUID()).hint().actionable(),
+                    "prompt disabled until the input interval expires");
             for (int i = 3; i <= 4; i++) trial.tick(level, start + i);
             s.receive(a, press(packets.get(a.getUUID())));
             trial.tick(level, start + 5);
+            s.check(trial.hint(a.getUUID()).actionable() && packets.get(a.getUUID()).hint().actionable(),
+                    "press offered again at the exact deadline");
             RealmTrial.request(a, site.session(), 3);
             RealmTrial.request(a, site.session(), 0);
             for (int i = 6; i <= 8; i++) trial.tick(level, start + i);

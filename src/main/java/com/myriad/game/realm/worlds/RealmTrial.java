@@ -174,9 +174,13 @@ public final class RealmTrial {
                 continue;
             }
             var hint = scene.hint(member);
-            if (usable(hint) && (member.interrupted() || interrupted.contains(member.id()) || !CloudforgeEvents.canAct(player)))
+            var viewer = viewers.get(member.id());
+            // A freshly changed action can otherwise light up while the preceding input is
+            // still throttled. Only advertise a press when this seat can actually submit it.
+            if (usable(hint) && (tick < viewer.ready || member.interrupted()
+                    || interrupted.contains(member.id()) || !CloudforgeEvents.canAct(player)))
                 hint = new Hint(hint.key(), hint.point(), hint.remaining(), false);
-            publish(viewers.get(member.id()), hint);
+            publish(viewer, hint);
         }
     }
 

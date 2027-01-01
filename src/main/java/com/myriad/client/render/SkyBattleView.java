@@ -78,6 +78,8 @@ public final class SkyBattleView {
         return mc.getCameraEntity()==mc.player && mc.player.isAlive() && !mc.player.isSpectator();
     }
 
+    public static Hint currentHint() { return visible() ? stream.hint() : null; }
+
     public static SkyBattlePayload current() { return visible() ? stream.sky() : null; }
 
     static int age() { return (int)Math.clamp(level.getGameTime()-stream.received(),0,4); }

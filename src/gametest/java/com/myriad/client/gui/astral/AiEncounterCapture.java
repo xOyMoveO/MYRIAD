@@ -62,9 +62,12 @@ public final class AiEncounterCapture {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
         boolean garden="cherry".equals(System.getenv("MYRIAD_REALMFALL"));
+        boolean scenes=System.getenv("MYRIAD_REALMFALL_SCENE")!=null;
+        if (scenes) client.getInput().resizeWindow(1600,1000);
         if (garden || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             var refresh=client.computeOnClient(mc->{
-                mc.getLanguageManager().setSelected("zh_cn");
+                mc.getLanguageManager().setSelected(scenes && "1".equals(System.getenv("MYRIAD_REALMFALL_EN"))
+                        ? "en_us" : "zh_cn");
                 return mc.reloadResourcePacks();
             });
             client.waitFor(mc->refresh.isDone() && mc.gui.overlay()==null,400);
@@ -214,6 +217,7 @@ public final class AiEncounterCapture {
                 && mc.level.dimension()==selected.join().dimension(),850);
         client.runOnClient(mc->mc.gui.setScreen(null));
         client.waitTicks(32);
+        if (RealmSceneCapture.requested(client,server,host,true)) return;
         var arena=selected.join();
         var root=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
         var garden=new SkyGarden();
@@ -632,6 +636,7 @@ public final class AiEncounterCapture {
                 throw new AssertionError("Incorrect battle entry "+p.position());
         });
         if ("1".equals(System.getenv("MYRIAD_REALMFALL"))) {
+            if (RealmSceneCapture.requested(client,server,host,false)) return;
             skyApproach(client,server,host);
             return;
         }
