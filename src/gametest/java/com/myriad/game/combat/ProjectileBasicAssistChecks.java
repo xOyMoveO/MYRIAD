@@ -110,7 +110,7 @@ public final class ProjectileBasicAssistChecks {
 
         float[] before = {JiarenManager.hp(dummy.getUUID())};
         boolean[] done = {false};
-        for (int tick = 1; tick <= 80; tick++) {
+        for (int tick = 1; tick <= 86; tick++) {
             int current = tick;
             h.runAfterDelay(tick, () -> {
                 if (done[0]) return;
@@ -167,6 +167,38 @@ public final class ProjectileBasicAssistChecks {
                     AbilityRuntime.tick(player);
                     if (current == 80) {
                         assertGrazing(h, dummy, before[0], "Luoxia horizontal");
+                        // Verify moving-target lead protection: leading ahead is preserved; trailing behind still magnetizes.
+                        Vec3 movingPos = origin.add(0, 0, 12);
+                        dummy.setPos(movingPos);
+                        dummy.xo = movingPos.x - 0.25;
+                        dummy.zo = movingPos.z;
+                        dummy.setDeltaMovement(0.25, 0, 0);
+                        Vec3 eye = player.getEyePosition();
+                        double aimDy = dummy.getBoundingBox().minY + dummy.getBoundingBox().getYsize() * 0.58 - eye.y;
+                        Vec3 leadAim = new Vec3(0.45, aimDy, 12).normalize();
+                        Vec3 leadResolved = BasicAttackAssist.magnetizedAim(player, eye, leadAim, 18,
+                                LuoxiaBow.BASIC_MAGNETISM_DEGREES, 0.108);
+                        h.assertTrue(leadResolved.dot(leadAim) > 0.999999,
+                                "Magnetism never pulls a deliberate lead shot backwards onto a moving target");
+                        Vec3 trailAim = new Vec3(-0.45, aimDy, 12).normalize();
+                        Vec3 trailResolved = BasicAttackAssist.magnetizedAim(player, eye, trailAim, 18,
+                                LuoxiaBow.BASIC_MAGNETISM_DEGREES, 0.108);
+                        h.assertTrue(!BasicAttackAssist.enabled() || trailResolved.x > trailAim.x + 0.01,
+                                "Magnetism still helps slightly trailing shots on a moving target");
+                        // Verify Luoxia Q skill arrow horizontal grazing forgiveness (0.20 outside box edge at 6 blocks).
+                        AbilityRuntime.clear(player);
+                        PlayerDataProvider.get(player).setCooldown(FirstGroupSkills.node("luoxia", 2).getId(), 0);
+                        dummy.setDeltaMovement(Vec3.ZERO);
+                        dummy.setPos(origin.x + dummy.getBbWidth() / 2 + 0.20, origin.y, origin.z + 6.0);
+                        dummy.xo = dummy.getX();
+                        dummy.zo = dummy.getZ();
+                        dummy.damageCooldownTime = 0;
+                        before[0] = JiarenManager.hp(dummy.getUUID());
+                        SkillSystem.cast(player, CharacterType.SLOT_Q);
+                    }
+                    if (current == 86) {
+                        h.assertTrue(JiarenManager.hp(dummy.getUUID()) < before[0],
+                                "Luoxia Q skill arrow grants moderate horizontal grazing forgiveness");
                         done[0] = true;
                         cleanup.run();
                         h.succeed();

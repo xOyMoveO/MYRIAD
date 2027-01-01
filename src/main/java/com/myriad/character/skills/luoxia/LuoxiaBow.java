@@ -31,6 +31,9 @@ public final class LuoxiaBow {
     public static final float NORMAL_DAMAGE_MULTIPLIER = .30f;
     public static final int NORMAL_WORK = 11;
     public static final double NORMAL_RANGE = 18;
+    public static final double NORMAL_ARROW_SPEED = 2.25;
+    public static final double FULL_DRAW_ARROW_SPEED = 3.25;
+    public static final double BASIC_MAGNETISM_DEGREES = 3.0;
     public static final int SWEET_SPOT_ACTION_TICKS = 7;
     public static final int SWEET_SPOT_MIN_REAL_TICKS = 6;
     public static final int INSTANT_SWEET_TICKS = 50;
@@ -259,7 +262,8 @@ public final class LuoxiaBow {
         float multiplier = full ? SteadyDusk.multiplier(steadyRank) : NORMAL_DAMAGE_MULTIPLIER;
         if (sweetSpot) multiplier *= SWEET_SPOT_DAMAGE_MULTIPLIER;
         float baseDamage = (float) p.getAttributeValue(ModAttributes.PHYSICAL_ATTACK) * multiplier;
-        double speed = (full ? 2.8 : 1.65) * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
+        double speed = (full ? FULL_DRAW_ARROW_SPEED : NORMAL_ARROW_SPEED)
+                * (sweetSpot ? SWEET_SPOT_VELOCITY_MULTIPLIER : 1.0);
         double range = full ? SteadyDusk.RANGE : NORMAL_RANGE;
         LuoxiaArrow.Shape shape = full ? LuoxiaArrow.Shape.FULL_DRAW : LuoxiaArrow.Shape.BASIC;
         ShotContext shot = new ShotContext(sweetSpot, sweetSpot && full);

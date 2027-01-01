@@ -108,8 +108,8 @@ public final class BalanceSwordFrostChecks {
                     if (age == 27) moves.target().setPos(fieldStart.add(12, 0, 4));
                     if (age == 30) {
                         cast(frost, 7);
-                        near(ModShieldSystem.value(frost), 240.4, "Winter Bastion shields caster");
-                        near(ModShieldSystem.value(ally), 240.4, "Winter Bastion shields nearby visible ally separately");
+                        near(ModShieldSystem.value(frost), 147.0, "Winter Bastion shields caster");
+                        near(ModShieldSystem.value(ally), 147.0, "Winter Bastion shields nearby visible ally separately");
                         trace("winter_bastion", "shield", age, Map.of("selfHp", ModShieldSystem.value(frost),
                                 "allyHp", ModShieldSystem.value(ally)));
                     }
@@ -127,7 +127,7 @@ public final class BalanceSwordFrostChecks {
                     if (age == 21 || age == 41 || age == 61 || age == 81 || age == 101) {
                         int pulse = (age - 1) / 20;
                         arena.assertChunksReady("Frozen Expanse pulse " + pulse, frostField.position(), frozen.target().position());
-                        arena.assertPulseHit(frozen, frostField, frozenCenter, 7.0, "g2_hanze_ua", age, pulse, 55.2, 0.25,
+                        arena.assertPulseHit(frozen, frostField, frozenCenter, 7.0, "g2_hanze_ua", age, pulse, 25.3, 0.25,
                                 "Frozen Expanse pulse " + pulse + " (expected tick " + age + ")");
                     }
                     if (age == 29) {
@@ -146,7 +146,7 @@ public final class BalanceSwordFrostChecks {
                         logTarget(second, age);
                     }
                     if (age == 39) {
-                        h.assertTrue(PlayerDataProvider.get(first.target()).getBuff("g1_root") > 11,
+                        h.assertTrue(PlayerDataProvider.get(first.target()).getBuff("g1_root") > 5,
                                 "Bastion direct Brittle freeze extends control past tick 39");
                         h.assertTrue(com.myriad.character.skills.hanze.FrostShatter.isBrittle(frost, first.target()),
                                 "Bastion direct Brittle freeze marks first target Brittle");
@@ -155,7 +155,7 @@ public final class BalanceSwordFrostChecks {
                         h.assertTrue(arena.renewCount() >= 8,
                                 "Long-running 165t suite must periodically renew chunk tickets past 60t TTL; renewCount=" + arena.renewCount());
                         for (var target : List.of(inside, moves, chop, prepared, zero, frozen)) logTarget(target, age);
-                        near(frozen.initialHp() - frozen.target().getHealth(), 367.0, "Five actual ice field pulses plus end shatter (276 + 91.0)");
+                        near(frozen.initialHp() - frozen.target().getHealth(), 164.9, "Five actual ice field pulses plus end shatter (126.5 + 38.4)");
                         h.assertTrue(frozen.hits().stream().noneMatch(GameTestArena.DamageHit::direct),
                                 "Ice field pulses never enter the direct-hit path");
                         near(inside.initialHp() - inside.target().getHealth(), 382.3, "Four sword rain pulses plus 4 converging swords on staying target");

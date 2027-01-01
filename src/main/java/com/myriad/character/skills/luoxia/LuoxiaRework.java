@@ -10,6 +10,11 @@ public final class LuoxiaRework {
     public static final String ID = "luoxia";
     public static final double STEADY_RANGE = SteadyDusk.RANGE;
     public static final double SLANT_STEP_RANGE = SlantStep.SLIDE_RANGE;
+    public static final double DUSK_MARK_SPEED = DuskMark.ARROW_SPEED;
+    public static final double FEATHER_BURST_SPEED = FeatherBurst.ARROW_SPEED;
+    public static final double LAST_SUN_SPEED = LastSun.BASE_FLIGHT_SPEED;
+    public static final double THOUSAND_FEATHERS_SPEED = ThousandFeathers.ARROW_SPEED;
+    public static final double SUNSET_LINE_SPEED = SunsetLine.ARROW_SPEED;
     private LuoxiaRework() {}
 
     public static AbilitySkill bind(AbilitySkill.Definition definition) {

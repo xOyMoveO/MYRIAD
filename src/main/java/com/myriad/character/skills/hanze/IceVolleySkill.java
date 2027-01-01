@@ -27,12 +27,12 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 
 /** Q: 冰锥术 — fires 3 icicles (4t gap); every icicle stacks +1 Frost, 3rd Heavy Icicle shatters Brittle or friendly IceBarriers. */
 public final class IceVolleySkill extends AbilitySkill {
-    public static final int SHOTS = 3, SHOT_GAP_TICKS = 4, SLOW_TICKS = 24;
+    public static final int SHOTS = 3, SHOT_GAP_TICKS = 4, SLOW_TICKS = 20;
     public static final double RANGE = 15, SPEED = 1.5, HIT_RADIUS = .75;
-    public static final float SLOW = .25f;
+    public static final float SLOW = .18f;
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 25, 8, .18f)
+            AbilityDamageFormula.spellPower(MAGIC, 18, 6, .13f)
                     .segment("skill.myriad.damage.segment.projectile", SHOTS);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

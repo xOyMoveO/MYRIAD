@@ -43,13 +43,13 @@ public final class IceBarriers {
     public static final double WALL_WIDTH = 5.0;
     public static final double WALL_HEIGHT = 3.0;
     public static final double WALL_HALF_DEPTH = 0.45;
-    public static final int WALL_LIFETIME_TICKS = 90;
+    public static final int WALL_LIFETIME_TICKS = 70;
 
     public static final double BASTION_OFFSET = 4.5;
     public static final double BASTION_CENTER_WIDTH = 3.0;
     public static final double BASTION_WING_WIDTH = 2.8;
     public static final double BASTION_WING_ANGLE_DEG = 24.0;
-    public static final int BASTION_LIFETIME_TICKS = 100;
+    public static final int BASTION_LIFETIME_TICKS = 80;
 
     public static final double SHATTER_RADIUS = 5.0;
     public static final double LANCE_SHOTGUN_WIDTH = 6.0;

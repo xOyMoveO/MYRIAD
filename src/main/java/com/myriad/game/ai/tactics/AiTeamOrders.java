@@ -3,6 +3,7 @@ package com.myriad.game.ai.tactics;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiObservation;
+import com.myriad.game.ai.macro.JointPlanner.Bid;
 import com.myriad.game.ai.engine.AiSchedulerBudget;
 import com.myriad.game.ai.tactics.AiTeamCoordinator.TeamPlan;
 import java.util.ArrayList;
@@ -117,7 +118,7 @@ final class AiTeamOrders {
         var current = reports.get(seat.seatIndex());
         if (current != null && current.player.equals(seat.playerId())) {
             reports.remove(seat.seatIndex());
-            allocation.reset();
+            allocation.releaseRoster();
         }
         // Do not carry a former life into the next plan's focus or flank hysteresis.
         // Peers retain their own previously accepted revision until the usual local check.
@@ -133,6 +134,24 @@ final class AiTeamOrders {
         var personal = reports.get(seat.seatIndex());
         return personal != null && personal.player.equals(seat.playerId()) && personal.first < plan.computedTick()
                 && personal.includedIn == plan.computedTick() && latest.valid(local, now);
+    }
+
+    // Plans are shared, movement clocks are staggered. Recheck only a changed
+    // reservation or cover order, after the regular report barrier.
+    boolean changedRoute(MatchSeat seat, AiObservation local, long now, long accepted, AiAllocation.Order old) {
+        var at = latest.plan().computedTick();
+        if (at <= accepted || at >= now || now >= latest.expiresAt()) return false;
+        var next = latest.orders().get(seat.playerId());
+        if (next == null) return false;
+        if (old == null ? !next.bid().job().timeSensitive() : !reroute(old.bid(), next.bid())) return false;
+        var member = reports.get(seat.seatIndex());
+        return member != null && member.player.equals(seat.playerId()) && member.first < at
+                && member.includedIn == at && latest.forSeat(seat.playerId()).valid(local, now);
+    }
+
+    static boolean reroute(Bid old, Bid next) {
+        if (old.job() == next.job() && old.site().equals(next.site())) return false;
+        return old.job().timeSensitive() || next.job().timeSensitive();
     }
 
     Revision offer(MatchSeat seat, AiObservation local, long now) {

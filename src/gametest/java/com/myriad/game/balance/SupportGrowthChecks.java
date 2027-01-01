@@ -24,9 +24,9 @@ public final class SupportGrowthChecks {
             new Expected("g2_chixiao_ma", "shield", 70, 202, 5.25, SupportScaling.BONUS_PHYSICAL),
             new Expected("g2_chixiao_ub", "shield", 220, 390, 13.5, SupportScaling.BONUS_PHYSICAL),
             new Expected("g1_fenjue_ub", "shield", 180, 330, 11.25, SupportScaling.BONUS_PHYSICAL),
-            new Expected("g2_hanze_pb", "shield", 67.5, 131.5, 5),
-            new Expected("g2_hanze_n2", "shield", 163, 355, 12),
-            new Expected("g2_hanze_ub", "shield", 240.4, 410.4, 13.6),
+            new Expected("g2_hanze_pb", "shield", 47.1, 91.1, 3.4),
+            new Expected("g2_hanze_n2", "shield", 95.2, 207.2, 6.8),
+            new Expected("g2_hanze_ub", "shield", 147, 243, 8),
             new Expected("keheng_hengbu", "shield", 84, 156, 6),
             new Expected("keheng_cuopaibu", "shield", 39.5, 89.5, 3),
             new Expected("g2_lingyuan_pb", "shield", 64, 152, 6),
@@ -49,13 +49,13 @@ public final class SupportGrowthChecks {
             new Expected("g1_xuanchen_n2", "shield", 88.5, 184.5, 9),
             new Expected("g1_xuanchen_mb", "shield", 70.5, 194.7, 7),
             new Expected("yike_steady_barrier", "shield", 72.5, 144.5, 5),
-            new Expected("g2_yunsheng_pa", "shield", 40.1, 88.1, 3.4),
-            new Expected("g2_yunsheng_pb", "heal", 17.3, 39.3, 2.2),
-            new Expected("g2_yunsheng_n1", "heal", 36, 76, 4),
-            new Expected("g2_yunsheng_ma", "shield", 47.8, 113.8, 3.2),
-            new Expected("g2_yunsheng_mb", "shield", 77, 185, 6),
-            new Expected("g2_yunsheng_ua", "heal", 36.8, 60.8, 3.2),
-            new Expected("g2_yunsheng_ub", "shield", 152.6, 248.6, 8.4));
+            new Expected("g2_yunsheng_pa", "shield", 31.9, 67.9, 2.6),
+            new Expected("g2_yunsheng_pb", "heal", 13.55, 29.55, 1.7),
+            new Expected("g2_yunsheng_n1", "heal", 28.8, 60.8, 3.2),
+            new Expected("g2_yunsheng_ma", "shield", 37.75, 88.75, 2.5),
+            new Expected("g2_yunsheng_mb", "shield", 58.9, 142.9, 4.6),
+            new Expected("g2_yunsheng_ua", "heal", 28.75, 46.75, 2.5),
+            new Expected("g2_yunsheng_ub", "shield", 114.6, 184.6, 6.4));
 
     public static void verify(GameTestHelper h, ServerPlayer player) {
         int count = FirstGroupSkills.ROLES.stream().flatMap(role -> FirstGroupSkills.candidates(role).stream())
@@ -88,7 +88,7 @@ public final class SupportGrowthChecks {
         data.setSkillLevel(heal.getId(), 5);
         player.setHealth(100);
         heal.release(AbilityRuntime.context(player, heal));
-        h.assertTrue(Math.abs(player.getHealth() - 181.9) < .01, "Verdant Dew healed 81.9 actual HP at rank five");
+        h.assertTrue(Math.abs(player.getHealth() - (100 + 81.9 * .45)) < .01, "Verdant Dew self-healed 36.855 actual HP at rank five");
         data.setCharacterId("xuanchen");
         var portal = FirstGroupSkills.node("xuanchen", 3);
         data.setSkillLevel(portal.getId(), 5);

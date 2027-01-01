@@ -21,14 +21,14 @@ public final class WinterBastionSkill extends AbilitySkill {
             BASTION_OFFSET = IceBarriers.BASTION_OFFSET, BASTION_WIDTH = 8.0;
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 220, 85, .68f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 135, 48, .40f);
 
     @Override public List<SupportAmount> supportAmounts() {
         return List.of(SHIELD);
     }
 
     private static final AbilityDamageFormula DAMAGE =
-            AbilityDamageFormula.spellPower(MAGIC, 75, 26, .35f);
+            AbilityDamageFormula.spellPower(MAGIC, 50, 18, .24f);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {
         return List.of(DAMAGE);

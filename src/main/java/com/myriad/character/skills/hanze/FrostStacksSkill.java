@@ -11,8 +11,8 @@ import static com.myriad.combat.DamageCalc.Kind.*;
 
 /** P-A: 霜寒领域 — slowed/frosted basic attack +1 Frost stack (2.5s ICD); shatter deals bonus magic dmg & refunds Q/W 2s CD. */
 public final class FrostStacksSkill extends AbilitySkill {
-    public static final int BASIC_ICD_TICKS = 50;
-    public static final int CD_REFUND_TICKS = 40;
+    public static final int BASIC_ICD_TICKS = 60;
+    public static final int CD_REFUND_TICKS = 24;
     public static final int REFUND_INTERVAL_TICKS = 1;
     public static final int STACKS = FrostShatter.MAX_STACKS;
     public static final int STACK_WINDOW_TICKS = FrostShatter.STACK_WINDOW_TICKS;
@@ -21,7 +21,7 @@ public final class FrostStacksSkill extends AbilitySkill {
     public static final int BRITTLE_TICKS = FrostShatter.BRITTLE_TICKS;
 
     private static final AbilityDamageFormula SHATTER_BONUS =
-            AbilityDamageFormula.spellPower(MAGIC, 12, 5, .15f)
+            AbilityDamageFormula.spellPower(MAGIC, 8, 3, .10f)
                     .segment("skill.myriad.damage.segment.shatter", 1);
 
     @Override public List<AbilityDamageFormula> damageFormulas() {

@@ -17,17 +17,17 @@ public final class SpiritEchoSkill extends AbilitySkill {
     public static final int REQUIRED_SUPPORTS = 2;
     public static final int MIN_INTERVAL = 4;
     public static final int SUPPORT_WINDOW = 120;
-    public static final int INTERNAL_COOLDOWN = 120;
-    public static final int SHIELD_TICKS = 70;
+    public static final int INTERNAL_COOLDOWN = 160;
+    public static final int SHIELD_TICKS = 60;
     public static final float HASTE = 0.12f;
     public static final int HASTE_TICKS = 40;
     public static final float CHASE_HASTE = 0.10f;
-    public static final float SELF_SHIELD_RATIO = .65f;
+    public static final float SELF_SHIELD_RATIO = .45f;
 
     private static final Identifier CHASE_MODIFIER_ID = Identifier.fromNamespaceAndPath("myriad", "yunsheng_covenant_chase");
 
     private static final SupportAmount SHIELD =
-            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 35f, 12f, 0.17f);
+            new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 28f, 9f, 0.13f);
 
     public SpiritEchoSkill(Definition definition) {
         super(definition);

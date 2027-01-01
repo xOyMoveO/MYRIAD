@@ -77,6 +77,11 @@ final class LuoxiaArrow {
         return (shape == Shape.LANCE ? .19 : .09) * com.myriad.combat.HeroProjectileTuning.ENTITY_PADDING;
     }
 
+    static double skillHorizontalPadding(Shape shape) {
+        double base = shape == Shape.LANCE || shape == Shape.LAST_SUN ? .26 : .22;
+        return base * com.myriad.combat.HeroProjectileTuning.ENTITY_PADDING;
+    }
+
     /** Radius checks and closest contact are computed on the wall-truncated segment. */
     static void launch(Cast c, Vec3 aim, double range, double velocity, Shape shape, boolean basic,
                        Predicate<LivingEntity> impact) {
@@ -101,7 +106,7 @@ final class LuoxiaArrow {
     static void launchRicochet(Cast c, Vec3 origin, Vec3 aim, double range, LivingEntity intended,
                                Predicate<LivingEntity> impact) {
         if (aim.lengthSqr() < 1E-6) return;
-        launchResolved(c, origin, aim, range, 1.65, Shape.MARK, false, 0, false,
+        launchResolved(c, origin, aim, range, LuoxiaBow.NORMAL_ARROW_SPEED, Shape.MARK, false, 0, false,
                 target -> target == intended, target -> new Impact(true, impact.test(target) ? Feedback.HIT : Feedback.GRAZE));
     }
 
@@ -111,8 +116,10 @@ final class LuoxiaArrow {
         UUID clock = UUID.randomUUID();
         int id = c.newVisualInstance();
         double radius = entityPadding(shape);
+        double skillHorizontalRadius = skillHorizontalPadding(shape);
         Vec3 direction = basic
-                ? com.myriad.combat.BasicAttackAssist.magnetizedAim(c.player, origin, aim, range, 4.5, radius)
+                ? com.myriad.combat.BasicAttackAssist.magnetizedAim(
+                        c.player, origin, aim, range, LuoxiaBow.BASIC_MAGNETISM_DEGREES, radius)
                 : aim.normalize();
         double speed=velocity*com.myriad.combat.HeroProjectileTuning.SPEED;
 
@@ -120,7 +127,7 @@ final class LuoxiaArrow {
             Vec3 pos = origin;
             double remaining = range;
             double traveled = 0;
-            long last = c.now();
+            long last = Long.MIN_VALUE;
             boolean piercing = shape == Shape.LANCE;
             boolean empoweredPierce = false;
             final Set<UUID> struck = new HashSet<>();
@@ -171,10 +178,14 @@ final class LuoxiaArrow {
                         if (assisted != null) hits.add(new Contact(assisted.target(), assisted.point()));
                     }
                 } else {
-                    for (var target : c.player.level().getEntitiesOfClass(LivingEntity.class, new AABB(pos, end).inflate(radius),
+                    for (var target : c.player.level().getEntitiesOfClass(LivingEntity.class,
+                            new AABB(pos, end).inflate(skillHorizontalRadius, radius, skillHorizontalRadius),
                             t -> !t.isSpectator() && !(t instanceof Player p && p.isCreative()) && !struck.contains(t.getUUID())
                                     && eligible.test(t) && SkillTargets.enemy(c.player, t))) {
-                        segment.contact(target.getBoundingBox(), radius, remaining)
+                        var box = target.getBoundingBox();
+                        var expanded = box.inflate(skillHorizontalRadius, radius, skillHorizontalRadius);
+                        var entry = expanded.contains(pos) ? java.util.Optional.of(pos) : expanded.clip(pos, end);
+                        entry.filter(contact -> segment.reaches(contact, box, remaining))
                                 .ifPresent(contact -> hits.add(new Contact(target, contact)));
                     }
                 }

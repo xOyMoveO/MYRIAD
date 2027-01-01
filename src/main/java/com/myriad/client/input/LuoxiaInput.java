@@ -10,6 +10,7 @@ import com.myriad.network.payload.LuoxiaBowInputPayload;
 import com.myriad.network.Packets;
 import com.myriad.registry.ModItems;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 
 /** Attack and use share a single server gesture. The first legal press owns its release. */
 public final class LuoxiaInput {
@@ -118,6 +119,12 @@ public final class LuoxiaInput {
 
     private static void finish(Minecraft mc, boolean cancel) {
         owner = 0;
+        if (!cancel && mc.player != null && mc.player.connection != null) {
+            // Sync latest client look angles before RELEASE so rapid tracking/flick shots never use stale server yaw/pitch.
+            mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
+                    mc.player.getYRot(), mc.player.getXRot(),
+                    mc.player.onGround(), mc.player.horizontalCollision));
+        }
         send(cancel ? LuoxiaBow.CANCEL : LuoxiaBow.RELEASE);
         LuoxiaPoseClient.letGo(cancel);
         if (mc.player != null && mc.player.getUseItem().is(ModItems.GUIXIA_BOW.get())) mc.player.stopUsingItem();

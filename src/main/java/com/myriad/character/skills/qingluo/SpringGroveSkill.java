@@ -59,8 +59,8 @@ public final class SpringGroveSkill extends AbilitySkill {
         SpiritBuds.registerGrove(c.player, at, DURATION_TICKS);
         for (int i = 0; i < SPAWN_COUNT; i++) {
             double angle = i * (Math.PI * 2.0 / SPAWN_COUNT);
-            Vec3 pos = at.add(Math.cos(angle) * SPAWN_RING_RADIUS, 0, Math.sin(angle) * SPAWN_RING_RADIUS);
-            SpiritBuds.spawn(c.player, pos, 100f);
+            Vec3 offset = new Vec3(Math.cos(angle) * SPAWN_RING_RADIUS, 0, Math.sin(angle) * SPAWN_RING_RADIUS);
+            SpiritBuds.spawn(c.player, BudPlacement.offset(c.player, at, offset), 100f);
         }
         c.repeat(DURATION_TICKS, 20, i -> {
             float amount = HEAL.value(c);
