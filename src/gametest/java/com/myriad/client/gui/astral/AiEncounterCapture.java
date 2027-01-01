@@ -233,25 +233,32 @@ public final class AiEncounterCapture {
                     System.out.println("[realmfall-client] garden landing "+p.position());
                 });
             }
-            // Fixed viewpoints are for occlusion and proportion, not route or jump acceptance.
-            for (var name:List.of("west","east","altar","plan")) {
-                execute(client,server,()->{
-                    var p=server.getPlayerList().getPlayer(host);
-                    switch (name) {
-                        case "west" -> p.teleportTo(arena,-7.5,103,39.5,Set.of(),-73,8,true);
-                        case "east" -> p.teleportTo(arena,37.5,103,29.5,Set.of(),26,9,true);
-                        case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,-12,true);
-                        case "plan" -> {
-                            p.setGameMode(GameType.SPECTATOR);
-                            p.teleportTo(arena,3.5,165,20.5,Set.of(),180,90,true);
+            boolean hide=client.computeOnClient(mc->!mc.gui.hud.isHidden());
+            if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
+            try {
+                client.waitFor(mc->mc.gui.hud.isHidden(),40);
+                // Fixed viewpoints are for occlusion and proportion, not route or jump acceptance.
+                for (var name:List.of("west","east","altar","plan")) {
+                    execute(client,server,()->{
+                        var p=server.getPlayerList().getPlayer(host);
+                        switch (name) {
+                            case "west" -> p.teleportTo(arena,-7.5,103,39.5,Set.of(),-73,8,true);
+                            case "east" -> p.teleportTo(arena,37.5,103,29.5,Set.of(),26,9,true);
+                            case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,-12,true);
+                            case "plan" -> {
+                                p.setGameMode(GameType.SPECTATOR);
+                                p.teleportTo(arena,3.5,192,19.5,Set.of(),180,90,true);
+                            }
                         }
-                    }
-                });
-                client.waitTicks(25);
-                if (name.equals("altar")) client.runOnClient(mc->{
-                    if (!SkyView.stoneRendered()) throw new AssertionError("Missing starstone");
-                });
-                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
+                    });
+                    client.waitTicks(25);
+                    if (name.equals("altar")) client.runOnClient(mc->{
+                        if (!SkyView.stoneRendered()) throw new AssertionError("Missing starstone");
+                    });
+                    System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
+                }
+            } finally {
+                if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
             }
         } finally {
             client.runOnClient(mc->SkyView.clear());
