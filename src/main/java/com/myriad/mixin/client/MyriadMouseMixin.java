@@ -23,6 +23,13 @@ public abstract class MyriadMouseMixin {
     @Shadow private SmoothDouble smoothTurnX;
     @Shadow private SmoothDouble smoothTurnY;
 
+    @Inject(method="onMove",at=@At("HEAD"),cancellable=true)
+    private void myriad$wakeMouse(long handle,double x,double y,double dx,double dy,CallbackInfo ci) {
+        var mc=Minecraft.getInstance();
+        if (mc.getWindow()!=null && handle==mc.getWindow().handle() && !ScriptedView.locksTurn()
+                && dx*dx+dy*dy>=9 && com.myriad.client.gui.lobby.RoomClient.input(0,1)) ci.cancel();
+    }
+
     // Drain each event before the next click, even for a drag and release inside a single frame.
     @Inject(method="onMove", at=@At("RETURN"))
     private void myriad$moveMapPointer(long handle, double x, double y, double dx, double dy, CallbackInfo ci) {
@@ -58,13 +65,14 @@ public abstract class MyriadMouseMixin {
     @Inject(method="onButton",at=@At("HEAD"),cancellable=true)
     private void myriad$placementClick(long window,MouseButtonInfo button,int action,CallbackInfo ci) {
         if(window!=Minecraft.getInstance().getWindow().handle()) return;
+        if (com.myriad.client.gui.lobby.RoomClient.input(-100-button.button(),action)) { ci.cancel(); return; }
         if (window == Minecraft.getInstance().getWindow().handle()
                 && com.myriad.client.gui.choice.HubBinding.intercept(new KeyInput(action, button.button()))) {
             ci.cancel();
             return;
         }
         if (window == Minecraft.getInstance().getWindow().handle()
-                && com.myriad.client.gui.lobby.AiInvitation.handle(new KeyInput(action, button.button()))) {
+                && com.myriad.client.gui.lobby.RoomClient.shortcut(new KeyInput(action, button.button()))) {
             ci.cancel();
             return;
         }
@@ -87,6 +95,7 @@ public abstract class MyriadMouseMixin {
     @Inject(method="onScroll",at=@At("HEAD"),cancellable=true)
     private void myriad$rivetPreviewScroll(long handle,double xoffset,double yoffset,CallbackInfo ci) {
         Minecraft mc=Minecraft.getInstance();
+        if (handle==mc.getWindow().handle() && com.myriad.client.gui.lobby.RoomClient.input(0,1)) { ci.cancel(); return; }
         if(handle!=0L&&handle==mc.getWindow().handle()&&mc.gui.overlay()==null&&mc.gui.screen()==null) {
             if (TacticalMapInput.isOpen()) {
                 ci.cancel();

@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.qingluo.HeartPillArraySkill;
@@ -8,7 +10,6 @@ import com.myriad.character.skills.xuanchen.InkPortals;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.character.skills.yunsheng.EchoBeaconSkill;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiAllyEffects.Kind;
 import com.myriad.game.ai.engine.AiAllyEffects.View;
@@ -34,7 +35,7 @@ final class AiBenefitMovement {
         enter = false;
     }
 
-    Vec3 steer(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision action, Vec3 goal,
+    Vec3 steer(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision action, Vec3 goal,
                AiNavigator navigator, AiDifficulty tier, boolean urgent, long now) {
         enter = false;
         var self = obs.self();
@@ -126,7 +127,7 @@ final class AiBenefitMovement {
         return CROUCH;
     }
 
-    private Choice gate(AiHeroPlayer player, AiObservation obs, Vec3 goal, View gate,
+    private Choice gate(ServerPlayer player, AiObservation obs, Vec3 goal, View gate,
                         boolean hard, boolean retreat, long now) {
         if (player.isInvisible() || now < tryAgainAt && (gate.instance() == usedGate || gate.instance() == usedPartner))
             return null;
@@ -150,7 +151,7 @@ final class AiBenefitMovement {
     }
 
     /** A pickup is consumed once. Allow a short reversal even if this costs forward progress. */
-    private Choice bud(AiHeroPlayer player, AiObservation obs, Vec3 goal,
+    private Choice bud(ServerPlayer player, AiObservation obs, Vec3 goal,
                        View v, AiDifficulty tier, boolean retreat, long now) {
         var here = obs.self().pos();
         var center = v.center();

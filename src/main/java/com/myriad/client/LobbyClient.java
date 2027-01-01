@@ -1,23 +1,18 @@
 package com.myriad.client;
 
-import com.myriad.client.gui.lobby.AiInvitation;
 import com.myriad.client.gui.lobby.LobbyNotices;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.gui.lobby.HeroJournal;
-import com.myriad.client.gui.lobby.MatchOfferScreen;
 import com.myriad.client.gui.lobby.PartyScreen;
 import com.myriad.network.payload.PartyStatePayload;
 import com.myriad.client.hud.HudLayoutConfig;
 import com.myriad.MyriadClient;
-import com.myriad.client.gui.lobby.AiLobbyScreen;
 import com.myriad.client.gui.lobby.DraftScreen;
 import com.myriad.client.gui.choice.CharacterGuideScreen;
 import com.myriad.client.gui.lobby.LobbyScreen;
 import com.myriad.client.gui.lobby.PickScreen;
 import com.myriad.network.LobbyNetworking;
 import com.myriad.network.Packets;
-import com.myriad.network.payload.AiLobbyActionPayload;
-import com.myriad.network.payload.AiLobbySnapshotPayload;
 import java.util.Arrays;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -26,9 +21,7 @@ import net.minecraft.network.chat.Component;
 /** The client displays the server's most recent lobby snapshot and sends intents. */
 public final class LobbyClient {
     private static LobbyNetworking.Snapshot current;
-    private static AiLobbySnapshotPayload currentAi;
     private static PartyStatePayload party = PartyStatePayload.EMPTY;
-    private static boolean proposalShown;
     private static long practiceUntil;
     private static int practiceTicks;
     private static void resumePractice(Minecraft mc) {
@@ -47,7 +40,6 @@ public final class LobbyClient {
         practiceUntil=0;
         mc.gui.setScreen(new com.myriad.client.gui.lobby.TrainingConsole(screen,false));
     }
-    private static long displayedOffer;
     private static boolean openDraftWhenReady;
     private static String lastConflict;
     private static int keyCheckTicks;
@@ -65,7 +57,7 @@ public final class LobbyClient {
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.PracticeReport.TYPE,
                 (report,context)->com.myriad.client.gui.lobby.StudyScreen.receive(report));
         LobbyNotices.register();
-        AiInvitation.register();
+        com.myriad.client.gui.lobby.RoomClient.register();
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.LobbyPeople.TYPE, (payload,context)->{
             if(context.client().gui.screen() instanceof com.myriad.client.gui.lobby.ProfileScreen page) page.receive(payload);
             else if(context.client().gui.screen() instanceof com.myriad.client.duel.DuelLobby page) page.receive(payload);
@@ -74,13 +66,10 @@ public final class LobbyClient {
             if (context.client().gui.screen() instanceof com.myriad.client.gui.lobby.WatchScreen page)
                 page.receive(payload);
         });
-        ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.JoinResult.TYPE,
-                (reply, context) -> AiInvitation.receive(reply));
         ClientPlayNetworking.registerGlobalReceiver(PartyStatePayload.TYPE, (state, context) -> {
             boolean joined = party.members().isEmpty() && !state.members().isEmpty();
             party = LobbyNotices.filter(party,state);
             if (joined) send("showcase", HeroJournal.get().showcase().getId());
-            if (state.offer() == 0) displayedOffer = 0;
         });
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.RemadePayload.TYPE, (payload, context) -> {
             com.myriad.client.overlay.KillAnnouncementOverlay.clear();
@@ -94,16 +83,6 @@ public final class LobbyClient {
                 open();
             }
         });
-        ClientPlayNetworking.registerGlobalReceiver(AiLobbySnapshotPayload.TYPE, (snapshot, context) -> {
-            currentAi = snapshot;
-            AiInvitation.update(snapshot);
-            var screen = context.client().gui.screen();
-            if (screen instanceof AiLobbyScreen aiScreen) {
-                aiScreen.update();
-            } else if (screen instanceof LobbyScreen lobby) {
-                lobby.update();
-            }
-        });
         ClientPlayNetworking.registerGlobalReceiver(LobbyNetworking.Snapshot.TYPE, (snapshot, context) -> {
             var mc = context.client();
             var screen = mc.gui.screen();
@@ -112,9 +91,9 @@ public final class LobbyClient {
                 MatchBgm.reset();
                 com.myriad.client.state.MatchResultsStore.clear();
                 clear();
-                if (com.myriad.client.duel.DuelClient.owns(screen) || screen instanceof LobbyScreen || screen instanceof AiLobbyScreen
+                if (com.myriad.client.duel.DuelClient.owns(screen) || screen instanceof LobbyScreen || screen instanceof com.myriad.client.gui.lobby.RoomScreen || screen instanceof com.myriad.client.gui.lobby.RoomEditor
                         || screen instanceof HeroArchiveScreen || screen instanceof PartyScreen
-                        || screen instanceof DraftScreen || screen instanceof MatchOfferScreen
+                        || screen instanceof DraftScreen
                         || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
                     mc.setScreenAndShow(null);
                 }
@@ -124,7 +103,6 @@ public final class LobbyClient {
             if(current!=null&&(current.participant()!=snapshot.participant() || current.training()!=snapshot.training()))
                 com.myriad.client.gui.choice.HubOrder.clear();
             current = snapshot;
-            if (snapshot.voteSeconds() < 0) proposalShown = false;
             if (snapshot.participant() && mc.player != null) {
                 for (var member : snapshot.seats()) {
                     if (member.id().equals(mc.player.getUUID()) && !member.role().isEmpty())
@@ -140,8 +118,6 @@ public final class LobbyClient {
                 mc.setScreenAndShow(null);
             } else if (screen instanceof LobbyScreen lobby) {
                 lobby.update();
-            } else if (screen instanceof AiLobbyScreen aiScreen) {
-                aiScreen.update();
             }
         });
     }
@@ -159,11 +135,6 @@ public final class LobbyClient {
     }
 
     public static LobbyNetworking.Snapshot snapshot() { return current; }
-    public static AiLobbySnapshotPayload aiSnapshot() { return currentAi; }
-
-    public static void sendAiAction(String action, long token, String splitMode, String configJson) {
-        Packets.sendToServer(new AiLobbyActionPayload(action, token, splitMode, configJson));
-    }
     public static boolean drafting() {
         return !com.myriad.client.duel.DuelClient.active() && current != null && current.participant() && !current.picker().isEmpty();
     }
@@ -181,19 +152,9 @@ public final class LobbyClient {
 
     public static void tick(Minecraft mc) {
         openDraftIfReady(mc);
-        AiInvitation.tick(mc);
+        com.myriad.client.gui.lobby.RoomClient.tick(mc);
         resumePractice(mc);
         if (mc.player == null) return;
-        if (current != null && current.position() > 0 && !current.participant()
-                && !(mc.gui.screen() instanceof MatchOfferScreen)) {
-            if (party.offer() != 0 && displayedOffer != party.offer() && !party.confirmed()) {
-                displayedOffer = party.offer();
-                mc.setScreenAndShow(new MatchOfferScreen(mc.gui.screen(), party.offer()));
-            } else if (current.voteSeconds() >= 0 && !proposalShown) {
-                proposalShown = true;
-                mc.setScreenAndShow(new MatchOfferScreen(mc.gui.screen(), 0));
-            }
-        }
         if (++keyCheckTicks % 20 != 0) return;
         var conflict = conflict();
         String text = conflict == null ? null : conflict.getString();
@@ -205,13 +166,10 @@ public final class LobbyClient {
         practiceUntil=0;
         com.myriad.client.gui.lobby.StudyScreen.clear();
         com.myriad.client.gui.choice.HubOrder.clear();
-        AiInvitation.clear();
+        com.myriad.client.gui.lobby.RoomClient.clear();
         LobbyNotices.clear();
         party = PartyStatePayload.EMPTY;
-        displayedOffer = 0;
-        proposalShown = false;
         current = null;
-        currentAi = null;
         openDraftWhenReady = false;
         lastConflict = null;
         keyCheckTicks = 0;
@@ -228,7 +186,7 @@ public final class LobbyClient {
         if (current == null && !refresh) return;
         long token = switch (action) {
             case "refresh" -> 0;
-            case "lock", "preselect", "show_pick" -> current.pickToken();
+            case "pass", "lock", "preselect", "show_pick" -> current.pickToken();
             case "propose" -> current.proposalToken();
             case "accept_match", "decline_match" -> party.offer();
             case "party_accept", "party_decline" -> party.invitation();

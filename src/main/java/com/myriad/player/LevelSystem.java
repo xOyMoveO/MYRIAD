@@ -54,7 +54,7 @@ public final class LevelSystem {
             return;
         }
         if (amount > 0) {
-            amount = com.myriad.game.ai.AiMatchRuntime.scaleIncome(player, amount);
+            amount = com.myriad.game.ai.AiMatchRuntime.scaleXp(player, amount);
         }
         Faction faction = data.getFaction();
         if (faction == null) {

@@ -19,6 +19,8 @@ import com.myriad.game.ModState;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
 import com.myriad.game.lobby.QueueLobby;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
 import com.myriad.game.training.TrainingGroundMap;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.battlefield.TrainingGroundCombatChecks;
@@ -75,12 +77,15 @@ public final class ArenaFixtureChecks implements ModInitializer {
         FILES.add("myriad_lobby.json"); FILES.add("myriad_arena_selection.json");
     }
     private static MinecraftServer pendingDedicated;
+    private static final java.util.Set<net.minecraft.world.level.ChunkPos> fixtureTickets=new java.util.HashSet<>();
+    private static int mapWarmup;
     private static int trainingWarmupTicks;
     private static boolean trainingForcedChunk;
     private static int zeroRealmWarmupTicks;
     private static boolean zeroRealmForcedChunks;
     @Override public void onInitialize() {
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:arena_fixture"), ArenaFixtureChecks::run);
+        Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:match_rooms"), MatchRoomChecks::run);
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:brush_sight"), BrushSightChecks::run);
         Registry.register(BuiltInRegistries.TEST_FUNCTION, Identifier.parse("myriad:match_spectators"), helper -> {
             var suite = new Suite(helper.getLevel().getServer());
@@ -166,7 +171,49 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         }
                         ZeroRealmChecks.run(server, suite::check);
                     }
+                    case "room-write" -> {
+                        suite.begin("3v3");
+                        var next=suite.player(10);
+                        MatchRoomChecks.action(suite,next,Op.CREATE,0,0,"1v1");
+                        suite.check(MatchRooms.view(next).host(),"waiting and playing before restart");
+                        server.getPlayerList().saveAll();
+                        MatchProgress.save(server);
+                        suite.verifyFailedLoadPreservesCheckpoint();
+                    }
+                    case "room-read" -> {
+                        suite.check(GameManager.get().getPhase()==GameManager.Phase.PLAYING && !MatchRooms.waiting(),
+                                "dedicated restart only restores active room match");
+                        suite.check(com.myriad.game.ai.MatchControl.recovering(),"restored room clock is frozen");
+                        for (int i=0;i<6;i++) {
+                            var p=suite.player(i,true);
+                            var v=MatchRooms.view(p);
+                            suite.check(v.control().recovery()>0 && v.control().recovery()<=120,"rejoin gets recovery deadline");
+                            suite.receive(p,new com.myriad.network.RoomProtocol.RoomRequest(0,0,v.control().epoch(),Op.LOADED,0,0,""));
+                        }
+                        suite.check(!com.myriad.game.ai.MatchControl.waitForPlayers(server)
+                                && !com.myriad.game.ai.MatchControl.recovering(),"loaded players resume early");
+                        suite.check(suite.players.stream().allMatch(p->GameManager.get().hasCurrentQueueSeat(p)),
+                                "original round and players remain authoritative");
+                        suite.command("myriad mod off");
+                        suite.checkVanillaInventory();
+                        MatchProgress.save(server);
+                    }
                     case "write" -> {
+                        // The fixture advances 20 virtual ticks synchronously. Cold entities cannot
+                        // enter tracking during that loop. Wait for actual ticks on both test routes.
+                        var level=server.overworld();
+                        boolean ready=true;
+                        for (int ox:new int[]{0,16}) for (int x=ox;x<=ox+10;x++)
+                            for (int z:new int[]{1,4,6}) {
+                                var chunk=new net.minecraft.world.level.ChunkPos(x,z);
+                                if (mapWarmup==0 && level.setChunkForced(x,z,true)) fixtureTickets.add(chunk);
+                                ready &= level.areEntitiesActuallyLoadedAndTicking(chunk);
+                            }
+                        if (!ready) {
+                            if (++mapWarmup>400) throw new IllegalStateException("Fixture lanes did not enter tracking");
+                            pendingDedicated=server;
+                            return;
+                        }
                         suite.scenarios();
                         suite.begin(System.getProperty("myriad.arenaFixtureMode","3v3"));
                         suite.facilities();
@@ -207,6 +254,9 @@ public final class ArenaFixtureChecks implements ModInitializer {
                             }
                         }
                     }
+                    for (var chunk:fixtureTickets) server.overworld().setChunkForced(chunk.x(),chunk.z(),false);
+                    fixtureTickets.clear();
+                    mapWarmup=0;
                     trainingWarmupTicks = 0;
                     trainingForcedChunk = false;
                     zeroRealmWarmupTicks = 0;
@@ -471,6 +521,8 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 }
             }
             Files.deleteIfExists(world.resolve("myriad_fabric_match.json"));
+            Files.deleteIfExists(world.resolve("myriad-rooms.json"));
+            MatchRooms.clear();
             Files.deleteIfExists(MatchArena.configuration(world, MatchArena.Mode.DUEL, "myriad_match_tempo.json"));
             PlayerDataProvider.onServerStopped(server); PlayerDataProvider.onServerStarting(server); PlayerDataProvider.onServerStarted(server);
             // Test world has no imported terrain. Place walking support, not an original-map reconstruction.
@@ -535,7 +587,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             var view = QueueLobby.snapshot(player);
             long token = switch (action) {
                 case "propose" -> view.proposalToken();
-                case "lock", "preselect", "show_pick" -> view.pickToken();
+                case "lock", "pass", "preselect", "show_pick" -> view.pickToken();
                 case "accept_match", "decline_match" -> QueueLobby.partyState(player).offer();
                 case "party_accept", "party_decline" -> QueueLobby.partyState(player).invitation();
                 default -> view.queueToken();
@@ -543,7 +595,12 @@ public final class ArenaFixtureChecks implements ModInitializer {
             receive(player, new LobbyNetworking.Action(action, role, token));
         }
         public void clock(long tick) { ((ServerLevelData)server.overworld().getLevelData()).setGameTime(tick); }
-        public void tick() { PlayerDataProvider.onServerTick(server); }
+        public void tick() {
+            // Long clock jumps in the map/economy fixture represent active play.
+            for (var p:players) if (GameManager.get().isParticipant(p.getUUID()) && server.getPlayerList().getPlayer(p.getUUID())==p)
+                com.myriad.game.ai.MatchControl.allowAction(p);
+            PlayerDataProvider.onServerTick(server);
+        }
         private boolean testPartyLifecycle;
         public void scenarios() throws Exception {
             testPartyLifecycle = true;
@@ -611,12 +668,9 @@ public final class ArenaFixtureChecks implements ModInitializer {
             MatchArena.shutdown(); MatchArena.initialize(server);
             check(MatchArena.active().id.equals(mode), "selected mode survives configuration lifecycle reload");
             boolean fivePerTeam = MatchArena.active() == MatchArena.Mode.RIFT;
-            if (testPartyLifecycle) PartyLobbyChecks.beforeAdmission(this);
-            for (ServerPlayer player : fivePerTeam ? players.reversed() : players) lobby(player, "join", "");
-            check(GameManager.get().getPhase()==GameManager.Phase.WAITING
-                    && QueueLobby.partyState(players.getFirst()).seconds()==15, "full roster waits for server confirmation");
-            for (ServerPlayer player : players) lobby(player, "accept_match", "");
-            check(GameManager.get().getPhase()==GameManager.Phase.PICKING, "confirmed queue enters exactly one draft via its registered C2S receiver");
+            if (fivePerTeam) {
+                check(GameManager.get().startQueuedMatch(server,players.reversed()),"test-only legacy map fixture");
+            } else MatchRoomChecks.enter(this,players);
             check(players.stream().filter(p -> GameManager.get().factionOf(p)==Faction.GUARDIAN).count()==count/2, "queued teams are balanced at mode capacity");
             check(command("myriad team destruction ArenaFixture0")==0,"draft rejects administrator team-command changes");
             check(command("myriad arena " + other)==0 && !LaneSystem.setCrystalPoint(Faction.DESTRUCTION,crystal.offset(4,0,0)), "draft rejects mode switching and point edits");
@@ -681,35 +735,11 @@ public final class ArenaFixtureChecks implements ModInitializer {
             var first = players.get(0);
             var second = players.get(1);
             var late = players.get(4);
-            checkQueueReset(first, second, late);
             for (int size : List.of(2, 4)) {
-                for (var player : players.subList(0, size)) lobby(player, "join", "");
-                var savedJoin = new LobbyNetworking.Action("join", "", QueueLobby.snapshot(first).queueToken());
-                receive(first, savedJoin);
-                check(QueueLobby.snapshot(first).count() == size, "duplicate join leaves one ticket");
-                long obsoleteProposal = QueueLobby.snapshot(first).proposalToken();
-                check(obsoleteProposal != 0, "the eligible roster has a live proposal token");
-                lobby(first, "propose", "");
-                check(QueueLobby.snapshot(second).voteSeconds() == 15, "one player starts a visible 15-second countdown");
-                lobby(second, "leave", "");
-                check(QueueLobby.snapshot(first).voteSeconds() < 0 && QueueLobby.snapshot(first).position() == 1,
-                        "withdrawal cancels the proposal while the first player keeps their position");
-                lobby(second, "join", "");
-                receive(first, new LobbyNetworking.Action("propose", "", obsoleteProposal));
-                check(QueueLobby.snapshot(first).voteSeconds() < 0, "expired proposal request cannot start a later vote");
-                lobby(first, "propose", "");
-                lobby(late, "join", "");
-                check(QueueLobby.snapshot(first).voteSeconds() < 0 && !QueueLobby.snapshot(first).canPropose(),
-                        "arrival cancels the old proposal and an odd roster cannot start");
-                lobby(late, "leave", "");
-                lobby(first, "propose", "");
-                long proposed = server.overworld().getGameTime();
-                clock(proposed + 299); QueueLobby.tick(server);
-                check(manager.getPhase() == GameManager.Phase.WAITING, "small games wait all 300 ticks");
-                clock(proposed + 300); QueueLobby.tick(server);
+                MatchRoomChecks.enter(this,players.subList(0,size));
                 var order = pickOrder();
                 check(manager.getPhase() == GameManager.Phase.PICKING && order.size() == size,
-                        "deadline locks exactly the proposed roster");
+                        "room locks the configured roster");
                 var expected = size == 2 ? List.of(Faction.GUARDIAN, Faction.DESTRUCTION)
                         : List.of(Faction.GUARDIAN, Faction.DESTRUCTION, Faction.DESTRUCTION, Faction.GUARDIAN);
                 check(order.stream().map(server.getPlayerList()::getPlayer).map(manager::factionOf).toList().equals(expected),
@@ -730,14 +760,15 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 manager.onPlayerQuit(unpicked);
                 server.getPlayerList().getPlayers().remove(unpicked);
                 server.getPlayerList().getPlayersByUUID().remove(unpicked.getUUID());
-                long deadline = proposed + 300 + 400;
+                manager.pickDisconnect(unpicked.getUUID());
+                long deadline=server.overworld().getGameTime()+100;
                 clock(deadline - 1); tick();
-                check(manager.queuePickedRole(unpicked.getUUID()).isEmpty(), "offline player has their full selection window");
+                check(manager.queuePickedRole(unpicked.getUUID()).isEmpty(), "offline player has the remaining five-second grace");
                 clock(deadline); tick();
                 check("shuo".equals(manager.queuePickedRole(unpicked.getUUID())), "offline timeout locks their private legal intent");
-                lobby(late, "join", "");
-                check(QueueLobby.snapshot(late).position() == 1 && "occupied".equals(QueueLobby.snapshot(late).reason()),
-                        "late player queues for the next match");
+                MatchRoomChecks.action(this,late,Op.CREATE,-1,0,"3v3");
+                check(MatchRooms.view(late).host() && "occupied".equals(QueueLobby.snapshot(late).reason()),
+                        "late player creates the next room");
                 lobby(late, "spectate", "");
                 check(!late.isSpectator(), "cannot watch during preparation");
                 var wallet = PlayerDataProvider.get(opening);
@@ -804,11 +835,11 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 lobby(late, "spectate", "");
                 check(late.isSpectator() && late.level() == MatchArena.arenaLevel(server)
                         && "watching".equals(QueueLobby.snapshot(late).reason())
-                        && QueueLobby.snapshot(late).position() == 1 && !manager.isParticipant(late.getUUID()),
-                        "watching keeps queue priority without joining the roster");
+                        && MatchRooms.view(late).host() && !manager.isParticipant(late.getUUID()),
+                        "watching keeps room ownership without joining the roster");
                 lobby(late, "stop_spectating", "");
-                check(late.gameMode.getGameModeForPlayer() == modeBefore && QueueLobby.snapshot(late).position() == 1,
-                        "leaving restores the previous mode and queue ticket");
+                check(late.gameMode.getGameModeForPlayer() == modeBefore && MatchRooms.view(late).host(),
+                        "leaving restores the previous mode and room membership");
                 lobby(late, "spectate", "");
                 check(late.isSpectator(), "viewer can return to the live match");
                 server.getPlayerList().getPlayers().add(unpicked);
@@ -832,8 +863,8 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         crystals.putAll(original);
                     }
                 } else manager.resetToLobby(server, true);
-                check(QueueLobby.snapshot(late).position() == 1 && late.gameMode.getGameModeForPlayer() == modeBefore, "round cleanup restores viewers and preserves the waiting line");
-                lobby(late, "leave", "");
+                check(MatchRooms.view(late).host() && late.gameMode.getGameModeForPlayer() == modeBefore, "round cleanup restores viewers and preserves the next room");
+                MatchRoomChecks.action(this,late,Op.LEAVE,-1,0,"");
             }
             command("myriad mod off");
             removePlayers();
@@ -877,7 +908,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
             byte[] originalMap = Files.readAllBytes(mapFile);
             BlockPos originalCorner = MapSystem.corner(1);
             ServerPlayer queued = players.getFirst();
-            lobby(queued, "join", "");
+            MatchRoomChecks.action(this,queued,Op.CREATE,-1,0,"3v3");
             try {
                 var map = config(CONFIGS[4]);
                 for (var value : map.getAsJsonArray("corners")) {
@@ -909,13 +940,13 @@ public final class ArenaFixtureChecks implements ModInitializer {
                 Files.write(laneFile, originalLanes);
                 clock(server.overworld().getGameTime() + 201);
                 QueueLobby.tick(server);
-                check(QueueLobby.snapshot(queued).position() == 1 && QueueLobby.snapshot(queued).reason().isEmpty()
+                check(MatchRooms.view(queued).host() && QueueLobby.snapshot(queued).reason().isEmpty()
                         && MapSystem.corner(slot).equals(before.offset(1, 0, 0)), "hot repair activates new coordinates and keeps queue position");
             } finally {
                 Files.write(laneFile, originalLanes);
                 Files.write(mapFile, originalMap);
                 check(MatchArena.select(server, "3v3"), "restore the accepted fixture");
-                lobby(queued, "leave", "");
+                MatchRoomChecks.action(this,queued,Op.LEAVE,-1,0,"");
             }
             var beforeEntries = MapFacilityEditor.snapshotEntries(server);
             List<java.util.function.BooleanSupplier> edit = List.of(
@@ -1111,11 +1142,10 @@ public final class ArenaFixtureChecks implements ModInitializer {
             check(GameManager.get().getPhase()==GameManager.Phase.WAITING && lanes().isEmpty(),
                     "tick 100 returns everyone to the lobby and clears generated lane entities");
             check(players.stream().allMatch(p -> p.position().distanceTo(new Vec3(-32.5,64,64.5))<.01),"ending the match uses the shared lobby rather than either battlefield");
-            lobby(attacker, "requeue", "");
-            check(QueueLobby.snapshot(attacker).position()==1 && players.stream().filter(p -> QueueLobby.snapshot(p).position()>0).count()==1,
-                    "one result action requeues only its owner");
-            lobby(attacker, "leave", "");
-            check(GameManager.get().getPhase()==GameManager.Phase.WAITING, "leaving the next queue keeps the arena free");
+            MatchRoomChecks.action(this,attacker,Op.CREATE,-1,0,"3v3");
+            check(MatchRooms.view(attacker).host() && MatchRooms.occupied()==1,"post-result room contains only its owner");
+            MatchRoomChecks.action(this,attacker,Op.LEAVE,-1,0,"");
+            check(!MatchRooms.waiting() && GameManager.get().getPhase()==GameManager.Phase.WAITING,"disband releases room");
         }
         private void verifyFailedLoadPreservesCheckpoint() throws Exception {
             Path file = world.resolve("myriad_fabric_match.json");
@@ -1164,6 +1194,13 @@ public final class ArenaFixtureChecks implements ModInitializer {
             check(ModState.isEnabled() && MatchArena.active().id.equals(mode) && GameManager.get().getPhase()==GameManager.Phase.PLAYING,"actual dedicated restart restores selected arena, enabled flag and PLAYING checkpoint");
             check(units("TOWER",null).size()==(mode.equals("5v5")?18:4) && units("CRYSTAL",null).size()==2 && MonsterManager.snapshot().getAsJsonArray("alive").size()==3,"actual restart restores the active map facilities and monsters exactly once");
             for(int i=0;i<MatchArena.active().teamSize*2;i++)player(i, true);
+            if (MatchArena.active()==MatchArena.Mode.DUEL) {
+                check(com.myriad.game.ai.MatchControl.recovering(),"room resumes in recovery wait");
+                for (var p:players) receive(p,new com.myriad.network.RoomProtocol.RoomRequest(0,0,
+                        MatchRooms.view(p).control().epoch(),Op.LOADED,0,0,""));
+                check(!com.myriad.game.ai.MatchControl.waitForPlayers(server)
+                        && !com.myriad.game.ai.MatchControl.recovering(),"all loaded seats resume early");
+            }
             check(players.stream().allMatch(p -> GameManager.get().factionOf(p)!=null),"reconnected fixture identities retain their new match factions");
             command("myriad mod off");check(lanes().isEmpty() && MonsterManager.snapshot().getAsJsonArray("alive").isEmpty(),"off after restart removes restored map runtime");
             checkVanillaInventory();

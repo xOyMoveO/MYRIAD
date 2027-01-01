@@ -1,5 +1,7 @@
 package com.myriad.game.ai;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.ability.SkillChargeSystem;
@@ -195,7 +197,7 @@ public final class AiMotionController {
      * Executes one authoritative physics & simulation step for {@code player}.
      * Consumes the pending move and aim commands once and resets them for the next tick.
      */
-    void step(AiHeroPlayer player, long gameTime) {
+    void step(ServerPlayer player, long gameTime) {
         MoveInput move = pendingMove;
         float plannedYaw = navigationYaw;
         AimCommand aim = pendingAim;
@@ -210,7 +212,7 @@ public final class AiMotionController {
             player.setSprinting(false);
             player.setShiftKeyDown(false);
             player.setLastClientInput(Input.EMPTY);
-            player.doTick();
+            if (player instanceof AiHeroPlayer) player.doTick();
             syncAfterTick(player);
             return;
         }
@@ -271,8 +273,16 @@ public final class AiMotionController {
         player.xo = player.getX();
         player.yo = player.getY();
         player.zo = player.getZ();
-        player.doTick();
+        if (player instanceof AiHeroPlayer) player.doTick();
 
+        if (!(player instanceof AiHeroPlayer)) {
+            // Vanilla already ticks connected players. Integrate the controller movement only.
+            if (!leapOwned) {
+                if (move.jump() && player.onGround() && !motionDriven && !rooted && !stunned) player.jumpFromGround();
+                player.travel(new Vec3(player.xxa,0,player.zza));
+            }
+            player.connection.teleport(player.getX(),player.getY(),player.getZ(),player.getYRot(),player.getXRot());
+        }
         if (!leapOwned) {
             applyStarPull(player);
         }
@@ -281,7 +291,7 @@ public final class AiMotionController {
         syncAfterTick(player);
     }
 
-    private void applyBoundedTurn(AiHeroPlayer player, AimCommand aim) {
+    private void applyBoundedTurn(ServerPlayer player, AimCommand aim) {
         if (aim == null) return;
         float currentYaw = player.getYRot();
         float currentPitch = player.getXRot();
@@ -296,7 +306,7 @@ public final class AiMotionController {
         player.setYHeadRot(nextYaw);
     }
 
-    private boolean applySkillMotion(AiHeroPlayer player) {
+    private boolean applySkillMotion(ServerPlayer player) {
         if (dashRemainingTicks <= 0) {
             return false;
         }
@@ -329,7 +339,7 @@ public final class AiMotionController {
         return true;
     }
 
-    private void applyStarPull(AiHeroPlayer player) {
+    private void applyStarPull(ServerPlayer player) {
         if (starRemainingTicks <= 0) return;
         starRemainingTicks--;
         if (dashRemainingTicks > 0) return;
@@ -340,17 +350,17 @@ public final class AiMotionController {
         player.setDeltaMovement(velocity.x * starBlend + pull.x, velocity.y, velocity.z * starBlend + pull.z);
     }
 
-    private static UseEffects useEffects(AiHeroPlayer player) {
+    private static UseEffects useEffects(ServerPlayer player) {
         return player.getUseItem().getOrDefault(DataComponents.USE_EFFECTS, UseEffects.DEFAULT);
     }
 
     /** Match LocalPlayer. For example the Guixia bow allows full speed during draw;
      * the separate full-draw passive slow is already on the movement attribute. */
-    public static float itemUseSpeedMultiplier(AiHeroPlayer player) {
+    public static float itemUseSpeedMultiplier(ServerPlayer player) {
         return player.isUsingItem() && !player.isPassenger() ? useEffects(player).speedMultiplier() : 1.0f;
     }
 
-    private static Vec2 modifyInput(AiHeroPlayer player, Vec2 input) {
+    private static Vec2 modifyInput(ServerPlayer player, Vec2 input) {
         if (input.lengthSquared() == 0.0F) {
             return input;
         }
@@ -369,7 +379,7 @@ public final class AiMotionController {
         return scaled.scale(Math.min(norm / maxComponent, 1.0f / norm));
     }
 
-    private static void syncAfterTick(AiHeroPlayer player) {
+    private static void syncAfterTick(ServerPlayer player) {
         if (player.connection != null) {
             player.connection.resetPosition();
         }

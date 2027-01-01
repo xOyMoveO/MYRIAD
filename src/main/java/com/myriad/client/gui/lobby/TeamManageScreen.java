@@ -9,7 +9,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Select the arena that accepts matches from its queue. */
+/** Administrative installation selector. Public match setup belongs to the room. */
 public final class TeamManageScreen extends Screen {
     private String selected;
     private boolean duelAvailable;
@@ -45,14 +45,12 @@ public final class TeamManageScreen extends Screen {
         for (String id : new String[]{"3v3", "5v5"}) {
             boolean isCurrent = id.equals(selected);
             Button button = addRenderableWidget(LobbyTheme.tabButton(x, y, w, 20,
-                    Component.translatable("arena.myriad." + id), isCurrent, b -> {
+                    id.equals("5v5")?RoomClient.t("5v5"):Component.translatable("arena.myriad." + id), isCurrent, b -> {
                         selected = null;
                         layout();
                         Packets.sendToServer(new NetworkSetup.SelectArenaPayload(id));
                     }));
-            if (!isCurrent) {
-                button.active = selected != null && (duelAvailable || id.equals("5v5"));
-            }
+            button.active=!isCurrent && selected!=null && duelAvailable && id.equals("3v3");
             y += 24;
         }
         addRenderableWidget(LobbyTheme.button(x, panelTop + panelH - 27, w, 19,

@@ -27,6 +27,10 @@ public final class MatchSpectators {
 
     public static boolean enter(ServerPlayer player) {
         if (Duels.active()) return Duels.watch(player);
+        if (!com.myriad.game.ai.MatchControl.canWatch(player)) return false;
+        if (GameManager.get()!=null && GameManager.get().getPhase()==GameManager.Phase.PICKING
+                && (MatchRooms.admin(player) || com.myriad.game.ai.MatchControl.recovering()))
+            return enter(player,GameManager.get(),true);
         var manager = GameManager.get();
         return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && enter(player, manager, false);
     }
@@ -47,15 +51,18 @@ public final class MatchSpectators {
 
     public static boolean canObserve(ServerPlayer player) {
         if (Duels.active()) return canObserveDuel(player);
+        if (!com.myriad.game.ai.MatchControl.canWatch(player)) return false;
         var manager = GameManager.get();
-        return manager != null && manager.getPhase() == GameManager.Phase.PLAYING && eligible(player, manager)
+        return manager != null && (manager.getPhase()==GameManager.Phase.PLAYING
+                || manager.getPhase()==GameManager.Phase.PICKING && (MatchRooms.admin(player) || com.myriad.game.ai.MatchControl.recovering()))
+                && eligible(player,manager)
                 && MatchArena.arenaLevel(player.level().getServer()) != null
                 && LaneSystem.crystalPoint(Faction.GUARDIAN) != null && LaneSystem.crystalPoint(Faction.DESTRUCTION) != null;
     }
 
     public static boolean canObserveDuel(ServerPlayer player) {
         var manager = GameManager.get();
-        return manager != null && Duels.open() && eligible(player, manager)
+        return manager != null && Duels.active() && (Duels.open() || MatchRooms.admin(player)) && eligible(player, manager)
                 && !Duels.participant(player.getUUID())
                 && com.myriad.game.duel.DuelArena.level(player.level().getServer()) != null;
     }

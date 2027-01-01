@@ -185,8 +185,6 @@ public final class DuelResults extends PanelScreen {
                 Kind.SECONDARY, this::onClose));
         primary("back");
         if (live) {
-            if (!match.ai()) place("search", ui.button(x + width + 4, foot, width, 19, t("search"),
-                    Kind.SECONDARY, () -> request("search")));
             place("rematch", ui.button(x + w - width, foot, width, 19, t("rematch"), Kind.PRIMARY,
                     () -> request("rematch")));
         }
@@ -194,8 +192,7 @@ public final class DuelResults extends PanelScreen {
 
     private void request(String action) {
         if (minecraft.getConnection() != connection || !inLobby() || minecraft.gui.screen() != this) return;
-        DuelClient.send(action);
-        DuelClient.open();
+        com.myriad.client.gui.lobby.RoomClient.replay();
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {

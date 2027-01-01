@@ -19,6 +19,7 @@ public final class Packets {
             }
             return;
         }
+        com.myriad.game.ai.MatchControl.observe(player,payload);
         ServerPlayNetworking.send(player, payload);
         for (CustomPacketPayload additional : additionalPayloads) ServerPlayNetworking.send(player, additional);
     }

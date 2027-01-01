@@ -1,5 +1,7 @@
 package com.myriad.game.ai;
 
+import net.minecraft.server.level.ServerPlayer;
+
 /**
  * Pluggable decision/control contract for one clientless AI seat.
  *
@@ -10,36 +12,36 @@ public interface AiSeatController {
     /** Default no-op controller for foundation verification prior to attaching full tactical brains. */
     AiSeatController IDLE = new AiSeatController() {
         @Override
-        public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+        public void tick(ServerPlayer player, MatchSeat seat, AiMotionController motion,
                 AiActionGateway actions, long gameTime) {
         }
 
         @Override
-        public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+        public boolean isLegitimatelyWaiting(ServerPlayer player, long gameTime) {
             return true;
         }
     };
 
-    default void onSpawn(AiHeroPlayer player, MatchSeat seat) {}
+    default void onSpawn(ServerPlayer player, MatchSeat seat) {}
 
-    void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion, AiActionGateway actions, long gameTime);
+    void tick(ServerPlayer player, MatchSeat seat, AiMotionController motion, AiActionGateway actions, long gameTime);
 
     /** Fountain preparation or respawn. No combat observations, movement or active skills. */
-    default void tickProgressionOnly(AiHeroPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {}
+    default void tickProgressionOnly(ServerPlayer player, MatchSeat seat, AiActionGateway actions, long gameTime) {}
 
     /** Called immediately on hero death to drop target, path, and pending inputs for this life. */
-    default void onDeath(AiHeroPlayer player, MatchSeat seat) {}
+    default void onDeath(ServerPlayer player, MatchSeat seat) {}
 
     /** Called during silent fault recovery (within the 10-15s window) to re-arm clean decision state. */
-    default void onRecover(AiHeroPlayer player, MatchSeat seat) {}
+    default void onRecover(ServerPlayer player, MatchSeat seat) {}
 
     /** Called on match end or abort so the controller releases all references and stops acting. */
-    default void onCleanup(AiHeroPlayer player, MatchSeat seat) {}
+    default void onCleanup(ServerPlayer player, MatchSeat seat) {}
 
     /**
      * Distinguishes intentional waiting (e.g. holding position, bush ambush, idle stub) from abnormal stalls.
      */
-    default boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+    default boolean isLegitimatelyWaiting(ServerPlayer player, long gameTime) {
         return false;
     }
 

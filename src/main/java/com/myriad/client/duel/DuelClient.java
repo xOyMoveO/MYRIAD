@@ -96,8 +96,7 @@ public final class DuelClient {
             else if (phase("PREPARE")) mc.setScreenAndShow(new DuelBuildScreen());
             return;
         }
-        mc.setScreenAndShow(new DuelLobby(parent));
-        send("refresh");
+        LobbyClient.openLobby();
     }
 
     public static void pause(Screen parent) {

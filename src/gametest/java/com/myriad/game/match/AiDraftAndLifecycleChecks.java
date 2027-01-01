@@ -1,5 +1,8 @@
 package com.myriad.game.match;
 
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.google.gson.JsonObject;
 import com.myriad.character.CharacterType;
 import com.myriad.game.EarlyRemake;
@@ -15,11 +18,8 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.ParticipantType;
 import com.myriad.game.arena.MatchProgress;
 import com.myriad.game.lobby.AiLobbyConfig;
-import com.myriad.game.lobby.AiLobbyManager;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.network.LobbyNetworking;
-import com.myriad.network.payload.AiLobbyActionPayload;
-import com.myriad.network.payload.AiLobbySnapshotPayload;
 import com.myriad.network.payload.MatchTabPayload;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashMap;
@@ -53,7 +53,6 @@ public final class AiDraftAndLifecycleChecks {
             suite.install();
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
-            AiLobbyManager.setRngForTest(new Random(363L));
 
             testDraftPriorities(suite);
             testVisibilityDraftAndSubstitution(suite, server);
@@ -65,10 +64,6 @@ public final class AiDraftAndLifecycleChecks {
         } catch (Exception e) {
             throw new RuntimeException(e);
         } finally {
-            AiLobbyManager.setSoloModeOverrideForTest(null);
-            AiLobbyManager.setRouteReadyOverrideForTest(null);
-            AiLobbyManager.setRngForTest(null);
-            AiLobbyManager.clear();
             AiMatchRuntime.cleanup(server);
             if (GameManager.get() != null) {
                 GameManager.get().resetToLobby(server, false);
@@ -161,9 +156,6 @@ public final class AiDraftAndLifecycleChecks {
     }
 
     private static void resetArena(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
-        AiLobbyManager.setSoloModeOverrideForTest(null);
-        AiLobbyManager.setRouteReadyOverrideForTest(null);
-        AiLobbyManager.clear();
         AiMatchRuntime.cleanup(server);
         if (GameManager.get() != null) {
             GameManager.get().resetToLobby(server, false);
@@ -177,7 +169,6 @@ public final class AiDraftAndLifecycleChecks {
 
     private static void testVisibilityDraftAndSubstitution(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
         resetArena(suite, server);
-        AiLobbyManager.setSoloModeOverrideForTest(false);
         ServerPlayer h1 = suite.player(1);
         ServerPlayer h2 = suite.player(2);
         ServerPlayer h3 = suite.player(3);
@@ -275,12 +266,10 @@ public final class AiDraftAndLifecycleChecks {
 
     private static void testFivePoolLockedZeroDeadlockAndOfflinePick(ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
         resetArena(suite, server);
-        AiLobbyManager.setSoloModeOverrideForTest(true);
         ServerPlayer solo = suite.player(1);
 
         // Single-human solo start -> sole human MUST be first pick of their team (index 0 or 1 in 1-2-2-1 order)!
-        suite.check(AiLobbyManager.handle(solo, new AiLobbyActionPayload("solo_start", 0L, "", "")),
-                "solo match started");
+        MatchRoomChecks.bots(suite,solo,AiLobbyConfig.defaults());
         GameManager gm = GameManager.get();
         List<UUID> order = gm.queuePickOrder();
         int humanOrderIdx = order.indexOf(solo.getUUID());
@@ -298,13 +287,14 @@ public final class AiDraftAndLifecycleChecks {
             tick(suite, 1);
         }
         suite.check(solo.getUUID().equals(gm.queueCurrentPicker()), "reached offline human's pick turn");
-        // After 10s (200t), offline human must STILL be waiting (full 20s = 400t, NOT skipped!).
-        tick(suite, 200);
-        suite.check(solo.getUUID().equals(gm.queueCurrentPicker()), "offline human gets full 20s turn");
-        // After remaining 205t, offline human auto-locks their valid private preselect "yunsheng"!
-        tick(suite, 205);
-        suite.check("yunsheng".equals(gm.queuePickedRole(solo.getUUID())),
-                "offline human locks valid private preselection on 20s timeout");
+        gm.pickDisconnect(solo.getUUID());
+        tick(suite,99);
+        suite.check(solo.getUUID().equals(gm.queueCurrentPicker()),"grace has not expired");
+        tick(suite,1);
+        suite.check(!solo.getUUID().equals(gm.queueCurrentPicker()) && gm.queuePickedRole(solo.getUUID()).isEmpty(),
+                "offline player yields to AI without revealing a private preselection");
+        for (int i=0;i<550 && gm.queuePickedRole(solo.getUUID()).isEmpty();i++) tick(suite,1);
+        suite.check(!gm.queuePickedRole(solo.getUUID()).isEmpty(),"offline second turn locks a legal pick");
         reconnect(suite, solo);
 
         // Keep the constrained legacy draft and also prove that every policy is selectable.
@@ -360,11 +350,10 @@ public final class AiDraftAndLifecycleChecks {
 
         // 2. Live Coop Unanimous Early End (2 coop humans) + external pure-queue preservation!
         resetArena(suite, server);
-        AiLobbyManager.setSoloModeOverrideForTest(false);
         ServerPlayer p1 = suite.player(1);
         ServerPlayer p2 = suite.player(2);
         ServerPlayer waiter = suite.player(3);
-        QueueLobby.handle(waiter, new LobbyNetworking.Action("join", "", QueueLobby.snapshot(waiter).queueToken()));
+        MatchRoomChecks.action(suite,waiter,Op.CREATE,0,0,"3v3");
 
         List<MatchSeat.Spec> coopSpecs = List.of(
                 MatchSeat.Spec.human(p1.getUUID(), p1.getName().getString(), Faction.GUARDIAN),
@@ -384,8 +373,8 @@ public final class AiDraftAndLifecycleChecks {
         QueueLobby.handle(p2, new LobbyNetworking.Action("coop_end", "", QueueLobby.snapshot(p2).queueToken()));
         suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),
                 "unanimous coop early end cleans up AI match cleanly");
-        suite.check(QueueLobby.snapshot(waiter).position() == 1,
-                "external pure-queue waiter keeps FIFO position after coop early end");
+        suite.check(MatchRooms.view(waiter).host(),
+                "next room keeps its host after coop early end");
 
         // 3. PvP 1v1 human + 4 AI: temporary disconnect does NOT convert to coop; all humans offline > 60s auto aborts!
         List<MatchSeat.Spec> pvpSpecs = List.of(
@@ -416,7 +405,6 @@ public final class AiDraftAndLifecycleChecks {
     private static void testRestartAbortLegacyCheckpointCrystalAndRematch(
             ArenaFixtureChecks.Suite suite, MinecraftServer server) throws Exception {
         resetArena(suite, server);
-        AiLobbyManager.setSoloModeOverrideForTest(true);
         ServerPlayer solo = suite.player(1);
 
         // Start solo match with custom pin + HARD difficulty + 115% assist.
@@ -425,13 +413,14 @@ public final class AiDraftAndLifecycleChecks {
                 .setSlotDifficulty(3, AiDifficulty.HARD)
                 .setSlotPinnedRole(3, "luoxia")
                 .setSlotAssist(3, new AiStatAssist(115, 100, 100));
-        suite.check(AiLobbyManager.handle(solo, new AiLobbyActionPayload("solo_start", 0L, "", custom.toJsonString())),
-                "solo custom match started for checkpoint & crystal test");
+        MatchRoomChecks.bots(suite,solo,custom);
 
         // Save checkpoint mid-match (aiMatch = true) and simulate dedicated server restart restore!
         JsonObject aiCheckpoint = MatchProgress.checkpoint();
         suite.check(aiCheckpoint.has("aiMatch") && aiCheckpoint.get("aiMatch").getAsBoolean(),
                 "checkpoint tags unfinished AI match");
+        aiCheckpoint.remove("controllers");
+        aiCheckpoint.addProperty("version",1);
         MatchProgress.restoreCheckpoint(server, aiCheckpoint);
         suite.check(GameManager.get().getPhase() == GameManager.Phase.WAITING && !AiMatchRuntime.hasSeats(),
                 "restarting server with unfinished AI checkpoint marks no-fault abort and does not resume AI match");
@@ -449,8 +438,9 @@ public final class AiDraftAndLifecycleChecks {
                 "legacy checkpoint without aiMatch field restores cleanly");
 
         // Solo rematch ("再来一局") preserves manual pin, difficulty, assist and re-verifies eligibility!
-        suite.check(AiLobbyManager.handle(solo, new AiLobbyActionPayload("solo_rematch", 0L, "", "")),
-                "solo_rematch starts new match with remembered manual items");
+        MatchRoomChecks.action(suite,solo,Op.REMATCH,0,0,"");
+        suite.check(MatchRooms.view(solo).host(),"replay creates a new room");
+        MatchRoomChecks.action(suite,solo,Op.START,0,0,"");
         long keptCustom = AiMatchRuntime.aiSeats().stream()
                 .filter(s -> "luoxia".equals(s.pinnedCharacterId())
                         && s.difficulty() == AiDifficulty.HARD
@@ -504,7 +494,7 @@ public final class AiDraftAndLifecycleChecks {
         var before = new HashMap<UUID, Integer>();
         for (var ai : AiMatchRuntime.aiPlayers()) before.put(ai.getUUID(), PlayerDataProvider.get(ai).getMatchGoldEarned());
         var banner = GameManager.formatMatchAiBanner();
-        var summary = AiLobbyManager.activeMatchAiSummary();
+        var summary = gm.rosterView().lobbySummary();
         JsonObject frozen = MatchProgress.checkpoint();
         // This in-process restart reuses the player instance. A reconnecting client has no cached rows.
         com.myriad.network.BattleSnapshots.of(solo).sendTab(new MatchTabPayload(-1, 0, List.of()));
@@ -525,17 +515,16 @@ public final class AiDraftAndLifecycleChecks {
                 "a settled AI checkpoint retains the exact report and winner without restarting AI");
         tick(suite, 69);
         MatchTabPayload.sync(server);
-        AiLobbyManager.sync(solo);
+        MatchRooms.sync(solo);
         suite.onSend = (viewer, packet) -> {};
         var tab = sent.stream().filter(MatchTabPayload.class::isInstance).map(MatchTabPayload.class::cast)
                 .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("Missing restored packet, received: " + sent.stream().map(o -> o.getClass().getSimpleName()).toList()));
-        var lobby = sent.stream().filter(AiLobbySnapshotPayload.class::isInstance).map(AiLobbySnapshotPayload.class::cast)
-                .reduce((a, b) -> b).orElseThrow(() -> new AssertionError("Missing restored packet, received: " + sent.stream().map(o -> o.getClass().getSimpleName()).toList()));
+        var lobby=restored.rosterView();
         suite.check(tab.players().size() == 6 && tab.aiBanner().equals(banner)
                         && tab.players().stream().allMatch(row -> row.id().equals(solo.getUUID())
                                 ? !row.ai() : row.ai() && !row.aiTag().isEmpty() && before.get(row.id()) == row.gold())
-                        && lobby.activeMatchHumans() == 1 && lobby.activeMatchAis() == 5
-                        && lobby.activeMatchAiSummary().equals(summary),
+                        && lobby.humans() == 1 && lobby.ais() == 5
+                        && lobby.lobbySummary().equals(summary),
                 "Restored ending sends the frozen identities, earned gold, AI banner and lobby counts");
         suite.check(restored.getPhase() == GameManager.Phase.ENDED && HeroRespawnSystem.tick(solo)
                         && HeroRespawnSystem.isWaiting(solo) && solo.isSpectator()
