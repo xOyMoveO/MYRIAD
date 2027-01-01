@@ -168,6 +168,60 @@ public final class AiEncounterCapture {
         client.waitTicks(6);
     }
 
+    /** Opt-in combined fixture only, inside the freshly created bundled world. */
+    private static void skyApproach(ClientGameTestContext client, MinecraftServer server, UUID host) {
+        var route = new com.myriad.game.realm.SkyApproach(true, true);
+        var arena = MatchArena.arenaLevel(server);
+        var file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("rf-probe.json");
+        var patch = new com.myriad.game.realm.RealmTerrain(file,arena,UUID.randomUUID(),
+                com.myriad.game.realm.SkyApproach.CF1,route.cells(),route::authorized);
+        var start = route.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
+        execute(client,server,()->{
+            for (var cell : route.cells()) arena.getChunkAt(cell.pos());
+            try {
+                if (patch.install()!=com.myriad.game.realm.TerrainPatch.Result.APPLIED)
+                    throw new AssertionError("Blocked sky approach");
+            } catch (IOException e) { throw new AssertionError(e); }
+            server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-28,true);
+        });
+        try {
+            client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1
+                    && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(start.add(-1,0,0)))
+                    .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
+            client.waitTicks(18);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-approach"));
+            var forward = com.mojang.blaze3d.platform.InputConstants.KEY_W;
+            client.getInput().holdKey(forward);
+            try {
+                client.waitFor(mc -> mc.player.getY()>=94.99 && mc.player.getX() < -28, 240);
+            } finally {
+                client.getInput().releaseKey(forward);
+            }
+            client.waitTicks(10);
+            execute(client,server,()->{
+                var p = server.getPlayerList().getPlayer(host);
+                if (!p.onGround() || p.position().distanceToSqr(route.landing())>9)
+                    throw new AssertionError("Server did not confirm landing " + p.position());
+                System.out.println("[realmfall-client] server landing "+p.position());
+                p.teleportTo(arena,p.getX(),p.getY(),p.getZ(),Set.of(),-90,38,true);
+            });
+            client.waitTicks(15);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
+        } finally {
+            execute(client,server,()->{
+                GameManager.get().resetToLobby(server,false);
+                try {
+                    if (patch.restore()!=com.myriad.game.realm.TerrainPatch.Result.CLEAN)
+                        throw new AssertionError("Unclean sky approach");
+                    if (!server.saveEverything(true,true,true)) throw new AssertionError("Save failed");
+                    patch.releaseAfterSave();
+                } catch (IOException e) { throw new AssertionError(e); }
+            });
+        }
+        client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.WAITING,240);
+        System.out.println("[realmfall-client] PASS entry, ascent, server landing, return and cleanup");
+    }
+
     private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {
         client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot()!=null && com.myriad.client.LobbyClient.snapshot().switchable(),200);
         // Both maps have eight zones. Count alone cannot detect a stale map after switching.
@@ -197,6 +251,10 @@ public final class AiEncounterCapture {
                     || QueueLobby.snapshot(p).switchable() || AiMatchRuntime.aiPlayers().size()!=5)
                 throw new AssertionError("Incorrect battle entry "+p.position());
         });
+        if ("1".equals(System.getenv("MYRIAD_REALMFALL"))) {
+            skyApproach(client,server,host);
+            return;
+        }
         System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-spawn"));
         execute(client,server,()->{
             var p=server.getPlayerList().getPlayer(host);

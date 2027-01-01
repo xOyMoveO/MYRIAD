@@ -9,6 +9,9 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
@@ -23,9 +26,12 @@ import static com.myriad.game.realm.TerrainPatch.Result.*;
 public final class RealmTerrain {
     public enum Tile {
         MARBLE(Blocks.QUARTZ_BLOCK), RIB(Blocks.QUARTZ_PILLAR), INLAY(Blocks.GOLD_BLOCK),
-        LIGHT(Blocks.SEA_LANTERN), GLASS(Blocks.GLASS);
-        final Block block;
-        Tile(Block block) { this.block = block; }
+        LIGHT(Blocks.SEA_LANTERN), GLASS(Blocks.GLASS),
+        WEST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST)),
+        EAST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
+        final BlockState state;
+        Tile(Block block) { this(block.defaultBlockState()); }
+        Tile(BlockState state) { this.state = state; }
     }
 
     public record Cell(int x, int y, int z, Tile tile) {
@@ -77,17 +83,22 @@ public final class RealmTerrain {
     }
 
     private boolean placed(Cell cell) {
-        return level.getBlockState(cell.pos()).equals(cell.tile.block.defaultBlockState());
+        return level.getBlockState(cell.pos()).equals(cell.tile.state);
     }
 
     /** Reserve all cells before writing. Pending intent also blocks a second match after interruption. */
-    public TerrainPatch.Result install() throws IOException {
-        if (!Files.notExists(path) || !clear() || !expected.cells.stream().allMatch(this::original)) return REJECTED;
+    boolean reserve() throws IOException {
+        if (!Files.notExists(path) || !clear() || !expected.cells.stream().allMatch(this::original)) return false;
         RealmFile.write(path, expected);
+        return true;
+    }
+
+    public TerrainPatch.Result install() throws IOException {
+        if (!reserve()) return REJECTED;
         try {
             for (Cell cell : expected.cells) {
                 if (!original(cell)) return restore();
-                level.setBlockAndUpdate(cell.pos(), cell.tile.block.defaultBlockState());
+                level.setBlockAndUpdate(cell.pos(), cell.tile.state);
                 if (!placed(cell)) return restore();
             }
             return expected.cells.stream().allMatch(this::placed) ? APPLIED : restore();
