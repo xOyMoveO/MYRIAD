@@ -22,10 +22,14 @@ final class SkyCampChecks {
             for (long elapsed : new long[]{4200,9600,14400,16200}) {
                 var budget=plan.budget(elapsed);
                 s.check(base.total().equals(budget.total()),"camp supply inflation");
+                if (elapsed>=14400)
+                    s.check(budget.skySlots()==6,"ground return camps");
                 int gold=0, xp=0;
                 for (var p : points) {
                     var slot=plan.spawn(p.id(),life,elapsed);
                     s.check(slot!=null && plan.spawn(p.id(),life+1,elapsed)==null,"duplicate life "+p.id());
+                    if (elapsed>=14400 && p.id().endsWith("hare_tower"))
+                        s.check(slot.form()==null,"tower-side income preserved");
                     if (slot.form()!=null) {
                         forms.add(slot.form());
                         var foot=BlockPos.containing(slot.feet());

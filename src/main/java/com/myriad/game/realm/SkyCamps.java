@@ -50,7 +50,7 @@ public final class SkyCamps {
         Form form=switch (id.substring(2)) {
             case "hare_front" -> Form.SPRITE;
             case "scout_in" -> Form.FALCON;
-            case "hare_tower" -> deep ? Form.SENTINEL : null;
+            case "hare_tower" -> deep && !full ? Form.SENTINEL : null;
             case "scout_home" -> deep && !full ? Form.FALCON : null;
             case "walker" -> full ? Form.COLOSSUS : null;
             default -> null;
@@ -61,7 +61,10 @@ public final class SkyCamps {
         if (form==Form.SPRITE || form==Form.SENTINEL) feet=feet.add(side*2,0,2);
         else feet=feet.add(-side*2,0,-2);
         // One of the two patrol forms alternates on successive lives, mirrored on both sides.
-        if (full && form==Form.FALCON && generation%2!=0) form=Form.DRAKE;
+        if (full && generation%2!=0) {
+            if (form==Form.FALCON) form=Form.DRAKE;
+            else if (form==Form.SPRITE) form=Form.SENTINEL;
+        }
         return new Spawn(id,generation,form,feet,value);
     }
 
