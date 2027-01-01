@@ -178,6 +178,11 @@ public final class AiEncounterCapture {
         var root = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
         var patch = new com.myriad.game.realm.SkyCity(root,arena,UUID.randomUUID());
         var start = route.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
+        // A spectator position in open air can be reset by the active match before the screenshot.
+        var floor = new com.myriad.game.realm.RealmTerrain.Cell(-23,94,-26,
+                com.myriad.game.realm.RealmTerrain.Tile.MARBLE);
+        var camera = new com.myriad.game.realm.RealmTerrain(root.resolve("sky-camera.json"),arena,UUID.randomUUID(),
+                com.myriad.game.realm.SkyApproach.CF1,List.of(floor),floor.pos()::equals);
         execute(client,server,()->{
             for (var cell : patch.cells()) arena.getChunkAt(cell.pos());
             server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-38,true);
@@ -250,14 +255,28 @@ public final class AiEncounterCapture {
                 client.waitTicks(name.equals("strike") ? 44 : 28);
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+name));
             }
-            execute(client,server,()->server.getPlayerList().getPlayer(host)
-                    .teleportTo(arena,-22.5,97,-25.5,Set.of(),106,3,true));
+            var lookout = net.minecraft.world.phys.Vec3.atBottomCenterOf(floor.pos().above());
+            execute(client,server,()->{
+                try {
+                    if (camera.install()!=com.myriad.game.realm.TerrainPatch.Result.APPLIED)
+                        throw new AssertionError("Occupied capture position");
+                } catch (IOException e) { throw new AssertionError(e); }
+                var p=server.getPlayerList().getPlayer(host);
+                p.setGameMode(GameType.ADVENTURE);
+                p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                p.teleportTo(arena,lookout.x,lookout.y,lookout.z,Set.of(),106,0,true);
+            });
+            client.waitFor(mc -> mc.player.position().distanceToSqr(lookout)<.04 && mc.player.onGround(),120);
             for (var form : com.myriad.game.realm.SkyCamps.Form.values()) {
                 client.runOnClient(mc -> {
                     SkyView.show(route,2,false,0,true);
                     SkyView.specimen(form);
                 });
                 client.waitTicks(20);
+                client.runOnClient(mc -> {
+                    if (mc.player.position().distanceToSqr(lookout)>.04 || !SkyView.rendered(form))
+                        throw new AssertionError("Missed specimen "+form+" from "+mc.player.position());
+                });
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
             }
         } finally {
@@ -267,9 +286,12 @@ public final class AiEncounterCapture {
                 if (server.getPlayerList().getPlayer(host).level() == arena)
                     throw new AssertionError("Player still in arena before removal");
                 try {
+                    if (camera.restore()!=com.myriad.game.realm.TerrainPatch.Result.CLEAN)
+                        throw new AssertionError("Unclean capture position");
                     if (!patch.cleanup())
                         throw new AssertionError("Unclean sky approach");
                     if (!server.saveEverything(true,true,true)) throw new AssertionError("Save failed");
+                    if (java.nio.file.Files.exists(root.resolve("sky-camera.json"))) camera.releaseAfterSave();
                     patch.releaseAfterSave();
                 } catch (IOException e) { throw new AssertionError(e); }
             });

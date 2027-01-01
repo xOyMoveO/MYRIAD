@@ -21,6 +21,12 @@ public final class SkyView {
     private static SkyView current;
     private CherryRiftAnimation warden;
     private SkyCamps.Form display;
+    private SkyCamps.Form submitted;
+
+    public static boolean rendered(SkyCamps.Form form) {
+        var sky=active();
+        return sky!=null && sky.submitted==form;
+    }
     private CherryRiftAnimation creature;
     private ItemStackRenderState[] parts = new ItemStackRenderState[0];
 
@@ -56,6 +62,7 @@ public final class SkyView {
             var clip=motion.telegraph() ? creature.attack : motion.grounded() ? creature.idle : creature.move;
             creature.submit(clip,age%clip.duration(),parts,pose,context.submitNodeCollector(),0x00f000f0,
                     OverlayTexture.NO_OVERLAY,0);
+            submitted=display;
         } finally { pose.popPose(); }
     }
     private long wardenStart;
