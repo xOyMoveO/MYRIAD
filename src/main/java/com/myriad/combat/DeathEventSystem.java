@@ -88,6 +88,7 @@ public final class DeathEventSystem {
                 return true;
             }
             if (!matchVoid && com.myriad.character.skills.huzuo.Solo.intercept(player, creditedKiller(player,source.getEntity()))) return true;
+            com.myriad.character.skills.keheng.KehengTimeFields.death(player);
             if (com.myriad.game.duel.Duels.participant(player.getUUID())) {
                 com.myriad.game.duel.DuelCombat.died(player, source.getEntity());
                 return true;

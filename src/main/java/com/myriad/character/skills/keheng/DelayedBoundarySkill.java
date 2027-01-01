@@ -1,24 +1,57 @@
 package com.myriad.character.skills.keheng;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
-import com.myriad.character.ability.*;
-import com.myriad.combat.DamageCalc;
-import java.util.List;
+import com.myriad.registry.*;
+import java.util.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.*;
+import static com.myriad.combat.DamageCalc.Kind.MAGIC;
+
+/** 千瞬. Only the living caster's sequence can be interrupted by control or rewind. */
 public final class DelayedBoundarySkill extends KehengSkill {
-    public static final double RANGE = 10, RADIUS = 3.5;
-    public static final int WARNING_TICKS = 9;
-    public static int durationTicks(int rank) { return 60 + 5 * (rank - 1); }
-    public static double actionRate(int rank) { return .65 - .025 * (rank - 1); }
-    private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 80, 22.5f, .45f);
-
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE);
-    }
-
+    public static final double RANGE=5.5;
+    private static final AbilityDamageFormula CUT=AbilityDamageFormula.spellPower(MAGIC,26,5,.13f).segment("skill.myriad.damage.keheng_cut",5);
+    private static final AbilityDamageFormula LAST=AbilityDamageFormula.spellPower(MAGIC,65,10,.35f).segment("skill.myriad.damage.keheng_last",1);
     public DelayedBoundarySkill(Definition d){super(d);}
-    @Override public boolean needsPoint(){return true;}
-    @Override public double pointRange(AbilityRuntime.Cast c){return RANGE;}
-    @Override public double previewRadius(AbilityRuntime.Cast c){return RADIUS;}
-    @Override public void release(AbilityRuntime.Cast c){c.offensiveAction();WeaponPosePayload.play(c.player, Move.BOUNDARY, 8);
-        KehengTimeFields.ground(c,c.point,RADIUS,WARNING_TICKS,durationTicks(c.rank),actionRate(c.rank),DAMAGE.value(c),0);}
+    @Override public List<AbilityDamageFormula> damageFormulas(){return List.of(CUT,LAST);}
+    @Override public boolean canRelease(Cast c){return KehengBasic.pick(c.player,false)!=null;}
+    @Override public void release(Cast c){
+        var target=KehengBasic.pick(c.player,false);
+        var eye=c.player.getEyePosition();
+        c.offensiveAction();
+        WeaponPosePayload.play(c.player,Move.FOLLOW,16);
+        KehengState.of(c.player).cutting=true;
+        sequence(c,target,eye,1);
+        EngravedEchoSkill.repeat(c,eye,m->sequence(c,target,eye,m));
+    }
+    private static void sequence(Cast c,LivingEntity t,Vec3 origin,float scale){
+        boolean body=scale==1;
+        var state=KehengState.of(c.player);
+        int[] times={0,2,4,6,8,15};
+        int[] index={0};
+        java.util.function.DoublePredicate step=age->{
+            var from=body?c.player.getEyePosition():origin;
+            var at=t.getBoundingBox().getCenter();
+            if(!SkillTargets.enemy(c.player,t)||from.distanceToSqr(at)>64||!KehengTimeFields.clear(c.player,from,at)
+                    ||body&&(!state.cutting||KehengState.interrupted(c.player))){
+                if(body)state.cutting=false;
+                return false;
+            }
+            if(age+1e-6<times[index[0]])return true;
+            int i=index[0]++;
+            EngravedEchoSkill.hit(c,t,(i==5?LAST:CUT).value(c),scale);
+            KehengVisuals.cut(c,at,at.subtract(from),i,!body);
+            if(i==5&&body)state.cutting=false;
+            return i<5;
+        };
+        if (!step.test(0))return;
+        if(body)c.actionWhile(15,step);
+        else c.whileActive(15,age->step.test(age));
+    }
 }

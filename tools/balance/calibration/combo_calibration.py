@@ -169,17 +169,9 @@ class Replay:
         self.recasts = {}
         self.field_token = {}
         self.marks = {}
-        self.engraving = {}
-        self.engraving_seen = set()
-        self.keheng_marks = {}
-        initial_marks = int(self.conditions.get("kehengMarks", 0))
-        if initial_marks > 0:
-            for idx in range(len(self.enemies)):
-                self.keheng_marks[idx] = (min(3, initial_marks), self.tick + 100)
         self.herbal_stacks = 0
         self.herbal_last = -100
         self.herbal_token = None
-        self.constant_step_ready = 0
         self.hit_labels = {}
         self.quick_until = 0
         self.last_action_tick = 0
@@ -444,18 +436,6 @@ class Replay:
             self.ready["luoxia_sunset_line"] = self.ready.get("luoxia_sunset_line", self.tick)
             self.ready["luoxia_slant_step"] = self.tick
             self.grant_instant_sweet("luoxia_sunset_line")
-        if passive == "keheng_kehen" and token is not None:
-            seen, expires = self.engraving.get(target, (set(), -1))
-            if (target, token) not in self.engraving_seen:
-                self.engraving_seen.add((target, token))
-                if self.tick >= expires:
-                    seen = set()
-                    expires = self.tick + effect(self.skills[passive], "mark_window")
-                seen.add(token)
-                self.engraving[target] = seen, expires
-                if len(seen) == effect(self.skills[passive], "marks_to_trigger"):
-                    del self.engraving[target]
-                    self.formula_hit(enemy, passive, "damage", indirect=True)
         if passive == "g2_qingluo_pb" and self.tick - self.herbal_last >= 4:
             if token is None or token != self.herbal_token:
                 self.herbal_stacks = min(3, self.herbal_stacks + 1)
@@ -505,11 +485,6 @@ class Replay:
         if data.get("motion"):
             self.motion = (skill, self.action_progress + self.value(skill, data["motion"]))
         passive = self.selected_passive()
-        if (passive == "keheng_hengbu" and skill in ("keheng_cuopaibu", "keheng_suixing")
-                and self.tick >= self.constant_step_ready):
-            self.constant_step_ready = self.tick + effect(self.skills[passive], "internal_cooldown")
-            value = amount(effect(self.skills[passive], "shield"), self.ranks[passive], self.stats)
-            self.shield(self.caster, value, effect(self.skills[passive], "shield_duration"), passive)
         if data.get("recast"):
             self.recasts[skill] = (self.tick + self.value(skill, data["recastWindow"]), self.position)
             self.field_token[skill] = token
@@ -612,39 +587,6 @@ class Replay:
                 if stay is not None and row.get("area"):
                     duration = min(duration, stay)
                 self.control(enemy, "slow", duration, skill, self.value(skill, row["rate"]))
-            elif kind == "keheng_penetration":
-                actual = max(0, int(self.conditions.get("corridorProjectiles", 0)))
-                cap = int(self.value(skill, row["shatterCap"]))
-                counted = min(actual, cap)
-                boost = 1.0 + row.get("shatterBoostPerProjectile", 0.15) * counted
-                self.record("shatter", skill=skill, actualShattered=actual, countedForBoost=counted,
-                            boostMultiplier=boost, capped=actual > cap)
-                primary = effect(self.skills[skill], row["effect"])
-                primary_raw = amount(primary, self.ranks[skill], self.stats) * boost
-                hit = self.damage(enemy, primary_raw, primary["kind"], skill, indirect=True, label="primary")
-                if hit:
-                    stacks, expires = self.keheng_marks.get(index, (0, -1))
-                    if self.tick >= expires:
-                        stacks = 0
-                    if stacks == 0 and index in self.engraving:
-                        seen, eng_exp = self.engraving[index]
-                        if self.tick < eng_exp:
-                            stacks = len(seen)
-                    if stacks > 0:
-                        self.keheng_marks.pop(index, None)
-                        self.engraving.pop(index, None)
-                        exe = effect(self.skills[skill], row["executeEffect"])
-                        exe_raw = amount(exe, self.ranks[skill], self.stats) * stacks
-                        self.damage(enemy, exe_raw, exe["kind"], skill, indirect=True,
-                                    label=f"mark_execute_x{stacks}", rapid=True)
-                    else:
-                        self.keheng_marks[index] = (1, self.tick + 100)
-                if counted > 0:
-                    splash = effect(self.skills[skill], row["splashEffect"])
-                    splash_raw = amount(splash, self.ranks[skill], self.stats)
-                    for i_proj in range(counted):
-                        self.damage(enemy, splash_raw, splash["kind"], skill, indirect=True,
-                                    label=f"chrono_splash_{i_proj + 1}", rapid=True)
             else:
                 speed = self.value(skill, row.get("speed"))
                 due = ceil(max(0.01, self.distance(enemy) - self.initial["targetCollisionDistanceAllowance"]) / speed) if speed else 0

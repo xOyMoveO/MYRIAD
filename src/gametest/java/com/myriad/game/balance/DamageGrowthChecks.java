@@ -102,7 +102,7 @@ public final class DamageGrowthChecks {
             for (Build build : BUILDS) {
                 double attackPower = 65 + 15.0 * build.strength();
                 // Keheng's fully charged vanilla melee uses the roster's exact basic attack roll.
-                add(helper, trials, CharacterType.KEHENG, Attack.MELEE, build, attackPower * PHYSICAL_FACTOR, false);
+                add(helper, trials, CharacterType.KEHENG, Attack.MELEE, build, (82.5+10*build.wisdom()) * MAGIC_FACTOR, false);
                 add(helper, trials, CharacterType.YIKE, Attack.YIKE, build, attackPower * PHYSICAL_FACTOR, true);
                 add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, build,
                         (100 + 15.0 * build.strength()) * .50 * 1.18 * PHYSICAL_FACTOR, true);
@@ -122,7 +122,7 @@ public final class DamageGrowthChecks {
             }
             add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, ZERO, 34.88, false);
             add(helper, trials, CharacterType.LINGYUAN, Attack.SWORD_HEART, new Build(0, 1), 40.00, false);
-            add(helper, trials, CharacterType.KEHENG, Attack.MELEE, 20, ZERO, 141 * PHYSICAL_FACTOR, false);
+            add(helper, trials, CharacterType.KEHENG, Attack.MELEE, 20, ZERO, 272.5 * MAGIC_FACTOR, false);
             add(helper, trials, CharacterType.YIKE, Attack.YIKE, 20, new Build(1, 0), 137 * PHYSICAL_FACTOR, true);
             // Lv20 automatically grants rank five of the selected passive, i.e. 50% + 4 × 3%.
             add(helper, trials, CharacterType.LUOXIA, Attack.FULL_DRAW, 20, ZERO, 480 * .62 * 1.18 * PHYSICAL_FACTOR, false);
@@ -199,7 +199,7 @@ public final class DamageGrowthChecks {
         if (tick == 1) {
             switch (trial.attack()) {
                 case MAGE -> PlayerDataProvider.onRightClickItem(actor, actor.getMainHandItem());
-                case MELEE -> swing(actor, trial.target());
+                case MELEE -> { actor.setXRot(27); BasicAttackSystem.tryAttack(actor,-1); }
                 case YIKE -> BasicAttackSystem.tryAttack(actor, 0);
                 case FULL_DRAW -> {
                     learn(actor, 1);

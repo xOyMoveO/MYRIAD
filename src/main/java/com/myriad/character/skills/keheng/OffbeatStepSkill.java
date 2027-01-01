@@ -1,101 +1,145 @@
 package com.myriad.character.skills.keheng;
 
+import com.myriad.character.*;
 import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import com.myriad.registry.*;
+import java.util.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.*;
 
-/** 常规二 W：错拍步 — 4.5 格冲刺并在起点留下缓时残圈；冲刺路径 1.8 格内擦过被己方缓时的敌方独立弹体触发窃时并重置普攻后摇。 */
+/** 瞬隙. Spend at commit only. Both uses share one sequential recovery clock. */
 public final class OffbeatStepSkill extends KehengSkill {
-    public static final int FIELD_TICKS = 30, SHIELD_TICKS = 40, DASH_TICKS = 5;
-    public static final double FIELD_RADIUS = 2, FIELD_RATE = .8, DASH_RANGE = 4.5, GRAZE_RADIUS = TimeTheft.GRAZE_RADIUS;
-    private static final SupportAmount SHIELD = new SupportAmount(SupportEffect.SHIELD, SupportScaling.TOTAL_SPELL, 35, 12.5f, .15f);
-
-    @Override public List<SupportAmount> supportAmounts() { return List.of(SHIELD); }
-
-    @Override public Map<String, Number> descriptionFields(int rank) {
-        return Map.of(
-                "dash_range", DASH_RANGE,
-                "dash_time", DASH_TICKS / 20.0,
-                "shield_time", SHIELD_TICKS / 20.0,
-                "field_radius", FIELD_RADIUS,
-                "field_time", FIELD_TICKS / 20.0,
-                "field_rate", FIELD_RATE,
-                "graze_radius", GRAZE_RADIUS,
-                "w_refund", TimeTheft.W_COOLDOWN_REFUND_TICKS / 20.0,
-                "q_refund", TimeTheft.Q_COOLDOWN_REFUND_TICKS / 20.0);
+    public static final double DASH_RANGE=6;
+    public OffbeatStepSkill(Definition d){super(d);}
+    @Override public int cooldownTicks(Cast c){return 0;}
+    @Override public boolean cooldownReady(Cast c){
+        var s=KehengState.of(c.player);
+        return s.charges>0 && c.now()>=s.nextBlink && super.cooldownReady(c);
     }
-
-    public OffbeatStepSkill(Definition d) { super(d); }
-
-    @Override public void dashPose(AbilityRuntime.Cast c, DashPose phase, Vec3 direction) {
-        var movement = c.memory("step_origin");
-        if (phase == DashPose.START) {
-            movement.point = c.player.position();
-            WeaponPosePayload.travel(c, Move.STEP, 5, 0, direction);
-        } else if (phase == DashPose.MOVING && movement.point != null) {
-            float progress = (float) Math.clamp(c.player.position().subtract(movement.point).dot(direction) / 4.5, 0, 1);
-            if (progress > 0) WeaponPosePayload.travel(c, Move.STEP, 5, progress, direction);
-        } else if (phase == DashPose.CANCEL || phase == DashPose.FINISH) {
-            movement.point = null;
-            WeaponPosePayload.play(c.player, Move.RELAX, 3);
+    private static int period(ServerPlayer p) {
+        var d=PlayerDataProvider.get(p);
+        return AbilityRuntime.effectiveCooldownTicks(p,d,FirstGroupSkills.node("keheng",3)
+                .getCooldownTicks(d.skillLevel("keheng_cuopaibu")));
+    }
+    static void recharge(ServerPlayer p,KehengState s,long now){
+        var data=PlayerDataProvider.get(p);
+        if(s.charges<2 && now>=s.nextCharge){
+            s.charges++;
+            if(s.charges<2)s.nextCharge=now+period(p);
+            data.setCooldown("keheng_cuopaibu",0);
+            data.setBuff("g1_keheng_recharge",s.charges==2?0:period(p));
+            data.setBuff("g1_keheng_charges",s.charges);
+            PlayerDataProvider.syncToClient(p);
         }
+        if(data.skillLevel("keheng_cuopaibu")>0)data.setBuff("g1_keheng_charges",s.charges);
     }
-
-    @Override public boolean canRelease(AbilityRuntime.Cast c) { return c.data.getBuff("g1_root") == 0; }
-
-    @Override public void release(AbilityRuntime.Cast c) {
-        c.offensiveAction();
-        KehengTimeFields.ground(c, c.player.position(), FIELD_RADIUS, 0, FIELD_TICKS, FIELD_RATE, 0, 0);
-        c.shield(c.player, SHIELD.value(c), SHIELD_TICKS);
-        KehengVisuals.watchShield(c, SHIELD_TICKS);
-        Set<UUID> collisions = new HashSet<>();
-        // The normal movement packet already carries the horizontal input direction; standing falls back to aim.
-        var input = c.player.getLastClientMoveIntent().multiply(1, 0, 1);
-        var direction = input.lengthSqr() > .001 ? input.normalize() : c.forward(1);
-        c.actionDash(direction.scale(DASH_RANGE), DASH_TICKS, 0,
-                (t, first) -> {},
-                (from, to) -> grazeProjectiles(c, from, to, collisions),
-                () -> {}, false, false);
-    }
-
-    private static void grazeProjectiles(AbilityRuntime.Cast c, Vec3 from, Vec3 to, Set<UUID> collisions) {
-        long now = c.now();
-        var slowed = KehengTimeFields.slowedEnemyProjectiles(c.player, now);
-        if (slowed.isEmpty()) return;
-        double bodyHeight = c.player.getBbHeight();
-        double halfWidth = c.player.getBbWidth() / 2;
-        double limitSqr = GRAZE_RADIUS * GRAZE_RADIUS;
-        var localBody = new AABB(-halfWidth, 0, -halfWidth, halfWidth, bodyHeight, halfWidth);
-        for (var proj : slowed) {
-            Vec3 r0 = proj.prevPosition().subtract(from);
-            Vec3 r1 = proj.position().subtract(to);
-            if (localBody.contains(r0) || localBody.contains(r1) || localBody.clip(r0, r1).isPresent()) {
-                collisions.add(proj.flightId());
-            } else if (!collisions.contains(proj.flightId())
-                    && distanceToRelativeBodySegmentSqr(r0, r1, bodyHeight) <= limitSqr) {
-                TimeTheft.onProjectileGraze(c.player, proj.flightId(), proj.position(), proj.direction(), now);
+    private record Landing(Vec3 feet,LivingEntity focus){}
+    private static boolean legal(ServerPlayer p,Vec3 at){
+        Vec3 from=p.position();
+        if(!AbilityTargeting.inRange(from,at,DASH_RANGE)||!AbilityTargeting.canStand(p,at)
+                ||com.myriad.character.skills.hanze.IceBarriers.blocksDash(p,from,at)
+                ||com.myriad.character.skills.rivet.RivetBarricades.blocksDash(p,from,at))return false;
+        int steps=(int)Math.ceil(at.distanceTo(from)*10);
+        var walls=new HashSet<net.minecraft.core.BlockPos>();
+        for(int i=1;i<=steps;i++){
+            var point=from.lerp(at,(double)i/steps);
+            var base=net.minecraft.core.BlockPos.containing(point);
+            if(!p.level().hasChunkAt(base)||!p.level().getWorldBorder().isWithinBounds(base)
+                    ||!com.myriad.game.arena.CloudforgeLayout.landing(p,point)
+                    ||com.myriad.game.duel.DuelArena.bound(p)&&!com.myriad.game.duel.DuelArena.allowed(point))return false;
+            for(int j=0;j<2;j++){
+                var pos=base.above(j);
+                var block=p.level().getBlockState(pos);
+                if(block.getCollisionShape(p.level(),pos).isEmpty())continue;
+                if(block.getDestroySpeed(p.level(),pos)<0||block.hasBlockEntity())return false;
+                walls.add(base);
+                if(walls.size()>2)return false;
             }
         }
+        return true;
+    }
+    static Vec3 safeNear(ServerPlayer p,Vec3 center,boolean blink){
+        for(int ring=0;ring<=3;ring++)for(int i=0;i<(ring==0?1:8);i++){
+            var offset=new Vec3(0,0,ring*.5).yRot((float)(Math.PI*i/4));
+            for(int y:new int[]{0,1,-1}){
+                var at=center.add(offset).add(0,y,0);
+                if(blink?legal(p,at):AbilityTargeting.canStand(p,at))return at;
+            }
+        }
+        return null;
+    }
+    private Landing landing(Cast c){
+        var p=c.player;
+        var eye=p.getEyePosition();
+        var aim=p.getLookAngle();
+        if(!p.isShiftKeyDown()){
+            var target=c.enemies(p.position(),6).stream().filter(t->c.hero(t)&&c.canAcquire(t)
+                    &&t.getBoundingBox().inflate(.38).clip(eye,eye.add(aim.scale(6))).isPresent())
+                    .max(Comparator.comparingDouble(t->t.getBoundingBox().getCenter().subtract(eye).normalize().dot(aim))).orElse(null);
+            if(target!=null){
+                var behind=target.position().subtract(Vec3.directionFromRotation(0,target.getYRot()).scale(1.25));
+                var at=safeNear(p,behind,true);
+                if(at!=null)return new Landing(at,target);
+                return null;
+            }
+        }
+        var at=freeLanding(p,c.forward(1));
+        return at==null?null:new Landing(at,null);
     }
 
-    private static double distanceToRelativeBodySegmentSqr(Vec3 r0, Vec3 r1, double height) {
-        double dx = r1.x - r0.x;
-        double dz = r1.z - r0.z;
-        double lenSqr = dx * dx + dz * dz;
-        if (lenSqr < 1E-8) return Double.POSITIVE_INFINITY;
-        double t = -(r0.x * dx + r0.z * dz) / lenSqr;
-        if (t < 0 || t > 1) return Double.POSITIVE_INFINITY;
-        double cx = r0.x + dx * t;
-        double cz = r0.z + dz * t;
-        double ry = r0.y + (r1.y - r0.y) * t;
-        double py = ry < 0 ? ry : ry > height ? ry - height : 0;
-        return cx * cx + py * py + cz * cz;
+    /** Shared terrain-only check. No opponent state or hidden target acquisition for bots. */
+    public static Vec3 freeLanding(ServerPlayer p,Vec3 direction){
+        var heading=direction.multiply(1,0,1).normalize();
+        if(heading.lengthSqr()<.9)return null;
+        for(double length=6;length>=1;length-=.25)for(int height:new int[]{0,1,-1}){
+            var point=p.position().add(heading.scale(length));
+            point=new Vec3(point.x,Math.floor(point.y+.5)+height,point.z);
+            if(legal(p,point))return point;
+        }
+        return null;
+    }
+    @Override public boolean canRelease(Cast c){
+        return c.data.getBuff("g1_root")==0 && c.now()>=KehengState.of(c.player).nextBlink && landing(c)!=null;
+    }
+    @Override public void release(Cast c){
+        var p=c.player;
+        var landing=landing(c);
+        var s=KehengState.of(p);
+        s.nextBlink=c.now()+8;
+        if(!TrainingMode.isNoCooldown(p)){
+            if(s.charges--==2){
+                s.nextCharge=c.now()+period(p);
+                c.buff("g1_keheng_recharge",period(p));
+            }
+            c.buff("g1_keheng_charges",s.charges);
+            c.data.setCooldown(getId(),s.charges==0?(int)(s.nextCharge-c.now()):8);
+        }
+        var from=p.position();
+        var to=landing.feet;
+        for(var t:c.enemies(from,7)){
+            var box=t.getBoundingBox().inflate(.4);
+            if(box.contains(from)||box.clip(from.add(0,.7,0),to.add(0,.7,0)).isPresent())
+                KehengTimeFields.slow(c,t,.4,12);
+        }
+        KehengAudio.play(p,"blink",.52f,1.3f);
+        KehengState.vanish(c,3);
+        if(landing.focus==null)WeaponPosePayload.play(p,Move.STEP,4);
+        AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,from,to,.6,0,6,false);
+        p.teleportTo(to.x,to.y,to.z);
+        p.setDeltaMovement(Vec3.ZERO);
+        if(landing.focus!=null){
+            var diff=landing.focus.position().subtract(to);
+            float yaw=(float)Math.toDegrees(Math.atan2(-diff.x,diff.z));
+            WeaponPosePayload.aimed(p,Move.PURSUE,3,diff);
+            if(p instanceof com.myriad.game.ai.AiHeroPlayer)p.setYRot(yaw);
+        }
+        c.later(3,false,()->KehengVisuals.pulse(c,to,.8));
     }
 }

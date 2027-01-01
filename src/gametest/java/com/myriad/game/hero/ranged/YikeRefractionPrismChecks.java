@@ -271,11 +271,12 @@ public final class YikeRefractionPrismChecks {
             if (tick == 80) {
                 h.assertTrue(prism.hitsTaken() == 1 && RefractionPrisms.count(yike) == 1,
                         "Ink Bolt Volley's path and splash share one effective hit for the cast");
+                keheng.setPos(prism.center().add(0,0,-4));
                 keheng.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, prism.center());
                 SkillSystem.cast(keheng, 0);
             }
             if (tick == 96) h.assertTrue(RefractionPrisms.count(yike) == 0,
-                    "Keheng's actual Delayed Needle deals the second hit to the prism");
+                    "Keheng's actual Time Peel deals the second hit to the prism");
         }
     }
 
@@ -566,11 +567,9 @@ public final class YikeRefractionPrismChecks {
 
                 // Cast Keheng time field over (6, 0, 10)
                 var kd = PlayerDataProvider.get(keheng);
-                kd.setSkillLevel(FirstGroupSkills.node("keheng", 4).getId(), 7);
-                keheng.setPos(origin.add(6, 0, 4));
-                aimGround(keheng, 6.0, 0);
-                SkillSystem.cast(keheng, 2);
-                AbilityRuntime.confirm(keheng);
+                kd.setSkillLevel(FirstGroupSkills.node("keheng", 7).getId(), 3);
+                keheng.setPos(origin.add(6, 0, 10));
+                SkillSystem.cast(keheng,3);
 
                 enemy.setPos(origin.add(12, 0, 10));
                 enemy.setHealth(enemy.getMaxHealth());
@@ -581,18 +580,13 @@ public final class YikeRefractionPrismChecks {
                 d.setMana(700);
                 SkillSystem.cast(yike, 0);
             }
-            if (tick == 115) {
-                // Without Keheng slow: 10+12 = 22 blocks at 30 b/s (and 36 b/s after prism) takes ~0.6s = ~12 ticks after 5t windup -> would hit by tick 122,
-                // Wait: at tick 105 Q starts (windup 5t -> launches at tick 110, hits prism at tick 116, slowed in field so NOT hit by tick 119, hits later!)
-                // Wait: let's check at tick 119 vs tick 130!
-            }
             if (tick == 119) {
                 h.assertTrue(enemy.getHealth() == enemy.getMaxHealth(),
                         "Keheng local slow field delays refracted shell arrival beyond normal tick 119");
             }
-            if (tick == 135) {
+            if (tick == 173) {
                 h.assertTrue(enemy.getHealth() < enemy.getMaxHealth(),
-                        "Slowed refracted shell still arrives and hits target by tick 135");
+                        "Slowed refracted shell still arrives and hits target by tick 173");
             }
         }
     }

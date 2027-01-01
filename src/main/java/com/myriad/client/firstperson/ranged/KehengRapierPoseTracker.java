@@ -86,6 +86,8 @@ public final class KehengRapierPoseTracker {
         float actionInitialProgress = 0f;
         float actionYaw = 0f;
         boolean hasYaw = false;
+        int basicPhase=2;
+        long lastBasic=Long.MIN_VALUE;
         long latestCueTick = Long.MIN_VALUE;
 
         Action previousAction = Action.NONE;
@@ -135,6 +137,11 @@ public final class KehengRapierPoseTracker {
     }
 
     /** Receives a public server {@link WeaponPosePayload} for any visible Keheng player. */
+    static int phase(LivingEntity actor){
+        var t=TRACKS.get(actor.getId());
+        return t==null?2:t.basicPhase;
+    }
+
     public static void receive(WeaponPosePayload p, LivingEntity actor) {
         if (p == null || actor == null || actor.level() == null) return;
         double now = actor.level().getGameTime();
@@ -146,10 +153,13 @@ public final class KehengRapierPoseTracker {
         t.latestCueTick = p.started();
 
         Move move = p.move();
+        if(move==Move.RAPIER && p.started()>t.lastBasic){
+            t.basicPhase=(t.basicPhase+1)%3;
+            t.lastBasic=p.started();
+        }
         if (move == Move.FOLLOW) {
             double dur = Math.max(1.0, p.duration() / Math.max(0.1, p.rate()));
             t.followEndTick = Math.max(t.followEndTick, p.started() + dur);
-            return;
         }
         if (move == Move.CLOSE_FIELD || move == Move.DROP_FIELD) {
             t.followEndTick = Double.NEGATIVE_INFINITY;
@@ -308,7 +318,7 @@ public final class KehengRapierPoseTracker {
         }
 
         boolean followField = Double.isFinite(t.followEndTick) && worldNow < t.followEndTick;
-        if (local && ClientDataHolder.buffTicks("g1_keheng_follow") > 0) {
+        if (local && ClientDataHolder.buffTicks("g1_keheng_echo") > 0) {
             followField = true;
         }
 
@@ -447,7 +457,7 @@ public final class KehengRapierPoseTracker {
             case CALIBRATE -> Action.Q_CALIBRATE;
             case STEP, PURSUE -> Action.W_STEP;
             case RELAX -> Action.W_RELAX;
-            case BOUNDARY, DENIAL -> Action.EA_BOUNDARY;
+            case FOLLOW, BOUNDARY, DENIAL -> Action.EA_BOUNDARY;
             case FOLLOW_READY -> Action.EB_WINDUP;
             case CLOSE_FIELD, DROP_FIELD -> Action.EB_CLOSE;
             case DOME -> Action.RA_DOME;

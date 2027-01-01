@@ -128,7 +128,7 @@ public final class CherryHeroDamageChecks {
                     t.origin = Vec3.atBottomCenterOf(at);
                     t.actor = participant(h, players, seats, action.role, Faction.GUARDIAN, action.level, t.origin);
                     double distance = switch (action) {
-                        case RIVET_BASIC, SHUO_BASIC, KEHENG_BASIC, HAMMER, FOLLOW, RETREAT, SWEEP, COUNTER, MOON, DOUBLE, TAILWIND, EDGE, GUARD_DRAW, WALL_HAMMER -> 2.2;
+                        case RIVET_BASIC, SHUO_BASIC, KEHENG_BASIC, HAMMER, RETREAT, SWEEP, COUNTER, MOON, DOUBLE, TAILWIND, EDGE, GUARD_DRAW, WALL_HAMMER -> 2.2;
                         case FINISH -> 3;
                         case BREAK -> 8;
                         default -> 5;
@@ -167,6 +167,7 @@ public final class CherryHeroDamageChecks {
                         }
                     }
                     level.addNewPlayer(t.victim);
+                    if (action.role.equals("keheng") || action.role.equals("shuo") || action.role.equals("rivet")) level.addNewPlayer(t.actor);
                     buyBuild(h, t.actor, build);
                     if (action.node >= 0) learn(h, t.actor, action.node);
                     switch (action) {
@@ -305,7 +306,7 @@ public final class CherryHeroDamageChecks {
         ServerPlayer p = t.actor;
         if (tick == 1) {
             switch (t.action) {
-                case SHUO_BASIC, KEHENG_BASIC, RIVET_BASIC -> DamageGrowthChecks.swing(p, t.victim);
+                case SHUO_BASIC, RIVET_BASIC -> DamageGrowthChecks.swing(p, t.victim);
                 case EDGE -> {}
                 case GUARD_DRAW -> SkillSystem.cast(p, 1);
                 case WALL_HAMMER, ECHO, ARMOR_MARK -> SkillSystem.cast(p, 0);
@@ -313,8 +314,8 @@ public final class CherryHeroDamageChecks {
                     ShuoCombat.basic(p);
                     SkillSystem.cast(p, FirstGroupSkills.node(t.action.role, t.action.node).slot());
                 }
-                case YIKE_DENIAL, BOUNDARY, DOMAIN, BOMBARD -> groundCast(p, FirstGroupSkills.node(t.action.role, t.action.node).slot());
-                case YIKE_BASIC -> BasicAttackSystem.tryAttack(p, 0);
+                case YIKE_DENIAL, FOLLOW, BOMBARD -> groundCast(p, FirstGroupSkills.node(t.action.role, t.action.node).slot());
+                case YIKE_BASIC, KEHENG_BASIC -> BasicAttackSystem.tryAttack(p, 0);
                 case BASIC_SUN, NORMAL, QUICK, FULL -> BasicAttackSystem.tryAttack(p, LuoxiaBow.PRESS);
                 default -> SkillSystem.cast(p, FirstGroupSkills.node(t.action.role, t.action.node).slot());
             }
@@ -327,8 +328,7 @@ public final class CherryHeroDamageChecks {
         }
         if (t.action == Action.ARMOR_MARK && tick == 18) groundCast(p,1);
         if (t.action == Action.ARMOR_MARK && tick == 37) groundCast(p,3);
-        if (t.action == Action.ECHO && tick == 17) groundCast(p,2);
-        if (t.action == Action.ECHO && tick == 35) SkillSystem.cast(p,3);
+
         if ((t.action == Action.FIXED_SHOT || t.action == Action.MOBILE_SHOT) && tick == 16) SkillSystem.cast(p,0);
         if ((t.action == Action.COUNTER || t.action == Action.GUARD_DRAW) && tick == 3)
             DamageCalc.dealDamage(t.victim, p, 40, DamageCalc.Kind.PHYSICAL);
@@ -379,18 +379,19 @@ public final class CherryHeroDamageChecks {
                 double shards = bombard * .30 * (1 + .5 + .25);
                 yield new double[]{111.5+11*w, 57.5+5*w, bombard+66.5+5*w, shards};
             }
-            // Q precedes the slow field. The boundary grants one mark, then R consumes that mark.
-            case ECHO -> new double[]{95+10*w,93.5+9*w,370.5+27*w+51.6+4.4*w};
+            // Rank-two echo samples the Q slow on its own hit.
+            case ECHO -> new double[]{104.75+11*w,(104.75+11*w)*.35*1.15};
             case WALL_HAMMER -> new double[]{110+75.0/14*s,45+15.0/7*s,attack+30+3.75*s};
             case WALL_CHARGE -> new double[]{200+9*s,60+3*s};
             case YIKE_DENIAL -> new double[]{57.5+5*w};
             case BEAM -> repeated(77.5+5*w, 5);
             case BOMBARD -> new double[]{284.5+23*w};
-            case NEEDLE -> new double[]{95+10*w};
-            case BOUNDARY -> new double[]{93.5+9*w};
-            case FOLLOW -> new double[]{105+10*w};
-            case DOMAIN -> repeated(27.6+2.4*w, 6);
-            case PENETRATE -> new double[]{370.5+27*w};
+            case KEHENG_BASIC -> new double[]{82.5+10*w};
+            case NEEDLE -> new double[]{104.75+11*w};
+            case BOUNDARY -> {var hits=repeated(31.85+2.6*w,6);hits[5]=80.75+7*w;yield hits;}
+            case FOLLOW -> repeated(73.5+6*w,3);
+            case DOMAIN -> new double[0];
+            case PENETRATE -> new double[0];
             case HAMMER -> new double[]{110+75.0/14*s};
             case CHARGE -> new double[]{200+9*s};
             // Q's return slash leaves a 50% wound. Completing the sheathe detonates it at +20%.
@@ -405,7 +406,7 @@ public final class CherryHeroDamageChecks {
             case BREAK -> new double[]{276+12*s};
             case MOON -> new double[]{118+24.0/7*s,118+24.0/7*s,187+36.0/7*s};
             case FINISH -> new double[]{320.5+12*s};
-            case SHUO_BASIC, RIVET_BASIC, KEHENG_BASIC, YIKE_BASIC -> new double[]{attack};
+            case SHUO_BASIC, RIVET_BASIC, YIKE_BASIC -> new double[]{attack};
             case NORMAL -> new double[]{attack * .30 * 1.18};
             case QUICK -> new double[]{attack * .30 * 1.18, attack * .30 * 1.18};
             case FULL -> new double[]{attack * .50 * 1.18};

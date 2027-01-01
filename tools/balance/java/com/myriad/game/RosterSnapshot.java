@@ -66,7 +66,7 @@ final class RosterSnapshot {
                 levels.stream().map(FirstGroupGrowth.InnateStats::spellPower).toList()));
         attributes.add("attackSpeed", growth("attacks_per_second", "innateStats",
                 levels.stream().map(FirstGroupGrowth.InnateStats::attackSpeed).toList()));
-        attributes.add("movementSpeed", innate(FirstGroupGrowth.BASE_MOVEMENT_SPEED, "movement_attribute", "BASE_MOVEMENT_SPEED"));
+        attributes.add("movementSpeed", innate(role == CharacterType.KEHENG ? role.initialMs() : FirstGroupGrowth.BASE_MOVEMENT_SPEED, "movement_attribute", "initialMs"));
         attributes.add("physicalDefense", growth("defense_points", "innateStats",
                 levels.stream().map(FirstGroupGrowth.InnateStats::physicalDefense).toList()));
         attributes.add("magicResistance", growth("defense_points", "innateStats",
@@ -109,7 +109,15 @@ final class RosterSnapshot {
         result.addProperty("referenceLevel", 1);
         double physical = FirstGroupGrowth.baselinePhysicalAttack(role);
         double attackSpeed = FirstGroupGrowth.baselineAttackSpeed(role);
-        if (VanillaMeleeAttack.usesVanilla(role)) {
+        if (role == CharacterType.KEHENG) {
+            var rule=source(com.myriad.character.skills.keheng.KehengBasic.class,"raw");
+            result.addProperty("id","shatter");
+            result.add("rawDamage",field(60+.5*role.initialSp(),"hp",rule,"一级无购买魔伤","命中",NO_CLOCK));
+            result.add("spellScaling",field(.5,"hp_per_spell_power",rule,"总法强系数","命中",NO_CLOCK));
+            result.add("range",field(5.5,"blocks",rule,"单体直切","选取",NO_CLOCK));
+            result.add("windup",field(3,"ticks",rule,"普攻前摇","出手",ACTION));
+            result.add("recovery",field(Math.ceil(20/attackSpeed),"ticks",rule,"满恢复","出手",ACTION));
+        } else if (VanillaMeleeAttack.usesVanilla(role)) {
             result.addProperty("id", "vanilla_melee");
             result.add("rawDamage", field(physical, "hp", source(FirstGroupGrowth.class, "baselinePhysicalAttack"),
                     "无购买、无增益且满恢复的近战普攻物理基础值，技能与暴击修饰另算", "命中时", NO_CLOCK));

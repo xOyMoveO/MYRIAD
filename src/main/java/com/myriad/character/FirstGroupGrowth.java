@@ -62,15 +62,15 @@ public final class FirstGroupGrowth {
                             double attackSpeed, double healthRegen, double manaRegen) {}
 
     public static double baselineAttackSpeed(CharacterType role) {
-        return role == CharacterType.LUOXIA ? role.initialAs() : BASE_ATTACK_SPEED;
+        return role == CharacterType.LUOXIA || role == CharacterType.KEHENG ? role.initialAs() : BASE_ATTACK_SPEED;
     }
 
     public static InnateStats innateStats(CharacterType role, int level) {
-        double defense = role == CharacterType.YINZHE ? 30 : (role == CharacterType.QINUO || role == CharacterType.HUZUO) ? role.initialPd() : role == CharacterType.JIE ? 35 : BASE_DEFENSE;
-        double resistance = role == CharacterType.YINZHE ? 32 : (role == CharacterType.QINUO || role == CharacterType.HUZUO) ? role.initialMr() : defense;
+        double defense = role == CharacterType.YINZHE ? 30 : (role == CharacterType.QINUO || role == CharacterType.HUZUO || role == CharacterType.KEHENG) ? role.initialPd() : role == CharacterType.JIE ? 35 : BASE_DEFENSE;
+        double resistance = role == CharacterType.YINZHE ? 32 : (role == CharacterType.QINUO || role == CharacterType.HUZUO || role == CharacterType.KEHENG) ? role.initialMr() : defense;
         int upgrades = Math.clamp(level, 1, 20) - 1;
         if (upgrades == 0) {
-            return new InnateStats(baselinePhysicalAttack(role), baselineSpellPower(), defense, resistance,
+            return new InnateStats(baselinePhysicalAttack(role), role == CharacterType.KEHENG ? role.initialSp() : baselineSpellPower(), defense, resistance,
                     baselineAttackSpeed(role), BASE_HEALTH_REGEN, BASE_MANA_REGEN);
         }
         var growth = switch (role) {
@@ -79,7 +79,7 @@ public final class FirstGroupGrowth {
             case YINZHE -> new PerLevel(13, 0, 9, 8, .035, .50, .30);
             case SHUO, JIE -> new PerLevel(16, 0, 8, 6, .030, .50, .30);
             case TIANXING -> new PerLevel(6, 12, 6, 6, .035, .50, .40);
-            case KEHENG   -> new PerLevel(4, 15, 6, 5, .025, .40, .50);
+            case KEHENG   -> new PerLevel(1, 20, 4, 5, .025, .40, .50);
             case RIVET    -> new PerLevel(12, 0, 10, 8, .018, .75, .35);
             case CHIXIAO  -> new PerLevel(13, 0, 10, 7, .022, .70, .35);
             case CENDU    -> new PerLevel(13, 0, 9, 8, .022, .70, .35);
@@ -95,7 +95,7 @@ public final class FirstGroupGrowth {
         };
         return new InnateStats(
                 baselinePhysicalAttack(role) + growth.physicalAttack() * upgrades,
-                baselineSpellPower() + growth.spellPower() * upgrades,
+                (role == CharacterType.KEHENG ? role.initialSp() : baselineSpellPower()) + growth.spellPower() * upgrades,
                 defense + growth.physicalDefense() * upgrades,
                 resistance + growth.magicResistance() * upgrades,
                 baselineAttackSpeed(role) + growth.attackSpeed() * upgrades,
@@ -218,7 +218,7 @@ public final class FirstGroupGrowth {
 
     /** Level-one innate physical attack, the reference for bonus physical damage. */
     public static double baselinePhysicalAttack(CharacterType role) {
-        return role == CharacterType.LUOXIA || (role == CharacterType.QINUO || role == CharacterType.HUZUO) || role == CharacterType.YINZHE ? role.initialAd() : 65.0;
+        return role == CharacterType.LUOXIA || (role == CharacterType.QINUO || role == CharacterType.HUZUO || role == CharacterType.KEHENG) || role == CharacterType.YINZHE ? role.initialAd() : 65.0;
     }
 
     public static double bonusPhysicalAttack(CharacterType role, double effectiveAttack) {
@@ -239,7 +239,7 @@ public final class FirstGroupGrowth {
             case FENJUE, XUANCHEN, YIKE -> 32;
             case SULAN, QINGLUO, YUNSHENG, KEHENG -> 36;
         };
-        return (role == CharacterType.YINZHE ? 360 : role == CharacterType.HUZUO ? 400 : role == CharacterType.JIE ? 620 : 700) + perLevel * (Math.clamp(level, 1, 20) - 1);
+        return (role == CharacterType.YINZHE ? 360 : role == CharacterType.HUZUO ? 400 : role == CharacterType.JIE ? 620 : role == CharacterType.KEHENG ? 750 : 700) + perLevel * (Math.clamp(level, 1, 20) - 1);
     }
 
     public static double health(String role,int level){
@@ -248,7 +248,7 @@ public final class FirstGroupGrowth {
             case "luoxia"->new int[]{575,60};
             case "cendu"->new int[]{com.myriad.character.skills.cendu.CenduRework.INITIAL_HEALTH,
                     com.myriad.character.skills.cendu.CenduRework.HEALTH_PER_LEVEL};
-            case "keheng"->new int[]{600,85};
+            case "keheng"->new int[]{550,75};
             case "yike"->new int[]{550,75};
             case "yinzhe"->new int[]{660,95};
             case "huzuo"->new int[]{380,58};
@@ -309,7 +309,7 @@ public final class FirstGroupGrowth {
         base(p, ModAttributes.MAGIC_RESISTANCE, innate.magicResistance());
         base(p, ModAttributes.MANA_REGEN, innate.manaRegen());
         base(p, ModAttributes.HEALTH_REGEN, innate.healthRegen());
-        base(p, Attributes.MOVEMENT_SPEED, BASE_MOVEMENT_SPEED);
+        base(p, Attributes.MOVEMENT_SPEED, role == CharacterType.KEHENG ? role.initialMs() : BASE_MOVEMENT_SPEED);
         base(p, ModAttributes.MAX_MANA, maxMana(role, d.getLevel()));
         d.setMana((float)Math.min(d.getMana(),p.getAttributeValue(ModAttributes.MAX_MANA)));
         base(p,ModAttributes.CRIT_DAMAGE,BASE_CRIT_DAMAGE);

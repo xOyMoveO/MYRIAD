@@ -738,6 +738,7 @@ public class HudOverlay implements HudElement {
         var player = mc.player;
         if (player == null || mc.level == null) return false;
         double range = switch (role) {
+            case KEHENG -> com.myriad.character.skills.keheng.KehengBasic.RANGE;
             case YIKE -> com.myriad.character.skills.yike.YikeBasicAttack.RANGE;
             case LUOXIA -> com.myriad.character.skills.luoxia.LuoxiaBow.NORMAL_RANGE;
             case XUANCHEN, HANZE, QINGLUO, YUNSHENG -> com.myriad.combat.MagicBullet.MAX_RANGE;

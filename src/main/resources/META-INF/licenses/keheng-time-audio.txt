@@ -1,0 +1,9 @@
+MYRIAD · Keheng time abilities
+
+The Mandarin lines foresight, rewind, suspend, resume and multi use the original
+Keheng character voice designed for MYRIAD in Alibaba Cloud Model Studio,
+cn-beijing, qwen-audio-3.1-tts-plus. See art_source/interface-audio/voices/keheng.json.
+No reference recording or impersonation was used.
+
+The unlock, bell, blink, reverse and break effects were generated for this
+project with OpenAI Sound, edited and converted to mono Vorbis.

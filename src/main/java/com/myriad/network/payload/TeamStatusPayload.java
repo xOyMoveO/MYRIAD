@@ -308,11 +308,6 @@ public record TeamStatusPayload(long serverTick, List<Member> members) implement
 
     private static int ultimateActiveTicks(ServerPlayer target, PlayerData data, String skillId) {
         int ticks = Math.max(0, data.getBuff(skillId + "_recast"));
-        if ("keheng_suixing".equals(skillId)) {
-            ticks = Math.max(ticks, data.getBuff("g1_keheng_follow"));
-        } else if ("yike_prismatic_beam".equals(skillId)) {
-            ticks = Math.max(ticks, PrismaticBeam.remaining(target));
-        }
         return ticks;
     }
 

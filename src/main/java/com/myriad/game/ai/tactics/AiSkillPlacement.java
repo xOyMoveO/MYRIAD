@@ -9,8 +9,7 @@ import com.myriad.character.ability.AbilityTargeting;
 import com.myriad.character.skills.fenjue.LavaCageSkill;
 import com.myriad.character.skills.hanze.AbsoluteZeroSkill;
 import com.myriad.character.skills.hanze.FrozenExpanseSkill;
-import com.myriad.character.skills.keheng.BeyondOneSecondSkill;
-import com.myriad.character.skills.keheng.DelayedBoundarySkill;
+import com.myriad.character.skills.keheng.FollowingSecondSkill;
 import com.myriad.character.skills.tianxing.NineThunderSkill;
 import com.myriad.character.skills.xuanchen.PairedPortalSkill;
 import com.myriad.character.skills.xuanchen.SealedBoundarySkill;
@@ -32,6 +31,7 @@ public final class AiSkillPlacement {
 
     static final int W = 103;
     static final int E_A = 104;
+    static final int E_B = 105;
     static final int R_A = 106;
     static final int R_B = 107;
 
@@ -155,7 +155,7 @@ public final class AiSkillPlacement {
             case HANZE -> type == E_A ? AbsoluteZeroSkill.RADIUS : type == R_A ? FrozenExpanseSkill.RADIUS : 0;
             case TIANXING -> type == R_A ? NineThunderSkill.RADIUS : 0;
             case FENJUE -> type == E_A ? LavaCageSkill.RADIUS : 0;
-            case KEHENG -> type == E_A ? DelayedBoundarySkill.RADIUS : type == R_A ? BeyondOneSecondSkill.RADIUS : 0;
+            case KEHENG -> type == E_B ? FollowingSecondSkill.RADIUS : 0;
             case XUANCHEN -> type == R_B ? SealedBoundarySkill.RADIUS : 0;
             case YIKE -> type == R_A ? DistantBombardment.BLAST_RADIUS : 0;
             case YUNSHENG -> type == R_A ? ConvergingChorusSkill.RADIUS : 0;

@@ -122,6 +122,26 @@ public final class KehengVfx {
                 if(!reduced)motes(g,head.subtract(d.scale(.23)),s,up,.13,time,.42);
             }
             case TRAIL -> {
+                if(p.angle()==83||p.angle()==84){
+                    boolean active=p.angle()==84;
+                    strip(g,at,end,UP,1.2,KEHENG_HD_VEIL,active?.89:.34);
+                    for(double sign:new double[]{-1,1}){
+                        var offset=s.scale(.58*sign);
+                        g.line(at.add(offset),end.add(offset),UP,.045,GOLD,.92);
+                    }
+                    if(active){
+                        strip(g,at,end,UP,.7,KEHENG_HD_STREAM,.98);
+                        strip(g,at.add(0,.5,0),end.add(0,.5,0),s,1,KEHENG_HD_ARC,.84);
+                    }
+                    break;
+                }
+                if(p.angle()==81||p.angle()==82){
+                    double opacity=p.angle()==82?.54:.96;
+                    strip(g,at,end,s,.38,KEHENG_HD_STREAM,opacity);
+                    strip(g,at,end,up,.25,KEHENG_HD_ARC,opacity);
+                    stamp(g,at.lerp(end,g.progress),s,up,.42,.42,KEHENG_HD_SPARK,opacity);
+                    break;
+                }
                 if(at.distanceToSqr(end)<1E-6)break;double alpha=1-g.progress;
                 if(p.variant()==2){
                     for(double sign:new double[]{-1,1})strip(g,at.add(s.scale(.035*sign)),end.add(s.scale(.018*sign)),up,.124,KEHENG_HD_STREAM,.72*alpha);
@@ -215,6 +235,13 @@ public final class KehengVfx {
                 }
             }
             case CHARGE -> {
+                if(p.variant()==2 && p.angle()==100){
+                    var base=at.add(0,-1.5,0);
+                    slicedArc(g,base,d,s,r,-Math.toRadians(50),Math.toRadians(100),.16,.92);
+                    for(int side:new int[]{-1,1})
+                        g.line(base,base.add(d.yRot((float)Math.toRadians(50*side)).scale(r)),UP,.045,TEAL,.8);
+                    break;
+                }
                 if(p.angle()==NEEDLE_TIP){
                     double focus=Math.clamp(.55+g.progress*.45,0,1);
                     Mesh.MODELS.append(models,"needle_lod",end,d,.58*RosterVfxTuning.PROJECTILE_SCALE,KEHENG_PROJECTILE_MODEL,(float)(.85*focus));
@@ -269,6 +296,16 @@ public final class KehengVfx {
                 if(age>=.75)motes(g,end.subtract(d.scale(.08)),s,up,.34,time,.62*brightness);
             }
             case ARC -> {
+                if(p.angle()==100&&p.variant()==2){
+                    var center=at.add(0,-.65,0);
+                    for(int i=0;i<3;i++)
+                        slicedArc(g,center,d,s,r*(.96-.23*i),-Math.toRadians(50),Math.toRadians(100),.28,.94-.2*i);
+                    for(int i=-5;i<=5;i++){
+                        var ray=d.yRot((float)Math.toRadians(i*10));
+                        g.line(center.add(ray.scale(Math.abs(i)==5?0:r-.45)),center.add(ray.scale(r)),UP,.057,GOLD,.9);
+                    }
+                    break;
+                }
                 double t=g.progress;
                 if(p.angle()==HOVER_RING){
                     int rings=reduced?2:3;

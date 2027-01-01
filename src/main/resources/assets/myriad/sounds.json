@@ -1171,6 +1171,66 @@
       }
     ]
   },
+  "keheng_foresight": {
+    "subtitle": "subtitle.myriad.keheng.foresight",
+    "sounds": [
+      "myriad:keheng/foresight"
+    ]
+  },
+  "keheng_rewind": {
+    "subtitle": "subtitle.myriad.keheng.rewind",
+    "sounds": [
+      "myriad:keheng/rewind"
+    ]
+  },
+  "keheng_suspend": {
+    "subtitle": "subtitle.myriad.keheng.suspend",
+    "sounds": [
+      "myriad:keheng/suspend"
+    ]
+  },
+  "keheng_resume": {
+    "subtitle": "subtitle.myriad.keheng.resume",
+    "sounds": [
+      "myriad:keheng/resume"
+    ]
+  },
+  "keheng_multi": {
+    "subtitle": "subtitle.myriad.keheng.multi",
+    "sounds": [
+      "myriad:keheng/multi"
+    ]
+  },
+  "keheng_unlock": {
+    "subtitle": "subtitle.myriad.keheng.unlock",
+    "sounds": [
+      "myriad:keheng/unlock"
+    ]
+  },
+  "keheng_bell": {
+    "subtitle": "subtitle.myriad.keheng.bell",
+    "sounds": [
+      "myriad:keheng/bell"
+    ]
+  },
+  "keheng_blink": {
+    "subtitle": "subtitle.myriad.keheng.blink",
+    "sounds": [
+      "myriad:keheng/blink"
+    ]
+  },
+  "keheng_reverse": {
+    "subtitle": "subtitle.myriad.keheng.reverse",
+    "sounds": [
+      "myriad:keheng/reverse"
+    ]
+  },
+  "keheng_break": {
+    "subtitle": "subtitle.myriad.keheng.break",
+    "sounds": [
+      "myriad:keheng/break"
+    ]
+  },
   "keheng_cast": {
     "subtitle": "subtitle.myriad.keheng.cast",
     "sounds": [

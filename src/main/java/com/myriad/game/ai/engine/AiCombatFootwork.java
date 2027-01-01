@@ -71,7 +71,8 @@ final class AiCombatFootwork {
                     case "cendu" -> 5.35;
                     case "jie" -> 2.85;
                     case "huzuo" -> twinSpacing(obs, false);
-                    case "lingyuan", "sulan", "rivet", "yinzhe", "keheng" -> 2.55;
+                    case "keheng" -> 4.15;
+                    case "lingyuan", "sulan", "rivet", "yinzhe" -> 2.55;
                     case "shuo", "yingxiao" -> 2.35;
                     default -> distance < 3.1 ? 1.65 : 1.05;
                 };

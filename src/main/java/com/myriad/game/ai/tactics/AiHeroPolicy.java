@@ -35,6 +35,9 @@ abstract class AiHeroPolicy {
     boolean needsFountain(ServerPlayer player, AiObservation obs) { return false; }
     void accepted(Context c, Plan p) {}
 
+    /** Check the current aim and terrain just before issuing a committed input. */
+    boolean aligned(Context c, Plan plan) { return true; }
+
     /** Optional real basic input when this policy would only track an out-of-range enemy. */
     Plan pressureBasic(Context c, double speed) { return null; }
 
@@ -144,7 +147,7 @@ abstract class AiHeroPolicy {
         if (!branches.matches("[AB]{3}")) throw new IllegalArgumentException(branches);
         String id = hero.getId();
         var attributes = List.of(stats);
-        // Only teammate support benefits from Blessing. Keheng's shields are personal.
+        // Only teammate support benefits from Blessing.
         boolean allySupport = hero == CharacterType.YUNSHENG || (hero == CharacterType.XUANCHEN && b);
         return new AiProgressionManager.HeroBuild(id + (b ? "_b" : "_a"),
                 FirstGroupSkills.node(id, branches.charAt(0) - 'A').getId(),
