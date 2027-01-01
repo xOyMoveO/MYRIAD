@@ -12,27 +12,30 @@ public enum SeatMarks {
     BOT(JADE, 0x010,0x010,0x0fe,0x082,0x1ab,0x183,0x0ba,0x082,0x0fe),
     OFFLINE(DANGER, 0x101,0x082,0x044,0x028,0x010,0x028,0x044,0x082,0x101),
     AWAY(0xffc7b3f6, 0x038,0x060,0x0c0,0x0c0,0x0c2,0x0e6,0x07c,0x038,0),
+    TAKEOVER(0xFFFFD47B, 0x07C,0x082,0x139,0x145,0x16D,0x145,0x139,0x082,0x07C),
     ASSIST(0xffffc36d,0x010,0x038,0x054,0x092,0x111,0x092,0x054,0x038,0x010);
     private final int tint;
     private final int[] pixels;
     SeatMarks(int tint,int... pixels) { this.tint=tint; this.pixels=pixels; }
-    public static boolean automated(java.util.UUID id) {
-        if (id==null) return false;
-        var view=RoomClient.snapshot();
-        if (view!=null) for (var row:view.observed()) if (id.equals(row.id())) return true;
-        for (var row:com.myriad.client.overlay.MatchTabOverlay.players()) if (id.equals(row.id()))
-            return row.ai() || row.aiTag()!=null && !row.aiTag().isBlank();
-        return false;
+    public static SeatMarks controller(java.util.UUID id) {
+        if (id == null) return null;
+        var view = RoomClient.snapshot();
+        if (view != null) for (var row : view.observed()) if (id.equals(row.id())) return TAKEOVER;
+        for (var row : com.myriad.client.overlay.MatchTabOverlay.players()) if (id.equals(row.id()))
+            return row.ai() ? BOT : row.aiTag() != null && !row.aiTag().isBlank() ? TAKEOVER : null;
+        return null;
     }
     public static String display(String raw) { return raw.startsWith("[AI] ")?raw.substring(5):raw; }
-    public void draw(GuiGraphicsExtractor g,int x,int y) {
+    public void draw(GuiGraphicsExtractor g,int x,int y) { draw(g,x,y,255); }
+    public void draw(GuiGraphicsExtractor g,int x,int y,int alpha) {
+        int color = (alpha << 24) | (tint & 0xFFFFFF);
         for (int row=0;row<pixels.length;row++) {
             int mask=pixels[row];
             for (int col=0;col<9;col++) {
                 if ((mask & 1<<col)==0) continue;
                 int start=col;
                 while ((mask & 1<<(col+1))!=0) col++;
-                g.fill(x+start,y+row,x+col+1,y+row+1,tint);
+                g.fill(x+start,y+row,x+col+1,y+row+1,color);
             }
         }
     }

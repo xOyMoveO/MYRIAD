@@ -103,13 +103,14 @@ abstract class AstralTitleMixin extends Screen {
             online.setTooltip(Tooltip.create(reason));
         }
         int q=l.height()-2,qx=l.left()+l.width()+4;
-        if (multi.active && ReturnTargets.server(minecraft)!=null) myriad$tool(qx,l.y(0)+1,q,"play",text("reconnect"),
-                ()->ReturnTargets.reconnect(this,()->myriad$invoke(multiplayer)));
-        if (ReturnTargets.world(minecraft)!=null) myriad$tool(qx,l.y(1)+1,q,"play",text("continue"),()->{
-            String id=ReturnTargets.world(minecraft);
-            if(id!=null) minecraft.createWorldOpenFlows().openWorld(id,()->minecraft.gui.setScreen(this));
+        var server = multi.active ? ReturnTargets.server(minecraft) : null;
+        if (server != null) myriad$tool(qx,l.y(0)+1,q,"play",text("target",text("reconnect"),server.name),
+                ()->ReturnTargets.reconnect(this,server,()->myriad$invoke(multiplayer)));
+        String world = ReturnTargets.world(minecraft);
+        if (world != null) ReturnTargets.describeWorld(minecraft, this, world, myriad$tool(qx,l.y(1)+1,q,"play",text("target",text("continue"),world),()->{
+            if(world.equals(ReturnTargets.world(minecraft))) minecraft.createWorldOpenFlows().openWorld(world,()->minecraft.gui.setScreen(this));
             else myriad$worlds(single);
-        });
+        }));
         myriad$tool(topX,margin,s,"language",Component.translatable("options.language"),()->minecraft.gui.setScreen(
                 new LanguageSelectScreen(this,minecraft.options,minecraft.getLanguageManager())));
         myriad$tool(topX+gap,margin,s,"accessibility",Component.translatable("options.accessibility"),()->

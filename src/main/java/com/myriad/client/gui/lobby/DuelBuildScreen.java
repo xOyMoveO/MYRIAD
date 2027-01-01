@@ -29,7 +29,7 @@ import static com.myriad.client.gui.astral.Astral.*;
 public final class DuelBuildScreen extends PanelScreen {
     private static final String[] TABS = {"skills", "attributes", "supplies", "plans"};
     private final ArrayDeque<DuelBuild> undo = new ArrayDeque<>();
-    private DuelBuild draft, initial;
+    private DuelBuild draft, initial, beforeFill;
     private int tab, x, y, w, h, body, step, buttonSize;
     private long revision;
     private boolean ready, locking, pending;
@@ -74,6 +74,7 @@ public final class DuelBuildScreen extends PanelScreen {
             initial = draft = DuelBuild.decode(view.build());
             revision = view.revision();
             undo.clear();
+            beforeFill = null;
             locking = pending = false;
         }
         if (draft == null) return;
@@ -123,7 +124,9 @@ public final class DuelBuildScreen extends PanelScreen {
         if (draft.pointsLeft() != 0) {
             // Show all auto-assigned points before the user's final confirmation.
             tab = 0;
+            var previous = draft;
             change(draft.completed(), true);
+            beforeFill = previous;
             return;
         }
         locking = true;
@@ -138,6 +141,7 @@ public final class DuelBuildScreen extends PanelScreen {
             if (undo.size() >= 64) undo.removeLast();
             undo.push(draft);
         }
+        beforeFill = null;
         draft = next;
         waiting = rejected = 0;
         pending = true;
@@ -169,6 +173,7 @@ public final class DuelBuildScreen extends PanelScreen {
         if (ready != view.self().ready() || !pending && !ack) {
             DuelBuild server = DuelBuild.decode(view.build());
             if (server == null || server.hero() != draft.hero()) return;
+            beforeFill = null;
             draft = server;
             locking = pending = false;
             rebuildWidgets();
@@ -304,7 +309,12 @@ public final class DuelBuildScreen extends PanelScreen {
         }
         String hint = ready ? "lockedHint" : rejected > 0 ? "rejected" : TABS[tab] + "Hint";
         Component caption = DuelAudio.caption();
-        label(g, caption != null ? caption : t(hint), x + w / 2, y + h - 36, w - 6, 1,
+        var note = t(hint);
+        if (!ready && rejected == 0 && tab == 0) {
+            note = beforeFill == null ? Component.translatable("myriad.ui.lock")
+                    : Component.translatable("myriad.ui.filled", beforeFill.pointsLeft(), draft.spent() - beforeFill.spent());
+        }
+        label(g, caption != null ? caption : note, x + w / 2, y + h - 36, w - 6, 1,
                 caption != null ? GOLD : rejected > 0 ? RED : MUTED);
         super.extractRenderState(g, mx, my, partial);
     }
@@ -318,6 +328,10 @@ public final class DuelBuildScreen extends PanelScreen {
             SkillIcon.drawArtwork(g, font, x + 2, cy - 8, 16, n);
             label(g, Component.literal("PQWER".substring(i, i + 1)), x + 29, cy, 16, 1, JADE);
             count = draft.rank(i - 1);
+            if (beforeFill != null && count > beforeFill.rank(i - 1)) {
+                g.fill(x - 3, top, x, top + buttonSize, GOLD);
+                g.outline(x + w - 47, cy - 8, 22, 16, GOLD);
+            }
             if (i == 0) {
                 label(g, t("passive", count), x + w - 36, cy, 70, 1, GOLD);
                 return;

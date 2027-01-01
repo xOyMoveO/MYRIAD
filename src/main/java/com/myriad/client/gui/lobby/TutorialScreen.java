@@ -46,6 +46,7 @@ public final class TutorialScreen extends Screen {
     private final long openedAtMs = MenuMotion.nowMs();
     private int chapter;
     private int scroll;
+    private int textTop, textBottom;
     private int maxScroll;
 
     private int left, top, panelW, panelH;
@@ -91,8 +92,8 @@ public final class TutorialScreen extends Screen {
 
     @Override
     protected void init() {
-        panelW = Math.min(532, Math.max(348, width - 24));
-        panelH = Math.min(312, Math.max(214, height - 16));
+        panelW = Math.min(532, width - 12);
+        panelH = Math.min(312, height - 12);
         left = (width - panelW) / 2;
         top = (height - panelH) / 2;
 
@@ -116,10 +117,14 @@ public final class TutorialScreen extends Screen {
         rightColX = leftColX + leftColW + 8;
         rightColW = left + panelW - 12 - rightColX;
 
+        if (panelW < 348) {
+            leftColW = rightColW = panelW - 24;
+            rightColX = leftColX;
+        }
         // Optional quick action button on the Training Ground chapter
         enterTrainingBtn = null;
         if (chapter == 1 && canQuickEnterTraining()) {
-            int btnY = bodyY + bodyH - 21;
+            int btnY = bodyY + (panelW < 348 ? Math.min(72, bodyH / 2) : bodyH) - 21;
             enterTrainingBtn = addRenderableWidget(LobbyTheme.primaryButton(
                     leftColX + 6, btnY, leftColW - 12, 18,
                     Component.translatable("tutorial.myriad.action.enter_training"),
@@ -131,7 +136,7 @@ public final class TutorialScreen extends Screen {
                         Minecraft.getInstance().setScreenAndShow(null);
                     })));
         } else if (chapter == 3 && SkillKeyGuide.offer()) {
-            enterTrainingBtn = addRenderableWidget(LobbyTheme.button(leftColX + 6, bodyY + bodyH - 21, leftColW - 12,
+            enterTrainingBtn = addRenderableWidget(LobbyTheme.button(leftColX + 6, bodyY + (panelW < 348 ? Math.min(72, bodyH / 2) : bodyH) - 21, leftColW - 12,
                     18, SkillKeyGuide.entry(), b -> SkillKeyGuide.open(this, null)));
         }
 
@@ -233,7 +238,8 @@ public final class TutorialScreen extends Screen {
 
         // ---- Left column: 16:9 chapter artwork + live visual legend ----
         int minLegendSpace = enterTrainingBtn != null ? 58 : 56;
-        int maxImgH = Math.max(66, bodyH - minLegendSpace);
+        int band = panelW < 348 ? Math.min(72, bodyH / 2) : 0;
+        int maxImgH = band > 0 ? band - (enterTrainingBtn == null ? 4 : 24) : Math.max(58, bodyH - minLegendSpace);
         int imgH = Math.min(maxImgH, leftColW * 9 / 16);
         int imgW = Math.min(leftColW, imgH * 16 / 9);
         int imgX = leftColX + (leftColW - imgW) / 2;
@@ -253,7 +259,7 @@ public final class TutorialScreen extends Screen {
         int legendY = imgY + imgH + 5;
         int legendBottom = enterTrainingBtn != null ? bodyY + bodyH - 24 : bodyY + bodyH;
         int legendH = Math.max(0, legendBottom - legendY);
-        if (legendH >= 28) {
+        if (band == 0 && legendH >= 28) {
             LobbyTheme.subpanel(g, leftColX, legendY, leftColW, legendH, false);
             g.enableScissor(leftColX + 2, legendY + 2, leftColX + leftColW - 2, legendY + legendH - 2);
             drawChapterVisualLegend(g, leftColX + 6, legendY + 4, leftColW - 12, legendH - 8);
@@ -261,10 +267,10 @@ public final class TutorialScreen extends Screen {
         }
 
         // ---- Right column: scrollable structured guide cards ----
-        LobbyTheme.subpanel(g, rightColX, bodyY, rightColW, bodyH, false);
+        LobbyTheme.subpanel(g, rightColX, bodyY + band, rightColW, bodyH - band, false);
         int contentX = rightColX + 8;
         int contentW = Math.max(60, rightColW - 18);
-        int viewTop = bodyY + 4;
+        int viewTop = bodyY + band + 4;
         int viewBottom = bodyY + bodyH - 4;
         int viewH = Math.max(24, viewBottom - viewTop);
 
@@ -274,6 +280,8 @@ public final class TutorialScreen extends Screen {
         scroll = Math.clamp(scroll, 0, maxScroll);
 
         g.enableScissor(rightColX + 3, viewTop, rightColX + rightColW - 6, viewBottom);
+        textTop = viewTop;
+        textBottom = viewBottom;
         int y = viewTop + 2 - scroll;
         for (Section sec : sections) {
             y = drawSection(g, contentX, y, contentW, sec);
@@ -554,39 +562,49 @@ public final class TutorialScreen extends Screen {
         return list;
     }
 
+    private List<FormattedCharSequence> lines(Component body, int width) {
+        var result = new java.util.ArrayList<FormattedCharSequence>();
+        for (var phrase : body.getString().split("(?<=[。！？])|(?<=[.!?]) +")) {
+            result.addAll(SkillTextFormatter.wrapFormatted(font, phrase, width, LobbyTheme.TEXT));
+        }
+        return result;
+    }
+
     private int measureSections(List<Section> sections, int contentW) {
         int h = 4;
         for (Section s : sections) {
             int innerW = s.tip ? Math.max(40, contentW - 12) : Math.max(40, contentW - 4);
-            List<FormattedCharSequence> lines = font.split(s.body, innerW);
-            h += (s.tip ? 14 : 12) + lines.size() * 10 + (s.tip ? 8 : 6);
+            List<FormattedCharSequence> lines = lines(s.body, innerW);
+            h += (s.tip ? 15 : 12) + lines.size() * 10 + (s.tip ? 8 : 6);
         }
         return h;
     }
 
+    private boolean visible(int y) { return y >= textTop && y + font.lineHeight <= textBottom; }
+
     private int drawSection(GuiGraphicsExtractor g, int x, int y, int w, Section s) {
         if (s.tip) {
             int innerW = Math.max(40, w - 12);
-            List<FormattedCharSequence> lines = font.split(s.body, innerW);
+            List<FormattedCharSequence> lines = lines(s.body, innerW);
             int boxH = 15 + lines.size() * 10 + 4;
             g.fill(x, y, x + w, y + boxH, 0xCC0D2329);
             g.fill(x, y, x + 2, y + boxH, LobbyTheme.JADE);
             g.outline(x, y, w, boxH, 0x6688D9BE);
-            g.text(font, s.heading, x + 6, y + 4, LobbyTheme.JADE);
+            if (visible(y+4)) g.text(font, s.heading, x + 6, y + 4, LobbyTheme.JADE);
             int ty = y + 15;
             for (var line : lines) {
-                g.text(font, line, x + 6, ty, LobbyTheme.TEXT);
+                if (visible(ty)) g.text(font, line, x + 6, ty, LobbyTheme.TEXT);
                 ty += 10;
             }
             return y + boxH + 4;
         }
         // Section heading with gold diamond accent
         g.fill(x, y + 2, x + 3, y + 8, LobbyTheme.GOLD);
-        g.text(font, s.heading, x + 7, y + 1, LobbyTheme.GOLD);
+        if (visible(y+1)) g.text(font, s.heading, x + 7, y + 1, LobbyTheme.GOLD);
         int ty = y + 12;
-        List<FormattedCharSequence> lines = font.split(s.body, Math.max(40, w - 4));
+        List<FormattedCharSequence> lines = lines(s.body, Math.max(40, w - 4));
         for (var line : lines) {
-            g.text(font, line, x + 2, ty, LobbyTheme.TEXT);
+            if (visible(ty)) g.text(font, line, x + 2, ty, LobbyTheme.TEXT);
             ty += 10;
         }
         g.fill(x, ty + 2, x + w, ty + 3, 0x35C4A068);
@@ -594,9 +612,7 @@ public final class TutorialScreen extends Screen {
     }
 
     public static String keyLabel(KeyMapping binding, String fallback) {
-        if (binding == null || binding.isUnbound()) {
-            return fallback;
-        }
+        if (binding == null || binding.isUnbound()) return Component.translatable("myriad.ui.unbound").getString();
         String raw = binding.getTranslatedKeyMessage().getString();
         return raw == null || raw.isBlank() ? fallback : raw;
     }

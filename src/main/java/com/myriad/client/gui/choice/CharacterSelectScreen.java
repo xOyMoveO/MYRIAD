@@ -186,19 +186,18 @@ public final class CharacterSelectScreen extends Screen {
             String fittedHeading = font.width(heading) > tw
                     ? font.plainSubstrByWidth(category + " · " + skillName, Math.max(1, tw - font.width("…"))) + "…"
                     : null;
-            if (fittedHeading == null) {
-                g.text(font, heading, tx, y + 3, 0xFFFFFFFF);
-            } else {
-                g.text(font, fittedHeading, tx, y + 3, GOLD_BRIGHT);
+            if (y + 3 >= v.y() && y + 3 + font.lineHeight <= v.bottom()) {
+                if (fittedHeading == null) g.text(font, heading, tx, y + 3, 0xFFFFFFFF);
+                else g.text(font, fittedHeading, tx, y + 3, GOLD_BRIGHT);
             }
             String meta = skill.isPassive()
                     ? Component.translatable("screen.myriad.info.skill_passive_resource").getString()
                     : compactSkillMeta(skill, rank);
-            g.text(font, SkillTextFormatter.formatCostLine(meta), tx, y + 12, 0xFFFFFFFF);
+            if (y + 12 >= v.y() && y + 12 + font.lineHeight <= v.bottom()) g.text(font, SkillTextFormatter.formatCostLine(meta), tx, y + 12, 0xFFFFFFFF);
 
             int sy = y + 23;
             for (var line : summaryLines) {
-                g.text(font, line, innerX, sy, 0xFFFFFFFF);
+                if (sy >= v.y() && sy + font.lineHeight <= v.bottom()) g.text(font, line, innerX, sy, 0xFFFFFFFF);
                 sy += 10;
             }
             if (hovered) {
@@ -211,6 +210,7 @@ public final class CharacterSelectScreen extends Screen {
         }
         detailMaximum=Math.max(0,y+detailScroll-v.bottom());g.disableScissor();
         if(detailMaximum>0){
+            if(detailScroll < detailMaximum) g.centeredText(font, "⌄", b.right()-10, v.bottom()-9, JADE);
             int h=Math.max(8,v.h()*v.h()/(v.h()+detailMaximum));
             scrollbar(g,new SkillChoiceLayout.Box(b.right()-5,v.y(),2,v.h()),new SkillChoiceLayout.Box(b.right()-5,v.y()+(v.h()-h)*detailScroll/detailMaximum,2,h));
         }
@@ -467,7 +467,7 @@ public final class CharacterSelectScreen extends Screen {
         private final CharacterType role;
         RoleCard(CharacterType role,SkillChoiceLayout.Box b){
             super(b.x(),b.y(),b.w(),b.h(),Component.translatable(role.nameKey()),button->select(role.getId()),DEFAULT_NARRATION);this.role=role;
-            setTooltip(Tooltip.create(Component.translatable(role.nameKey())));
+            if (font.width(getMessage()) > b.w() - 8) setTooltip(Tooltip.create(getMessage()));
         }
         @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float partial){
             var b=new SkillChoiceLayout.Box(getX(),getY(),getWidth(),getHeight());

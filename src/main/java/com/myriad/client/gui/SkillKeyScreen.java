@@ -160,13 +160,13 @@ public final class SkillKeyScreen extends PanelScreen {
     private void keyboard() {
         int gap = Math.max(2, step / 8), h = step - gap, w = (span + gap) / 12;
         place("action", ui.dropdown(left, body, span / 2 - 2, h, IntStream.range(0, draft.size())
-                .mapToObj(i -> draft.name(i).copy().append("  ·  ").append(keyName(draft.proposed(i)))).toList(), slot,
+                .mapToObj(i -> Component.translatable("myriad.ui.editing",draft.name(i)).append("  ·  ").append(keyName(draft.proposed(i)))).toList(), slot,
                 i -> { slot = i; inspected = draft.proposed(i); feedback = null; rebuildWidgets(); }));
         primary("action");
         int quarter = span / 4;
         button("assign", t("assign"), left + span / 2 + 2, body, quarter - 3, h, Kind.SECONDARY,
                 () -> choose(inspected)).active = inspected != null && !inspected.equals(InputConstants.UNKNOWN);
-        button("listen", listening ? label("listen") : t("listen"), left + span - quarter, body,
+        button("listen", listening ? Component.translatable("myriad.ui.reading") : t("listen"), left + span - quarter, body,
                 quarter, h, Kind.SECONDARY, () -> capture(slot));
         for (int r = 0; r < ROWS.length; r++) {
             int[] row = ROWS[r];
@@ -198,8 +198,9 @@ public final class SkillKeyScreen extends PanelScreen {
             feedback = null;
             rebuildWidgets();
         }).material(com.myriad.client.gui.polish.ButtonSkin.Face.COMPACT).selected(selected);
-        var hint = keyName(key).copy().append("  ·  ").append(t("legend" + status));
-        for (var owner : owners) hint.append("\n").append(owner);
+        var hint = owners.isEmpty() ? keyName(key).copy().append("  ·  ").append(t("legend0"))
+                : Component.translatable("myriad.ui.bound",keyName(key)).withColor(GOLD);
+        for (var owner : owners) hint.append("\n").append(owner.copy().withColor(owners.size() > 1 ? DANGER : JADE));
         button.setTooltip(Tooltip.create(hint));
         if (status != 0) caps.add(new Cap(button, switch (status) {
             case 1 -> JADE;
@@ -225,7 +226,7 @@ public final class SkillKeyScreen extends PanelScreen {
             }).selected(i == slot);
             select.active = settings;
             if (i == slot) primary("select" + i);
-            var bind = button("bind" + i, listening && slot == i ? label("listen") : keyName(draft.proposed(i)),
+            var bind = button("bind" + i, listening && slot == i ? Component.translatable("myriad.ui.reading") : keyName(draft.proposed(i)),
                     left + a + b, y, b - 3, step - 2, Kind.SECONDARY, () -> capture(i));
             bind.active = draft.editable(i) && (settings || SkillKeyGuide.enabled());
             bind.setTooltip(Tooltip.create(conflict == null ? label("edit_hint") : label("conflict", conflict)));
@@ -371,8 +372,32 @@ public final class SkillKeyScreen extends PanelScreen {
         feedback = null;
         if (key != null) {
             if (BindingProfiles.supported(key)) {
-                draft.choose(slot, key);
-                inspected = key;
+                if (!draft.editable(slot)) return;
+                int other = draft.ownerSlot(key);
+                var owners = draft.owners(key);
+                if (!key.equals(draft.proposed(slot)) && !owners.isEmpty()) {
+                    if (owners.size() == 1 && other >= 0 && draft.editable(other) && draft.editable(slot)) {
+                        int target = slot;
+                        var previous = draft.proposed(target);
+                        var action = Component.translatable("myriad.ui.exchange");
+                        var detail = Component.translatable("myriad.ui.key_swap", draft.name(target), keyName(key),
+                                draft.name(other), keyName(previous));
+                        minecraft.gui.setScreen(new com.myriad.client.gui.polish.ActionReview(this, action, detail, action, () -> {
+                            if (!activeSession() || !draft.proposed(other).equals(key) || !draft.proposed(target).equals(previous)) return;
+                            draft.choose(other, previous);
+                            draft.choose(target, key);
+                            inspected = key;
+                            rebuildWidgets();
+                        }));
+                        return;
+                    }
+                    var list = Component.empty();
+                    for (var owner : owners) list.append(owner).append(" ");
+                    report(Component.translatable("myriad.ui.conflict", keyName(key), list), true);
+                } else {
+                    draft.choose(slot, key);
+                    inspected = key;
+                }
             } else report(t("bad"), true);
         }
         rebuildWidgets();

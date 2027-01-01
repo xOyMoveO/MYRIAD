@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.character.FirstGroupGrowth;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.VanillaMeleeAttack;
@@ -47,7 +48,7 @@ final class Chapter extends ExerciseRun {
     }
 
     @Override String hint() {
-        return (stage+1)+"/3  "+(detail.isEmpty()?card.goals().get(stage):detail);
+        return (stage+1)+"/3  "+(detail.isEmpty()?card.goal(stage):detail);
     }
     private void next() {
         if (stage==2) { finish(true); return; }
@@ -61,7 +62,7 @@ final class Chapter extends ExerciseRun {
             case "p02" -> {
                 int n=data.firstGroupAttribute("strength");
                 if (stage==0 && n>0 || stage==1 && n>=4 && data.specialization("strength")!=0 || stage==2 && n>=8) next();
-                if (stage==1) detail="力量 "+n+" 阶 · 下阶 "+FirstGroupGrowth.price("strength",n)+" 金，四阶选专精";
+                if (stage==1) detail=intro("strength")+n+intro("next_short")+FirstGroupGrowth.price("strength",n)+intro("g_specialize_at_4");
             }
             case "p03" -> push();
             case "p04" -> vision();
@@ -77,13 +78,13 @@ final class Chapter extends ExerciseRun {
             if (age>20 && p.distanceTo(target)<11 && team.ally.distanceTo(target)<2.6)
                 VanillaMeleeAttack.tryAuthoritativeMelee(team.ally);
         } else if (stage==1 && age==1) {
-            note("共享收益  "+(data.getGold()-sharedGold)+" 金  "+(data.getXp()-sharedXp)+" 经验");
+            note(intro("shared")+(data.getGold()-sharedGold)+intro("g")+(data.getXp()-sharedXp)+intro("xp"));
             sharedGold=data.getGold();
             sharedXp=data.getXp();
             team.move(team.ally,at(-4,12),.5);
             spawnFarm();
         } else if (stage==2) {
-            detail="补刀 +"+(data.getGold()-sharedGold)+" 金 +"+(data.getXp()-sharedXp)+" 经验 · 走到青旗";
+            detail=intro("last_hit_short")+(data.getGold()-sharedGold)+intro("g_short")+(data.getXp()-sharedXp)+intro("xp_reach_the_blue_flag");
             if (closeTo(at(0,FLAG),4)) next();
         }
         if (stage<2 && age>4 && (target==null || !target.isAlive())) spawnFarm();
@@ -101,7 +102,7 @@ final class Chapter extends ExerciseRun {
         if (stage==0) {
             lock|=LaneSystem.trialLock(p);
             if (lock) {
-                detail="塔已锁定你，退回青旗前";
+                detail=intro("tower_targeting_you_fall_back_behind_the");
                 if (p.getZ()<22) next();
             }
         }
@@ -175,7 +176,7 @@ final class Chapter extends ExerciseRun {
         if (stage==0 && data.firstGroupAttribute("strength")>0) next();
         if (stage==1 && !rally) {
             rally=team.ordered();
-            if (rally) note("守星者 · 已收到集合");
+            if (rally) note(intro("warden_rally_received"));
             return;
         }
         if (!rally) return;
@@ -199,7 +200,7 @@ final class Chapter extends ExerciseRun {
         if (victim!=p) return;
         if (card.id().equals("p07") && stage==1) {
             down=true;
-            detail="按 {recap} 查看本次死亡回顾";
+            detail=intro("press_recap_for_your_death_recap");
             teleport(15);
         } else finish(false);
     }

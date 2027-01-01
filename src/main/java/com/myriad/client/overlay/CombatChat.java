@@ -33,8 +33,13 @@ public final class CombatChat {
         int lineHeight = (int)(9.0 * (options.chatLineSpacing().get() + 1.0));
         int vanillaHeight = ChatComponent.getHeight((focused ? options.chatHeightFocused() : options.chatHeightUnfocused()).get());
         int vanillaWidth = ChatComponent.getWidth(options.chatWidth().get());
+        var alert = com.myriad.client.RespawnSpectatorView.occupied(width, height);
+        if (alert == null && ControlStatusOverlay.current().active()) {
+            var strip = ControlStatusOverlay.footprint();
+            if (strip != null) alert = new Bounds(strip.x(), strip.y(), strip.w(), strip.h());
+        }
         return CombatChatLayout.create(width, height, hud, CombatHudOverlay.hotbar(width, height),
-                minimap(width, height), TeamHudOverlay.activeBounds(width, height),
+                minimap(width, height), TeamHudOverlay.activeBounds(width, height), alert,
                 focused, mc.gui.chatListener().queueSize() > 0L,
                 focused && mc.player.chatAbilities().hasAnyRestrictions(), vanillaWidth,
                 vanillaHeight / lineHeight, options.chatScale().get().floatValue(), lineHeight);

@@ -33,7 +33,7 @@ public final class ShareStudio extends PanelScreen {
     private final MatchResultsScreen owner;
     private final Format format;
     private boolean names, stats = true, kda = true, awards = true, large;
-    private boolean busy, saving, closed;
+    private boolean busy, saving, closed, failed;
     private int version, left, column, gap, row, pw, ph;
     private long appeared;
     private Component status;
@@ -69,6 +69,8 @@ public final class ShareStudio extends PanelScreen {
 
     private void update() {
         version++;
+        failed = false;
+        write.setMessage(tr("png"));
         discard();
         write.active = false;
         status = tr("preparing");
@@ -104,7 +106,7 @@ public final class ShareStudio extends PanelScreen {
                 return;
             }
             if (failure != null) {
-                status = tr("io_error");
+                fail("render_fail");
                 com.myriad.Myriad.LOGGER.warn("Unable to render local result image", failure);
                 return;
             }
@@ -118,11 +120,21 @@ public final class ShareStudio extends PanelScreen {
         },minecraft);
     }
 
+    private void fail(String key) {
+        failed = true;
+        status = Component.literal("!  ").append(Component.translatable("myriad.ui." + key));
+        write.setMessage(Component.translatable("myriad.ui.retry"));
+        write.active = !saving;
+    }
+
     private void save() {
+        if (failed && image == null && !saving && !closed) { update(); return; }
         if (image == null || saving || closed) return;
         BufferedImage chosen = image;
         Path game = minecraft.gameDirectory.toPath();
         saving = true;
+        failed = false;
+        write.setMessage(tr("png"));
         write.active = false;
         status = tr("saving");
         CompletableFuture.supplyAsync(() -> {
@@ -133,7 +145,12 @@ public final class ShareStudio extends PanelScreen {
             saving = false;
             write.active = image != null;
             folder.active = Files.isDirectory(directory());
-            if (chosen == image || error != null) status = error == null ? tr("saved") : tr("io_error");
+            if (error != null) {
+                var cause = error;
+                while (cause.getCause() != null && cause.getCause() != cause) cause = cause.getCause();
+                fail(cause instanceof java.nio.file.AccessDeniedException ? "denied" : "write_fail");
+                com.myriad.Myriad.LOGGER.warn("Unable to save local result image", error);
+            } else if (chosen == image) status = Component.translatable("myriad.ui.png", path.getFileName().toString());
         },minecraft);
     }
 
@@ -141,7 +158,7 @@ public final class ShareStudio extends PanelScreen {
         Path dir = directory();
         CompletableFuture.runAsync(() -> {
             try { Desktop.getDesktop().open(dir.toFile()); }
-            catch (IOException | RuntimeException error) { minecraft.execute(() -> status = tr("folder_manual")); }
+            catch (IOException | RuntimeException error) { minecraft.execute(() -> { failed = true; status = tr("folder_manual"); }); }
         },Util.ioPool());
     }
 
@@ -152,7 +169,7 @@ public final class ShareStudio extends PanelScreen {
         text(g,tr("studio"),left+gap,14,column-2*gap,GOLD);
         int room=left-3*gap;
         text(g,tr(format.label),gap+2,13,room,GOLD);
-        text(g,status,gap+2,height-33,room,JADE);
+        com.myriad.client.gui.astral.Astral.label(g,status, gap+2+room/2,height-29,room,1, failed ? DANGER : JADE);
         text(g,tr(names?"named":"anonymous"),gap+2,height-18,room,names?GOLD:TEXT);
         if (image != null) {
             float scale = Math.min((float)room/pw,(float)(height-76)/ph);

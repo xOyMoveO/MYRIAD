@@ -16,6 +16,13 @@ import net.minecraft.network.chat.Component;
 /** Native editing, clipboard, IME and selection. Only the border and trailing icon are custom. */
 public final class PolishSearch extends EditBox {
     private final PolishFeedback visual;
+    private boolean searchIcon = true;
+
+    /** Use the same IME and focus treatment for ordinary text fields, without the search glyph. */
+    public PolishSearch plain() {
+        searchIcon = false;
+        return this;
+    }
 
     PolishSearch(int x, int y, int w, int h, Component hint, String initial,
                  Consumer<String> changed, Consumer<Cue> sound) {
@@ -38,7 +45,7 @@ public final class PolishSearch extends EditBox {
 
     // 26.3 positions the caret using its internal default 4px border inset. Suppress just its sprite.
     @Override public boolean isBordered() { return false; }
-    @Override public int getInnerWidth() { return Math.max(1, getWidth() - (getWidth() >= 44 ? 22 : 8)); }
+    @Override public int getInnerWidth() { return Math.max(1, getWidth() - (searchIcon && getWidth() >= 44 ? 22 : 8)); }
 
     @Override public void onClick(MouseButtonEvent event, boolean doubleClick) {
         if (!isActive()) return;
@@ -52,7 +59,7 @@ public final class PolishSearch extends EditBox {
         boolean reduced = PolishMotion.reduced();
         float hover = visual.highlight(this, now, reduced);
         ButtonSkin.draw(g, ButtonSkin.Face.FIELD,x,y,w,h,active,hover,false,visual.pressed(now),isFocused());
-        if (w >= 44) {
+        if (searchIcon && w >= 44) {
             if (visual.state() != State.READY) {
                 visual.mark(g, x + w - 17, y, 14, h, now, reduced);
             } else {

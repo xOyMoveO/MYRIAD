@@ -137,7 +137,8 @@ final class BuildPanel extends PanelScreen {
             if (!next.isBlank()) shop = Component.literal(next);
         }
         text(g, shop, left, y + (h < 194 ? 69 : 86), span, TEXT);
-        text(g, t("quote", quote.actions().size(), quote.cost()), left, y + (h < 194 ? 84 : 103), span, GOLD);
+        text(g, Component.translatable("myriad.ui.quote", quote.actions().size(), quote.cost(),
+                quote.pointsLeft(d.skillPoints(), d.buffs().containsKey("g1_legacy_skill_budget"))), left, y + (h < 194 ? 84 : 103), span, GOLD);
         var notes = Component.empty();
         if (d.training() && d.noGoldCost()) notes.append(t("skills_only"));
         if (quote.locked()) notes.append(t("locked"));

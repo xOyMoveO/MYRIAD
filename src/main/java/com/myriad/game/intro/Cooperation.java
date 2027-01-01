@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.*;
 import com.myriad.game.ai.engine.AiPerceptionBuilder;
@@ -114,16 +115,16 @@ final class Cooperation extends ExerciseRun {
     @Override void close() { stopMap(); super.close(); }
 
     @Override String hint() {
-        if (!warmupPhase() && !enabled()) return "远程协作已关闭 · 近距练习不计分";
+        if (!warmupPhase() && !enabled()) return intro("remote_teamwork_off_practice_only");
         if (!detail.isEmpty()) return detail;
         return switch (phase) {
-            case NEAR_GATHER -> "热身 · 用 {signal} 向青旗发集合";
-            case NEAR_ARRIVAL -> "热身 · 等守星者到青旗";
-            case NEAR_RETREAT -> "热身 · 向来路发撤退，退至起点";
-            case GATHER -> "0/100 · 打开 {map}，点金框跨线集合";
-            case REPLY -> "30/100 · 在 {map} 点守星者的求援，回应他";
-            case RETREAT -> "60/100 · {map} 指向金框，按 2 再按回车撤退";
-            case REGROUP -> "60/100 · 守星者已收到撤退，去金框路口会合";
+            case NEAR_GATHER -> intro("warm_up_signal_rally_at_blue_flag");
+            case NEAR_ARRIVAL -> intro("warm_up_wait_for_warden_at_flag");
+            case NEAR_RETREAT -> intro("warm_up_ping_retreat_and_return");
+            case GATHER -> intro("0_100_map_rally_at_gold_frame");
+            case REPLY -> intro("30_100_map_reply_to_warden_s");
+            case RETREAT -> intro("60_100_map_aim_at_gold_2");
+            case REGROUP -> intro("60_100_retreat_confirmed_meet_at_the");
         };
     }
 
@@ -153,7 +154,7 @@ final class Cooperation extends ExerciseRun {
             team.move(ai, goal, .6);
             moved |= Math.hypot(p.getX()-retreatStart.x, p.getZ()-retreatStart.z) >= 1;
             if (ai.position().distanceToSqr(goal) < 3 && !moved)
-                detail = "60/100 · 守星者已回撤，移动至金框路口会合";
+                detail = intro("60_100_join_warden_at_the_gold");
             if (moved && ai.position().distanceToSqr(goal) < 3 && closeTo(goal, 4)) {
                 reunited = ticks;
                 points = 100;
@@ -163,7 +164,7 @@ final class Cooperation extends ExerciseRun {
         }
         if (goal != null && now >= deadline) {
             goal = null;
-            detail = "集合已过期 · 请再点金框下令";
+            detail = intro("rally_expired_ping_the_gold_marker_again");
         }
         if (goal == null) decide(now);
         if (goal == null || phase != Phase.GATHER) return;
@@ -184,7 +185,7 @@ final class Cooperation extends ExerciseRun {
     private void warmup() {
         if (phase == Phase.NEAR_GATHER && team.ordered()) {
             phase = Phase.NEAR_ARRIVAL;
-            note("守星者 · 正在前往");
+            note(intro("warden_on_my_way"));
         }
         if (phase == Phase.NEAR_ARRIVAL && team.arrive()) {
             phase = Phase.NEAR_RETREAT;
@@ -213,8 +214,8 @@ final class Cooperation extends ExerciseRun {
                 && p.getX() > -9 && p.getZ() < 16) candidate = serial;
         else if (phase == Phase.RETREAT && kind == TeamSignalKind.RETREAT.ordinal()
                 && Math.hypot(WARNING.x-x, WARNING.z-z) < 3) candidate = serial;
-        detail = candidate != 0 ? "等待守星者判断路线" : phase == Phase.GATHER
-                ? "从起点用 {map} 点金框集合，须超过 18 格" : "指向新金框，按 2 再确认撤退";
+        detail = candidate != 0 ? intro("waiting_for_route_check") : phase == Phase.GATHER
+                ? intro("map_rally_at_gold_from_over_18") : intro("aim_at_new_marker_2_and_confirm");
     }
 
     private void decide(long now) {
@@ -232,7 +233,7 @@ final class Cooperation extends ExerciseRun {
             deadline = order.until();
             acceptedRally = answered;
             goal = choice.goal();
-            detail = "守星者 · 正在赶来，等他到达跨线旗点";
+            detail = intro("warden_en_route_wait_at_the_far");
         } else if (phase == Phase.RETREAT && CROSSING.equals(choice.goal()) && choice.reply() == SignalAckRequest.Reply.SEEN) {
             retreatStart = p.position();
             acceptedRetreat = answered;
@@ -240,10 +241,10 @@ final class Cooperation extends ExerciseRun {
             phase = Phase.REGROUP;
             detail = "";
         } else {
-            detail = phase == Phase.RETREAT ? "守星者未能回撤 · 重发金框撤退" : switch (choice.reason()) {
-                case "unsafe_defense" -> "敌方防区，无法支援 · 改点金框集合";
-                case "too_far", "no_route", "no_public_anchor" -> "路线过远或不通 · 改点金框集合";
-                default -> "守星者未抵达指定旗点 · 改点金框集合";
+            detail = phase == Phase.RETREAT ? intro("retreat_failed_ping_gold_again") : switch (choice.reason()) {
+                case "unsafe_defense" -> intro("enemy_defenses_rally_at_gold");
+                case "too_far", "no_route", "no_public_anchor" -> intro("route_too_long_or_blocked_rally_at");
+                default -> intro("warden_missed_the_flag_rally_at_gold");
             };
         }
     }

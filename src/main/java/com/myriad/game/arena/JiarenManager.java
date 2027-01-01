@@ -109,6 +109,16 @@ public final class JiarenManager {
         forget(dummy.getUUID());
     }
 
+    public static int ownedHere(ServerPlayer player) {
+        int count = 0;
+        for (var entry : OWNER.entrySet()) {
+            if (!player.getUUID().equals(entry.getValue()) || !player.level().dimension().equals(DUMMY_DIMENSION.get(entry.getKey()))) continue;
+            var entity = player.level().getEntity(entry.getKey());
+            if (entity != null && entity.isAlive()) count++;
+        }
+        return count;
+    }
+
     private static int countOwnedIn(ServerPlayer player, ServerLevel level) {
         var dimension = level.dimension();
         int count = 0;

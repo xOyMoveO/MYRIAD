@@ -27,8 +27,8 @@ final class HudProfilesScreen extends PanelScreen {
     private static Component label(String key, Object... args) {
         return Component.translatable("myriad.options.layouts." + key, args);
     }
-    private void button(String id, Component title, int x, int y, int width, Runnable action) {
-        place(id, ui.button(x, y, width, row - 3, title, Kind.SECONDARY, action));
+    private com.myriad.client.gui.polish.PolishButton button(String id, Component title, int x, int y, int width, Runnable action) {
+        return place(id, ui.button(x, y, width, row - 3, title, Kind.SECONDARY, action)).fitLabel();
     }
 
     @Override protected void buildPanel() {
@@ -44,7 +44,7 @@ final class HudProfilesScreen extends PanelScreen {
                     () -> { editor.restoreLayout(HudProfiles.preset(preset)); onClose(); });
         }
         button("previous", HudEditorScreen.t("previous"), left + 2 * cell, y + row, w - 2 * cell,
-                () -> load(editor.backup()));
+                () -> load(editor.backup())).active = status(editor.backup()).equals("loaded");
         Path dir = minecraft.gameDirectory.toPath().resolve("config");
         int half = (w - 4) / 2;
         for (int slot = 0; slot < 4; slot++) {
@@ -52,11 +52,22 @@ final class HudProfilesScreen extends PanelScreen {
             boolean portable = slot == 3;
             Path target = dir.resolve(portable ? "myriad-hud.json" : "myriad-hud-" + (slot + 1) + ".json");
             button("save" + slot, label(portable ? "export" : "save", slot + 1), left, line, half, () -> save(target));
-            button("load" + slot, label(portable ? "import" : "load", slot + 1), left + half + 4,
-                    line, half, () -> load(target));
+            String status = status(target);
+            var load = label(portable ? "import" : "load", slot + 1).copy().append(" · ")
+                    .append(Component.translatable("myriad.ui." + status));
+            button("load" + slot, load, left + half + 4, line, half, () -> load(target)).active = status.equals("loaded");
         }
         button("back", Component.translatable("gui.back"), left + (w - half) / 2, y + 8 * row, half, this::onClose);
         primary("classic");
+    }
+
+    static String status(Path target) {
+        if (Files.notExists(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return "empty";
+        if (!Files.isRegularFile(target, java.nio.file.LinkOption.NOFOLLOW_LINKS)) return "broken";
+        try {
+            HudProfiles.load(target);
+            return "loaded";
+        } catch (IOException ex) { return "broken"; }
     }
 
     private void save(Path target) {
@@ -72,6 +83,7 @@ final class HudProfilesScreen extends PanelScreen {
             HudProfiles.save(target, editor.draft());
             feedback = label("saved", target.getFileName().toString());
             error = false;
+            if (minecraft.gui.screen() == this) rebuildWidgets();
         } catch (IOException ex) { failed(target); }
     }
 

@@ -1,6 +1,7 @@
 package com.myriad.client;
 
 import com.myriad.client.gui.astral.AstralButton;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -79,6 +80,7 @@ final class InterfaceCapture {
                     Arrays.stream(elapsed,0,samples).average().orElse(-1));
             press(title, "myriad.ui.archive");
         }
+        if (n == 277) press(mc.gui.screen(), "character.myriad.tianxing");
         if (n == 279) press(mc.gui.screen(),"archive.myriad.model");
         if (n == 286) shot(mc,"cold-model");
         if (n == 289) {
@@ -105,7 +107,17 @@ final class InterfaceCapture {
         if (n == 389) shot(mc,"servers");
         if (n == 395) mc.gui.setScreen(new TitleScreen(false));
         if (n == 400) press(mc.gui.screen(),"myriad.ui.archive");
+        if (n == 408) {
+            var wall = mc.gui.screen();
+            var first = wall.children().stream().filter(c -> c instanceof Button b
+                    && b.getMessage().getString().equals(Component.translatable("character.myriad.yike").getString()))
+                    .map(Button.class::cast).findFirst().orElseThrow();
+            var window = mc.getWindow();
+            mc.mouseHandler.onMove(window.handle(), (first.getX()+first.getWidth()/2d)*window.getScreenWidth()/wall.width,
+                    (first.getY()+first.getHeight()/2d)*window.getScreenHeight()/wall.height,0,0);
+        }
         if (n == 413) shot(mc,"archive");
+        if (n == 416) press(mc.gui.screen(), "character.myriad.tianxing");
         if (n == 420) press(mc.gui.screen(),"archive.myriad.skills");
         if (n == 426) mc.mouseHandler.onMove(mc.getWindow().handle(),4,4,0,0);
         if (n == 435) shot(mc,"skills");
@@ -263,7 +275,9 @@ final class InterfaceCapture {
                     if(child instanceof net.minecraft.client.gui.components.FittingMultiLineTextWidget reason)
                         scroll=reason.showingScrollBar();
                 }
-                if(buttons!=2 || !scroll) throw new AssertionError("Long reason displaced recovery actions");
+                if (buttons != 3 || !scroll || screen.children().stream().noneMatch(c -> c instanceof Button b
+                        && b.active && b.getMessage().getString().equals(Component.translatable("myriad.ui.detail_copy").getString())))
+                    throw new AssertionError("Long reason displaced recovery actions or copy details");
                 shot(mc,"long-error");
             }
             if(t==132) mc.gui.setScreen(ResultArchiveChecks.celebration());
@@ -340,9 +354,9 @@ final class InterfaceCapture {
                 mc.gui.setScreen(ResultArchiveChecks.preview());
             }
             case 40 -> press(screen,"screen.myriad.report.compare");
-            case 42 -> pressMetric(screen,0);
+            case 42 -> pressMetric(screen,0,11);
             case 47 -> shot(mc,"basic");
-            case 49 -> pressMetric(screen,11);
+            case 49 -> pressMetric(screen,11,12);
             case 54 -> shot(mc,"skill");
             case 56 -> press(screen,"screen.myriad.report.events");
             case 61 -> shot(mc,"events");
@@ -368,9 +382,22 @@ final class InterfaceCapture {
         }
     }
 
-    private static void pressMetric(Screen screen,int index) {
-        var stat = Component.translatable("screen.myriad.report.stat."+index);
-        press(screen, "screen.myriad.report.metric", stat);
+    private static void pressMetric(Screen screen, int from, int to) {
+        var current = Component.translatable("screen.myriad.report.metric",
+                Component.translatable("screen.myriad.report.stat." + from)).getString();
+        var target = Component.translatable("screen.myriad.report.metric",
+                Component.translatable("screen.myriad.report.stat." + to)).getString();
+        var button = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(b -> b.active && b.getMessage().getString().startsWith(current)).findFirst().orElseThrow();
+        button.onPress(new KeyEvent(13,13,0));
+        var mc = Minecraft.getInstance();
+        for (int key : new int[]{InputConstants.KEY_DOWN, InputConstants.KEY_RETURN}) {
+            var event = new KeyEvent(key, key, 0);
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), InputConstants.PRESS, event);
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), InputConstants.RELEASE, event);
+        }
+        if (screen.children().stream().noneMatch(c -> c instanceof Button b && b.getMessage().getString().startsWith(target)))
+            throw new AssertionError("Metric dropdown did not switch to " + target);
     }
 
     static void press(Screen screen,String key,Object... args) {

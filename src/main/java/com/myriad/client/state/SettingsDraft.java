@@ -85,6 +85,10 @@ public final class SettingsDraft {
         filters = saved.filters().equals(next) ? null : Map.copyOf(next);
     }
 
+    public int changeCount() {
+        return edits.size() + visibility.size() + (filters == null ? 0 : 1) + (saved.pinned().equals(pins()) ? 0 : 1);
+    }
+
     public boolean dirty() {
         return !edits.isEmpty() || !visibility.isEmpty() || filters != null || !saved.pinned().equals(pins());
     }

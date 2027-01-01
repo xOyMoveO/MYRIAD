@@ -149,6 +149,7 @@ public final class DeathRecapScreen extends PanelScreen {
         status = recap().voidKiller() != null ? voidCause()
                 : fatal.map(hit -> t("cause", source(hit.source()))).orElse(t("no_cause"));
         statusColor = fatal.isPresent() || recap().voidKiller() != null ? DANGER : MUTED;
+        Component cause = status;
         if (filter != null) { status = t("filtered", label(filter), filter.hits().size()); statusColor = JADE; }
         if (!analysis.measured()) { status = t("legacy"); statusColor = GOLD; }
         if (recap().limited()) {
@@ -156,6 +157,7 @@ public final class DeathRecapScreen extends PanelScreen {
             statusColor = GOLD;
         }
 
+        if (status != cause) status = cause.copy().append(" · ").append(status);
         int tabTop = top + 71;
         for (By mode : By.values()) {
             int x = left + span * mode.ordinal() / 4;
@@ -176,7 +178,7 @@ public final class DeathRecapScreen extends PanelScreen {
         for (int i = page.first(); i < page.end(); i++) {
             Group group = chart ? groups.get(i) : null;
             Row row = chart ? groupRow(group) : i < events.size() ? eventRow(events.get(i))
-                    : new Row(t("death"), seconds(0), recap().voidKiller() != null ? voidCause() : t("no_cause"), DANGER, Double.NaN);
+                    : new Row(t("death").copy().append(" · ").append(cause), seconds(0), t("death_tick"), DANGER, Double.NaN);
             int y = rowTop + (i - page.first()) * rowHeight;
             place("row." + by + "." + i, new ReceiptButton(y, row, group));
         }
@@ -245,7 +247,8 @@ public final class DeathRecapScreen extends PanelScreen {
             case Hit hit -> {
                 var from = hit.source();
                 var tag = hit.fatal() ? t("fatal") : t("kind." + hit.kind());
-                var heading = time.append(tag).append("  ").append(source(from));
+                var heading = hit.fatal() ? tag.copy().append(" · ").append(source(from)).append("  ").append(time)
+                        : time.append(tag).append("  ").append(source(from));
                 var details = !analysis.measured() ? t("totals", number(hit.health()), number(hit.shield()))
                         : hit.shield() > 0 ? t("spent", number(hit.shield()), number(hit.healthAfter()))
                         : t("pool", number(hit.healthAfter() + hit.health()), number(hit.healthAfter()));
@@ -302,7 +305,7 @@ public final class DeathRecapScreen extends PanelScreen {
             ButtonSkin.draw(g, Face.ROW, x, y, getWidth(), h, active, hoverStrength(focus), false,
                     chart && showingPress(), isFocused());
             int room = Math.min(font.width(row.value()), span / 2);
-            text(g, row.heading(), x + 8, y + 3, span - room - 22, TEXT);
+            text(g, row.heading(), x + 8, y + 3, span - room - 22, row.color() == DANGER ? DANGER : TEXT);
             text(g, row.value(), right - room - 7, y + 3, room, row.color());
             text(g, row.body(), x + 8, y + h - 11, span - 22, MUTED);
             if (chart) {

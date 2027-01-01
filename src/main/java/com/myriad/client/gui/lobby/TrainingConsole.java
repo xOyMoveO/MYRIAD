@@ -146,7 +146,19 @@ public final class TrainingConsole extends PanelScreen {
     }
 
     static void clearDummies(Screen parent, Runnable submit) {
-        review(parent, old("clear_owned_dummies"), old("clear_owned_dummies_hint"), t("clear"), submit);
+        var dialog = new Review(parent, old("clear_owned_dummies"), Component.translatable("screen.myriad.g1.wait_server"), t("clear"), submit);
+        dialog.countRequest = ++sequence;
+        Minecraft.getInstance().gui.setScreen(dialog);
+        Packets.sendToServer(new com.myriad.network.LobbyNetworking.Action("dummy_count", "", sequence));
+    }
+
+    private static long sequence;
+    public static void reply(long request, int count) {
+        if (Minecraft.getInstance().gui.screen() instanceof Review dialog && dialog.countRequest == request && dialog.session()) {
+            dialog.count = count;
+            dialog.detail = Component.translatable("myriad.ui.count", count).append("\n").append(old("clear_owned_dummies_hint"));
+            dialog.refresh();
+        }
     }
 
     static void review(Screen parent, Component title, Component detail, Component action, Runnable submit) {
@@ -157,7 +169,10 @@ public final class TrainingConsole extends PanelScreen {
     /** Separate input surface. Escape and the initial focus both leave the original draft intact. */
     private static final class Review extends PanelScreen {
         private final Screen parent;
-        private final Component detail, action;
+        private Component detail, action;
+        private long countRequest;
+        private int count = -1;
+        private void refresh() { rebuildWidgets(); }
         private final Runnable submit;
         private final Object connection = minecraft.getConnection(), world = minecraft.level;
         private final boolean personal = available();
@@ -189,6 +204,11 @@ public final class TrainingConsole extends PanelScreen {
 
         @Override public void tick() {
             if (!session() || !unchanged()) onClose();
+            else if (countRequest != 0 && count == -1 && MenuMotion.nowMs() - opened > 5000) {
+                count = -2;
+                detail = Component.translatable("myriad.ui.count_failed");
+                rebuildWidgets();
+            }
         }
 
         @Override public void onClose() {
@@ -217,8 +237,8 @@ public final class TrainingConsole extends PanelScreen {
             int half = (w - 24) / 2;
             cancel = place("cancel", ui.button(x + 8, y + h - 30, half, 22, Component.translatable("gui.cancel"),
                     Kind.SECONDARY, this::onClose));
-            place("confirm", ui.button(x + w - 8 - half, y + h - 30, half, 22, action, Kind.DANGER, this::accept))
-                    .setTooltip(Tooltip.create(detail));
+            var confirm = place("confirm", ui.button(x + w - 8 - half, y + h - 30, half, 22, action, Kind.DANGER, this::accept));
+            confirm.active = countRequest == 0 || count > 0;
         }
 
         @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
@@ -254,7 +274,7 @@ public final class TrainingConsole extends PanelScreen {
 
     private void slider(String id, int n, int min, int max, int step, int current, IntConsumer update) {
         place(id, ui.slider(body, cy(n), span, controlHeight(), t(id), min, max, step, current,
-                v -> t(id).copy().append(" " + v), v -> { update.accept(v); markType(); }));
+                v -> t(id).copy().append(" " + v), v -> { update.accept(v); markType(); }).valueColumn(Math.min(96, span / 2)).inlineValue());
     }
 
     private void toggle(String id, int n, boolean value) {
@@ -351,7 +371,7 @@ public final class TrainingConsole extends PanelScreen {
 
     private void hero() {
         button("choose", 0, old("choose"), Kind.SECONDARY, () -> minecraft.gui.setScreen(new CharacterSelectScreen(this, false)))
-                .emblem(Mark.ROSTER);
+                .emblem(Mark.ROSTER).setTooltip(Tooltip.create(Component.translatable("myriad.ui.swap")));
         button("archive", 1, Component.translatable("lobby.myriad.guide"), Kind.SECONDARY,
                 () -> minecraft.gui.setScreen(new HeroArchiveScreen(this))).emblem(Mark.ARCHIVE);
         var slider = place("level", ui.slider(body, cy(2), span, controlHeight(), t("level"), 1, 20, 1, level.target,
@@ -386,7 +406,7 @@ public final class TrainingConsole extends PanelScreen {
 
     private void updateLevel() {
         boolean role = FirstGroupSkills.active(ClientDataHolder.characterId());
-        var label = !role ? old("choose") : level.pending() ? t("waiting", level.target)
+        var label = !role ? Component.translatable("myriad.ui.level") : level.pending() ? t("waiting", level.target)
                 : !level.enabled() ? t("current", level.actual) : level.resetXp() ? t("resetXp")
                 : t(level.lowering() ? "lower" : "raise", level.target);
         applyLevel.setMessage(label);
@@ -397,6 +417,11 @@ public final class TrainingConsole extends PanelScreen {
     private void markType() {
         for (int i = 0; i < types.length; i++)
             types[i].selected(hp == HEALTH[i] && armor == DEFENSE[i] && mr == DEFENSE[i]);
+    }
+
+    private List<Component> options(String label, String... choices) {
+        return java.util.Arrays.stream(choices).<Component>map(k ->
+                Component.translatable("myriad.ui." + label).append(" · ").append(t(k))).toList();
     }
 
     private void dummies() {
@@ -418,15 +443,16 @@ public final class TrainingConsole extends PanelScreen {
         slider("gap", 5, 1, 4, 1, gap, v -> gap = v);
         int half = span / 2;
         place("formation", ui.dropdown(body, cy(6), half - 2, controlHeight(),
-                List.of(t("line"), t("file"), t("wedge")), formation, i -> formation = i));
+                options("pattern", "line", "file", "wedge"), formation, i -> formation = i));
         place("motion", ui.dropdown(body + half, cy(6), half - 2, controlHeight(),
-                List.of(t("still"), t("patrol"), t("orbit")), motion, i -> motion = i));
+                options("motion", "still", "patrol", "orbit"), motion, i -> motion = i));
         place("flags", ui.dropdown(body, cy(7), half - 2, controlHeight(),
-                List.of(t("cycle"), t("lock"), t("regen")), flags, i -> flags = i));
+                options("reset", "cycle", "lock", "regen"), flags, i -> flags = i));
         place("friendly", ui.toggle(body + half, cy(7), half - 2, controlHeight(), t("friendly"), friendly, v -> friendly = v));
-        pair(8, "spawn", "clear", () -> practice("dummy," + hp + "," + armor + "," + mr + "," + (friendly ? 1 : 0)
-                + "," + count + "," + gap + "," + formation + "," + motion + "," + flags),
-                () -> clearDummies(this, () -> send("clear_owned_dummies", true)));
+        place("clear", ui.button(body, cy(8), half - 3, controlHeight(), t("clear"), Kind.DANGER,
+                () -> clearDummies(this, () -> send("clear_owned_dummies", true))));
+        place("spawn", ui.button(body + half + 3, cy(8), span - half - 3, controlHeight(), t("spawn"), Kind.PRIMARY, () -> practice("dummy," + hp + "," + armor + "," + mr + "," + (friendly ? 1 : 0)
+                + "," + count + "," + gap + "," + formation + "," + motion + "," + flags)));
     }
 
     private void footer() {

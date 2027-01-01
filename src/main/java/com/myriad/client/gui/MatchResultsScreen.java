@@ -415,7 +415,7 @@ public final class MatchResultsScreen extends ResultView {
             boolean mark=row.ai() || !row.aiTag().isBlank();
             int nameY=h>=21?cy-dy:cy;
             fit(g,Astral.body(Component.literal(title)),tx,nameY,nameW-(mark?12:0),WHITE,scale,false);
-            if (mark) com.myriad.client.gui.lobby.SeatMarks.BOT.draw(g,tx+Math.min(nameW-11,Math.round(font.width(title)*scale)+3),nameY-4);
+            if (mark) (row.ai() ? com.myriad.client.gui.lobby.SeatMarks.BOT : com.myriad.client.gui.lobby.SeatMarks.TAKEOVER).draw(g,tx+Math.min(nameW-11,Math.round(font.width(title)*scale)+3),nameY-4);
             if (h >= 21) fit(g, Astral.body(Component.literal(identity)), tx, cy+dy, nameW, MUTED, scale*.87f, false);
             if (page == Page.TABLE) {
                 fit(g, Astral.digits(Component.literal(stats)), x+w*36/100, cy, w*25/100, WHITE, scale*1.1f, true);
@@ -868,9 +868,18 @@ public final class MatchResultsScreen extends ResultView {
         var seat = report == null ? null : report.seats().get(i);
         String grade = i == self && report != null && !report.privateGrade().isBlank()
                 ? "   " + tr("grade", report.privateGrade()).getString() : "";
-        label(g, row.name() + "   " + hero(row.character()) + "   Lv." + row.level() + "   "
+        label(g, com.myriad.client.gui.lobby.SeatMarks.display(row.name()) + "   " + hero(row.character()) + "   Lv." + row.level() + "   "
                 + kda(row) + grade, x, top + 6, w, GOLD);
         label(g, (row.ai() ? "AI   " + row.aiTag() : (row.aiTag()+" "+honors(i)).strip()), x, top + 17, w, JADE);
+        if (seat != null && seat.takeover() != null) {
+            var bot = seat.takeover();
+            var human = Component.translatable("room.myriad.byHuman", row.kills()-bot.kills(), row.deaths()-bot.deaths(),
+                    row.assists()-bot.assists(), fmt(row.gold()-bot.gold()));
+            var ai = Component.translatable("room.myriad.byBot", bot.kills(), bot.deaths(), bot.assists(), fmt(bot.gold()));
+            label(g, human.getString(), x, top+28, w, GOLD);
+            label(g, ai.getString(), x, top+39, w, JADE);
+            top += 22;
+        }
         int area = bottom - top - 50;
         int step = Math.clamp(area/4, 10, 18);
         String sources = seat == null ? "—" : fmt(seat.basicDamage()) + " / " + fmt(seat.skillDamage());

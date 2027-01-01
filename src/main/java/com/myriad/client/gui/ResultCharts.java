@@ -10,8 +10,10 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet, MatchReportPayload report, int i) {
     void draw(int x, int y, int w, int h) {
         var seat = report.seats().get(i);
-        int r = Math.min(52, (h-15)/2), cx = x+w-r-12, cy = y+r+1;
-        int gw = w-2*r-42;
+        int r = Math.min(46, Math.min((h - 31) / 2, (w - 146) / 4));
+        boolean radar = r >= 8 && report.seats().stream().noneMatch(v -> v.building() < 0);
+        int cx = x+w-r-24, cy = y+(h-11)/2;
+        int gw = radar ? w-2*r-56 : w;
         int ringSpace=gw>170?46:0;
         gw-=ringSpace;
         int gold = 0, xp = 0;
@@ -19,14 +21,23 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
             gold = Math.max(gold, point.gold());
             xp = Math.max(xp, point.xp());
         }
-        g.fill(x, y, x+gw, y+h-14, 0x59000000);
+        int base = y + h - 24;
+        int start = y + 11;
+        g.fill(x, start, x+gw, base, 0x59000000);
+        com.myriad.client.gui.astral.Astral.label(g, net.minecraft.network.chat.Component.translatable("myriad.ui.normalized"),
+                x + gw/2, y + 4, gw, 1, MUTED);
+        for (int tick = 0; tick < 3; tick++) {
+            int time = (int)(sheet.durationSeconds() * (tick / 2d));
+            com.myriad.client.gui.astral.Astral.label(g, net.minecraft.network.chat.Component.literal(ResultView.clock(time)),
+                    x + gw * (1 + 2*tick) / 6, base + 7, gw/3-2, .9f, MUTED);
+        }
         if (seat.samples().size() == 1)
             g.centeredText(font, ResultView.clock(seat.samples().getFirst().second()), x+gw/2, y+h/2-11, MUTED);
         int prevX = -1, prevG = 0, prevXp = 0;
         for (var point : seat.samples()) {
             int px = x + (int)(gw * point.second() / (double)Math.max(1, sheet.durationSeconds()));
-            int py = y+h-14 - Math.round(point.gold()*(h-15f)/Math.max(1, gold));
-            int pe = y+h-14 - Math.round(point.xp()*(h-15f)/Math.max(1, xp));
+            int py = base - Math.round(point.gold()*(base-start-1f)/Math.max(1, gold));
+            int pe = base - Math.round(point.xp()*(base-start-1f)/Math.max(1, xp));
             if (prevX >= x) {
                 line(prevX, prevG, px, py, GOLD);
                 line(prevX, prevXp, px, pe, JADE);
@@ -50,13 +61,13 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
                 g.centeredText(font,Math.round(seat.basicDamage()*100f/damage)+"%",center,y+radius,WHITE);
             }
             int split = x+(int)(gw*(long)seat.basicDamage()/damage);
-            g.fill(x, y+h-14, split, y+h-12, 0xffffa656);
-            g.fill(split, y+h-14, x+gw, y+h-12, 0xff9784f7);
+            g.fill(x, base, split, base+2, 0xffffa656);
+            g.fill(split, base, x+gw, base+2, 0xff9784f7);
         }
         g.text(font, "G " + gold, x, y+h-10, GOLD);
         g.text(font, "XP " + xp, x+gw/2, y+h-10, JADE);
         var user = sheet.entries().get(i);
-        if(report.seats().stream().anyMatch(v->v.building()<0))return;
+        if (!radar) return;
         double[] axes = { user.heroDamage(), user.damageTaken(), user.gold(), user.kills()+user.assists(), seat.building() };
         for (int j = 0; j < axes.length; j++) {
             int peak = 1;
@@ -77,12 +88,16 @@ record ResultCharts(GuiGraphicsExtractor g, Font font, MatchResultsPayload sheet
             double a = 2*Math.PI*j/axes.length, b = 2*Math.PI*k/axes.length;
             float dx = r*(float)Math.sin(a), dy = -r*(float)Math.cos(a);
             float nx = r*(float)Math.sin(b), ny = -r*(float)Math.cos(b);
+            var key = net.minecraft.network.chat.Component.translatable("myriad.ui.axis" + j);
+            int tx = cx + (int)Math.round((r + 10) * Math.sin(a));
+            int ty = cy - (int)Math.round((r + 6) * Math.cos(a));
+            com.myriad.client.gui.astral.Astral.label(g, key, tx, ty, 24, .85f, WHITE);
             line(cx, cy, cx+dx, cy+dy, 0x80477285);
             line(cx+dx, cy+dy, cx+nx, cy+ny, 0x8055788c);
             line(cx+dx*axes[j], cy+dy*axes[j], cx+nx*axes[k], cy+ny*axes[k], JADE);
         }
-        String names = ResultView.tr("axes").getString();
-        if (font.width(names) < 2*r+38) g.centeredText(font, names, cx, y+h-10, MUTED);
+        com.myriad.client.gui.astral.Astral.label(g, net.minecraft.network.chat.Component.translatable("myriad.ui.radar"),
+                cx, y+h-5, 2*r+44, .85f, MUTED);
     }
     private void line(double x, double y, double u, double v, int color) {
         g.pose().pushMatrix();

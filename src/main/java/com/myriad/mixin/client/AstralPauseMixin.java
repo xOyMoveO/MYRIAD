@@ -71,10 +71,13 @@ abstract class AstralPauseMixin extends Screen {
             if(!(child instanceof Button b)) continue;
             if(b instanceof SpriteIconButton || b instanceof FriendsButton) {
                 b.setPosition(width/2-12,8+24*icons++);
+                // The native reporting icon already explains when there is nobody to report.
                 AstralButton.style(b);
                 continue;
             }
             Component name=b.getMessage();
+            if (minecraft.isLocalServer() && name.getString().equals(net.minecraft.network.chat.CommonComponents
+                    .disconnectButtonLabel(true).getString())) name = text("local_quit");
             boolean settings=name.getString().equals(Component.translatable("menu.options").getString());
             removeWidget(b);
             var proxy=addRenderableWidget(new AstralButton(x,y,w,h,name,false,()->{
@@ -82,7 +85,7 @@ abstract class AstralPauseMixin extends Screen {
                 else if(b.active) b.onPress(new KeyEvent(13,13,0));
             }));
             proxy.active=b.active;
-            if(!b.active) proxy.setTooltip(Tooltip.create(name));
+            if(!b.active) proxy.setTooltip(Tooltip.create(name.copy().append(" · ").append(text("unavailable"))));
             y+=stride;
             if (settings) {
                 addRenderableWidget(new AstralButton(x,y,w,h,text("myriad"),false,
@@ -169,8 +172,20 @@ abstract class AstralPauseMixin extends Screen {
             String world=minecraft.hasSingleplayerServer()?minecraft.getSingleplayerServer().getWorldData().getLevelName()
                     :server==null?"":server.name;
             label(g,heading(Component.literal(world)),mid,t+h*2/3,w-18,h*.007f,GOLD);
-            if(minecraft.level!=null) label(g,body(Component.literal(minecraft.level.dimension().identifier().toString())),
-                    mid,t+h*4/5,w-16,h*.005f,MUTED);
+            if (minecraft.level != null) {
+                var dimension = minecraft.level.dimension().identifier();
+                String key = switch (dimension.toString()) {
+                    case "minecraft:overworld", "minecraft:the_nether", "minecraft:the_end" -> dimension.getPath();
+                    case "myriad:lobby" -> "lobby_dimension";
+                    case "myriad:training_ground" -> "training_dimension";
+                    case "myriad:arena_3v3" -> "arena_dimension";
+                    default -> "";
+                };
+                int baseline = t + h * 4 / 5;
+                label(g,body(key.isEmpty() ? Component.literal(dimension.getPath()) : text(key)),mid,baseline,w-16,h*.005f,MUTED);
+                if (Math.abs(mx-mid) < w/2 && Math.abs(my-baseline) < 10)
+                    g.setTooltipForNextFrame(font, Component.literal(dimension.toString()).withColor(MUTED), mx, my);
+            }
         }
         var line=body(status);
         int room=width/2-x-14;

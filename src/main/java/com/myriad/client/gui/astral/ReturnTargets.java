@@ -1,6 +1,7 @@
 package com.myriad.client.gui.astral;
 
 import java.nio.file.Files;
+import net.minecraft.network.chat.Component;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -24,6 +25,9 @@ public final class ReturnTargets {
     public static boolean canRetry(Screen parent) {
         return pending!=null && parent!=null && source.get()==parent && Minecraft.getInstance().allowsMultiplayer()
                 && ServerAddress.isValidAddress(pending.ip);
+    }
+    public static Component retryTarget(Screen parent) {
+        return canRetry(parent) ? Component.literal(pending.name) : Component.empty();
     }
     public static void retry(Screen parent) {
         if(!canRetry(parent)) { Minecraft.getInstance().gui.setScreen(parent); return; }
@@ -66,6 +70,22 @@ public final class ReturnTargets {
         try { return mc.getLevelSource().levelExists(id)?id:null; }
         catch (RuntimeException invalid) { return null; }
     }
+    /** Resolve only the last world. Its display name may change without renaming the save folder. */
+    public static void describeWorld(Minecraft mc, Screen owner, String id, AstralButton button) {
+        var source = mc.getLevelSource();
+        var directory = new net.minecraft.world.level.storage.LevelStorageSource.LevelDirectory(source.getLevelPath(id));
+        var one = new net.minecraft.world.level.storage.LevelStorageSource.LevelCandidates(java.util.List.of(directory));
+        source.loadLevelSummaries(one).thenAcceptAsync(levels -> {
+            if (mc.gui.screen() != owner || levels.isEmpty() || !owner.children().contains(button)) return;
+            String name = levels.getFirst().getLevelName();
+            if (name.isBlank()) return;
+            var label = Astral.text("world_name", name);
+            button.setMessage(label);
+            button.setTooltip(net.minecraft.client.gui.components.Tooltip.create(label.copy().withColor(Astral.GOLD)
+                    .append(name.equals(id) ? Component.empty() : Component.literal("\n" + id).withColor(Astral.MUTED))));
+        }, mc);
+    }
+
     public static ServerData server(Minecraft mc) {
         String id=read(mc,true);
         if(id.isBlank() || !mc.allowsMultiplayer() || !mc.options.skipMultiplayerWarning) return null;
@@ -74,10 +94,10 @@ public final class ReturnTargets {
         for(int i=0;i<list.size();i++) if(key(list.get(i).ip).equals(id)) return list.get(i);
         return null;
     }
-    public static void reconnect(Screen parent,Runnable fallback) {
+    public static void reconnect(Screen parent,ServerData expected,Runnable fallback) {
         Minecraft mc=Minecraft.getInstance();
         var target=server(mc);
-        if(target==null || !ServerAddress.isValidAddress(target.ip)) { fallback.run(); return; }
+        if(target==null || !target.ip.equals(expected.ip) || !ServerAddress.isValidAddress(target.ip)) { fallback.run(); return; }
         ConnectScreen.startConnecting(parent,mc,ServerAddress.parseString(target.ip),target,false,null);
     }
 }

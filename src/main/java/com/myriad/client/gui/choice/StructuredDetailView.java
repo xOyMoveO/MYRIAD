@@ -228,12 +228,17 @@ public final class StructuredDetailView {
         }
         for (var row : rows) {
             int ry = y + row.y - clamped;
-            if (ry + font.lineHeight <= y || ry >= y + viewH) continue;
+            if (ry < y || ry + font.lineHeight > y + viewH) continue;
             g.text(font, row.text, x + row.x, ry, 0xFFFFFFFF);
         }
         g.disableScissor();
         if (maxScroll > 0) {
             LobbyTheme.scrollbar(g, x + viewW - 3, y, viewH, clamped, maxScroll, viewH);
+            if (clamped < maxScroll) {
+                int right = x + viewW - 3;
+                g.fill(right - 2, y + viewH - 3, right + 3, y + viewH - 2, Astral.JADE);
+                g.fill(right - 1, y + viewH - 2, right + 2, y + viewH - 1, Astral.JADE);
+            }
         }
         return maxScroll;
     }

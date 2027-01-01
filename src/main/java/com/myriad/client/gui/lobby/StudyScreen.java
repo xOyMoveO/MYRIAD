@@ -77,11 +77,14 @@ public final class StudyScreen extends PanelScreen {
         if(TrainingConsole.available()&&waiting==0&&frames++%30==0)query("read");
     }
     @Override public void onClose(){minecraft.gui.setScreen(parent);}
-    private void button(String id,int x,int y,int w,Component label,Runnable action){
-        place(id,ui.button(x,y,w,19,label,Kind.SECONDARY,action));
+    private com.myriad.client.gui.polish.PolishButton button(String id,int x,int y,int w,Component label,Runnable action){
+        return place(id,ui.button(x,y,w,19,label,Kind.SECONDARY,action));
     }
     @Override protected void buildPanel(){
-        w=Math.min(578,width-16);h=Math.min(336,height-12);x=(width-w)/2;y=(height-h)/2;
+        boolean empty = stats && !sample() && a == null && b == null;
+        boolean start = !stats && experience < 0;
+        w=Math.min(start || empty ? 414 : 578,width-16);
+        h=Math.min(start ? 190 : empty ? 135 : 336,height-12);x=(width-w)/2;y=(height-h)/2;
         button("close",x+w-70,y+5,62,Component.translatable("gui.back"),this::onClose);
         if(stats){statsButtons();return;}
         if(experience<0){
@@ -91,7 +94,7 @@ public final class StudyScreen extends PanelScreen {
                     experience=n;chapter=new int[]{0,2,6}[n];persist();rebuildWidgets();
                 });
             }
-            button("skip",x+12,y+h-34,w-24,t("skipIntro"),()->{experience=0;persist();onClose();});
+            button("skip",x+12,y+h-34,w-24,Component.translatable("myriad.ui.later"), this::onClose);
             return;
         }
         int rail=Math.min(142,w/3),cx=x+rail+14,span=w-rail-24;
@@ -127,6 +130,7 @@ public final class StudyScreen extends PanelScreen {
         });
         button("world",cx+half+4,bar+23,half,t("practice"),()->minecraft.gui.setScreen(null));
     }
+    private boolean sample() { return live != null && !live.conditions().isEmpty(); }
     private void statsButtons(){
         int n=(w-20)/5;
         for(int i=0;i<5;i++){
@@ -135,9 +139,9 @@ public final class StudyScreen extends PanelScreen {
                     ()->{page=index;rebuildWidgets();})).selected(i==page);
         }
         int bw=(w-22)/3;
-        button("a",x+8,y+h-28,bw,t("save","A"),()->{if(live!=null)a=live;page=1;rebuildWidgets();});
-        button("b",x+11+bw,y+h-28,bw,t("save","B"),()->{if(live!=null)b=live;page=2;rebuildWidgets();});
-        button("reset",x+14+2*bw,y+h-28,bw,t("clear"),()->{page=0;query("reset");});
+        button("a",x+8,y+h-28,bw,t("save","A"),()->{if(sample()){a=live;page=1;rebuildWidgets();}}).active=sample();
+        button("b",x+11+bw,y+h-28,bw,t("save","B"),()->{if(sample()){b=live;page=2;rebuildWidgets();}}).active=sample();
+        button("reset",x+14+2*bw,y+h-28,bw,t("clear"),()->{page=0;query("reset");}).active=sample();
     }
     static String number(double n){return String.format(Locale.ROOT,"%.2f",n);}
     static String ratio(double n,double d){return d<=0?"—":number(n/d);}
@@ -148,7 +152,7 @@ public final class StudyScreen extends PanelScreen {
             boolean comparable=a.conditions().equals(b.conditions())&&a.ticks()==b.ticks()&&!a.mixed()&&!b.mixed();
             return t(comparable?"similar":"different").copy().append("\n\n")
                     .append(t("delta",number(a.health()),number(b.health()),comparable&&a.health()>0?
-                            number(100*(b.health()-a.health())/a.health())+"%":"—")).append("\nA  "+a.conditions()+"\nB  "+b.conditions());
+                            number(100*(b.health()-a.health())/a.health())+"%":"—")).append("\nA  "+number(a.ticks()/20d)+"s · "+a.conditions()+"\nB  "+number(b.ticks()/20d)+"s · "+b.conditions());
         }
         if(r==null)return t("missing");
         if(page==4){
@@ -159,7 +163,8 @@ public final class StudyScreen extends PanelScreen {
             }
             return r.sources().isEmpty()?t("empty"):lines;
         }
-        if(r.conditions().isEmpty())return t("empty");
+        if(r.conditions().isEmpty())return com.myriad.character.FirstGroupSkills.active(com.myriad.client.ClientDataHolder.characterId())
+                ? Component.translatable("myriad.ui.sample") : t("empty");
         return t("data",number(r.ticks()/20d),number(r.health()),number(r.shield()),number(r.overflow()),
                 ratio(20*r.health(),r.ticks()),number(r.peak()),number(r.largest()),r.hits(),r.critical(),
                 number(r.incoming()),number(r.healing()),number(r.controlled()/20d),number(r.mana()),ratio(r.health(),r.mana()))

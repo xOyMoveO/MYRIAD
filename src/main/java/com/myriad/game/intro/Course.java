@@ -9,22 +9,22 @@ import java.util.*;
 /** Ordered, finite steps only. No expressions, commands, data packs or client-authored events. */
 public record Course(String id, int version, String hero, String prelearn, String skill, String ultimate, List<Step> steps) {
     public enum Step {
-        MOVE("沿星轨走到人偶面前"), BASIC("瞄准人偶，用 {attack} 普攻"),
-        LEARN("按 {hub} 打开界枢，双击学习雷电劫"), CAST("瞄准人偶，按 {skill} 施放雷电劫"),
-        HIT("已施放，等待命中。若挥空，请对准人偶再施放"),
-        POWER("按 {hub} 打开界枢，购买一点力量"), BUY("在演武台打开商店，购买回灵丹"),
-        DRINK("按 {belt} 服用回灵丹，满蓝先用雷电劫"), GATHER("瞄准前方青旗，按住 {signal} 选择集合"),
-        ARRIVE("守星者已接单，等待队友走到青旗"), ULT("跟随兵线，按 {ult} 并点选对手脚下，让神雷命中"),
-        TOWER("兵线进圈再普攻拆塔，红线锁定时后退"), CORE("塔已破，跟随兵线普攻击破水晶"),
-        NEAR("站在金线旁，用 {attack} 蓄力射中近靶"),
-        FAR("保持十格以上，射中远靶"), SWEET("亮起甜区时松弦，强化箭需命中"),
-        TRACK("瞄准横移人偶的前方，预判命中"), BACKSTEP("靠近对手，按 {skill} 斜照撤步拉开距离"),
-        KILL("在六格外用流霞箭亲自击败对手"),
-        HEAL("面向受伤的守星者，按 {first} 直疗"),
-        BLOOM("用 {major} 在守星者脚下布阵，再用 {first} 点苞绽放"),
-        RESCUE("转向血量更低的另一位队友，用 {first} 救援"),
-        PROTECT("跟上守星者，用 {first} 治疗，再击退对手"),
-        DRILL("试炼进行中"), DONE("初境结业 · 按 Esc 返回");
+        MOVE("follow_the_stars_to_the_dummy"), BASIC("aim_at_the_dummy_and_attack_with"),
+        LEARN("open_hub_double_click_to_learn_lightning"), CAST("aim_at_the_dummy_and_cast_with"),
+        HIT("wait_for_impact_aim_and_cast_again"),
+        POWER("open_hub_and_buy_one_strength"), BUY("buy_a_mana_pill_on_the_platform"),
+        DRINK("use_belt_for_mana_cast_first_if"), GATHER("hold_signal_and_rally_at_the_blue"),
+        ARRIVE("wait_for_warden_to_reach_the_flag"), ULT("follow_the_wave_press_ult_and_target"),
+        TOWER("follow_minions_and_attack_retreat_if_marked"), CORE("follow_the_wave_and_attack_the_crystal"),
+        NEAR("charge_attack_by_the_gold_line_and"),
+        FAR("hit_the_far_target_from_at_least"), SWEET("release_in_the_sweet_spot_and_land"),
+        TRACK("lead_the_moving_target"), BACKSTEP("approach_then_skill_to_step_back"),
+        KILL("finish_the_enemy_with_an_arrow_from"),
+        HEAL("face_the_injured_warden_and_heal_with"),
+        BLOOM("place_major_at_warden_s_feet_then"),
+        RESCUE("turn_and_heal_the_weaker_ally_with"),
+        PROTECT("follow_warden_heal_with_first_and_repel"),
+        DRILL("trial_in_progress"), DONE("course_complete_esc_back");
         public final String hint;
         Step(String hint) { this.hint = hint; }
     }
