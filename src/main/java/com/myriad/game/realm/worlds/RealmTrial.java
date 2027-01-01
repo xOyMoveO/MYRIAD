@@ -108,6 +108,13 @@ public final class RealmTrial {
         return scene.allows(viewer,owner) && (owner == target || scene.allowsBody(viewer,target));
     }
 
+    /** A crew lease owns combat input, including the gunner and engineer. A normal ferry
+     * ride or a scouting companion must not share this restriction. */
+    public static boolean crewControls(ServerPlayer player) {
+        var trial=GameManager.realmTrial();
+        return trial!=null && trial.key.equals("machinecity") && trial.seated(player.getUUID());
+    }
+
     public boolean seated(UUID actor) { return !closed && roster.containsKey(actor) && scene.seated(actor); }
 
     private boolean live(ServerPlayer p) {

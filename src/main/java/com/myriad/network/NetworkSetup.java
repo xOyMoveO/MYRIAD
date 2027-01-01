@@ -1,5 +1,6 @@
 package com.myriad.network;
 
+import com.myriad.game.realm.worlds.RealmTrial;
 import com.myriad.network.payload.RealmFramePayload;
 import com.myriad.network.payload.SkyBattlePayload.SkyAction;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -1391,6 +1392,14 @@ public final class NetworkSetup {
         }
     }
 
+    /** The station controls replace personal gestures for the duration of the crew lease. */
+    private static <T extends CustomPacketPayload> ServerPlayNetworking.PlayPayloadHandler<T> personal(
+            ServerPlayNetworking.PlayPayloadHandler<T> handler) {
+        return (payload,context) -> {
+            if (!RealmTrial.crewControls(context.player())) handler.receive(payload,context);
+        };
+    }
+
     /** Registers the production codecs on both physical sides and authoritative server receivers. */
     public static void register() {
         BattleSnapshots.initialize();
@@ -1552,18 +1561,18 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             PlayerDataProvider.syncToClient(player);
         });
-        ServerPlayNetworking.registerGlobalReceiver(TideInputPayload.TYPE,(input,ctx) ->
-                com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input));
-        ServerPlayNetworking.registerGlobalReceiver(CrescentInputPayload.TYPE, (input, context) ->
-                com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge()));
-        ServerPlayNetworking.registerGlobalReceiver(GuReleasePayload.TYPE, (input, context) ->
-                com.myriad.character.skills.yinzhe.YinzheRework.releaseKey(context.player()));
-        ServerPlayNetworking.registerGlobalReceiver(RivetInputPayload.TYPE, (input, context) ->
-                com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input));
-        ServerPlayNetworking.registerGlobalReceiver(TwinInputPayload.TYPE,
-                (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload));
-        ServerPlayNetworking.registerGlobalReceiver(QinuoInputPayload.TYPE,
-                (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload));
+        ServerPlayNetworking.registerGlobalReceiver(TideInputPayload.TYPE, personal((input,ctx) ->
+                com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input)));
+        ServerPlayNetworking.registerGlobalReceiver(CrescentInputPayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge())));
+        ServerPlayNetworking.registerGlobalReceiver(GuReleasePayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.yinzhe.YinzheRework.releaseKey(context.player())));
+        ServerPlayNetworking.registerGlobalReceiver(RivetInputPayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input)));
+        ServerPlayNetworking.registerGlobalReceiver(TwinInputPayload.TYPE, personal(
+                (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload)));
+        ServerPlayNetworking.registerGlobalReceiver(QinuoInputPayload.TYPE, personal(
+                (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload)));
         ServerPlayNetworking.registerGlobalReceiver(CastSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
@@ -1596,7 +1605,7 @@ public final class NetworkSetup {
         ServerPlayNetworking.registerGlobalReceiver(ConfirmPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            com.myriad.character.CharacterActions.confirmPlacement(player);
+            if (!RealmTrial.crewControls(player)) com.myriad.character.CharacterActions.confirmPlacement(player);
         });
         ServerPlayNetworking.registerGlobalReceiver(CancelPlacementPayload.TYPE,
                 (payload, context) -> {
@@ -1608,8 +1617,8 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             com.myriad.combat.MagicBullet.tryFire(player, player.getMainHandItem());
         });
-        ServerPlayNetworking.registerGlobalReceiver(LuoxiaBowInputPayload.TYPE,
-                (payload,ctx) -> com.myriad.character.skills.luoxia.LuoxiaBow.input(ctx.player(), payload.action(), payload.gesture()));
+        ServerPlayNetworking.registerGlobalReceiver(LuoxiaBowInputPayload.TYPE, personal(
+                (payload,ctx) -> com.myriad.character.skills.luoxia.LuoxiaBow.input(ctx.player(), payload.action(), payload.gesture())));
         ServerPlayNetworking.registerGlobalReceiver(BasicAttackPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();

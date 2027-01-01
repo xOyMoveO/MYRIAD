@@ -239,6 +239,8 @@ public final class MachineCity implements RealmScene {
     private String key(Request req) { return "machine."+req.order.name().toLowerCase(java.util.Locale.ROOT); }
 
     private boolean allowed(Member m, Request req) {
+        if (boarding(req.order) && (com.myriad.game.lobby.RecallSystem.isChanneling(m.player())
+                || com.myriad.player.PlayerDataProvider.get(m.player()).getPlacementType()!=0)) return false;
         if (!pilot(m) || !near(m,req.point) || now < ready.getOrDefault(m.id(),0L)) return false;
         return switch (req.order) {
             case CONTEST, OVERHEAT, BRACE -> false;
