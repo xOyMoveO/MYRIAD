@@ -46,6 +46,20 @@ public final class WhaleSea implements RealmScene {
         return cells;
     }
 
+    @Override public Tile floor(Site s,int x,int z,Tile base) {
+        int across=Math.abs(x);
+        int shore=s.cherry()?z:-z;
+        if (across==10 || Math.abs(z)==10) return Tile.TEAL;
+        if (shore<0) return across==7 || shore==-3 ? Tile.TRIM : Tile.SAND;
+        if (shore<(s.strong()?2:4)) return across==7 ? Tile.LIGHT : Tile.CYAN;
+        int basin=across+Math.abs(9-shore);
+        if (basin<2) return Tile.LIGHT;
+        if (basin==2) return Tile.CYAN;
+        if (shore==6 || across==3 && shore>=6) return Tile.RIB;
+        if (shore==(s.strong()?2:4)) return across%4==0 ? Tile.LIGHT : Tile.TRIM;
+        return Tile.INDIGO;
+    }
+
     @Override public List<Cell> layout(Site s) {
         var cells = new ArrayList<>(spine(s));
         cells.addAll(ribs(s));
@@ -67,6 +81,9 @@ public final class WhaleSea implements RealmScene {
     public int pressure(UUID seat) { return sea==null ? 0 : sea.pressure(seat); }
     public boolean riding(Member m) { return sea!=null && sea.riding(m); }
     @Override public boolean seated(UUID actor) { return sea!=null && sea.seated(actor); }
+    @Override public com.myriad.game.realm.TideBasin.View water(net.minecraft.server.level.ServerPlayer viewer) {
+        return closed || sea==null ? null : sea.view(viewer,tick);
+    }
     public int level(Vec3 feet) { return sea==null ? 0 : sea.level(feet,tick); }
 
     private Vec3 organ(int n) { return sea.at(5*(n-1),0,n==1?7:3); }
@@ -94,7 +111,7 @@ public final class WhaleSea implements RealmScene {
         if (sea.riding(m)) return new Hint("whale.ride",sea.whale(tick),160-sea.passage(tick),false);
         if (sea.pressure(m.id())>400) {
             String key = sea.pressure(m.id())>900 ? "critical" : sea.pressure(m.id())>700 ? "fatigue" : "pressure";
-            return new Hint("whale."+key,sea.vent(),1000-sea.pressure(m.id()),false);
+            return new Hint("whale."+key,sea.vent(),0,false);
         }
         if (sea.boardable(m,tick)) return new Hint("whale.board",sea.whale(tick),160-sea.passage(tick),ready(m));
         if (!collapsed && primed && near(m,root()))

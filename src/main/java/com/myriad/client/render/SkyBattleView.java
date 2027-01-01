@@ -100,6 +100,8 @@ public final class SkyBattleView {
         return mc.getCameraEntity()==mc.player && mc.player.isAlive() && !mc.player.isSpectator();
     }
 
+    public static com.myriad.game.realm.TideBasin.View water() { return visible()?stream.water():null; }
+
     public static Hint currentHint() { return visible() ? stream.hint() : null; }
 
     public static SkyBattlePayload current() { return visible() ? stream.sky() : null; }
@@ -160,12 +162,17 @@ public final class SkyBattleView {
 
     private static void hint(GuiGraphicsExtractor g,Hint h) {
         var mc=Minecraft.getInstance();
-        var line=Component.translatable("myriad.realm."+h.key());
+        var water=stream.water();
+        boolean easing=water!=null && (water.depth()<60 || h.point().distanceToSqr(mc.player.position())<2.25) && switch (h.key()) {
+            case "whale.critical","whale.fatigue","whale.pressure" -> true;
+            default -> false;
+        };
+        var line=Component.translatable(easing ? "myriad.tide.easing" : "myriad.realm."+h.key());
         var d=h.point().subtract(mc.player.position());
         int time=Math.max(0,h.remaining()-age());
         if (time>0) line.append(" · ").append(text("seconds",Math.ceilDiv(time,20)));
         if (h.actionable()) line=key(line).copy();
-        else if (d.lengthSqr()>1) {
+        else if (!easing && d.lengthSqr()>1) {
             double yaw=Math.atan2(-d.x,d.z)-Math.toRadians(mc.player.getYRot());
             int sector=Math.floorMod((int)Math.round(yaw*4/Math.PI),8);
             String arrow="↑↗→↘↓↙←↖".substring(sector,sector+1);
@@ -173,7 +180,9 @@ public final class SkyBattleView {
             String elevation=d.y>2 ? " +" + Math.round(d.y) : d.y < -2 ? " "+Math.round(d.y) : "";
             line.append("  "+arrow+" "+Math.round(d.length())+"m"+elevation);
         }
-        panel(g,line,h.actionable()?TEAL:time>0 && time<=60?DANGER:GOLD,0);
+        if (water!=null) line.append("   ").append(TideView.caption(g,water));
+        panel(g,line,water!=null && water.pressure()>700?DANGER:
+                h.actionable()?TEAL:time>0 && time<=60?DANGER:GOLD,0);
     }
 
     static boolean hud(GuiGraphicsExtractor g) {
@@ -214,6 +223,7 @@ public final class SkyBattleView {
     static void collectHint(LevelRenderContext context,Vec3 camera) {
         if (!visible() || stream.hint()==null) return;
         var h=stream.hint();
+        if (stream.water()!=null) TideView.collect(context,camera,stream.water(),stream.tick()+age());
         var point=h.point().subtract(camera);
         if (point.lengthSqr()>72*72) return;
         int color=h.actionable()?TEAL:h.remaining()>0 && h.remaining()<=60?DANGER:GOLD;

@@ -2,6 +2,7 @@ package com.myriad.game.match;
 
 import com.myriad.Myriad;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.TideBasin;
 import com.myriad.game.realm.worlds.RealmScene.Hint;
 import com.myriad.network.RealmReceiver;
 import com.myriad.network.MinimapProjection;
@@ -66,6 +67,18 @@ public final class RealmWireChecks {
         roundTrip(Press.CODEC,new Press(SESSION,2,3,4));
         roundTrip(Sync.CODEC,new Sync(SESSION,2));
 
+        var waves=new Sender(SCOPE);
+        var diver=new RealmReceiver();
+        var exposed=new TideBasin.View(false,true,TideBasin.Phase.HIGH,4,14,0,124,910);
+        var above=new TideBasin.View(false,true,TideBasin.Phase.FALLING,3,8,0,0,671);
+        var flood=waves.update(0,null,hint(0,false),null,exposed);
+        var ebb=waves.update(4,null,hint(0,false),null,above);
+        int wetBytes=roundTrip(RealmFramePayload.CODEC,flood), dryBytes=roundTrip(RealmFramePayload.CODEC,ebb);
+        check(wetBytes<128 && dryBytes<80 && apply(diver,flood,0)==APPLIED && exposed.equals(diver.water())
+                && ebb.kind()==Kind.CLOCK && apply(diver,ebb,4)==APPLIED && above.equals(diver.water())
+                && apply(diver,flood,5)==STALE && above.equals(diver.water())
+                && !diver.fresh(17) && diver.water()==null,"tide codec, personal exposure, stale and expired views");
+        Myriad.LOGGER.info("[realmfall] water payload full={} clock={}",wetBytes,dryBytes);
         var sender=new Sender(SCOPE);
         var r=new RealmReceiver();
         var a=sender.update(0,sky(0,Action.WARDEN),null,new Transit(255,-24.5f,25.5f));

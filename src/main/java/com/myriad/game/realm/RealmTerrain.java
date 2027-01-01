@@ -31,6 +31,7 @@ public final class RealmTerrain {
         MARBLE(Blocks.QUARTZ_BLOCK), RIB(Blocks.QUARTZ_PILLAR), INLAY(Blocks.GOLD_BLOCK),
         LIGHT(Blocks.SEA_LANTERN), GLASS(Blocks.GLASS),
         LAPIS(Blocks.LAPIS_BLOCK), TEAL(Blocks.DARK_PRISMARINE), SAND(Blocks.CUT_SANDSTONE),
+        CYAN(Blocks.CONCRETE.cyan()), INDIGO(Blocks.CONCRETE.blue()),
         TRIM(Blocks.SMOOTH_QUARTZ), CARVED(Blocks.CHISELED_QUARTZ_BLOCK),
         NORTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH)),
         SOUTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH)),

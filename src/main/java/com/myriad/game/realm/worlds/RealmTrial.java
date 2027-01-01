@@ -224,7 +224,7 @@ public final class RealmTrial {
         view.hint = next;
         boolean human = !(view.player instanceof AiHeroPlayer);
         if (human && !changed && tick % FRAME_INTERVAL != 0) return;
-        if (human) RealmWire.publish(view.player, site.session(), tick, next);
+        if (human) RealmWire.publish(view.player, site.session(), tick, next, scene.water(view.player));
         if (usable(next)) {
             while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
             view.tickets.addLast(tick);

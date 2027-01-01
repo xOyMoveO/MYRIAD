@@ -15,6 +15,8 @@ public final class RealmReceiver {
     private SkyBattlePayload sky;
     private Hint hint;
     private Transit transit;
+    private com.myriad.game.realm.TideBasin.View water;
+    public com.myriad.game.realm.TideBasin.View water() { return water; }
 
     public Scope scope() { return scope; }
     public long sequence() { return sequence; }
@@ -24,7 +26,7 @@ public final class RealmReceiver {
     public Hint hint() { return hint; }
     public Transit transit() { return transit; }
 
-    public void hide() { sky=null; hint=null; transit=null; }
+    public void hide() { sky=null; hint=null; transit=null; water=null; }
 
     public boolean fresh(long now) {
         if (now<received || now-received>12) hide();
@@ -53,7 +55,8 @@ public final class RealmReceiver {
             return Result.HIDDEN;
         }
         if (p.kind()==Kind.CLOCK) {
-            if (!contiguous || p.transit()!=null && (sky==null || sky.cherry())) {
+            if (!contiguous || p.transit()!=null && (sky==null || sky.cherry())
+                    || p.water()!=null && (hint==null || !hint.key().startsWith("whale."))) {
                 hide();
                 return Result.NEED_FULL;
             }
@@ -64,6 +67,7 @@ public final class RealmReceiver {
             hint=p.hint();
         }
         transit=p.transit();
+        water=p.water();
         received=now;
         return Result.APPLIED;
     }

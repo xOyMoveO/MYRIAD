@@ -56,7 +56,19 @@ final class WhaleTide {
         return Math.abs(pos.z-site.center().z) < 1.5 ? -1 : 0;
     }
 
+    TideBasin.View view(ServerPlayer p,long tick) {
+        var eye=p.getEyePosition();
+        int depth=0;
+        if (trench.limits().contains(eye) && !riding.contains(p.getUUID())) {
+            double wet=site.center().y+level(eye,tick)-eye.y;
+            depth=(int)Math.ceil(Math.max(0,wet)*10);
+        }
+        return new TideBasin.View(site.cherry(),site.strong(),shoal.tide(tick).phase(),
+                level(at(0,0,-6),tick),level(vent(),tick),level(site.center(),tick),depth,pressure(p.getUUID()));
+    }
+
     int level(Vec3 pos, long tick) {
+        if (!trench.limits().contains(pos)) return 0;
         int rise = flood(pos,tick);
         return rise < 0 ? 0 : Math.max(rise,basin(pos,tick).tide(tick).blocks());
     }

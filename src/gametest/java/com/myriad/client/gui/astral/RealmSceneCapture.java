@@ -48,6 +48,9 @@ final class RealmSceneCapture {
             offset=RealmMatchTrial.probeTick(key);
         }
 
+        @Override public com.myriad.game.realm.RealmTerrain.Tile floor(Site site,int x,int z,
+                com.myriad.game.realm.RealmTerrain.Tile base) { return scene.floor(site,x,z,base); }
+        @Override public com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) { return scene.water(viewer); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site s) { return scene.layout(s); }
         @Override public boolean allows(ServerPlayer p,ServerPlayer target) { return scene.allows(p,target); }
         @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity body) {

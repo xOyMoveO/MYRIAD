@@ -434,6 +434,8 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
         SkySamples.describe(o);
+        var water=com.myriad.client.render.SkyBattleView.water();
+        if (water!=null) o.add("tide",json.toJsonTree(water));
         var decks=com.myriad.client.render.SkyBattleView.transit();
         if (decks!=null) {
             o.addProperty("northDeck",decks.north());

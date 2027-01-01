@@ -69,6 +69,11 @@ public final class TrialGround {
             int ring = Math.max(Math.abs(x), Math.abs(z));
             var tile = x == 0 && z == 0 ? LIGHT : z == 0 ? CARVED : Math.abs(z) == 1 ? INLAY
                     : ring == 10 ? TEAL : ring == 9 ? INLAY : (x + z) % 2 == 0 ? TRIM : MARBLE;
+            if (Math.abs(z)>1) {
+                tile=scene.floor(site,x,z,tile);
+                if (tile==NORTH || tile==SOUTH || tile==WEST || tile==EAST)
+                    throw new IllegalArgumentException("Court decoration must preserve a level floor");
+            }
             blocks.put(pos, new Cell(pos.getX(), pos.getY(), pos.getZ(), tile));
         }
         for (boolean west : List.of(true, false)) for (boolean north : List.of(true, false)) {

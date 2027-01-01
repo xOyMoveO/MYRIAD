@@ -9,6 +9,16 @@ public record TideBasin(AABB limits, int shallow, int full) {
     public enum Phase { LOW, RISING, HIGH, FALLING, SLACK }
     public enum Band { NORMAL, WARNING, FATIGUED, CRITICAL }
     public record Tide(Phase phase, int blocks) {}
+
+    /** Public waterline plus only the recipient's own depth and pressure. */
+    public record View(boolean cherry,boolean strong,Phase phase,int shoal,int trench,int crossing,
+                       int depth,int pressure) {
+        public View {
+            if (phase==null || shoal<1 || shoal>4 || trench<shoal || trench>(strong?14:12)
+                    || crossing<0 || crossing>4 || depth<0 || depth>trench*10 || pressure<0 || pressure>1000)
+                throw new IllegalArgumentException("Invalid tidal state");
+        }
+    }
     public record Diver(int pressureTicks, long tick) {
         public Diver {
             if (pressureTicks < 0 || pressureTicks > 1000 || tick < -1)

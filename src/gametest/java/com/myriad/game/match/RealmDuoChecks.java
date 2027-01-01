@@ -15,6 +15,7 @@ import com.myriad.game.realm.SkyCity;
 import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.worlds.Convergence;
 import com.myriad.game.realm.worlds.GateStation;
+import com.myriad.game.realm.worlds.WhaleSea;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.worlds.RealmScene;
 import com.myriad.game.realm.worlds.RealmTrial;
@@ -45,6 +46,8 @@ final class RealmDuoChecks {
     private UUID lockedMatch;
     private boolean ferry,chart,skyline;
     private SkyCity city;
+    private WhaleSea sea;
+    private int pressure;
     private final double[] drift=new double[2];
     private int samples;
 
@@ -59,15 +62,20 @@ final class RealmDuoChecks {
     }
 
     private final class Probe implements RealmScene {
-        final RealmScene scene=gates ? new GateStation() : new Convergence();
+        final RealmScene scene=sea!=null ? sea : gates ? new GateStation() : new Convergence();
+        @Override public com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) {
+            return scene.water(viewer);
+        }
         @Override public boolean allowsBody(ServerPlayer viewer,net.minecraft.world.entity.Entity body) {
             return scene.allowsBody(viewer,body);
         }
         @Override public boolean seated(UUID id) { return scene.seated(id); }
         @Override public boolean allows(ServerPlayer viewer,ServerPlayer target) { return scene.allows(viewer,target); }
+        @Override public com.myriad.game.realm.RealmTerrain.Tile floor(Site site,int x,int z,
+                com.myriad.game.realm.RealmTerrain.Tile base) { return scene.floor(site,x,z,base); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
         @Override public void tick(Frame frame) {
-            scene.tick(new Frame(frame.site(),frame.tick()+(gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
+            scene.tick(new Frame(frame.site(),frame.tick()+(sea!=null ? 5900 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
                 int count=inputs.merge(p.getUUID(),1,Integer::sum);
                 Myriad.LOGGER.info("[realm-duo] player={} count={} tick={} command={} feet={}",
@@ -143,14 +151,19 @@ final class RealmDuoChecks {
             if (ground==null) {
                 check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
                 gates=signal("gates");
-                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates ? 562 : 451);
+                if (signal("dive")) sea=new WhaleSea();
+                var site=TrialGround.site(level,UUID.randomUUID(),true,false,gates || sea!=null ? 562 : 451);
                 var scene=new Probe();
                 ground=new TrialGround(root.resolve("world"),site,scene);
                 for (var c:ground.cells()) level.getChunkAt(c.pos());
                 check(ground.install(),"unobstructed site");
-                trial=new RealmTrial(gates?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                trial=new RealmTrial(sea!=null?"whalesea":gates?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
+            }
+            if (sea!=null) {
+                dive(server);
+                return;
             }
             if (gates) {
                 portal(server);
@@ -319,6 +332,54 @@ final class RealmDuoChecks {
             city.releaseAfterSave();
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} anchors=9 participants=6 restored and saved",run);
+        }
+    }
+
+    private void dive(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var p=humans.getFirst();
+        var o=humans.getLast();
+        var center=trial.site().center();
+        if (round==0) {
+            place(p,center.add(-3,0,5),-90);
+            place(o,center.add(3,0,5),90);
+            round++;
+        } else if (!dropped && signal("disconnect")) {
+            pressure=sea.pressure(o.getUUID());
+            check(pressure>400 && sea.water(o).depth()>=60,"real deep exposure");
+            dropped=true;
+            Myriad.LOGGER.info("[realm-duo] disconnecting underwater tick={} pressure={} feet={}",trial.tick(),pressure,o.position());
+            o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall dive test"));
+        } else if (dropped && !resumed) {
+            var next=server.getPlayerList().getPlayer(o.getUUID());
+            if (next==null || next==o) {
+                check(sea.pressure(o.getUUID())==pressure,"offline pressure changed");
+                return;
+            }
+            int restored=sea.pressure(next.getUUID());
+            check(gm.hasCurrentQueueSeat(next) && gm.seat(next.getUUID()).matchId().equals(lockedMatch)
+                    && sea.water(next).depth()>=60 && restored>=pressure && restored<=pressure+4,"dive seat and pressure");
+            humans=List.of(p,next);
+            resumed=true;
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} pressure={} feet={} air={}",trial.tick(),restored,next.position(),next.getAirSupply());
+        } else if (resumed && round==1 && signal("vent")) {
+            place(o,center.add(0,0,9),180);
+            round++;
+        } else if (resumed && round==2 && signal("shore")) {
+            check(sea.pressure(o.getUUID())==0 && sea.pressure(p.getUUID())>400,"individual decompression");
+            place(o,center.add(3,0,0),90);
+            place(p,center.add(-3,0,0),-90);
+            round++;
+        } else if (round==3 && signal("finish")) {
+            check(humans.stream().allMatch(h->h.onGround() && sea.water(h).depth()==0 && sea.level(h.position())==0
+                    && !h.isNoGravity() && h.getAirSupply()==h.getMaxAirSupply()),"safe dry return");
+            var level=server.overworld();
+            gm.resetToLobby(server,true);
+            check(GameManager.realmTrial()==null && sea.water(o)==null && sea.pressure(p.getUUID())==0
+                    && ground.restore() && server.saveEverything(true,true,true),"diver release");
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
         }
     }
 

@@ -47,11 +47,15 @@ public interface RealmScene {
     /** Only public or personally visible points. A missing hint revokes the previous offer. */
     record Hint(String key, Vec3 point, int remaining, boolean actionable) {}
 
+    /** Decorative material only. The shared corridor and the footprint remain owned by TrialGround. */
+    default RealmTerrain.Tile floor(Site s,int x,int z,RealmTerrain.Tile base) { return base; }
+
     default List<RealmTerrain.Cell> layout(Site site) { return List.of(); }
     void tick(Frame frame);
     Hint hint(Member viewer);
     default boolean allows(ServerPlayer viewer, ServerPlayer target) { return true; }
     default boolean allowsBody(ServerPlayer viewer, net.minecraft.world.entity.Entity body) { return true; }
+    default com.myriad.game.realm.TideBasin.View water(ServerPlayer viewer) { return null; }
     default boolean seated(UUID actor) { return false; }
     default void close(Site site) {}
 }

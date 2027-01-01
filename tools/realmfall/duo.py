@@ -107,7 +107,11 @@ class LocalDelay:
             writer.close()
 
 
-def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
+def trial(run,delay,out,sid,mode):
+    gates=mode=='gates'
+    shuttle=mode=='shuttle'
+    chart=mode=='chart'
+    skyline=mode=='skyline'
     dev=CONTEXT
     ports=dev['require_session'](sid)
     check(ports.get('mode')=='duo' and ports['hidden'],'hidden pair required')
@@ -124,7 +128,7 @@ def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
         c.ensure_active()
         s=c.state()
         check(s.get('sessionId')==sid and s.get('heldInputs')==0,'unexpected session or held input')
-        return {k:s.get(k) for k in ('realmHint','northDeck','southDeck','worldTick','clientTick','screen','phase','x','y','z',
+        return {k:s.get(k) for k in ('realmHint','northDeck','southDeck','tide','worldTick','clientTick','screen','phase','x','y','z',
                 'dimension','character','fps','nativeKeyEvents','heldInputs')}
 
     def until(goal,criterion,seconds=25):
@@ -164,14 +168,8 @@ def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
             dev['wait_for']('bounded key release',lambda: c.state().get('heldInputs')==0,
                             timeout=3,interval=.04)
 
-    if skyline:
-        signal('skyline')
-    if chart:
-        signal('chart')
-    if shuttle:
-        signal('shuttle')
-    if gates:
-        signal('gates')
+    if mode:
+        signal(mode)
     signal('start')
     until('two live seats',lambda s:s['phase']=='PLAYING',52)
     for c in clients.values():
@@ -190,6 +188,9 @@ def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
         observer.rpc('session.join',{})
         dev['wait_for']('rejoin existing local test',lambda: screen().get('inWorld'),timeout=40,interval=.2)
 
+    if mode=='dive':
+        import dive
+        dive.observe(dev,clients,out,save,reconnect,signal,until)
     if skyline:
         import skyline as monitor
         monitor.observe(dev,clients,out,save,reconnect,signal)
@@ -341,7 +342,7 @@ def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
         (out/'portal.json').write_text(json.dumps(dict(before=before,crossed=crossed,outside=outside,
                                                      inside=inside,rejoined=rejoined),indent=2)+'\n')
 
-    for n,rtt in enumerate(() if gates or shuttle or chart or skyline else (0,80,150,250),1):
+    for n,rtt in enumerate(() if mode else (0,80,150,250),1):
         delay.roundtrip=rtt
         signal('round-'+str(n))
         def usable(state,key):
@@ -378,7 +379,7 @@ def trial(run,delay,out,sid,gates,shuttle,chart,skyline):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=0 if shuttle or chart or skyline else 3 if gates else 16
+    expected=3 if gates else 0 if mode else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -396,7 +397,7 @@ async def run(args):
     out=args.output.resolve()
     out.mkdir(parents=True)
     args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
-    meta=prepare(args.shuttle or args.chart or args.skyline)
+    meta=prepare(args.mode in ('shuttle','chart','skyline'))
     (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
     link=LocalDelay(args.port)
     async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
@@ -408,7 +409,7 @@ async def run(args):
         try:
             await asyncio.to_thread(session,'up','--mode','duo','--arena','3v3','--port',str(args.port),'--bridge-jar',str(bridge))
             sid=CONTEXT['load_state']()['sessionId']
-            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.gates,args.shuttle,args.chart,args.skyline)
+            await asyncio.to_thread(trial,meta['runId'],link,out,sid,args.mode)
         finally:
             if sid and CONTEXT['load_state']().get('sessionId')==sid:
                 await asyncio.to_thread(session,'down')
@@ -419,10 +420,11 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output',type=Path,required=True)
     mode=parser.add_mutually_exclusive_group()
-    mode.add_argument('--shuttle',action='store_true',help='Track CF-1 ferry travel and reconnect on a moving deck')
-    mode.add_argument('--chart',action='store_true',help='CF-1 teammate signals with floor selection and reconnect')
-    mode.add_argument('--skyline',action='store_true',help='Compare live sky warnings, motion settings and frame intervals')
-    mode.add_argument('--gates',action='store_true',help='Test simultaneous portal transit and hall disconnect')
+    mode.add_argument('--shuttle',dest='mode',action='store_const',const='shuttle',help='Track CF-1 ferry travel and reconnect on a moving deck')
+    mode.add_argument('--chart',dest='mode',action='store_const',const='chart',help='CF-1 teammate signals with floor selection and reconnect')
+    mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
+    mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
+    mode.add_argument('--gates',dest='mode',action='store_const',const='gates',help='Test simultaneous portal transit and hall disconnect')
     parser.add_argument('--bridge-jar',help='Project-verified local MCPFabric jar')
     parser.add_argument('--port',type=int,default=25763)
     args=parser.parse_args()
