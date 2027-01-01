@@ -1,27 +1,75 @@
 package com.myriad.character.skills.keheng;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.game.duel.DuelClock;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
-import com.myriad.character.ability.*;
-import com.myriad.combat.DamageCalc;
-import java.util.List;
+import com.myriad.registry.*;
+import java.util.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.*;
+
+/** 逆时归零. History contains spatial samples and HP only. */
 public final class BeyondOneSecondSkill extends KehengSkill {
-    public static final double RANGE = 12, RADIUS = 5;
-    public static final int WARNING_TICKS = 13, DURATION_TICKS = 60, PULSE_MARKS_EVERY = 2, SHATTER_CAP = KehengTimeFields.DOME_SHATTER_CAP;
-    public static double flightRate(int rank) { return .4 - .05 * (rank - 1); }
-    public static double actionRate(int rank) { return flightRate(rank) - .05; }
-    private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 24, 9.2f, .12f)
-            .segment("skill.myriad.damage.per_pulse", 6);
-    private static final AbilityDamageFormula SHATTER_DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 35, 15f, .18f)
-            .segment("skill.myriad.damage.segment.chrono_shatter", SHATTER_CAP);
-
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE, SHATTER_DAMAGE);
-    }
-
     public BeyondOneSecondSkill(Definition d){super(d);}
-    @Override public boolean needsPoint(){return true;}
-    @Override public double pointRange(AbilityRuntime.Cast c){return RANGE;}
-    @Override public double previewRadius(AbilityRuntime.Cast c){return RADIUS;}
-    @Override public void release(AbilityRuntime.Cast c){c.offensiveAction();WeaponPosePayload.play(c.player, Move.DOME, 12);
-        KehengTimeFields.dome(c,c.point,RADIUS,WARNING_TICKS,DURATION_TICKS,actionRate(c.rank),flightRate(c.rank),DAMAGE.value(c),SHATTER_DAMAGE.value(c));}
+    record Sample(long time,Vec3 pos,float yaw,float pitch,float health){}
+    public static float restore(float past,float current,int rank){return Math.max(0,past-current)*(40+10*rank)/100;}
+    static void sample(ServerPlayer p,KehengState s,long now){
+        s.history.addLast(new Sample(now,p.position(),p.getYRot(),p.getXRot(),p.getHealth()));
+        while(s.history.getFirst().time<now-60)s.history.removeFirst();
+        var data=PlayerDataProvider.get(p);
+        int rank=data.skillLevel("keheng_yimiao");
+        boolean ready=rank>0&&data.getCooldown("keheng_yimiao")==0&&s.history.getFirst().time==now-60;
+        if(ready&&now%2==0){
+            var at=s.history.getFirst().pos;
+            if(p.position().distanceToSqr(at)>.4){
+                var c=AbilityRuntime.context(p,FirstGroupSkills.node("keheng",6));
+                if(p.position().distanceToSqr(at)>16){
+                    var heading=Vec3.directionFromRotation(0,s.history.getFirst().yaw);
+                    AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,at,at.add(heading),2.2,
+                            restore(s.history.getFirst().health,p.getHealth(),rank)>p.getMaxHealth()*.25?87:86,3,true);
+                }else AbilityVisuals.emit(c,AbilityVfxGeometry.SEAL,at.add(0,.08,0),at.add(0,1,0),.68,0,3,true);
+            }
+        }
+        data.setBuff("g1_keheng_heal",ready?Math.round(restore(s.history.getFirst().health,p.getHealth(),rank)):0);
+    }
+    public static Vec3 past(ServerPlayer p){
+        var first=KehengState.of(p).history.peekFirst();
+        return first==null||first.time>DuelClock.now(p)-60?null:first.pos;
+    }
+    /** The owner can evaluate its own history and terrain. Recheck on commit if the map changes. */
+    public static Vec3 landing(ServerPlayer player){
+        var at=past(player);
+        return at==null?null:OffbeatStepSkill.safeNear(player,at,false);
+    }
+    @Override public boolean canRelease(Cast c){
+        return landing(c.player)!=null;
+    }
+    @Override public void release(Cast c){
+        var p=c.player;
+        var state=KehengState.of(p);
+        var path=List.copyOf(state.history);
+        var past=path.getFirst();
+        var end=OffbeatStepSkill.safeNear(p,past.pos,false);
+        float heal=restore(past.health,p.getHealth(),c.rank);
+        KehengAudio.play(p,"reverse",.48f,1.25f);
+        KehengAudio.play(p,"rewind",.85f,1);
+        state.cutting=false;
+        AbilityRuntime.cleanseSlows(p);
+        WeaponPosePayload.play(p,Move.DOME,8);
+        KehengState.vanish(c,8);
+        c.repeat(8,1,i->{
+            var sample=path.get((path.size()-1)*(8-i)/8);
+            var to=i==8?end:sample.pos;
+            if(AbilityTargeting.canStand(p,to)){
+                AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,p.position(),to,.6,0,5,false);
+                p.connection.teleport(to.x,to.y,to.z,sample.yaw,sample.pitch);
+            }
+            if(i==8){c.heal(p,heal);KehengVisuals.pulse(c,p.position(),1.2);}
+        });
+    }
 }

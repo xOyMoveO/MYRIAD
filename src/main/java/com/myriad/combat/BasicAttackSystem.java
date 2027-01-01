@@ -44,6 +44,7 @@ public final class BasicAttackSystem {
         if (!(attacker.level() instanceof ServerLevel level)) return;
         CharacterType role = CharacterType.byId(data.getCharacterId());
         if (role == null || !canAttackNow(attacker, data)) return;
+        if (role == CharacterType.KEHENG) { com.myriad.character.skills.keheng.KehengBasic.start(attacker); return; }
         if (data.getBuff("g1_stun") > 0) { InputFailure.STUN.send(attacker); return; }
         if (com.myriad.character.ability.AbilityRuntime.channeling(attacker)) { InputFailure.CHANNEL.send(attacker); return; }
         if (role == CharacterType.JIE) { com.myriad.character.skills.jie.JieBlade.swing(attacker); return; }
@@ -101,6 +102,7 @@ public final class BasicAttackSystem {
         if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.remaining(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(0,(int)Math.ceil((1-player.getAttackStrengthScale(0))*player.getCurrentItemAttackStrengthDelay()));
+        if ("keheng".equals(PlayerDataProvider.get(player).getCharacterId())) return com.myriad.character.skills.keheng.KehengBasic.remaining(player);
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.remaining(player);
         if(MagicBullet.isMage(player))return MagicBullet.remaining(player);
         AttackCooldown cooldown = ATTACK_COOLDOWNS.get(player.getUUID());
@@ -112,6 +114,7 @@ public final class BasicAttackSystem {
         if("jie".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.jie.JieBlade.total(player);
         if(VanillaMeleeAttack.usesVanilla(CharacterType.byId(PlayerDataProvider.get(player).getCharacterId())))
             return Math.max(1,(int)Math.ceil(player.getCurrentItemAttackStrengthDelay()));
+        if ("keheng".equals(PlayerDataProvider.get(player).getCharacterId())) return com.myriad.character.skills.keheng.KehengBasic.total(player);
         if("yike".equals(PlayerDataProvider.get(player).getCharacterId()))return com.myriad.character.skills.yike.YikeBasicAttack.total(player);
         if(MagicBullet.isMage(player))return MagicBullet.total(player);
         AttackCooldown cooldown = ATTACK_COOLDOWNS.get(player.getUUID());

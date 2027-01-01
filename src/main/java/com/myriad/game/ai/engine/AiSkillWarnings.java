@@ -143,7 +143,7 @@ public final class AiSkillWarnings {
                 case CHIXIAO -> v == 6 && stage == 359; // Leap outline, exclude its growing fill
                 case YUNSHENG -> v == 4 && stage == 360 && p.life() > 5
                         || v == 6 && (stage == 359 || stage == 360 || stage == 31) && r >= 2;
-                case KEHENG -> v >= 3 && v <= 6 && p.instance() > 0; // Time fields
+                case KEHENG -> v == 7 && p.instance() > 0;
                 case YIKE -> v == 6 && stage == YikeVfx.HEAVY_WARNING;
                 case QINUO -> stage == 359; // Crossfire and fortress salvo
                 case YINZHE -> v == 4 && p.life() == 40 || v == 7 && r >= 6;
@@ -160,7 +160,7 @@ public final class AiSkillWarnings {
                 case LINGYUAN -> v == 7 ? AiDangerZone.strip(a, b, r) : null;
                 case CHIXIAO -> (v == 2 || v == 4) && p.anchor() == p.owner() ? AiDangerZone.sector(a, b, r, p.angle()) : null;
                 case SHUO -> v >= 4 && v <= 6 && stage == ShuoSkillVfx.CHARGING ? AiDangerZone.strip(a, b, r) : null;
-                case KEHENG -> v == 7 ? AiDangerZone.strip(a, b, r) : null;
+                case KEHENG -> v == 2 ? AiDangerZone.sector(a, b, r, 100) : null;
                 case RIVET -> v == 2 ? AiDangerZone.sector(a, b, r, ImpactHammer.ARC_DEGREES)
                         : v == 7 ? AiDangerZone.strip(a, b, r) : null;
                 case QINUO -> v == 6 ? AiDangerZone.strip(a, b, r) : null;
@@ -189,6 +189,7 @@ public final class AiSkillWarnings {
             return v == 3 ? AiDangerZone.capsule(a, b, r) : AiDangerZone.strip(a, b, r);
         }
         if (p.theme() == CENDU && v == 6 && k == ARC && p.life() == 3) return AiDangerZone.sector(a, b, r, p.angle());
+        if (p.theme() == KEHENG && v == 5 && k == TRAIL && stage == 83) return AiDangerZone.strip(a,b,r);
         if (p.theme() == JIE && v == 5 && k == TRAIL && (stage == 158 || stage == 202 || stage == 330))
             return AiDangerZone.strip(a, b, r);
         if (p.theme() == JIE && v == 7 && k == WALL) return AiDangerZone.strip(a, b, r);

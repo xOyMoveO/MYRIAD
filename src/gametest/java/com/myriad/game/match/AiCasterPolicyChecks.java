@@ -232,24 +232,17 @@ final class AiCasterPolicyChecks {
     }
 
     private static void timeFields(AiPolicyFixture f) {
-        var sword = f.setup("keheng", false, 8);
-        f.check(f.obs().self().escapeReady(), "Keheng has Offbeat Step in reserve");
+        var sword = f.setup("keheng", false, 4);
+        f.check(f.obs().self().escapeReady(), "Keheng has a blink in reserve");
         f.prime();
-        play(f, Stance.POKE, 2);
-        f.check(cooldown(sword, 4) > 0 && cooldown(sword, 3) == 0,
-                "Keheng opens a field from poke range and keeps the dash");
-        play(f, Stance.POKE, 8);
-        f.check(cooldown(sword, 2) > 0, "needle follows the boundary");
-
-        sword = f.setup("keheng", true, 3);
+        play(f, Stance.ENGAGE, 12);
+        f.check(cooldown(sword, 7) > 0 && cooldown(sword, 3) == 0,
+                "Single target burst opens independent time without wasting the escape");
+        play(f, Stance.ENGAGE, 25);
+        f.check(cooldown(sword, 2)>0 && cooldown(sword, 4)>0,"Q and six cuts follow the opening");
+        sword=f.setup("keheng",true,8);
         f.prime();
-        play(f, Stance.ENGAGE, 10);
-        f.check(KehengTimeFields.following(sword), "a legal second press does not cancel the moving field");
-        play(f, Stance.RETREAT, 2);
-        f.check(cooldown(sword, 3) > 0, "Offbeat Step is reserved for the disengage");
-        f.drive(7);
-        f.check(sword.distanceToSqr(f.target()) > 16,
-                "Offbeat Step creates separation when the enemy blocks the path home, actor=" + sword.position());
-        f.check(!f.obs().self().escapeReady(), "a spent step cannot justify immediately re-engaging");
+        play(f,Stance.POKE,12);
+        f.check(cooldown(sword,5)>0 && cooldown(sword,3)==0,"Rifts reach beyond Q while saving both blinks");
     }
 }

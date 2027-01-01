@@ -171,9 +171,6 @@ public final class CombatHudState {
             return Math.max(0, ClientDataHolder.buffTicks("jie_rift") - (master>0 ? 4 : 8));
         }
         int ticks = SecondCastDisplay.remainingTicks(skill.getId());
-        if (skill.getId().equals("keheng_suixing")) {
-            return ClientDataHolder.buffTicks("g1_keheng_follow");
-        }
         if (yike != null) {
             if (skill.slot() == CharacterType.SLOT_E && (yike.mode() == 1 || yike.mode() == 2)) {
                 return yike.remaining();

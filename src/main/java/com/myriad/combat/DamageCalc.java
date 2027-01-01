@@ -147,6 +147,13 @@ public final class DamageCalc {
     }
 
     /** Typed mage auto-attacks are still auto-attacks and may hit buildings. */
+    public static Roll dealRapidMagicBasic(net.minecraft.server.level.ServerPlayer attacker, LivingEntity target, float damage) {
+        boolean previous=NO_CRIT.get();
+        NO_CRIT.set(true);
+        try { return dealBasicDamage(attacker,target,damage,Kind.MAGIC); }
+        finally { NO_CRIT.set(previous); }
+    }
+
     public static Roll dealBasicDamage(LivingEntity attacker, LivingEntity target, float base, Kind kind) {
         return dealTypedDamage(attacker, target, base, kind, true);
     }

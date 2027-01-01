@@ -64,7 +64,7 @@ public final class ThunderArcSkill extends ThunderSkill {
         final double padding = RADIUS * HeroProjectileTuning.ENTITY_PADDING;
         final UUID flightId = UUID.randomUUID();
         final int visual = c.newVisualInstance();
-        final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
+        final int safetyTicks = Math.max(40, HeroProjectileTuning.timeout(RANGE / velocity));
 
         final Vec3[] pos = {launchEye.add(direction.scale(ThunderSkillPresentation.MUZZLE_OFFSET))};
         final double[] traveled = {0.0};

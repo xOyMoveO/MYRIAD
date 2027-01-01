@@ -1,6 +1,5 @@
 package com.myriad.client.overlay;
 
-import com.myriad.character.skills.keheng.TimeTheft;
 import com.myriad.character.skills.yike.RainbowCalibration;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.gui.astral.Astral;
@@ -182,12 +181,7 @@ public final class ControlStatusOverlay {
     }
 
     private static void marks(List<Badge> list, Font font, String role) {
-        if ("keheng".equals(role)) {
-            int count = ClientDataHolder.syncedCounter("g1_keheng_marks");
-            int ticks = ClientDataHolder.buffTicks("g1_keheng_mark_window");
-            if (count > 0 && ticks > 0) badge(list, font, Component.translatable("control.myriad.time_marks", count).getString(),
-                    Astral.GOLD, ticks, TimeTheft.MARK_WINDOW_TICKS);
-        } else if ("luoxia".equals(role)) {
+        if ("luoxia".equals(role)) {
             int count = ClientDataHolder.syncedCounter("g1_luoxia_chase_stacks");
             int ticks = ClientDataHolder.buffTicks("g1_luoxia_chase_ticks");
             if (count > 0 && ticks > 0) badge(list, font, Component.translatable("control.myriad.chase", count).getString(),

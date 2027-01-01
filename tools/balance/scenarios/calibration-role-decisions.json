@@ -110,56 +110,80 @@
       }
     },
     "keheng": {
-      "attributesReason": "保留配对快照的零购固有曲线。Lv1–20 生命从 600 每级 +85 至 2215，法力从 700 每级 +36 至 1384，固有物攻 65、法强 30、双抗各 45、攻速 0.7、移速 0.10、每秒回体 2、回蓝 4、暴伤 150% 各级同值。Lv12 零购即可在本轮合成留人场景完成队友跟进，不需要增加自身耐久或资源兑现这项承诺。欠缺全等级追逃与有压力持续施法的真人读数。",
-      "basicReason": "保留满恢复的基础 65 原始物伤及零购 20/0.7≈28.57 行动刻近战恢复。2.4 格 Lv20 单人离线样例的首记普攻对 55 物抗落霞扣 41.94 HP。留人引擎专项测到的命中来自队友天刑，刻衡自身的实图接敌距离和普攻持续占比待采。",
+      "attributesReason": "一级生命 550、法力 750，攻速 0.75，移速 0.105。零购买满级生命 1975，物攻 74，法强 425，物防 111，魔抗 135。",
+      "basicReason": "碎刻在三行动刻后命中单体，5.5 格内造成 60 + 50% 总法强的魔法伤害。",
       "skills": {
         "keheng_kehen": {
           "decision": "retain-current",
-          "reason": "保留刻痕回响在 80 刻内对同一英雄按不同主动施法叠三层、每阶伤害成长 14.4。这个门槛让同一 R 的多次跳伤与多个独立施法形成不同收益；技能比较沿生效公式和按施法去重，未将模型的同目标连续命中当作真人触发率。",
-          "mode": "L1 + L3",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/EngravedEchoSkill.java", "tools/balance/scenarios/combos/keheng.json"]
+          "reason": "释放时间剥离或任一 E 后，过去的你在原地复现法术。回响按原方向、目标或落点重新判定。两种被动都享有时差优势，每段命中前按本人最强缓时的减速比例 × 25% 增伤，上限 20%。碎刻在 3 行动刻后切割准星内 5.5 格的单体，造成 60 + 50% 总法强的魔法伤害。只复制伤害。首击先结算，再施加缓时。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/EngravedEchoSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_hengbu": {
           "decision": "retain-current",
-          "reason": "保留恒步实际踏入自己的领域时获取 40 刻护盾、240 刻内置间隔。具名刻衡专项曾确认五阶零购 156 盾，重进既不叠加也不续延；六智三急速的离线样例按一次 192 名义盾取值。不同自有领域和来伤的盾消耗量待采。",
-          "mode": "L1 + L3 + historical L4",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/ConstantStepSkill.java", "tools/balance/scenarios/combos/keheng.json", "src/gametest/java/com/myriad/game/hero/ranged/KehengChecks.java", "historical-git:docs/fabric/roster-a-20261116.md", "../106-artifacts/baseline/keheng.log", "../106-artifacts/baseline/keheng.xml"]
+          "reason": "受到致命伤害时避开该次伤害，短暂消失，重现后加速。重现后移速提高 35%，持续 1.5 秒。持续伤害仍会生效。时差优势同样适用，每段按本人最强缓时的减速比例 × 25% 增伤，上限 20%。不回复生命。泉水处决和强制死亡无法规避。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/ConstantStepSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_chizhen": {
           "decision": "retain-current",
-          "reason": "保留迟针 4 行动刻起手、12 格首敌和 25 刻目标缓时，行动倍率从 0.85 到 0.65。它在离线近距序列提供独立单体控制，发出后的弹体无需跟着目标降速。通用模型只取合成直线，障碍及实际拦截几率待采。",
-          "mode": "L1 + L3",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/DelayedNeedleSkill.java", "tools/balance/scenarios/combos/keheng.json"]
+          "reason": "向前横扫，先造成魔法伤害，再减慢敌人行动和扇面内已有的敌弹。可移动起手，3 行动刻后扫过前方 100° 扇面。每阶基础伤害增加 40，总法强系数从 55% 起每阶增加 10 个百分点。敌弹减速 70%，两种缓时均持续 1.5 秒。墙体阻挡横扫。建筑和大型首领免疫缓时。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/DelayedNeedleSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_cuopaibu": {
           "decision": "retain-current",
-          "reason": "保留错拍步的 4.5 格位移、2 格 30 刻残圈与 40 刻自盾。Lv20 六智三急速离线同一来伤下，W 的 107.5 HP 自盾被实际消耗，保留其短促防御用途。留人专项未用 W，位移避伤、起点残圈后的追击差量未量化。",
+          "reason": "瞄准敌方英雄瞬移到其身后，潜行或未瞄准英雄时向前瞬移。每次消失 0.15 秒，路径上的敌人行动减速 60%，持续 0.6 秒。两次使用至少间隔 0.4 秒，充能依次恢复。最多穿过 2 格普通障碍。禁锢时无法使用。落点无效不消耗充能或法力。",
           "mode": "L1 + L3 partial",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/OffbeatStepSkill.java", "tools/balance/scenarios/combos/keheng.json"]
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/OffbeatStepSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_chijie": {
           "decision": "retain-current",
-          "reason": "保留迟界 9 刻独立预警、3.5 格定点圈与每阶伤害成长 22.5。在分散、集中、队友先控的离线留场假设下，计入展开瞬间命中与之后的净行动差。它与可随身移动的 E 分支交换固定区域，实图墙阻与留场时间分布待采。",
-          "mode": "L1 + L3 modeled attribution",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/DelayedBoundarySkill.java", "tools/balance/scenarios/combos/keheng.json", "tools/balance/scenarios/combos/multi-target.json"]
+          "reason": "锁定单个敌人，连续切割五次，停顿后落下第六击。期间可以移动或瞬移。第 0、2、4、6、8、15 行动刻各造成一次魔法伤害。前五击每击附加 13% 总法强，末击附加 35%。逆时归零中止本体切割，已释放的回响独立判定。目标失效、超过 8 格、被墙遮挡或自身受硬控时停止本体攻击。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/DelayedBoundarySkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_suixing": {
           "decision": "retain-current",
-          "reason": "保留随行秒域 3 格随身范围与自然结束才结算伤害的代价。显式剧本覆盖已施放、等起手完成、主动取消和转 Q，取消后放弃收尾伤害。双方避让、强控中断和追逃期间的实际在圈时间缺引擎对照。",
-          "mode": "L1 + L3 scripted",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/FollowingSecondSkill.java", "tools/balance/scenarios/combos/keheng.json"]
+          "reason": "选定地面位置，布置三道交叉裂缝，依次切割其中所有敌人。三道裂缝各长 6 格、宽 1.2 格，在 0.4、0.6、0.8 秒时分别造成魔法伤害，每道附加 30% 总法强。布置后可立即接招。裂缝位置固定。走出裂缝或躲到墙后可避开后续伤害。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/FollowingSecondSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_yimiao": {
           "decision": "retain-current",
-          "reason": "保留一秒之外的 13 刻预警、5 格、60 刻与三阶敌行动倍率 0.25。Lv12 三阶零购的合成后撤目标未交位移，队友 t23 有效 A、目标 t58 越界，无 R 时 t24 越界且队友未命中；施放轨队友领先越界 35 刻。采自固定起始间距与追逃输入，屏障、位移脱离和真人交战尚待补采。",
-          "mode": "L1 + L3 + L4",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/BeyondOneSecondSkill.java", "tools/balance/scenarios/combos/keheng.json", "anchors-support/keheng.log", "https://github.com/xOyMoveO/MYRIAD/issues/96#issuecomment-7233921931"]
+          "reason": "沿轨迹退回过去的位置，按施放时与过去的生命差值恢复生命。回退持续 0.4 秒，期间不可选取并清除普通减速。仅恢复净损失，不重置护盾、法力、充能、冷却或持续伤害。需要完整的 3 秒记录和安全落点。禁锢时可用，眩晕或沉默时不可用。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/BeyondOneSecondSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         },
         "keheng_zhongke": {
           "decision": "retain-current",
-          "reason": "保留终刻贯穿 16 刻定身起手、14 格锁线走廊和一次魔法伤害。独立刻衡专项三阶正中一次 620.5，在走出 3.6 格宽走廊、被硬控或墙截断时无伤害；Lv20 六智三急速的 L3 对齐场景单次折后 504.84 HP。走廊预警后的真人走位与弹道缓时所提供的反打机会另采。",
-          "mode": "L1 + L3 + historical L4",
-          "source": ["src/main/java/com/myriad/character/skills/keheng/FinalPenetrationSkill.java", "tools/balance/scenarios/combos/keheng.json", "src/gametest/java/com/myriad/game/hero/ranged/KehengChecks.java", "historical-git:docs/fabric/roster-a-20261116.md", "../106-artifacts/baseline/keheng.log", "../106-artifacts/baseline/keheng.xml"]
+          "reason": "原地启动 0.4 秒，固定区域内敌人和敌弹减速 95%。本人和回响命中的伤害在时间恢复时依次结算。友军对受影响敌人立即造成一半伤害。已记录的伤害保留命中时的减免，离开区域或净化无法清除。结束或本人阵亡时先扣现有护盾，再扣生命。治疗和新护盾仍可救援。建筑和大型首领免疫。启动时被眩晕、沉默或击退会中断，返还一半法力，冷却为基础值的 30%。",
+          "mode": "L1 + L3 partial",
+          "source": [
+            "src/main/java/com/myriad/character/skills/keheng/FinalPenetrationSkill.java",
+            "tools/balance/scenarios/combos/keheng.json"
+          ]
         }
       }
     },

@@ -565,12 +565,23 @@ public final class KehengHeldView {
         Snapshot snap = KehengRapierPoseTracker.sample(actor, partial);
         RigPose rig = sampleRig(snap, LobbyClient.reducedMotion());
         ModelPart mainBone = left ? model.leftArm : model.rightArm;
+        stack.pushPose();
+        try {
+            model.body.translateAndRotate(stack);
+            stack.mulPose(new Matrix4f().translation((left?-1:1)*.43f,.53f,-.24f)
+                    .rotateX((float)Math.PI).scale(.24f));
+            KehengWatch.draw(actor,stack,collector,light,snap,actor==mc.player,LobbyClient.reducedMotion());
+        } finally {stack.popPose();}
 
         stack.pushPose();
         try {
             mainBone.translateAndRotate(stack);
-            stack.mulPose(rapierArmLocalMatrix(rig, left, slim));
-            ClientItemRenderer.submit(actor, item, ItemDisplayContext.NONE, stack, collector, light);
+            var weapon=rapierArmLocalMatrix(rig,left,slim);
+            if(snap.action()==Action.BASIC_THRUST&&snap.active())
+                KehengWatch.swing(weapon,actor,snap,left?-1:1,LobbyClient.reducedMotion());
+            stack.mulPose(weapon);
+            if(!KehengWatch.reconstruct(actor,stack,collector,light,snap.inspectProgress(),LobbyClient.reducedMotion()))
+                ClientItemRenderer.submit(actor,item,ItemDisplayContext.NONE,stack,collector,light);
         } finally {
             stack.popPose();
         }

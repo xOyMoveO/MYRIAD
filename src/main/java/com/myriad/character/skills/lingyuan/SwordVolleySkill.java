@@ -64,7 +64,7 @@ public final class SwordVolleySkill extends AbilitySkill {
         final double padding = HIT_RADIUS * HeroProjectileTuning.ENTITY_PADDING;
         final UUID flightId = UUID.randomUUID();
         final int visual = c.newVisualInstance();
-        final int safetyTicks = Math.max(40, 4 * (int) Math.ceil(RANGE / velocity));
+        final int safetyTicks = Math.max(40, HeroProjectileTuning.timeout(RANGE / velocity));
 
         final Vec3[] pos = {launchEye.add(direction.scale(0.4))};
         final double[] traveled = {0.0};

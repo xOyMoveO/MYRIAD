@@ -67,7 +67,7 @@ public final class AiActionGateway {
         if (role == CharacterType.LUOXIA) {
             return ActionResult.rejected("use_bow_gesture");
         }
-        if (role == CharacterType.YIKE || role == CharacterType.JIE) return timedAttack(player);
+        if (role == CharacterType.KEHENG || role == CharacterType.YIKE || role == CharacterType.JIE) return timedAttack(player);
         if (MagicBullet.isMage(player)) {
             return magicBulletAttack(player);
         }

@@ -92,6 +92,11 @@ public final class RosterAChecks {
             TrainingMode.setEnabled(false);
             for(var f:fixtures) {
                 var p=f.actor.player;var d=PlayerDataProvider.get(p);
+                if(f.skill.getId().equals("keheng_yimiao")){
+                    receive(h,p,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));
+                    h.assertTrue(d.getMana()==700&&d.getCooldown(f.skill.getId())==0,"No rewind before three seconds of history");
+                    continue;
+                }
                 receive(h,p,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));
                 if(f.skill.needsPoint()){
                     h.assertTrue(d.getMana()==700&&d.getCooldown(f.skill.getId())==0&&d.getPlacementType()!=0,"Preview remains unpaid: "+f.skill.getId());
@@ -100,7 +105,7 @@ public final class RosterAChecks {
                     receive(h,p,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));
                     receive(h,p,new NetworkSetup.ConfirmPlacementPayload());
                 }
-                h.assertTrue(d.getMana()==700-f.skill.getManaCost()&&d.getCooldown(f.skill.getId())==f.skill.getCooldownTicks(1),
+                h.assertTrue(d.getMana()==700-f.skill.getManaCost()&&d.getCooldown(f.skill.getId())==(f.skill.getId().equals("keheng_cuopaibu")?8:f.skill.getCooldownTicks(1)),
                         "Non-training production input pays exact mana/CD: "+f.skill.getId()+" mana="+d.getMana()+" cd="+d.getCooldown(f.skill.getId()));
                 p.setXRot(0);
                 if(f.skill.getId().equals("shuo_qiaofan")){
@@ -123,6 +128,12 @@ public final class RosterAChecks {
                         f.enemy.player.damageCooldownTime=0;
                         if(AbilityRuntime.moving(f.actor.player))f.actor.player.move(MoverType.SELF,f.actor.player.getDeltaMovement());
                         AbilityRuntime.tick(f.actor.player);sample(f);
+                        if(f.skill.getId().equals("keheng_yimiao")&&age==70){
+                            var p=f.actor.player;
+                            p.setHealth(3000);
+                            receive(h,p,new NetworkSetup.CastSkillPayload(3,0,0));
+                            h.assertTrue(PlayerDataProvider.get(p).getCooldown(f.skill.getId())==1700,"Full rewind payment");
+                        }
                         var c=AbilityRuntime.context(f.actor.player,f.skill);
                         if(f.skill.getId().equals("shuo_canyue")&&f.recasts<2&&!ShuoCombat.blocked(f.actor.player)&&f.skill.recastAvailable(c)){
                             receive(h,f.actor.player,new NetworkSetup.CastSkillPayload(f.skill.slot(),0,0));f.recasts++;
@@ -146,7 +157,9 @@ public final class RosterAChecks {
     private static void verify(GameTestHelper h,Fixture f){
         String id=f.skill.getId();
         switch(id){
-            case "keheng_cuopaibu" -> h.assertTrue(f.maxShield>=39.49&&f.actor.player.position().distanceTo(f.origin)>4.4,"Offbeat Step shield and actual dash");
+            case "keheng_cuopaibu" -> h.assertTrue(f.maxShield==0&&f.actor.player.position().distanceTo(f.origin)>0,"Blink moves without a shield");
+            case "keheng_yimiao" -> h.assertTrue(f.actor.player.getHealth()>3000,"Rewind recovers lost health");
+            case "keheng_zhongke" -> h.assertTrue(f.minEnemy==10000,"Independent time has no base damage");
             case "shuo_nadao" -> h.assertTrue(f.actor.player.position().distanceTo(f.origin)>2.9,"Sheathed NaDao performs the real retreat");
             case "g1_tianxing_ma" -> h.assertTrue(f.maxShield>0||PlayerDataProvider.get(f.actor.player).getBuff("g1_guard15")>0,"Thunder Guard creates its supported protection");
             case "g1_fenjue_ub","g1_xuanchen_mb","g2_qingluo_ma","g2_chixiao_ub" -> h.assertTrue(f.maxShield>0,"Actual supported shield: "+id);

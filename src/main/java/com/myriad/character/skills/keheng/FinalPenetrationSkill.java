@@ -1,33 +1,46 @@
 package com.myriad.character.skills.keheng;
+
+import com.myriad.character.*;
+import com.myriad.character.ability.*;
+import com.myriad.character.ability.AbilityRuntime.Cast;
+import com.myriad.combat.*;
+import com.myriad.game.training.TrainingMode;
+import com.myriad.player.*;
 import com.myriad.network.payload.WeaponPosePayload;
 import com.myriad.network.payload.WeaponPosePayload.Move;
-import com.myriad.character.ability.*;
-import com.myriad.combat.DamageCalc;
-import java.util.List;
+import com.myriad.registry.*;
+import java.util.*;
+import net.minecraft.world.phys.*;
+
+/** 独立时间. The interruption receipt is consumed once even on death during startup. */
 public final class FinalPenetrationSkill extends KehengSkill {
-    public static final int SHATTER_CAP = KehengTimeFields.CORRIDOR_SHATTER_CAP;
-    public static final double SPLASH_RADIUS = KehengTimeFields.CORRIDOR_SPLASH_RADIUS;
-    private static final AbilityDamageFormula DAMAGE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 330, 125, 1.35f)
-            .segment("skill.myriad.damage.segment.primary", 1);
-    private static final AbilityDamageFormula SHATTER_SPLASH = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 40, 18f, .20f)
-            .segment("skill.myriad.damage.segment.chrono_splash", SHATTER_CAP);
-    private static final AbilityDamageFormula MARK_EXECUTE = AbilityDamageFormula.spellPower(DamageCalc.Kind.MAGIC, 45, 20f, .22f)
-            .segment("skill.myriad.damage.segment.mark_execute", TimeTheft.MAX_MARKS);
-
-    @Override public List<AbilityDamageFormula> damageFormulas() {
-        return List.of(DAMAGE, SHATTER_SPLASH, MARK_EXECUTE);
-    }
-
     public FinalPenetrationSkill(Definition d){super(d);}
-    @Override public void windupPose(AbilityRuntime.Cast c, boolean active) {
-        WeaponPosePayload.windup(c, Move.LINE_READY, 16, active);
-    }
-    @Override public void release(AbilityRuntime.Cast c){
-        var field=KehengTimeFields.corridor(c,c.player.position(),c.forward(1));
-        c.windup(16,0,()->{
+    @Override public void windupPose(Cast c,boolean active){WeaponPosePayload.windup(c,Move.LINE_READY,8,active);}
+    @Override public void release(Cast c){
+        var state=KehengState.of(c.player);
+        int id=c.newVisualInstance();
+        KehengAudio.play(c.player,"unlock");
+        KehengVisuals.warning(c,c.player.position(),7,0,id);
+        state.interrupt=()->{
+            state.interrupt=null;
+            KehengVisuals.finish(c,id);
+            if(!TrainingMode.isNoMana(c.player))c.data.setMana(c.data.getMana()+manaCost(c)*.5f);
+            if(!TrainingMode.isNoCooldown(c.player))c.data.setCooldown(getId(),Math.round(getCooldownTicks(c.rank)*.3f));
+            PlayerDataProvider.syncToClient(c.player);
+        };
+        c.windup(8,0,()->{
+            state.interrupt=null;
+            KehengVisuals.finish(c,id);
             c.offensiveAction();
-            KehengTimeFields.penetrate(field,DAMAGE.value(c),SHATTER_SPLASH.value(c),MARK_EXECUTE.value(c));
-            KehengTimeFields.remove(field);
+            WeaponPosePayload.play(c.player,Move.LINE,40);
+            KehengAudio.play(c.player,"suspend",.9f,1);
+            KehengTimeFields.open(c);
+        });
+        c.whileActive(200,age->{
+            if(state.interrupt==null)return false;
+            if(c.phase()==AbilityRuntime.Phase.CANCELLED){state.interrupt.run();return false;}
+            if(age%3==0)KehengVisuals.warning(c,c.player.position(),7,age,id);
+            return true;
         });
     }
 }

@@ -42,7 +42,7 @@ public final class SkillTargets {
 
     /** Opposing targets, including structures for basic attacks and just-defeated targets for hit receipts. */
     public static boolean hostile(ServerPlayer caster, Entity target) {
-        return canTarget(caster, target) && !sameTeam(caster, target)
+        return canTarget(caster, target) && !com.myriad.character.skills.keheng.KehengState.hidden(target) && !sameTeam(caster, target)
                 && !com.myriad.character.skills.yinzhe.GuBeetle.allied(caster,target);
     }
 
