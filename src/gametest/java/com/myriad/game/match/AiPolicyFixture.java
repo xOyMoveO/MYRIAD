@@ -116,6 +116,48 @@ public final class AiPolicyFixture {
         run(helper, List.of("cendu", "rivet", "shuo", "tianxing", "qingluo", "fenjue"), AiFrontPolicyChecks::run);
     }
 
+    public static void twinRotation(GameTestHelper helper) {
+        run(helper, List.of("huzuo", "qinuo", "yinzhe", "luoxia", "chixiao", "hanze"), TwinRotationChecks::run);
+    }
+
+    AiHeroPlayer fixedTwins(AiBranches branches, double distance, DuelBuild plan, AiDifficulty tier) {
+        var p = setup("huzuo", new AiProgressionManager(CharacterType.HUZUO, false, branches), distance);
+        target.setPos(403.5, 64, 92.5);
+        target = hero("luoxia");
+        target.setPos(p.position().add(distance, 0, 0));
+        target.setYRot(90);
+        face(target.getEyePosition());
+        plan.apply(p);
+        DuelBuild.recommended(CharacterType.LUOXIA).apply(target);
+        for (var body : List.of(p, target)) {
+            var data = PlayerDataProvider.get(body);
+            data.setGold(0);
+            data.setMana((float) body.getAttributeValue(ModAttributes.MAX_MANA));
+            body.getAttribute(ModAttributes.CRIT_CHANCE).setBaseValue(0);
+            body.setHealth(body.getMaxHealth());
+            body.getRandom().setSeed(371L);
+            for (int slot = 1; slot <= 4; slot++) body.getInventory().removeItemNoUpdate(slot);
+        }
+        isolateDuel = true;
+        advance(1);
+        prime(tier);
+        return p;
+    }
+
+    /** Pin the target after displacement and refill only its health between accounting windows. */
+    double strikeDummy(Vec3 origin) {
+        suite.clock(++now);
+        actor.tickAuthoritative(now);
+        check(target.isAlive() && !target.isSpectator(), "Dummy must survive every single tick");
+        double damage = target.getMaxHealth() - target.getHealth();
+        target.tickAuthoritative(now);
+        target.setPos(origin);
+        target.setDeltaMovement(Vec3.ZERO);
+        target.setHealth(target.getMaxHealth());
+        memory.ingest(obs(), now);
+        return damage;
+    }
+
     public static void special(GameTestHelper helper) {
         run(helper, List.of("qinuo", "yinzhe", "huzuo", "chixiao", "luoxia", "hanze"), AiSpecialPolicyChecks::run);
     }

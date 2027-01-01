@@ -104,6 +104,13 @@ public final class DuelBots {
         int mana = AiHeroPool.roleOf(hero).isRanged() && hero != CharacterType.QINUO ? 1 : 0;
         if (tactics.needMana() && hero != CharacterType.FENJUE && hero != CharacterType.QINUO) mana = 1;
         int[] belt = {2 - mana, mana, 1, detector ? 0 : 1, detector ? 1 : 0};
+        // One defense point and two haste points preserve the second Q cycle. Reprice with
+        // the real belt, and keep the general allocator as a fallback if prices or gates change.
+        if (branches == 0 && AiBranches.duelRelay(hero, opponent, tactics)) {
+            var relay = DuelBuild.of(hero, branches, new int[]{5, 5, 2, 3}, new int[]{6, 0, 3, 1, 2, 0},
+                    new int[]{Option.ARMOR_PIERCE.choice, 0, 0, 0, 0}, belt);
+            if (relay != null && relay.pointsLeft() == 0) return relay;
+        }
         var build = DuelBuild.of(hero, branches, skills, new int[6], new int[5], belt);
         if (build == null) throw new IllegalStateException("Illegal duel route for " + hero.getId());
         var priorities = policy.attributePriority();

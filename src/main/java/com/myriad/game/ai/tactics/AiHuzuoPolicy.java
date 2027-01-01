@@ -24,7 +24,8 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     private long nextSkill, nextSwap, nextFollow, nextOpening, invitationUntil;
     private long lastQPress = -1;
     private final AiTwinOrders orders = new AiTwinOrders();
-    private long lastWeiQ = -1;
+    private long lastWeiQ = -1, lastDart = -1;
+    private boolean lunged;
     private UUID bladeTarget;
     private UUID invited;
 
@@ -40,8 +41,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
 
     @Override void reset() {
         nextSkill = nextSwap = nextFollow = nextOpening = invitationUntil = 0;
-        lastQPress = lastWeiQ = -1;
+        lastQPress = lastWeiQ = lastDart = -1;
         orders.reset();
+        lunged = false;
         invited = bladeTarget = null;
     }
 
@@ -116,6 +118,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         var twin = TwinControls.read(c.player());
         if (twin == null || twin.wei() || !twin.canAttack() || !twin.free() || twin.solo()
                 || twin.third() || twin.veiled() || twin.arriving() || c.incoming()) return null;
+        // Don't spend the next in-range dart on a warning shot while closing on a live invitation.
+        if (c.difficulty() == AiDifficulty.HARD && c.enemy() && c.focus().id.equals(invited)
+                && (invitationUntil > c.now() || lastDart >= 0 && c.now() - lastDart <= 18)) return null;
         return customShot(HIT, speed);
     }
 
@@ -136,7 +141,11 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         var prompts = c.obs().ownerHints().twins();
         boolean hard = c.difficulty() == AiDifficulty.HARD;
         boolean liveMark = prompts != null && prompts.markTicks() > c.now() - c.obs().tick();
-        if (second && enemy.id.equals(invited) && liveMark)
+        // A third dart can set up the same relay. Require a newly released mark timer
+        // on our intended contact, never inspect the server's mark-to-victim map.
+        boolean newDartMark = hard && !t.wei() && lastDart >= 0 && c.obs().tick() > lastDart
+                && c.now() - lastDart <= 18 && liveMark && c.obs().tick() + prompts.markTicks() >= lastDart + TwinRules.MARK_TICKS;
+        if ((second || newDartMark) && enemy.id.equals(invited) && liveMark)
             invitationUntil = c.obs().tick() + prompts.markTicks();
         boolean marked = enemy.id.equals(invited) && invitationUntil > c.now() && liveMark;
         if (hard && prompts != null && prompts.finaleTicks() > c.now() - c.obs().tick()
@@ -146,14 +155,21 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         // Hard spends the mark on the lunge and keeps the refreshed cast for a second hit.
         if (easy && !t.wei() && !marked && !second && t.canAttack() && d <= TwinRules.DART_RANGE)
             return customShot(HIT, DART);
+        boolean relay = !easy && fight && !peel && !c.incoming() && self.hpRatio() > .4 && !t.solo();
+        boolean weave = hard && relay;
         if (!t.wei() && skill) {
             if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
             if (second && enemy.id.equals(invited) && fight && d > TwinRules.ROPE_STOP_DISTANCE + .1) return custom(Q, null);
         }
+        // Wait for the delayed impact before starting the 30-tick ultimate or spending W.
+        // The ordinary weapon has its own independent clock and can fire in the gap.
+        if (relay && !t.wei() && lastDart >= 0 && c.now() - lastDart < 15 && enemy.id.equals(invited)
+                && !marked && !second && !enemy.crowdControlled)
+            return t.canAttack() && d <= TwinRules.DART_RANGE ? customShot(HIT, DART) : track(DART);
         if (!t.wei() && swap && fight && t.reserve() > .48
                 && t.partner().distanceTo(enemy.lastKnownPos) <= (easy ? TwinRules.BLADE_RANGE : TwinRules.WEI_Q_DASH_RANGE + 1e-6)
                 && (marked && (!second || d <= TwinRules.ROPE_STOP_DISTANCE + .1)
-                    || d < TwinRules.BLADE_RANGE && !t.canAttack()) && c.safe(t.partner())) {
+                    || d < TwinRules.BLADE_RANGE && !t.canAttack() && (!weave || AiHeroCombatRouter.effectiveLife(enemy) < .3)) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
         }
         // On a laugh mark, spend the lunge first so that the relay immediately refunds it.
@@ -161,15 +177,30 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         boolean lunge = t.wei() && skill && fight && d <= TwinRules.WEI_Q_DASH_RANGE + 1e-6 && c.ready(Q)
                 && !self.rooted() && c.safe(self.pos().add(toward.scale(TwinRules.WEI_Q_DASH_RANGE)));
         if (hard && lunge && marked && t.arriving() && c.now() - lastWeiQ > 10) return customShot(Q, 0);
+        // On the next exchange Q may still be cooling down. Veil before the first slash.
+        if (weave && t.wei() && !lunged && !lunge && t.canAttack() && d <= TwinRules.BLADE_RANGE
+                && skill && !t.veiled() && c.ready(W) && self.manaRatio() > .4 && c.now() - lastWeiQ > 16)
+            return custom(W, null);
         if (t.wei() && fight && t.canAttack() && (marked && d <= t.arrivalRange()
                 || enemy.id.equals(bladeTarget) && c.now() - lastWeiQ <= 16 && d <= TwinRules.BLADE_RANGE)
                 && c.safe(enemy.lastKnownPos)) return customShot(HIT, 0);
         if (hard && lunge && enemy.id.equals(bladeTarget) && c.now() - lastWeiQ <= 22 && !liveMark)
             return customShot(Q, 0);
-        if (hard && t.wei() && swap && fight && enemy.id.equals(bladeTarget) && liveMark && !marked
-                && c.now() - lastWeiQ >= 40 && t.reserve() > .48
+        // Spend a ready blade before giving control back. In particular, the third
+        // slash after Opening is often the next source of a cry mark.
+        if (weave && t.wei() && lunged && t.canAttack() && d <= TwinRules.BLADE_RANGE)
+            return customShot(HIT, 0);
+        // Normal waits a full relay lockout. Hard starts the return in time for the flight.
+        if (t.wei() && swap && relay && enemy.id.equals(bladeTarget) && liveMark && !marked
+                && c.now() - lastWeiQ >= (hard ? 34 : 50) && t.reserve() > .48
                 && t.partner().distanceTo(enemy.lastKnownPos) <= TwinRules.DART_RANGE && c.safe(t.partner()))
             return custom(SWAP, null).move(MoveInput.NONE);
+        if (weave) {
+            if (lunge && !t.veiled()) return customShot(Q, 0);
+            if (t.canAttack() && d <= basicRange(c)) return customShot(HIT, t.wei() ? 0 : DART);
+            if (t.wei() && enemy.id.equals(bladeTarget) && c.now() - lastWeiQ < 15
+                    && !enemy.crowdControlled && d <= TwinRules.WEI_Q_DASH_RANGE) return track(0);
+        }
         if (!skill) return null;
         if (!t.solo() && t.partner() != null && t.canUlt() && c.ready(R) && self.skillReady(R) && fight) {
             int rank = self.skillLevels()[R];
@@ -177,6 +208,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                     && d <= 7 + rank - .1 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
                     && t.partner().distanceTo(enemy.lastKnownPos) <= 14 + 2 * rank - .2
                     && (enemy.crowdControlled || marked || peel || d < 4 || easy)
+                    && (!weave || enemy.crowdControlled || t.wei() || !marked || c.now() - lastDart >= 15)
                     && !insideTarget(c) && firstInLine(c)) return customShot(R, 0);
             if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
                     && (c.incoming() || self.hpRatio() < .72 || c.obs().visibleEnemies().size() > 1)) {
@@ -204,7 +236,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             }
             if (t.partner() != null && c.majorB() && c.ready(E) && self.pos().distanceToSqr(t.partner()) < 625
                     && (threat || peel || marked)) return custom(E, null);
-            if (c.ready(W) && self.skillReady(W) && threat && !t.veiled() && self.manaRatio() > .28) {
+            if ((!weave || c.passiveB()) && c.ready(W) && self.skillReady(W) && threat && !t.veiled() && self.manaRatio() > .28) {
                 return customShot(W, 0);
             }
         }
@@ -258,7 +290,17 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
 
     @Override boolean custom(Context c, AiActionGateway actions, int code) {
         if (code >= AiTwinOrders.PRESS) return orders.act(c, actions, code);
+        var body = TwinControls.read(c.player());
+        boolean third = code == HIT && body != null && body.third() && c.enemy()
+                && c.difficulty() == AiDifficulty.HARD;
         boolean ok = actions.twinInput(c.player(), code == FOLLOW ? SWAP : code);
+        if (ok && third) {
+            if (body.wei()) bladeTarget = c.focus().id;
+            else {
+                lastDart = c.now();
+                invited = c.focus().id;
+            }
+        }
         // The server can still reject a moved target or a blocked partner. Allow a new angle
         // before trying the same ultimate again, without holding back the other buttons.
         if (!ok && code == R && !c.ultimateB()) nextOpening = c.now() + 14;
@@ -266,6 +308,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (ok && code == SWAP) {
             // After a body change, wait for the new HUD before interpreting Q as a second press.
             lastQPress = c.now();
+            lunged = false;
             if (invitationUntil <= c.now()) invited = null;
         }
         if (code == FOLLOW) nextFollow = c.now() + 20;
@@ -274,6 +317,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             if (TwinControls.read(c.player()).wei() && c.enemy()) {
                 bladeTarget = c.focus().id;
                 lastWeiQ = c.now();
+                lunged = true;
                 invitationUntil = 0;
             }
         }
@@ -281,6 +325,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             nextSkill = c.now() + switch (c.difficulty()) { case EASY -> 8; case NORMAL -> 5; case HARD -> 3; };
             if (ok && code == Q && c.enemy() && AbilityRuntime.winding(c.player()) != null
                     && !TwinControls.read(c.player()).wei()) {
+                lastDart = c.now();
                 invited = c.focus().id;
                 invitationUntil = 0;
             }

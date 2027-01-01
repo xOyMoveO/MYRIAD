@@ -39,6 +39,16 @@ final class DuelBotChecks {
                 suite.check(relay.rank(0) == 5 && relay.rank(0) > trick.rank(0) && (relay.branches() & 1) == 0
                                 && trick.branches() == 7 && (chase.branches() & 2) == 0,
                         tier + " prioritizes Q for relay, decoys against divers and a bridge against range");
+                if (tier == AiDifficulty.HARD) {
+                    var support = DuelBots.loadout(CharacterType.HUZUO, CharacterType.QINGLUO, first);
+                    suite.check(relay.encode().equals(support.encode()) && relay.branches() == 0
+                                    && relay.rank(1) == 5 && relay.rank(2) == 2 && relay.rank(3) == 3
+                                    && relay.attribute(0) == 6 && relay.attribute(2) == 3
+                                    && relay.attribute(3) == 1 && relay.attribute(4) == 2
+                                    && relay.specialization(0) == Option.ARMOR_PIERCE.choice
+                                    && chase.attribute(3) >= 4 && trick.attribute(3) >= 4,
+                            "budgeted hard relay against tanks/supports, keep armor against carries and divers");
+                }
                 var spell = DuelBots.loadout(CharacterType.HANZE, CharacterType.TIANXING, first);
                 var physical = DuelBots.loadout(CharacterType.HANZE, CharacterType.RIVET, first);
                 suite.check(spell.specialization(3) == 2 && physical.specialization(3) == 1

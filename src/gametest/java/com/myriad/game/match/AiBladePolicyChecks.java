@@ -307,7 +307,8 @@ final class AiBladePolicyChecks {
         f.drive(1);
         x = p.getX();
         play(f, Stance.ENGAGE);
-        f.check(p.getX() > x + 2.5 && data.getBuff("jie_hunt_recast") == 0,
-                "Jie commits forward once the authoritative movement keys match");
+        double gap = f.target().getX() - p.getX();
+        f.check(p.getX() > x && Math.abs(gap - .9) < .06 && data.getBuff("jie_hunt_recast") == 0,
+                "Jie commits forward and stops short of the first hero, gap=" + gap + " travel=" + (p.getX() - x));
     }
 }
