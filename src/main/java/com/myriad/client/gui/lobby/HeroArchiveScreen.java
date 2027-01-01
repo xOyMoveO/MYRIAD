@@ -223,8 +223,9 @@ public final class HeroArchiveScreen extends PanelScreen {
                 @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
                     boolean focus=isHoveredOrFocused();
                     if (isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard())) {
-                        boolean after = x + w / 2 < width / 2;
-                        tipWidth = Math.min(212, after ? width - x - w - 10 : x - 10);
+                        int viewport = HeroArchiveScreen.this.width;
+                        boolean after = x + w / 2 < viewport / 2;
+                        tipWidth = Math.min(212, after ? viewport - x - w - 10 : x - 10);
                         tipLeft = after ? x + w + 4 : x - tipWidth - 4;
                         tipTop = y;
                         wallTip = tip;
@@ -237,7 +238,8 @@ public final class HeroArchiveScreen extends PanelScreen {
                     Astral.label(g,note,x+w/2,y+h-u(7),w-4,scale*.9f,GOLD);
                 }
             });
-
+            // HallButton installs its own name tooltip for long titles. Only the anchored card should show.
+            card.setTooltip(null);
         }
         place("prev",ui.button(left,bottom,unit*2,unit,Component.literal("‹"),Kind.SECONDARY,()->wallBy(-1))).active=wallPage>0;
         place("next",ui.button(right-unit*2,bottom,unit*2,unit,Component.literal("›"),Kind.SECONDARY,()->wallBy(1))).active=wallPage+1<wallPages;
@@ -263,10 +265,12 @@ public final class HeroArchiveScreen extends PanelScreen {
     private int tipLeft, tipTop, tipWidth;
     private void drawWallTip(GuiGraphicsExtractor g) {
         if (wallTip == null) return;
+        g.nextStratum();
         var lines = font.split(wallTip, tipWidth - 12);
         int count = Math.min(lines.size(), Math.max(1, (bottom - bodyY - 16) / 11));
         int height = count * 11 + 12;
         int y = Math.clamp(tipTop, bodyY, Math.max(bodyY, bottom - height - 2));
+        com.myriad.client.hud.TermHints.occlude(tipLeft, y, tipWidth, height);
         g.fill(tipLeft, y, tipLeft + tipWidth, y + height, 0xFC071624);
         g.outline(tipLeft, y, tipWidth, height, 0xFF9F8556);
         for (int i = 0; i < count; i++) g.text(font, lines.get(i), tipLeft + 6, y + 6 + i * 11, WHITE);

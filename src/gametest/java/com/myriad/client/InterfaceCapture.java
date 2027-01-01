@@ -107,6 +107,15 @@ final class InterfaceCapture {
         if (n == 389) shot(mc,"servers");
         if (n == 395) mc.gui.setScreen(new TitleScreen(false));
         if (n == 400) press(mc.gui.screen(),"myriad.ui.archive");
+        if (n == 408) {
+            var wall = mc.gui.screen();
+            var first = wall.children().stream().filter(c -> c instanceof Button b
+                    && b.getMessage().getString().equals(Component.translatable("character.myriad.yike").getString()))
+                    .map(Button.class::cast).findFirst().orElseThrow();
+            var window = mc.getWindow();
+            mc.mouseHandler.onMove(window.handle(), (first.getX()+first.getWidth()/2d)*window.getScreenWidth()/wall.width,
+                    (first.getY()+first.getHeight()/2d)*window.getScreenHeight()/wall.height,0,0);
+        }
         if (n == 413) shot(mc,"archive");
         if (n == 416) press(mc.gui.screen(), "character.myriad.tianxing");
         if (n == 420) press(mc.gui.screen(),"archive.myriad.skills");
