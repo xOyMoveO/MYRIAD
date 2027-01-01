@@ -54,7 +54,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             throw new IllegalArgumentException("Invalid realm hint");
     }
 
-    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v5"));
+    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v6"));
     public static final StreamCodec<FriendlyByteBuf,RealmFramePayload> CODEC=
             StreamCodec.ofMember(RealmFramePayload::write,RealmFramePayload::read);
     @Override public Type<RealmFramePayload> type() { return TYPE; }
@@ -85,7 +85,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             default -> {}
         }
         b.writeByte(transit!=null?1:water!=null?2:window!=null?3:up!=null?4:beast!=null?5:0);
-        if (beast!=null) b.writeByte(beast.packed());
+        if (beast!=null) b.writeVarInt(beast.packed());
         if (up!=null) b.writeEnum(up);
         if (window!=null) {
             b.writeBoolean(window.cherry());
@@ -129,7 +129,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
         var window=layer==3 ? new RealmGate.Window(b.readBoolean(),b.readUnsignedByte(),b.readUnsignedByte(),
                 b.readUnsignedByte(),b.readByte(),b.readByte(),b.readUnsignedByte()) : null;
         return new RealmFramePayload(scope,sequence,tick,kind,sky,hint,ferry,progress,impact,remaining,water,window,
-                layer==4 ? b.readEnum(Direction.class) : null, layer==5 ? Worldbearer.Pose.unpack(b.readUnsignedByte()) : null);
+                layer==4 ? b.readEnum(Direction.class) : null, layer==5 ? Worldbearer.Pose.unpack(b.readVarInt()) : null);
     }
 
     /** No client coordinates, target, hint key or nominated recipient. */

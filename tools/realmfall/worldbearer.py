@@ -14,6 +14,29 @@ SRC = ROOT/'art_source/realms/worldbearer/cr/wbr-cr-001'
 DEST = ROOT/'src/main/resources/assets/myriad/realm/worldbearer.json'
 
 
+def crossing_clearance(mesh):
+    """Conservative WBR-CR-001 swept boxes for both 1:1 transfer lanes."""
+    bounds=[]
+    for part in mesh:
+        a=part['vertices']
+        low=[8*min(a[i::3]) for i in range(3)]
+        high=[8*max(a[i::3]) for i in range(3)]
+        if part['group']==3:
+            high[1]+=4  # complete stroke of the right foreleg
+        bounds.append((part['id'],low,high))
+    for z in [-239.5,-235.5]:
+        berth=z+203
+        # The top-contact segments are checked in the rising foot's frame.
+        path=[(420.5,16,z),(184.3,16,z),(184.3,36,z),(182.5,36,z),(210,44,z),
+              (210,285,z),(210,285,berth),(48.5,285,berth),(48.5,240,berth)]
+        for start,end in zip(path,path[1:]):
+            lo=[min(a,b)-d for a,b,d in zip(start,end,(.299,0,.299))]
+            hi=[max(a,b)+d for a,b,d in zip(start,end,(.299,1.8,.299))]
+            for name,a,b in bounds:
+                if all(a[i]<hi[i]-1e-6 and b[i]>lo[i]+1e-6 for i in range(3)):
+                    raise ValueError(('Blocked crossing',name,start,end))
+
+
 def bake():
     low = json.loads((SRC/'silhouette.bbmodel').read_text())['elements']
     parts = json.loads((SRC/'distant.bbmodel').read_text())['elements']
@@ -85,8 +108,9 @@ def bake():
             errors=list(face_overlaps(faces))
             if errors:
                 raise ValueError((lowered,step,len(errors),[(mesh[i]['id'],mesh[j]['id'],f) for i,j,f,_ in errors[:6]]))
+    crossing_clearance(mesh)
     levels=[sum(p['lod']<=k for p in mesh) for k in range(3)]
-    print('WBR-CR-001',levels,'6 poses, 8 joints, 4 contact boxes, no coplanar overlap')
+    print('WBR-CR-001',levels,'6 poses, 8 joints, 4 contact boxes, 2 full-scale routes, no coplanar overlap')
     return ('{"faces":'+json.dumps(list(template.values()))+',"parts":[\n'
             +',\n'.join(json.dumps(p,separators=(',',':')) for p in mesh)+'\n]}\n')
 

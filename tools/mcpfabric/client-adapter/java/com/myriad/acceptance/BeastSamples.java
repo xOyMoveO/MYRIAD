@@ -20,7 +20,7 @@ public final class BeastSamples {
             else dropped++;
         }
         previous=now;
-        detail=pose.fullScale()?"FULL":pose.detail().name();
+        detail=pose.fullScale() && !pose.passage()?"FULL":pose.detail().name();
         drawn=visible;
         total=available;
         load=loadNanos;

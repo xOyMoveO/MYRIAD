@@ -107,6 +107,15 @@ public final class SkyBattleView {
 
     public static com.myriad.game.realm.Worldbearer.Pose beast() { return visible()?stream.beast():null; }
 
+    public static boolean onChain() {
+        var pose=beast();
+        if (pose==null || !pose.passage() || stream.hint()==null) return false;
+        return switch (stream.hint().key()) {
+            case "colossus.climbing","colossus.ascend","colossus.rising" -> true;
+            default -> false;
+        };
+    }
+
     public static net.minecraft.core.Direction localUp() { return visible()?stream.up():null; }
 
     public static com.myriad.game.realm.TideBasin.View water() { return visible()?stream.water():null; }

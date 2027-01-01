@@ -29,7 +29,7 @@ def check(ok, message):
         raise RuntimeError(message)
 
 
-def prepare(shuttle):
+def prepare(shuttle,crossing=False):
     # Only create new files. The managed launcher reads its own accepted EULA as usual.
     check(not SERVER.is_symlink() and (not SERVER.exists() or
           all(p.name=='eula.txt' and not p.is_symlink() for p in SERVER.iterdir())), 'Use a fresh dedicated directory')
@@ -47,6 +47,10 @@ def prepare(shuttle):
         f.write('server-ip=127.0.0.1\nonline-mode=false\nenforce-secure-profile=false\nwhite-list=false\nmax-players=2\n'
                 'level-name=world\nspawn-protection=0\ngenerate-structures=false\nview-distance=6\n'
                 'simulation-distance=4\ndifficulty=peaceful\ngamemode=adventure\nmotd=MYRIAD isolated test\n')
+        if crossing:
+            # Existing imported arena chunks remain untouched. New chunks beyond the
+            # arena are void so the journal will only ever target dry air.
+            f.write('level-type=minecraft:flat\ngenerator-settings={"layers":[{"block":"minecraft:air","height":1}],"biome":"minecraft:the_void","structure_overrides":[]}\n')
     shutil.copytree(folder/'world',SERVER/'world')
     shutil.copyfile(folder/'arena-map.json',SERVER/'arena-map.json')
     return meta
@@ -222,6 +226,9 @@ def trial(run,delay,out,sid,mode):
     if mode=='aperture':
         import aperture
         aperture.observe(dev,clients,out,save,reconnect,signal)
+    if mode=='crossing':
+        import crossing
+        crossing.observe(dev,clients,out,save,reconnect,press)
     if mode=='beast':
         import beast
         beast.observe(dev,clients,out,save,reconnect,signal,until)
@@ -420,7 +427,7 @@ def trial(run,delay,out,sid,mode):
     delay.roundtrip=0
     signal('finish')
     until('both in lobby',lambda s:s['phase']=='WAITING' and not s.get('realmHint'),20)
-    expected=2 if mode in ('gravity','gravity_cf') else 1 if mode=='control' else 3 if gates or mode=='aperture' else 0 if mode else 16
+    expected=4 if mode=='crossing' else 2 if mode in ('gravity','gravity_cf') else 1 if mode=='control' else 3 if gates or mode=='aperture' else 0 if mode else 16
     def completed():
         server=(dev['STATE_DIR']/'server.log').read_text(errors='replace')
         markers=[line.split('[realm-duo] ',1)[1] for line in server.splitlines() if '[realm-duo] ' in line]
@@ -438,7 +445,7 @@ async def run(args):
     out=args.output.resolve()
     out.mkdir(parents=True)
     args.port=CONTEXT['session_capacity'].select_ports({},args.port)['server']
-    meta=prepare(args.mode in ('shuttle','chart','skyline','gravity_cf'))
+    meta=prepare(args.mode in ('shuttle','chart','skyline','gravity_cf'),args.mode=='crossing')
     (out/'input.json').write_text(json.dumps(meta,indent=2)+'\n')
     link=LocalDelay(args.port)
     async with await asyncio.start_server(link.accept,'127.0.0.1',0) as proxy:
@@ -466,6 +473,7 @@ if __name__=='__main__':
     mode.add_argument('--skyline',dest='mode',action='store_const',const='skyline',help='Compare live sky warnings, motion settings and frame intervals')
     mode.add_argument('--dive',dest='mode',action='store_const',const='dive',help='Test submerged disconnect and decompression in Cherry')
     mode.add_argument('--aperture',dest='mode',action='store_const',const='aperture',help='Test sight revocation and cross-gate beams')
+    mode.add_argument('--crossing',dest='mode',action='store_const',const='crossing',help='Continuous 1:1 ground to moving foot to back-city passage')
     mode.add_argument('--beast',dest='mode',action='store_const',const='beast',help='Compare independent model detail, clipping and riding the city')
     mode.add_argument('--gravity-cloudforge',dest='mode',action='store_const',const='gravity_cf',help='Cloudforge opposite wall at 250 ms RTT')
     mode.add_argument('--gravity',dest='mode',action='store_const',const='gravity',help='Inverted and wall contact with camera and input checks')

@@ -18,7 +18,7 @@ abstract class LocalLeapTravelMixin {
         var normal=com.myriad.client.render.SkyBattleView.localUp();
         // Keep the native key stream, but don't integrate a second horizontal step on top
         // of the authoritative surface sweep or accelerate along world Y on jump.
-        if (ScriptedView.anchored() || normal!=null && normal!=net.minecraft.core.Direction.UP) {
+        if (ScriptedView.anchored() || com.myriad.client.render.SkyBattleView.onChain() || normal!=null && normal!=net.minecraft.core.Direction.UP) {
             // The opening anchor may be a block above the pad. Gravity would predict a drop
             // every other tick and force a server correction, even with no keys held.
             player.setDeltaMovement(Vec3.ZERO);

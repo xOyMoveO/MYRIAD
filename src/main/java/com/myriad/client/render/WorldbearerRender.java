@@ -3,6 +3,7 @@ package com.myriad.client.render;
 import com.google.gson.Gson;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.Worldbearer;
 import com.myriad.game.realm.Worldbearer.Pose;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -22,7 +23,7 @@ public final class WorldbearerRender {
     private static final double UNIT=8, PREVIEW=1d/80;
     private record Model(int[][] faces,Part[] parts) {}
     private record Part(String id,int lod,int group,int eye,int rgb,int cap,double[] vertices) {}
-    private record Piece(int lod,int group,int eye,int[] colors,float[] xyz,AABB bounds) {}
+    private record Piece(int lod,int group,int eye,boolean lake,int[] colors,float[] xyz,AABB bounds) {}
 
     private static final class Mesh {
         static final long START=System.nanoTime();
@@ -64,11 +65,17 @@ public final class WorldbearerRender {
                     xyz[n++]=(float)v.z;
                 }
             }
-            return new Piece(p.lod,p.group,p.eye,colors,xyz,bounds);
+            return new Piece(p.lod,p.group,p.eye,p.id.equals("lake"),colors,xyz,bounds);
         }
         private static int shade(int rgb,double scale,int shift) {
             return Math.min(255,(int)(((rgb>>shift)&255)*scale))<<shift;
         }
+    }
+
+    private static double height(Piece part,Pose pose,double step,float scale) {
+        // Leave the permanent deck above the surface, never coplanar with the water.
+        if (pose.passage() && part.lake) return -.125;
+        return scale*offset(part.group,pose.bowed(),step);
     }
 
     private static double offset(int group,boolean bowed,double step) {
@@ -86,20 +93,28 @@ public final class WorldbearerRender {
         var anchor=pose.cherry()?SkyGarden.ALTAR:SkyEncounter.CENTER;
         // The survey view puts a test observer next to the east forefoot, at eight
         // blocks per source unit. No server chunks or entities exist at its far end.
-        var center=pose.fullScale()?anchor.add(-196,-8,286):anchor.add(0,10,0);
-        final float scale=pose.fullScale()?(float)(1/PREVIEW):1;
-        var relative=center.subtract(camera);
-        double step=pose.fullScale() || com.myriad.client.LobbyClient.reducedMotion()?0:.22*Math.sin(tick*.043);
+        var center=pose.passage()?Worldbearer.CROSSING.anchor():
+                pose.fullScale()?anchor.add(-196,-8,286):anchor.add(0,10,0);
+        // Uniform camera-relative compression for the distant silhouette only. Change
+        // depth continuously, preserve angular size, and reach 1:1 before foot contact.
+        double distance=pose.passage()?Math.max(0,camera.x-Worldbearer.CROSSING.foot(false,true).maxX):0;
+        double depth=distance>26 ? 26/distance : 1;
+        var relative=center.subtract(camera).scale(depth);
+        var projected=camera.add(relative);
+        final float scale=pose.fullScale()?(float)(depth/PREVIEW):1;
+        // Physical motion cannot be switched off by low-motion mode.
+        double step=pose.passage()?-Worldbearer.lift(tick)*PREVIEW:
+                pose.fullScale() || com.myriad.client.LobbyClient.reducedMotion()?0:.22*Math.sin(tick*.043);
         var parts=Mesh.PARTS;
         var visible=new Piece[parts.length];
         int count=0,available=0;
         for (var part:parts) {
             if (part.lod>pose.detail().ordinal()) break;
             available++;
-            double dy=scale*offset(part.group,pose.bowed(),step);
+            double dy=height(part,pose,step,scale);
             var b=part.bounds;
-            var bounds=new AABB(center.x+b.minX*scale,center.y+dy+b.minY*scale,center.z+b.minZ*scale,
-                    center.x+b.maxX*scale,center.y+dy+b.maxY*scale,center.z+b.maxZ*scale);
+            var bounds=new AABB(projected.x+b.minX*scale,projected.y+dy+b.minY*scale,projected.z+b.minZ*scale,
+                    projected.x+b.maxX*scale,projected.y+dy+b.maxY*scale,projected.z+b.maxZ*scale);
             if (clip==null || clip.isVisible(bounds)) visible[count++]=part;
         }
         observed(pose,available,count,Mesh.LOAD);
@@ -109,7 +124,7 @@ public final class WorldbearerRender {
             for (int i=0;i<total;i++) {
                 var part=visible[i];
                 var v=part.xyz;
-                float y=(float)(relative.y+scale*offset(part.group,pose.bowed(),step));
+                float y=(float)(relative.y+height(part,pose,step,scale));
                 boolean awake=part.eye>0 && part.eye<=pose.lit();
                 for (int j=0;j<v.length;j+=3) {
                     buf.addVertex(matrix,(float)relative.x+scale*v[j],y+scale*v[j+1],(float)relative.z+scale*v[j+2])

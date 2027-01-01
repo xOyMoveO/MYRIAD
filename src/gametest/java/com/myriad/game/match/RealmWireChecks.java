@@ -91,12 +91,21 @@ public final class RealmWireChecks {
         }
         rider.hide();
         check(rider.up()==null,"leaked gravity after leaving");
+        for (int raw=0;raw<512;raw++) {
+            boolean valid=(raw>>5&3)<3 && (raw>>2&7)<=6 && ((raw&256)==0 || (raw&128)!=0);
+            try {
+                var decoded=com.myriad.game.realm.Worldbearer.Pose.unpack(raw);
+                check(valid && decoded.packed()==raw,"worldbearer packed flags "+raw);
+            } catch (IllegalArgumentException failure) {
+                check(!valid,"valid pose rejected "+raw);
+            }
+        }
         var giant=new Sender(SCOPE);
         var walker=new RealmReceiver();
         var ascent=new Hint("colossus.ascend",Vec3.ZERO,0,true);
         int time=0;
         for (var detail:com.myriad.game.realm.Worldbearer.Detail.values()) for(int lit=0;lit<=6;lit++) {
-            var pose=new com.myriad.game.realm.Worldbearer.Pose(true,lit>0,lit,detail,lit==6);
+            var pose=new com.myriad.game.realm.Worldbearer.Pose(true,lit>0,lit,detail,lit>=5,lit==6);
             var visual=giant.update(time,null,ascent,null,null,null,null,pose);
             check(roundTrip(RealmFramePayload.CODEC,visual)<128 && apply(walker,visual,time)==APPLIED
                     && pose.equals(walker.beast()),"per-view colossus detail");

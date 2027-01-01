@@ -17,6 +17,7 @@ import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.worlds.Convergence;
 import com.myriad.game.realm.worlds.GateStation;
 import com.myriad.game.realm.worlds.WhaleSea;
+import com.myriad.game.realm.worlds.WorldbearerCrossing;
 import com.myriad.game.realm.worlds.Inversion;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.worlds.RealmScene;
@@ -51,6 +52,8 @@ final class RealmDuoChecks {
     private boolean control;
     private int controlledTicks,controlledActions;
     private SkyCity city;
+    private WorldbearerCrossing crossing;
+    private WorldbearerStrip strip;
     private WhaleSea sea;
     private com.myriad.game.realm.worlds.Colossus beast;
     private Inversion gravity;
@@ -71,7 +74,7 @@ final class RealmDuoChecks {
     }
 
     private final class Probe implements RealmScene {
-        final RealmScene scene=beast!=null ? beast : gravity!=null ? gravity : sea!=null ? sea : gates || aperture ? new GateStation() : new Convergence();
+        final RealmScene scene=crossing!=null ? crossing : beast!=null ? beast : gravity!=null ? gravity : sea!=null ? sea : gates || aperture ? new GateStation() : new Convergence();
         @Override public com.myriad.game.realm.Worldbearer.Pose beast(ServerPlayer p) {
             var v=scene.beast(p);
             if (v==null || round!=6 || p!=humans.getFirst()) return v;
@@ -93,7 +96,9 @@ final class RealmDuoChecks {
                 com.myriad.game.realm.RealmTerrain.Tile base) { return scene.floor(site,x,z,base); }
         @Override public List<com.myriad.game.realm.RealmTerrain.Cell> layout(Site site) { return scene.layout(site); }
         @Override public void tick(Frame frame) {
-            scene.tick(new Frame(frame.site(),frame.tick()+(beast!=null ? 0 : gravity!=null ? 0 : sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
+            long started=crossing!=null ? System.nanoTime() : 0;
+            scene.tick(new Frame(frame.site(),frame.tick()+(crossing!=null || beast!=null || gravity!=null ? 0 : sea!=null ? 5900 : aperture ? 6000 : gates ? 7150 : 4200),frame.members(),frame.presses(),frame.issued()));
+            if (crossing!=null) monitor(frame,System.nanoTime()-started);
             for (var p:humans) if (frame.presses().contains(p.getUUID())) {
                 if (control && MatchControl.taken(p.getUUID())) {
                     controlledActions++;
@@ -181,17 +186,26 @@ final class RealmDuoChecks {
                 if (signal("beast")) beast=new com.myriad.game.realm.worlds.Colossus();
                 if (signal("dive")) sea=new WhaleSea();
                 if (gravityCf || signal("gravity")) gravity=new Inversion();
-                var site=TrialGround.site(level,UUID.randomUUID(),!gravityCf,false,gates || aperture || sea!=null || gravity!=null || beast!=null ? 562 : 451);
+                var site=TrialGround.site(level,UUID.randomUUID(),!gravityCf,false,gates || aperture || sea!=null || gravity!=null || beast!=null || signal("crossing") ? 562 : 451);
+                if (signal("crossing")) {
+                    crossing=new WorldbearerCrossing(site);
+                    strip=new WorldbearerStrip(root.resolve("world"),site);
+                    strip.install();
+                }
                 var scene=new Probe();
                 ground=new TrialGround(root.resolve("world"),site,scene);
                 for (var c:ground.cells()) level.getChunkAt(c.pos());
                 check(ground.install(),"unobstructed site");
-                trial=new RealmTrial(beast!=null?"colossus":gravity!=null?"inversion":sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
+                trial=new RealmTrial(crossing!=null || beast!=null?"colossus":gravity!=null?"inversion":sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
             }
             if (control) {
                 handoff(server);
+                return;
+            }
+            if (crossing!=null) {
+                passage(server);
                 return;
             }
             if (beast!=null) {
@@ -478,6 +492,107 @@ final class RealmDuoChecks {
             ground.releaseAfterSave();
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=0 participants=6 restored and saved",run);
+        }
+    }
+
+    private final Map<UUID,Vec3> previousFeet=new HashMap<>();
+    private final Map<UUID,Integer> contacts=new HashMap<>();
+    private final Map<UUID,Integer> phases=new HashMap<>();
+    private double largestStep,largestWalk,contactError;
+    private int checked,chunkPeak;
+    private long physicsPeak;
+    private String badCrossing;
+    private boolean footView,overlookCity;
+
+    private void monitor(RealmScene.Frame frame,long nanos) {
+        if (round==0 || dropped || badCrossing!=null) return;
+        physicsPeak=Math.max(physicsPeak,nanos);
+        chunkPeak=Math.max(chunkPeak,frame.site().level().getChunkSource().getLoadedChunksCount());
+        for (var player:humans) {
+            var id=player.getUUID();
+            var phase=crossing.phase(id);
+            var feet=player.position();
+            var prior=previousFeet.put(id,feet);
+            // A server sample can contain several native movement packets. Inspect the entire
+            // swept corridor in this case. The chain drives exactly one authoritative step.
+            boolean walked=phase==WorldbearerCrossing.Phase.APPROACH && prior!=null;
+            if (walked) largestWalk=Math.max(largestWalk,prior.distanceTo(feet));
+            else if (prior!=null) largestStep=Math.max(largestStep,prior.distanceTo(feet));
+            boolean crossed=walked && (Math.abs(feet.z-prior.z)>.005 || Math.abs(feet.y-prior.y)>.005
+                    || feet.x>prior.x+.01 || !player.level().noBlockCollision(null,player.getBoundingBox()
+                        .expandTowards(prior.subtract(feet)).deflate(.0001),true));
+            if (phase==null || crossed || largestStep>1.001
+                    || !player.level().noBlockCollision(null,player.getBoundingBox().deflate(.0001),true)
+                    || com.myriad.game.realm.Worldbearer.CROSSING.forefoot(frame.tick()).intersects(player.getBoundingBox().deflate(.0001))) {
+                badCrossing="crossing tick="+frame.tick()+" stage="+phase+" from="+prior+" to="+feet+" max="+largestStep+" walk="+largestWalk;
+                Myriad.LOGGER.error("[realm-duo] {}",badCrossing);
+                return;
+            }
+            int mask=phases.getOrDefault(id,0);
+            if ((mask & (1<<phase.ordinal()))==0 || frame.tick()%40==0) {
+                Myriad.LOGGER.info("[realm-duo] path={} tick={} phase={} feet={} detail={} chunks={} physicsNs={}",
+                        player.getGameProfile().name(),frame.tick(),phase,feet,crossing.beast(player).detail(),
+                        frame.site().level().getChunkSource().getLoadedChunksCount(),nanos);
+            }
+            phases.put(id,mask | (1<<phase.ordinal()));
+            if (phase==WorldbearerCrossing.Phase.TOE) {
+                contacts.merge(id,1,Integer::sum);
+                double error=Math.abs(feet.y-com.myriad.game.realm.Worldbearer.CROSSING.forefoot(frame.tick()).maxY);
+                contactError=Math.max(contactError,error);
+            }
+            checked++;
+        }
+    }
+
+    private void passage(MinecraftServer server) throws Exception {
+        var gm=GameManager.get();
+        var p=humans.getFirst();
+        var o=humans.getLast();
+        if (round==0) {
+            // Only the initial placements use harness coordinates. All further motion comes
+            // from the two clients, the collision-checked chain and the moving support.
+            place(p,WorldbearerCrossing.start(true),90);
+            place(o,WorldbearerCrossing.start(false).add(-118,0,0),90);
+            round=1;
+        } else if (!footView && crossing.phase(o.getUUID())==WorldbearerCrossing.Phase.TOE) {
+            // The observer turns to see the other rider and both moving contact points.
+            o.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,p.position().add(0,.3,0));
+            footView=true;
+        } else if (!overlookCity && p.getY()>306 && p.getZ()>399) {
+            p.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,new Vec3(48.5,266,475.5));
+            overlookCity=true;
+        } else if (badCrossing!=null) {
+            throw new IllegalStateException(badCrossing);
+        } else if (!dropped && signal("disconnect")) {
+            for (var h:humans) {
+                check(phases.getOrDefault(h.getUUID(),0)==31 && contacts.getOrDefault(h.getUUID(),0)>=80
+                        && inputs.getOrDefault(h.getUUID(),0)==2 && h.onGround() && !h.isNoGravity()
+                        && Math.abs(h.getY()-266)<.001,"all transitions, complete gait and stable landing");
+            }
+            check(contactError<.001 && largestStep<=1.001,"inconsistent foot support");
+            Myriad.LOGGER.info("[realm-duo] continuous checked={} maxStep={} maxWalk={} toeSamples={}/{} maxGap={} peakChunks={} peakPhysicsNs={} cells={} columns={}",
+                    checked,largestStep,largestWalk,contacts.get(p.getUUID()),contacts.get(o.getUUID()),contactError,chunkPeak,
+                    physicsPeak,strip.size(),strip.chunks());
+            dropped=true;
+            o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall crossing test"));
+        } else if (dropped && !resumed) {
+            var next=server.getPlayerList().getPlayer(o.getUUID());
+            if (next==null || next==o || crossing.beast(next)==null) return;
+            check(gm.hasCurrentQueueSeat(next) && gm.seat(next.getUUID()).matchId().equals(lockedMatch)
+                    && !next.isNoGravity() && Math.abs(next.getY()-266)<.01
+                    && next.position().distanceToSqr(previousFeet.get(o.getUUID()))<.02,"city seat drift");
+            humans=List.of(p,next);
+            resumed=true;
+            Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} step={}",trial.tick(),next.position(),crossing.phase(next.getUUID()));
+        } else if (resumed && signal("finish")) {
+            gm.resetToLobby(server,true);
+            strip.restore();
+            check(GameManager.realmTrial()==null && crossing.beast(p)==null && ground.restore()
+                    && server.saveEverything(true,true,true),"crossing release");
+            strip.releaseAfterSave();
+            ground.releaseAfterSave();
+            finished=true;
+            Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=4 participants=6 restored and saved",run);
         }
     }
 
