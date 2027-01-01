@@ -92,6 +92,22 @@ public final class TwinChecks {
                                 && side > 1.75 && s.clear(p.getEyePosition(), s.actor.getEyePosition()),
                         "Follow around wall covering rear slot, mode=" + s.partner.mode + " blocked="
                                 + s.partner.blocked + " offset=" + s.actor.position().subtract(p.position()));
+
+                // A ground order must finish on the far side and hold, even as the leader turns away.
+                s.actor.setPos(p.position().add(0, 0, -4));
+                p.setXRot((float)Math.toDegrees(Math.atan2(p.getEyeHeight(), 4)));
+                s.partner.order(2);
+                var goal = s.partner.destination;
+                h.assertTrue(s.partner.mode == 2 && goal != null && goal.distanceTo(p.position().add(0, 0, 4)) < .1,
+                        "Aim at a real ground point beyond the wall");
+                p.setYRot(180);
+                for (int i = 0; i < 100; i++) {
+                    var before = s.actor.position();
+                    s.partner.tick();
+                    h.assertTrue(s.actor.position().distanceTo(before) < .3, "Point orders cannot teleport");
+                }
+                h.assertTrue(s.partner.mode == 1 && !s.partner.blocked && s.actor.position().distanceTo(goal) < .6,
+                        "Detour to a fixed destination and hold, offset=" + s.actor.position().subtract(goal));
             } finally {
                 for (int i = 0; i < wall.size(); i++) s.level.setBlockAndUpdate(wall.get(i), old.get(i));
             }
@@ -108,6 +124,14 @@ public final class TwinChecks {
                 for (var pos : cage) s.level.setBlockAndUpdate(pos, Blocks.STONE.defaultBlockState());
                 var start = Vec3.atBottomCenterOf(origin);
                 s.actor.setPos(start);
+                p.setYRot(180);
+                p.setXRot((float)Math.toDegrees(Math.atan2(p.getEyeHeight(), 3)));
+                s.partner.order(2);
+                h.assertTrue(s.partner.mode == 2, "Accept a visible goal beyond the trapped partner");
+                for (int i = 0; i < 80; i++) s.partner.tick();
+                h.assertTrue(s.partner.mode == 1 && s.partner.blocked && s.actor.position().equals(start),
+                        "A blocked point falls back to hold without using follow recovery");
+                p.setYRot(0);
                 s.partner.order(0);
                 s.actor.control(100, true);
                 for (int i = 0; i < 80; i++) s.partner.tick();
@@ -157,8 +181,8 @@ public final class TwinChecks {
                     var before = s.actor.position();
                     s.partner.tick();
                     var after = s.actor.position();
-                    climbed |= after.y > start.y + .9;
-                    h.assertTrue(after.subtract(before).horizontalDistanceSqr() < .09,
+                    climbed |= after.y > start.y + .9 && Math.abs(after.z - start.z - 12) < 1;
+                    h.assertTrue(after.subtract(before).horizontalDistanceSqr() < .49,
                             "Walk the long route, tick=" + i + " offset=" + before.subtract(start));
                 }
                 h.assertTrue(climbed && s.actor.position().distanceTo(start.add(0, 0, 60)) < .6,
@@ -168,8 +192,83 @@ public final class TwinChecks {
             }
         });
     }
+    private static void sprint(GameTestHelper h) {
+        run(h, s -> {
+            var arena = GameTestArena.open(h, "twin_sprint");
+            try {
+                Vec3 start = arena.allocateFloor("sprint", new BlockPos(20, 88, 20), -2, 2, -3, 96, 4);
+                var p = s.p;
+                p.setYRot(0);
+                p.setSprinting(true);
+                var speed = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+                speed.setBaseValue(.1);
+                p.setPos(start.add(0, 0, 90));
+                s.actor.setPos(start);
+                s.partner.order(0);
+                int jumps = 0;
+                for (int i = 0; i < 96; i++) {
+                    Vec3 before = s.actor.position();
+                    s.partner.tick();
+                    Vec3 after = s.actor.position();
+                    if (before.y == start.y && after.y > start.y) jumps++;
+                    h.assertTrue(s.actor.isSprinting() && after.y <= start.y + 1.26
+                                    && after.subtract(before).horizontalDistance() < .7,
+                            "Continuous swept sprint jump at tick " + i + ", position=" + after.subtract(start));
+                }
+                double ran = s.actor.getZ() - start.z;
+                h.assertTrue(jumps == 8 && ran > 31 && ran < 35 && Math.abs(s.actor.getY() - start.y) < .01,
+                        "Eight running jumps finish grounded, jumps=" + jumps + " travel=" + ran);
+                speed.setBaseValue(.28);
+                for (int i = 0; i < 24; i++) {
+                    s.partner.tick();
+                    h.assertTrue(s.actor.isSprinting() && s.actor.getY() == start.y,
+                            "Fast travel uses ground sprint without double-counting the owner's sprint");
+                }
+                double boosted = s.actor.getZ() - start.z - ran;
+                h.assertTrue(boosted > 18 && boosted < 19, "Departure pace in 24 ticks=" + boosted);
+                com.myriad.Myriad.LOGGER.info("[twin-sprint] jumps={} normal96={} boosted24={}", jumps, ran, boosted);
+                speed.setBaseValue(.1);
+                s.actor.setPos(start);
+                s.partner.order(0);
+                double largest = 0;
+                for (int i = 1; i <= 200; ++i) {
+                    p.setPos(start.add(0, 0, 2 + .35 * i));
+                    var before = s.actor.position();
+                    s.partner.tick();
+                    largest = Math.max(largest, p.position().subtract(s.actor.position()).horizontalDistance());
+                    h.assertTrue(s.actor.position().subtract(before).horizontalDistance() < .7,
+                            "Follow by moving, without recovery teleports");
+                }
+                h.assertTrue(largest < 9, "Stay in quick-swap range for 200 ticks, largest gap=" + largest);
+                com.myriad.Myriad.LOGGER.info("[twin-distance] ticks=200 leader=70 maxGap={}", largest);
+                p.setPos(start.add(0, 0, 90));
+                s.actor.setPos(start);
+                s.partner.order(0);
+                arena.setBlock(BlockPos.containing(start).offset(0, 2, 2), Blocks.STONE.defaultBlockState());
+                for (int i = 0; i < 8; ++i) {
+                    s.partner.tick();
+                    h.assertTrue(s.actor.getY() == start.y && s.actor.isSprinting(),
+                            "Low ceiling permits sprinting but vetoes the arc");
+                }
+                s.actor.setPos(start.add(0, 0, 8));
+                s.partner.order(0);
+                s.partner.tick();
+                h.assertTrue(s.actor.getY() > start.y, "Resume jumping once clear");
+                var at = s.actor.position();
+                s.partner.order(1);
+                for (int i = 0; i < 20; ++i) s.partner.tick();
+                h.assertTrue(!s.actor.isSprinting() && s.actor.getY() == start.y
+                                && s.actor.position().subtract(at).horizontalDistanceSqr() < .0001,
+                        "Hold cancels horizontal travel in flight and still lands");
+            } finally {
+                arena.cleanup();
+            }
+        });
+    }
+
     public static void relay(GameTestHelper h) {
         follow(h);
+        sprint(h);
         run(h, s -> {
             int[] order = {6,8,9,TwinRules.STOP,7};
             for (int i=0; i<5; i++) {

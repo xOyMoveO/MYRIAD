@@ -336,7 +336,8 @@ public final class AiSkirmishChecks {
                     defending ? AiHeroPool.Role.RANGED_DPS : AiHeroPool.Role.VANGUARD,
                     POS, POS.add(0, 1.6, 0), Vec3.ZERO, -90, 0, health, 100, 0, 100, 100, 5, 100, 0, true, false,
                     null, false, false, false, false, false, false, false, false, false, false, false,
-                    new int[4], new int[]{1, 1, 1, 1});
+                    new int[4], new int[]{1, 1, 1, 1}, true, 0,
+                    defending ? com.myriad.character.skills.luoxia.LuoxiaRework.STEADY_RANGE : 3.3);
             var arena = new AiObservation.ArenaContext(tick, MatchTempo.CHERRY_V4,
                     POS.add(-72, 0, 0), POS.add(72, 0, 0), POS.add(defending ? -8 : -60, 0, 0), POS.add(60, 0, 0),
                     List.of(POS), false, false, false, 3, 0);

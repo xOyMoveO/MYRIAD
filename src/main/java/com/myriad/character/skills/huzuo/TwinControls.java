@@ -33,13 +33,19 @@ public final class TwinControls {
     }
     public boolean canSwap() {
         return s.partnerAlive() && s.now() >= s.ready && !s.controlled() && !s.actor.controlled()
-                && s.transition == null && !s.solo() && s.pressed < 0;
+                && s.transition == null && !s.solo() && s.pressed < 0 && s.legal(s.actor.position());
     }
     public boolean following() { return s.partnerAlive() && s.partner.mode == 0; }
     public boolean blocked() { return s.partner.blocked; }
-    public boolean walking() { return following() && s.partner.walking; }
+    public boolean walking() { return s.partnerAlive() && s.partner.walking; }
+    public boolean positioning() { return s.partnerAlive() && s.partner.mode == 2; }
+    public boolean ordering() { return s.pressed >= 0; }
+    public boolean unavailable() { return !s.solo() && s.reserve > 0 && s.actor != null && !s.partnerAlive(); }
+    public boolean canPosition() { return s.partnerAlive() && !s.actor.controlled() && !s.solo() && s.partner.recall == 0; }
+    public double arrivalRange() { return arriving() ? (s.enhanced ? 6 : 5) : 0; }
     public boolean canFollow() {
-        return s.partnerAlive() && s.partner.mode == 1 && !s.solo() && s.now() >= s.toggle;
+        return (s.partnerAlive() || unavailable()) && s.partner.mode != 0 && !s.solo()
+                && s.partner.recall == 0 && !ordering() && s.now() >= s.toggle;
     }
     public boolean canAttack() {
         return (s.wei ? s.attack.wei : s.attack.zuo).remaining <= 0;
@@ -48,6 +54,13 @@ public final class TwinControls {
     public boolean arriving() { return s.arrival > s.now(); }
     public boolean veiled() { return s.veilUntil > s.now(); }
     public boolean canUlt() { return s.now() >= s.ban; }
+    /** Same anonymous timers as the owner's HUD, without the identity or position of any victim. */
+    public record Prompts(boolean wei, boolean pull, int markTicks, int finaleTicks) {}
+    public Prompts prompts() {
+        var mark = s.displayedMark();
+        return new Prompts(wei(), secondQ(), mark == null ? 0 : s.left(mark.until),
+                mark == null ? 0 : s.left(mark.applause));
+    }
     public boolean secondQ() { return !s.wei && s.ropeUntil > s.now(); }
     public Vec3 bridgeEnd() {
         if (s.lineUntil <= s.now()) return null;
@@ -58,6 +71,19 @@ public final class TwinControls {
     public Vec3 runner() {
         var paper = s.company.target(false);
         return paper == null ? null : paper.actor().position();
+    }
+
+    /** Separate press and release edges. The ordinary wheel samples the actual reticle at release. */
+    public static boolean order(ServerPlayer p, int key) {
+        var t = read(p);
+        if (t == null) return false;
+        var state = t.s;
+        if (key == 4) {
+            if (p.isShiftKeyDown() || t.ordering() || !t.canPosition()) return false;
+        } else if (!t.ordering() || key != TwinRules.wheelKey(1) && key != TwinRules.DISMISS) return false;
+        TwinState.input(p, new TwinInputPayload(state.sequence, state.lastInput + 1, key, true));
+        if (key == 4) return t.ordering();
+        return !t.ordering() && (key == TwinRules.DISMISS || t.positioning() && !t.blocked());
     }
 
     /** Inherit the current look direction on a short F tap. Shift+F toggles the follow order. */

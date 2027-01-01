@@ -32,6 +32,12 @@ final class DuelBotChecks {
         for (AiDifficulty tier : AiDifficulty.values()) {
             var first = new AiDuelTactics(tier, null);
             if (tier != AiDifficulty.EASY) {
+                var relay = DuelBots.loadout(CharacterType.HUZUO, CharacterType.CHIXIAO, first);
+                var trick = DuelBots.loadout(CharacterType.HUZUO, CharacterType.YINGXIAO, first);
+                var chase = DuelBots.loadout(CharacterType.HUZUO, CharacterType.LUOXIA, first);
+                suite.check(relay.rank(0) == 5 && relay.rank(0) > trick.rank(0) && (relay.branches() & 1) == 0
+                                && trick.branches() == 7 && (chase.branches() & 2) == 0,
+                        tier + " prioritizes Q for relay, decoys against divers and a bridge against range");
                 var spell = DuelBots.loadout(CharacterType.HANZE, CharacterType.TIANXING, first);
                 var physical = DuelBots.loadout(CharacterType.HANZE, CharacterType.RIVET, first);
                 suite.check(spell.specialization(3) == 2 && physical.specialization(3) == 1
@@ -47,7 +53,10 @@ final class DuelBotChecks {
             suite.check(memory.latestAvailable() == null, tier + " does not read an unreleased enemy");
             memory.flushAvailable(23);
             var seen = memory.latestAvailable();
-            suite.check(first.decide(seen, memory, 23, 23, 24).focusEnemyId().equals(enemy.id()),
+            var trade = first.decide(seen, memory, 23, 23, 24);
+            suite.check(trade.moveGoal().distanceTo(enemy.pos()) < com.myriad.character.skills.luoxia.LuoxiaBow.NORMAL_RANGE,
+                    tier + " keeps normal arrows in range while weaving");
+            suite.check(trade.focusEnemyId().equals(enemy.id()),
                     tier + " acquires a visible enemy with no lane, crystal, team or fountain");
             var hidden = frame(24, center, 100, List.of());
             memory.ingest(hidden, 24);

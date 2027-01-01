@@ -614,7 +614,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
         int turn = (int) Math.ceil(180 / memory.profile().maxTurnDegPerTick());
         // Keep a useful angle until we have enough time to turn away and back.
         int window = watching ? 2 * turn : turn;
-        if (staff && MagicBullet.remaining(player) <= window) return true;
+        if (staff && d <= MagicBullet.MAX_RANGE + margin && MagicBullet.remaining(player) <= window) return true;
         if (staff && self.manaRatio() <= .22f) return false;
         if (ready(slot)) return true;
         return slot < self.skillLevels().length && self.skillLevels()[slot] > 0
@@ -634,7 +634,7 @@ public final class AiHeroCombatRouter implements AiTacticalBrain.HeroCombatPlugi
                 cast(player, slot, actions, now);
                 return;
             }
-            if (slot >= 0 && staff) {
+            if (slot >= 0 && staff && d <= MagicBullet.MAX_RANGE) {
                 magic(player, actions);
                 return;
             }

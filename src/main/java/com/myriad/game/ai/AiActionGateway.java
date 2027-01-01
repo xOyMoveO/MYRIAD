@@ -259,6 +259,10 @@ public final class AiActionGateway {
         return eligibleActor(player) && TwinControls.press(player, key);
     }
 
+    public boolean twinOrder(AiHeroPlayer player, int key) {
+        return eligibleActor(player) && TwinControls.order(player, key);
+    }
+
     public void yinzheRelease(AiHeroPlayer player) {
         if (eligibleActor(player)) YinzheRework.releaseKey(player);
     }

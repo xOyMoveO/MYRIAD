@@ -1,5 +1,7 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.character.skills.luoxia.LuoxiaBow;
+import com.myriad.character.skills.luoxia.LuoxiaRework;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.engine.AiMicroEngine.Decision;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
@@ -128,14 +130,16 @@ public final class AiDuelTactics {
         }
         boolean ranged = self.role().isRanged();
         double spacing = switch (self.characterId()) {
-            case "luoxia" -> 15;
+            case "luoxia" -> obs.ownerHints().fullDraw() ? LuoxiaRework.STEADY_RANGE - 4
+                    : LuoxiaBow.NORMAL_RANGE - 1.5;
+            case "huzuo" -> AiCombatFootwork.twinSpacing(obs);
             case "qinuo" -> 10;
             case "yike" -> 8.7;
             case "jie" -> 4;
             default -> ranged ? 8 : 1.65;
         };
         if (urgent) spacing = ranged ? 3.8 : 1.4;
-        else if (waiting && ranged) spacing += 2;
+        else if (waiting && ranged && !"luoxia".equals(self.characterId())) spacing += 2;
         boolean commit = urgent || !ranged || enemy.crowdControlled() || enemy.hpRatio() < .24;
         Vec3 goal = enemy.pos().add(away.scale(spacing));
         if (difficulty != AiDifficulty.EASY && !urgent && distance <= spacing + 4) {

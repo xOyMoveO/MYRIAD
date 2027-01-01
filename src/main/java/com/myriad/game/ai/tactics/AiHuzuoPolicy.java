@@ -14,25 +14,23 @@ import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.game.ai.engine.AiObservation;
 import com.myriad.game.ai.engine.AiObservation.TwinQ;
 import java.util.UUID;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /** Hu Zuo sets up a mark and pulls. Hu Wei takes the relay only with a viable entry and exit. */
 final class AiHuzuoPolicy extends AiHeroPolicy {
-    private static final int Q = 0, W = 1, E = 2, R = 3, SWAP = 4, HIT = 5, FOLLOW = 6, RELAY = 7;
+    private static final int Q = 0, W = 1, E = 2, R = 3, SWAP = 4, HIT = 5, FOLLOW = 6;
     private static final double DART = .86 / HeroProjectileTuning.SPEED;
     private static final MoveInput CROUCH = new MoveInput(0, 0, false, false, true);
     private long nextSkill, nextSwap, nextFollow, invitationUntil;
     private long lastQPress = -1;
-    private long pacingTick = -1, rendezvousUntil, partnerSince, lastPartnerTick;
-    private Vec3 partnerAnchor;
-    private float pace;
+    private final AiTwinOrders orders = new AiTwinOrders();
+    private long lastWeiQ = -1;
+    private UUID bladeTarget;
     private UUID invited;
 
     @Override AiProgressionManager.HeroBuild build(boolean b) {
         return profile(CharacterType.HUZUO, b, b ? "BBB" : "AAA",
-                "strength", b ? "movement_speed" : "speed", "cooldown", "defense",
-                b ? "speed" : "movement_speed");
+                "strength", "defense", "speed", "cooldown", "movement_speed");
     }
 
     @Override double basicRange(Context c) {
@@ -42,10 +40,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
 
     @Override void reset() {
         nextSkill = nextSwap = nextFollow = invitationUntil = 0;
-        lastQPress = pacingTick = -1;
-        rendezvousUntil = partnerSince = lastPartnerTick = 0;
-        partnerAnchor = null;
-        invited = null;
+        lastQPress = lastWeiQ = -1;
+        orders.reset();
+        invited = bladeTarget = null;
     }
 
     @Override boolean needsFountain(AiHeroPlayer player, AiObservation obs) {
@@ -56,21 +53,6 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                 && obs.self().pos().distanceToSqr(obs.arena().ownFountain()) <= 75 * 75;
     }
 
-    @Override MoveInput travel(MoveInput step, long now) {
-        if (pacingTick != now || step.sneak() || step.forward() <= 0) return step;
-        // Preserve the navigator's step-up and heading, even while matching a slower partner.
-        float scale = step.jump() ? 1 : pace;
-        return new MoveInput(step.forward() * scale, step.strafe() * scale, step.jump(), false, false);
-    }
-
-    private static boolean nearbyEnemy(Context c, TwinControls t) {
-        for (var enemy : c.obs().visibleEnemies()) {
-            if (enemy.pos().distanceToSqr(c.obs().self().pos()) < 26 * 26
-                    || enemy.pos().distanceToSqr(t.partner()) < 20 * 20) return true;
-        }
-        return false;
-    }
-
     // The released body stays at the exchange point. Don't leave it mid-jump or on the edge
     // of a drop. Predict the last few ticks of coasting with no further movement input.
     private static boolean grounded(Context c) {
@@ -78,48 +60,6 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         Vec3 feet = c.obs().self().pos();
         Vec3 drift = c.player().getDeltaMovement().multiply(2, 0, 2);
         return AbilityTargeting.supported(c.player(), feet) && AbilityTargeting.supported(c.player(), feet.add(drift));
-    }
-
-    /** Cross a difficult step with one body at a time. The blocked icon can arrive forty ticks
-     * after progress stops, by which time the lead body may already be out of short-swap range. */
-    private Plan march(Context c, TwinControls t) {
-        Vec3 partner = t.partner();
-        if (partner == null || c.target() || c.micro() == null || c.micro().stance() != Stance.POKE
-                || c.micro().protectAllyId() != null || c.micro().moveGoal() == null
-                || nearbyEnemy(c, t) || c.incoming()) {
-            rendezvousUntil = 0;
-            partnerAnchor = null;
-            return null;
-        }
-        Vec3 self = c.obs().self().pos();
-        double gap = self.distanceToSqr(partner);
-        boolean trailing = self.subtract(partner).dot(c.micro().moveGoal().subtract(self)) > 0;
-        // F leaves the leading body on hold. Let the rescued one cross first, so following
-        // doesn't send the leader straight back into the same obstacle.
-        if (c.now() < rendezvousUntil && !trailing && gap > 16 && !t.following()) return idle();
-        rendezvousUntil = 0;
-        if (!trailing || gap < 25 || gap > 625 || !t.following() && !t.blocked()) {
-            partnerAnchor = null;
-            return null;
-        }
-        if (partnerAnchor == null || c.now() != lastPartnerTick + 1 || partner.distanceToSqr(partnerAnchor) > .36) {
-            partnerAnchor = partner;
-            partnerSince = c.now();
-        }
-        lastPartnerTick = c.now();
-        if ((t.blocked() || c.now() - partnerSince >= 9) && gap >= 49
-                && !c.player().isShiftKeyDown() && c.now() >= nextSwap
-                && t.canSwap() && t.reserve() > .53 && c.obs().self().hpRatio() > .53
-                && AiSkillPlacement.safeEngage(c.obs(), partner, false) && grounded(c)) {
-            return custom(RELAY, null).move(MoveInput.NONE);
-        }
-        // Sprint and fountain haste can outrun a walking body even at 80% input. Adjust for
-        // our own speed, and stop slowing down if neither a swap nor progress is possible.
-        if (!c.player().horizontalCollision && c.now() - partnerSince < 80) {
-            pace = (float) Math.clamp(.085 / c.player().getAttributeValue(Attributes.MOVEMENT_SPEED), .25, .95);
-            pacingTick = c.now();
-        }
-        return null;
     }
 
     @Override Plan decide(Context c) {
@@ -135,36 +75,40 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                 return watch(t.mask().add(0, 1, 0)).move(new MoveInput(1, 0, false, false, false));
             }
         }
-        Plan march = march(c, t);
-        if (march != null) return march;
-        // A swap, reunion or blocked path leaves the other body on hold. Resume even while
-        // returning safely, before another farm shot can take the second half of Shift+F.
+        if (t.ordering()) return orders.pending(c, t);
+        // Following has its own route and recovery. Never brake or swap backwards to escort it.
         boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
-        boolean exposedPartner = follow && com.myriad.game.duel.Duels.fighting()
+        boolean exposedPartner = follow && t.partner() != null && com.myriad.game.duel.Duels.fighting()
                 && com.myriad.game.duel.Duels.elapsed() >= 1000
                 && t.partner().subtract(com.myriad.game.duel.DuelArena.center()).horizontalDistance()
                         > com.myriad.game.duel.Duels.radius() - 2;
-        if (exposedPartner || follow && !c.enemy() && !c.incoming()) return follow(c);
+        boolean unsafe = follow && (exposedPartner || t.unavailable() || t.blocked()
+                || !AiSkillPlacement.safeEngage(c.obs(), t.partner(), false));
+        if (unsafe || follow && !c.enemy() && !c.incoming()) return follow(c);
         boolean skill = c.now() >= nextSkill && !self.silenced();
         boolean swap = t.canSwap() && c.now() >= nextSwap && !c.player().isShiftKeyDown()
-                && self.pos().distanceToSqr(t.partner()) < 100 && grounded(c);
+                && self.pos().distanceTo(t.partner()) <= (c.difficulty() == AiDifficulty.HARD ? 25 : 10)
+                && grounded(c);
         boolean threat = c.enemy() && c.distance() <= 5 || c.incoming();
         if (c.retreat() || threat && self.hpRatio() < .34) {
             Plan out = retreat(c, t, swap, skill, threat);
             if (out != null) return out;
-            if (c.retreat()) return idle();
+            if (c.retreat()) return follow && t.positioning() ? follow(c) : idle();
         }
         if (c.enemy()) {
             Plan duel = duel(c, t, swap, skill, threat);
             if (duel != null) return duel;
         }
         // The farm selector accounts for the outer surface of large camps and structures.
-        if (t.canAttack() && (c.farm() != null || c.distance() <= (t.wei() ? TwinRules.BLADE_RANGE : TwinRules.DART_RANGE))) {
+        if (t.canAttack() && (c.farm() != null || c.distance() <= basicRange(c))) {
             return customShot(HIT, t.wei() ? 0 : DART);
         }
-        if (follow && c.enemy() && !threat && self.pos().distanceToSqr(t.partner()) > 25) return follow(c);
-        if (c.farm() != null && t.wei() && swap && t.reserve() > .53 && c.distance() > 3.2
-                && t.partner().distanceToSqr(c.aim()) < 25 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
+        Plan stage = orders.begin(c, t);
+        if (stage != null) return stage;
+        if (follow && c.enemy() && !threat && !orders.keep(c, t) && self.pos().distanceToSqr(t.partner()) > 25)
+            return follow(c);
+        if (c.farm() != null && t.wei() && swap && t.reserve() > .53 && c.distance() > TwinRules.BLADE_RANGE
+                && t.partner().distanceTo(c.aim()) <= TwinRules.DART_RANGE && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         return c.target() ? track(t.wei() ? 0 : DART) : idle();
     }
 
@@ -189,23 +133,44 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         // The recast icon is target-dependent. Never reuse it across a swap or a newer Q press.
         boolean second = !t.wei() && c.obs().tick() > lastQPress && !self.skillReady(Q) && !self.rooted()
                 && c.obs().ownerHints().twinQ() == TwinQ.PULL;
-        if (!t.wei() && second && enemy.id.equals(invited)) invitationUntil = c.now() + 70;
-        boolean marked = enemy.id.equals(invited) && invitationUntil > c.now();
+        var prompts = c.obs().ownerHints().twins();
+        boolean hard = c.difficulty() == AiDifficulty.HARD;
+        boolean liveMark = prompts != null && prompts.markTicks() > c.now() - c.obs().tick();
+        if (second && enemy.id.equals(invited) && liveMark)
+            invitationUntil = c.obs().tick() + prompts.markTicks();
+        boolean marked = enemy.id.equals(invited) && invitationUntil > c.now() && liveMark;
+        if (hard && prompts != null && prompts.finaleTicks() > c.now() - c.obs().tick()
+                && t.third() && t.canAttack() && d <= basicRange(c)) return customShot(HIT, t.wei() ? 0 : DART);
         Vec3 toward = enemy.lastKnownPos.subtract(self.pos()).multiply(1, 0, 1).normalize();
         if (!t.wei() && skill) {
             if (c.ready(Q) && d < 10.7) return customShot(Q, 1.2);
-            if (second && marked && fight && d > 4.1) return custom(Q, null);
+            if (second && enemy.id.equals(invited) && fight && d > TwinRules.ROPE_STOP_DISTANCE + .1) return custom(Q, null);
         }
-        if (!t.wei() && swap && fight && t.reserve() > .48 && t.partner().distanceTo(enemy.lastKnownPos) < 6.2
-                && (marked && (!second || d <= 4.1) || d < 3.2 && !t.canAttack()) && c.safe(t.partner())) {
+        if (!t.wei() && swap && fight && t.reserve() > .48
+                && t.partner().distanceTo(enemy.lastKnownPos) <= TwinRules.WEI_Q_DASH_RANGE + 1e-6
+                && (marked && (!second || d <= TwinRules.ROPE_STOP_DISTANCE + .1)
+                    || d < TwinRules.BLADE_RANGE && !t.canAttack()) && c.safe(t.partner())) {
             return custom(SWAP, null).move(MoveInput.NONE);
         }
-        if (t.wei() && marked && t.arriving() && fight && d < 5 && t.canAttack()
+        // On a laugh mark, spend the lunge first so that the relay immediately refunds it.
+        // Take the landing basic between lunges, then put a cry mark on the same opponent.
+        boolean lunge = t.wei() && skill && fight && d <= TwinRules.WEI_Q_DASH_RANGE + 1e-6 && c.ready(Q)
+                && !self.rooted() && c.safe(self.pos().add(toward.scale(TwinRules.WEI_Q_DASH_RANGE)));
+        if (hard && lunge && marked && t.arriving() && c.now() - lastWeiQ > 10) return customShot(Q, 0);
+        if (t.wei() && fight && t.canAttack() && (marked && d <= t.arrivalRange()
+                || enemy.id.equals(bladeTarget) && c.now() - lastWeiQ <= 16 && d <= TwinRules.BLADE_RANGE)
                 && c.safe(enemy.lastKnownPos)) return customShot(HIT, 0);
+        if (hard && lunge && enemy.id.equals(bladeTarget) && c.now() - lastWeiQ <= 22 && !liveMark)
+            return customShot(Q, 0);
+        if (hard && t.wei() && swap && fight && enemy.id.equals(bladeTarget) && liveMark && !marked
+                && c.now() - lastWeiQ >= 40 && t.reserve() > .48
+                && t.partner().distanceTo(enemy.lastKnownPos) <= TwinRules.DART_RANGE && c.safe(t.partner()))
+            return custom(SWAP, null).move(MoveInput.NONE);
         if (!skill) return null;
         if (!t.solo() && t.partner() != null && t.canUlt() && c.ready(R) && self.skillReady(R) && fight) {
-            if (!c.ultimateB() && !self.rooted() && d < 7.9 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
-                    && t.partner().distanceTo(enemy.lastKnownPos) < 15.8 && (enemy.crowdControlled
+            int rank = self.skillLevels()[R];
+            if (!c.ultimateB() && !self.rooted() && d <= 7 + rank - .1 && t.reserve() > .28 && c.safe(enemy.lastKnownPos)
+                    && t.partner().distanceTo(enemy.lastKnownPos) <= 14 + 2 * rank - .2 && (enemy.crowdControlled
                     || marked || peel || d < 4 || easy)) return customShot(R, 0);
             if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
                     && (c.incoming() || self.hpRatio() < .72 || c.obs().visibleEnemies().size() > 1)) {
@@ -213,15 +178,24 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             }
         }
         if (t.wei()) {
-            if (t.canAttack() && d < 3 && (t.third() || t.veiled())) return customShot(HIT, 0);
-            if (fight && d <= TwinRules.WEI_Q_DASH_RANGE + .25 && c.ready(Q) && !self.rooted()
-                    && c.safe(self.pos().add(toward.scale(TwinRules.WEI_Q_DASH_RANGE)))) return customShot(Q, 0);
+            if (t.canAttack() && d <= TwinRules.BLADE_RANGE && (t.third() || t.veiled())) return customShot(HIT, 0);
+            if (lunge) return customShot(Q, 0);
             if (fight && c.ready(W) && d > 3.4 && d < 7 && !t.veiled()) return custom(W, null);
             if (!c.majorB() && fight && c.ready(E) && !self.rooted() && d > 5 && d < 7.6
                     && !easy && t.bridgeEnd() == null && c.safe(self.pos().add(toward.scale(5)))) return customShot(E, 0);
             if (swap && t.reserve() > .4 && d > 4.4 && !t.veiled() && !c.ready(Q)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 8 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         } else {
+            // Use the staged body as an E anchor only if the actual stop (one block short)
+            // opens a basic attack. Keep the bridge for disengagement when merely poking.
+            if (hard && c.commit() && !c.majorB() && !self.rooted() && !threat && !marked
+                    && !second && (lastQPress < 0 || c.now() - lastQPress > 20)
+                    && !t.positioning() && orders.keep(c, t) && c.ready(E) && d > TwinRules.DART_RANGE
+                    && self.pos().distanceTo(t.partner()) <= 9 && c.safe(t.partner())) {
+                Vec3 stop = t.partner().add(self.pos().subtract(t.partner()).normalize());
+                if (stop.distanceTo(enemy.lastKnownPos) <= TwinRules.DART_RANGE && c.safe(stop))
+                    return custom(E, t.partner().add(0, 1, 0));
+            }
             if (t.partner() != null && c.majorB() && c.ready(E) && self.pos().distanceToSqr(t.partner()) < 625
                     && (threat || peel || marked)) return custom(E, null);
             if (c.ready(W) && self.skillReady(W) && threat && !t.veiled() && self.manaRatio() > .28) {
@@ -263,16 +237,23 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
     @Override int customSlot(int code) { return code == HIT ? BASIC : code <= R ? code : CUSTOM; }
 
     @Override boolean custom(Context c, AiActionGateway actions, int code) {
-        boolean ok = actions.twinInput(c.player(), code == FOLLOW || code == RELAY ? SWAP : code);
-        if (code == SWAP || code == RELAY) nextSwap = c.now() + 10;
-        if (ok && (code == RELAY || code == SWAP)) {
+        if (code >= AiTwinOrders.PRESS) return orders.act(c, actions, code);
+        boolean ok = actions.twinInput(c.player(), code == FOLLOW ? SWAP : code);
+        if (code == SWAP) nextSwap = c.now() + 10;
+        if (ok && code == SWAP) {
             // After a body change, wait for the new HUD before interpreting Q as a second press.
             lastQPress = c.now();
             if (invitationUntil <= c.now()) invited = null;
         }
-        if (ok && code == RELAY) rendezvousUntil = c.now() + 75;
         if (code == FOLLOW) nextFollow = c.now() + 20;
-        if (code == Q) lastQPress = c.now();
+        if (ok && code == Q) {
+            lastQPress = c.now();
+            if (TwinControls.read(c.player()).wei() && c.enemy()) {
+                bladeTarget = c.focus().id;
+                lastWeiQ = c.now();
+                invitationUntil = 0;
+            }
+        }
         if (code <= R) {
             nextSkill = c.now() + switch (c.difficulty()) { case EASY -> 8; case NORMAL -> 5; case HARD -> 3; };
             if (ok && code == Q && c.enemy() && AbilityRuntime.winding(c.player()) != null

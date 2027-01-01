@@ -91,7 +91,8 @@ public final class DuelBots {
     private static DuelBuild fit(CharacterType hero, CharacterType opponent, AiDuelTactics tactics,
                                  AiProgressionManager.HeroBuild policy) {
         int branches = AiBranches.of(policy).mask();
-        var plan = com.myriad.character.HeroProgression.plan(hero.getId(), tactics.alternate() ? 2 : 1, true);
+        int style = AiProgressionManager.standardStyle(hero, tactics.alternate(), policy);
+        var plan = com.myriad.character.HeroProgression.plan(hero.getId(), style, true);
         int[] skills = new int[4];
         for (int i = 0; i < DuelBuild.LEVEL; i++)
             skills[com.myriad.character.BuildOrder.SLOTS.indexOf(plan.order().skills().charAt(i))]++;

@@ -1,5 +1,6 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.character.skills.huzuo.TwinRules;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
@@ -68,7 +69,8 @@ final class AiCombatFootwork {
                 // body-block paths above still take precedence over trading at ideal reach.
                 double spacing = switch (self.characterId()) {
                     case "cendu" -> 5.35;
-                    case "jie", "huzuo" -> 2.85;
+                    case "jie" -> 2.85;
+                    case "huzuo" -> twinSpacing(obs);
                     case "lingyuan", "sulan", "rivet", "yinzhe", "keheng" -> 2.55;
                     case "shuo", "yingxiao" -> 2.35;
                     default -> distance < 3.1 ? 1.65 : 1.05;
@@ -92,9 +94,11 @@ final class AiCombatFootwork {
                 default -> self.role() == AiHeroPool.Role.RANGED_DPS ? 10.5 : 8.5;
             };
             double ideal = shortCannon ? 9.1 : minimum + 2.5;
+            double reach = AiDefense.tradeRange(self);
             double bow = hard ? AiHardTrade.bowRange(obs, target) : 0;
             if (bow > 0 && protectedAlly == null && !target.crowdControlled
                     && target.lastKnownHp > .38 * target.lastKnownMaxHp) {
+                reach = bow;
                 ideal = Math.min(18, bow - 1.8);
                 minimum = ideal - 2.5;
             }
@@ -107,6 +111,8 @@ final class AiCombatFootwork {
                     ideal = Math.max(ideal, minimum + (shortCannon ? .4 : 1.3));
                 }
             }
+            // Don't strafe forever in the band outside a short weapon's reach.
+            // Keep a deliberate retreat from a closing threat, even if it costs a shot.
             if (hard && target.recentOpening(now) && threat.equals(enemy) && !shortCannon
                     && self.hpRatio() >= .62 && distance > ideal && !obs.nearDanger(from, 2))
                 ideal -= 1.2;
@@ -115,8 +121,8 @@ final class AiCombatFootwork {
                 if (from.distanceToSqr(goal) < 0.25) goal = obs.arena().ownFountain();
             } else if (self.role() == AiHeroPool.Role.SUPPORT) {
                 goal = supportPosition(obs, protectedAlly, enemy);
-            } else if (distance > (shortCannon ? 9.55 : ideal + 2.25)) {
-                goal = keepDistance(from, enemy, ideal);
+            } else if (distance > Math.min(reach, shortCannon ? 9.55 : ideal + 2.25)) {
+                goal = keepDistance(from, enemy, Math.min(ideal, reach - .65));
             } else {
                 goal = easy || target.crowdControlled ? from : from.add(lateral.scale(hard ? 2.8 : 2.0));
             }
@@ -430,6 +436,11 @@ final class AiCombatFootwork {
         return (grid == null || grid.isFineTileWalkable(goal))
                 && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, goal)
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, goal, 0.75);
+    }
+
+    static double twinSpacing(AiObservation obs) {
+        var prompts = obs.ownerHints().twins();
+        return prompts != null && prompts.wei() ? TwinRules.BLADE_RANGE - .45 : TwinRules.DART_RANGE - .8;
     }
 
     static Vec3 keepDistance(Vec3 selfPos, Vec3 targetPos, double idealRange) {

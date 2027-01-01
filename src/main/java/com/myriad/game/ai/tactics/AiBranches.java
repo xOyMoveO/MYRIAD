@@ -64,7 +64,9 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             case QINUO -> new AiBranches(tanks || screen, screen && !dive || ranged, tanks && !pressured);
             case KEHENG -> new AiBranches(ranged || pressured, dive || !screen, tanks || !carry);
             case YINZHE -> new AiBranches(!ranged, pressured || dive, tanks || carry);
-            case HUZUO -> new AiBranches(ranged || dive, pressured || !screen, dive || carry);
+            // Use the bridge against ranged opponents and preserve the paired root behind a screen.
+            case HUZUO -> new AiBranches(dive || ranged && !screen, dive || pressured || !screen && !ranged,
+                    dive || pressured && !screen);
         };
     }
 }

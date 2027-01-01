@@ -1,0 +1,111 @@
+package com.myriad.game.ai.tactics;
+
+import com.myriad.character.ability.AbilityTargeting;
+import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinRules;
+import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
+import com.myriad.game.ai.engine.AiArenaNavGrid;
+import com.myriad.game.ai.tactics.AiHeroPolicy.Context;
+import com.myriad.game.ai.tactics.AiHeroPolicy.Plan;
+import java.util.UUID;
+import net.minecraft.world.phys.Vec3;
+
+/** A wheel order is an aim request, never a destination written directly to the actor. */
+final class AiTwinOrders {
+    static final int PRESS = 7, PLACE = 8, CANCEL = 9;
+    private Vec3 goal;
+    private UUID opponent;
+    private long opened, retry, holdUntil;
+
+    void reset() {
+        goal = null;
+        opponent = null;
+        opened = retry = holdUntil = 0;
+    }
+
+    boolean keep(Context c, TwinControls t) {
+        return c.enemy() && c.focus().id.equals(opponent) && c.now() < holdUntil && t.partner() != null
+                && !t.blocked() && t.reserve() > .34 && !c.retreat()
+                && c.obs().self().pos().distanceToSqr(t.partner()) < 14 * 14
+                && AiSkillPlacement.safeEngage(c.obs(), t.partner(), false);
+    }
+
+    private static boolean safe(Context c, TwinControls t, Vec3 at) {
+        if (at == null || t == null || !t.canPosition() || !AiSkillPlacement.safeEngage(c.obs(), at, false)
+                || !AbilityTargeting.legalGround(c.player(), at, 32, true)
+                || AiArenaNavGrid.segmentHitsHostileBarrier(t.partner(), at, c.obs(), .5)) return false;
+        var grid = AiArenaNavGrid.active();
+        if (grid != null && grid.contains(t.partner()) && grid.contains(at)
+                && !grid.isPointFineConnected(t.partner(), at)) return false;
+        // The route starts at the reserve, which may be on the other side of a tower.
+        for (int i = 1; i <= 3; ++i) {
+            if (!AiSkillPlacement.safeEngage(c.obs(), t.partner().lerp(at, i / 4.0), false)) return false;
+        }
+        return true;
+    }
+
+    private static boolean eligible(Context c, TwinControls t) {
+        return c.enemy() && !c.retreat() && !c.incoming() && !c.obs().self().isCrowdControlled()
+                && c.obs().self().hpRatio() > .45 && t.reserve() > .48 && t.canPosition()
+                && c.distance() > TwinRules.DART_RANGE && c.distance() <= 17
+                && (c.micro() == null || c.micro().protectAllyId() == null);
+    }
+
+    /** Stage Hu Wei off the line of fire. Keep Hu Zuo on the friendly side for the return swap. */
+    Plan begin(Context c, TwinControls t) {
+        if (c.difficulty() == AiDifficulty.EASY || c.now() < retry || c.player().isShiftKeyDown()
+                || t.positioning() || !eligible(c, t) || keep(c, t)
+                || c.obs().self().pos().distanceToSqr(t.partner()) > 12 * 12) return null;
+        boolean hard = c.difficulty() == AiDifficulty.HARD;
+        if (!hard && (t.wei() || c.distance() < 11)) return null;
+        Vec3 from = c.obs().self().pos();
+        Vec3 enemy = c.focus().lastKnownPos;
+        if (hard && !c.focus().crowdControlled) enemy = enemy.add(c.focus().lead(10, 2, c.difficulty()));
+        Vec3 forward = enemy.subtract(from).multiply(1, 0, 1).normalize();
+        Vec3 side = new Vec3(-forward.z, 0, forward.x);
+        if (t.partner().subtract(from).dot(side) < 0) side = side.scale(-1);
+        double advance = t.wei() ? -3 : Math.min(7, Math.max(2, from.distanceTo(enemy) - 5));
+        Vec3 base = from.add(forward.scale(advance));
+        for (int sign : new int[]{1, -1}) {
+            Vec3 point = base.add(side.scale(sign * (hard ? 3 : 2)));
+            if (point.distanceToSqr(t.partner()) < 4) return null;
+            if (!safe(c, t, point)) continue;
+            goal = point;
+            opponent = c.focus().id;
+            return AiHeroPolicy.custom(PRESS, null);
+        }
+        retry = c.now() + 14;
+        return null;
+    }
+
+    Plan pending(Context c, TwinControls t) {
+        long age = c.now() - opened;
+        if (goal == null || age > 15 || !eligible(c, t) || !c.focus().id.equals(opponent)
+                || !safe(c, t, goal) || c.obs().self().pos().distanceToSqr(goal) > 100) {
+            return AiHeroPolicy.custom(CANCEL, null);
+        }
+        Vec3 aim = AiSkillPlacement.groundAim(c.player().position(), goal, 32);
+        return age < TwinRules.HOLD_TICKS ? AiHeroPolicy.watch(aim) : AiHeroPolicy.custom(PLACE, aim);
+    }
+
+    boolean act(Context c, AiActionGateway actions, int code) {
+        if (code == PRESS) {
+            if (!actions.twinOrder(c.player(), 4)) return false;
+            opened = c.now();
+            return true;
+        }
+        if (code == PLACE) {
+            var at = AbilityTargeting.ground(c.player(), 32, true);
+            if (at == null || at.distanceToSqr(goal) > 1 || !safe(c, TwinControls.read(c.player()), at)) return false;
+        }
+        boolean ok = actions.twinOrder(c.player(), code == PLACE ? TwinRules.wheelKey(1) : TwinRules.DISMISS);
+        if (ok) {
+            goal = null;
+            boolean placed = code == PLACE;
+            retry = c.now() + (placed ? 40 : 14);
+            holdUntil = placed ? c.now() + 85 : 0;
+        }
+        return ok;
+    }
+}

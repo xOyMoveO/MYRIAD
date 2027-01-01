@@ -363,7 +363,7 @@ public final class AiTacticalBrain implements AiSeatController {
                     && cachedMicro != null
                     && cachedMicro.stance() != AiMicroEngine.Stance.RETREAT) {
                 double dist = player.position().distanceTo(aimPoint);
-                if (dist <= (effectiveObs.self().role().isRanged() ? 14.5 : 3.4)) {
+                if (dist <= (effectiveObs.self().role().isRanged() ? AiDefense.tradeRange(effectiveObs.self()) : 3.4)) {
                     if (tracked != null && tracked.isCurrentlyVisible() && tracked.hasLineOfSight
                             && AiPerceptionBuilder.mayCommitTarget(player, tracked.id)) actions.basicAttack(player);
                 }
