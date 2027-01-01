@@ -22,6 +22,16 @@ public final class SkyGarden {
             var path=route(s);
             for (int j=3;j<path.size();j++) bridge(path.get(j-1),path.get(j));
         }
+        // The long western leg runs parallel to the Guardian tower. Shade that face only.
+        for (int z=10;z<=44;z++) {
+            at(-10,102,z,TEAL);
+            at(-10,103,z,TRIM);
+            if (z%10!=0) {
+                at(-10,104,z,z%5==1?LIGHT:RIB);
+                at(-10,105,z,TEAL);
+                at(-10,106,z,INLAY);
+            }
+        }
         court();
     }
 

@@ -149,9 +149,16 @@ public final class SkyBattle {
                     case FOLD -> SkyWind.Action.CANCEL;
                     default -> SkyWind.Action.NONE;
                 };
-                flight.advance(p,tick,movement,false,action==Action.RISE);
+                if (flight.advance(p,tick,movement,false,action==Action.RISE)
+                        && !(p instanceof com.myriad.game.ai.AiHeroPlayer)) {
+                    // Settled after the tracker pass. Snapshot the impulse now, before the next player
+                    // packet can replace it. Other observers track the actor's ordinary movement.
+                    p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
+                    p.syncVelocity=false;
+                }
             }
-            actors.put(id,new Actor(sample.feet(),sample.available(),sample.interrupted(),claiming.contains(id)));
+            // A live carrier retains the core through stuns and ability channels, but cannot deploy.
+            actors.put(id,new Actor(sample.feet(),sample.available(),sample.interrupted(),claiming.contains(id),true));
         }
         encounter.step(tick,actors);
         // Resolve the telegraphed impact once, before accepting a hit on its final tick.

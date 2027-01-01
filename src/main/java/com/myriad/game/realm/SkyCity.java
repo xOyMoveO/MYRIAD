@@ -92,6 +92,17 @@ public final class SkyCity {
                     if (Math.abs(w)==2) b.at(x+w,floor+2,center+4*bank,LIGHT);
                 }
             }
+            // The turn at each end used to give a direct shot down the lane at both outer towers.
+            // Solid returns face the towers. The approach and the lateral shooting windows stay open.
+            for (int z=-21;z<=21;z++) {
+                int floor=Math.clamp(113-Math.abs(z),98,102);
+                for (int y=floor;y<=floor+4;y++) {
+                    int bay=Math.abs(z);
+                    if ((bay==7 || bay==16 || bay==20) && y<=floor+1) continue;
+                    b.at(side*32,y,z,y==floor ? TEAL : y==floor+4 ? (bay%4==0 ? LIGHT : INLAY)
+                            : bay%4==0 ? RIB : y==floor+2 && bay%4==2 ? CARVED : TRIM);
+                }
+            }
             // Width three; alternating opaque parapets leave short, symmetric shooting windows.
             for (int i=10;i<=31;i++) {
                 for (int w=-1;w<=1;w++) b.at(side*i,102,w,i%5==0 ? INLAY : w==0 ? CARVED : MARBLE);

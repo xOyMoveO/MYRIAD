@@ -53,6 +53,7 @@ final class SkyGardenChecks {
                 s.check(level.isEmptyBlock(crab) && level.isEmptyBlock(crab.above())
                         && !level.isEmptyBlock(crab.below()),"crab landing");
                 checkGround(s);
+                SkySightChecks.survey(s,cells,"Cherry");
                 int count=0;
                 for (var name:com.myriad.character.CharacterType.ids()) {
                     int[] arrival=new int[2],returning=new int[2];

@@ -233,6 +233,7 @@ public final class AiEncounterCapture {
                     System.out.println("[realmfall-client] garden landing "+p.position());
                 });
             }
+            int fov=client.computeOnClient(mc->mc.options.fov().get());
             boolean hide=client.computeOnClient(mc->!mc.gui.hud.isHidden());
             if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
             try {
@@ -247,10 +248,11 @@ public final class AiEncounterCapture {
                             case "altar" -> p.teleportTo(arena,16.5,103,46.5,Set.of(),-90,-12,true);
                             case "plan" -> {
                                 p.setGameMode(GameType.SPECTATOR);
-                                p.teleportTo(arena,3.5,192,19.5,Set.of(),180,90,true);
+                                p.teleportTo(arena,3.5,157,19.5,Set.of(),180,90,true);
                             }
                         }
                     });
+                    if (name.equals("plan")) client.runOnClient(mc->mc.options.fov().set(92));
                     client.waitTicks(25);
                     if (name.equals("altar")) client.runOnClient(mc->{
                         if (!SkyView.stoneRendered()) throw new AssertionError("Missing starstone");
@@ -258,6 +260,7 @@ public final class AiEncounterCapture {
                     System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-garden-"+name));
                 }
             } finally {
+                client.runOnClient(mc->mc.options.fov().set(fov));
                 if (hide) client.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_F1);
             }
         } finally {
@@ -282,10 +285,18 @@ public final class AiEncounterCapture {
         var pad=com.myriad.game.realm.SkyWind.STATIONS.getFirst();
         execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
                 pad.x,pad.y,pad.z,Set.of(),0,18,true));
-        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RISE,80);
+        client.waitFor(mc->mc.player.onGround() && mc.player.position().distanceToSqr(pad)<.1
+                && SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RISE,80);
+        client.waitTicks(4);
         client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitTicks(6);
+        execute(client,server,()->{
+            var p=server.getPlayerList().getPlayer(host);
+            System.out.println("[realmfall-client] lift "+p.position()+" grounded="+p.onGround()
+                    +" offer="+GameManager.skyBattle().frame(host));
+        });
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.GLIDE
-                && mc.player.getY()>pad.y+4,60);
+                && mc.player.getY()>pad.y+5.5,60);
         client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.FOLD,60);
         client.waitTicks(18);

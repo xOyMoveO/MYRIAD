@@ -159,7 +159,16 @@ final class SkyBattleChecks {
         use(a,Action.CLAIM);
         advance(59);
         suite.check(a.getUUID().equals(battle.snapshot().owner()),"unique award");
+        var data=com.myriad.player.PlayerDataProvider.get(a);
         a.setPos(Site.MID.center);
+        data.setBuff("g1_stun",20);
+        try {
+            advance(2);
+            command(a,Action.NONE);
+            suite.check(a.getUUID().equals(battle.snapshot().owner()),"stun stole core");
+        } finally {
+            data.setBuff("g1_stun",0);
+        }
         b.setPos(Site.MID.center);
         advance(1);
         use(a,Action.MID);

@@ -19,7 +19,11 @@ public final class SkyEncounter {
     }
     public enum Attack { SWEEP, PRESSURE, BEAM, SHOCK }
     public record Seat(UUID id, Faction team) {}
-    public record Actor(Vec3 feet, boolean available, boolean interrupted, boolean interacting) {}
+    public record Actor(Vec3 feet, boolean available, boolean interrupted, boolean interacting,boolean present) {
+        public Actor(Vec3 feet,boolean available,boolean interrupted,boolean interacting) {
+            this(feet,available,interrupted,interacting,available);
+        }
+    }
     public record Snapshot(UUID match, List<Seat> seats, long tick, Phase phase, List<Integer> rings,
                            int health, UUID channel, int progress, Faction team, UUID owner,
                            long until, Site site, int power, int stones, int lit, boolean opened, boolean restored,
@@ -132,6 +136,10 @@ public final class SkyEncounter {
         return actor!=null && actor.available;
     }
 
+    private boolean canHold(UUID id) {
+        return id!=null && actors.containsKey(id) && actors.get(id).present;
+    }
+
     private boolean near(UUID seat, Vec3 point) {
         return available(seat) && actors.get(seat).feet.distanceToSqr(point)<=9;
     }
@@ -174,9 +182,9 @@ public final class SkyEncounter {
         }
         if (phase==Phase.HELD) {
             if (now>=until) { spend(); return; }
-            if (!available(owner)) {
+            if (!canHold(owner)) {
                 owner=null;
-                for (var s : seats) if (s.team==team && available(s.id)) { owner=s.id; break; }
+                for (var s : seats) if (s.team==team && canHold(s.id)) { owner=s.id; break; }
             }
         }
         if (phase==Phase.WARNING && now>=until) { phase=Phase.FORTRESS; until+=500; }

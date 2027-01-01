@@ -32,6 +32,7 @@ final class SkyCityChecks {
                     s.check(level.clip(line).getType()==HitResult.Type.MISS,"masked boss "+side+" "+y);
                 }
             }
+            SkySightChecks.survey(s,city.cells(),"CF-1");
             SkyCampChecks.run(s);
             SkyBattleChecks.run(s);
             int[] travel = new int[4];
