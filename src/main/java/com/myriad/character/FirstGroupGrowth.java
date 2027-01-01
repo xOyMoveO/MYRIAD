@@ -251,7 +251,7 @@ public final class FirstGroupGrowth {
             case "keheng"->new int[]{550,75};
             case "yike"->new int[]{550,75};
             case "yinzhe"->new int[]{660,95};
-            case "huzuo"->new int[]{380,58};
+            case "huzuo"->new int[]{(int)CharacterType.HUZUO.initialHp(),(int)CharacterType.HUZUO.growthHp()};
             case "qinuo"->new int[]{550,65};
             case "jie"->new int[]{580,85};
             case "shuo"->new int[]{640,100};

@@ -29,6 +29,7 @@ final class TwinSkillEffects {
                 case 0 -> Map.of("relayBonus",duet(r),"refund",2*r,"chainTicks",160,"mark",100,"interval",50,"relay",List.of(20,3,.65));
                 case 1 -> Map.of("speed",speed(r),"shield",trickShield(r),"shieldDuration",TRICK_SHIELD_TICKS,"fastRange",11+r,"duration",30,"interval",80);
                 case 2 -> Map.of("zuo",List.of(q(false,r,0),.65),"wei",List.of(q(true,r,0),.80),"range",List.of(11,(int)WEI_Q_DASH_RANGE),"recast",ROPE_WINDOW_TICKS,"pullStop",ROPE_STOP_DISTANCE,"back",.25,
+                        "pierce",true,"links",1,
                         "ropeBlocksPerTick",ROPE_SPEED*HeroProjectileTuning.SPEED,
                         "ropePadding",ROPE_PADDING*HeroProjectileTuning.ENTITY_PADDING);
                 case 3 -> Map.of("speed",2.5+.5*r,"ambush",35+5*r,"haste",.175+.025*r,"bonus",first(r),

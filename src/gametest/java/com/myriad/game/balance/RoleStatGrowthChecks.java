@@ -35,7 +35,7 @@ public final class RoleStatGrowthChecks {
             case LINGYUAN -> new double[]{4, 14, 6, 6, .025, .50, .35};
             case HANZE -> new double[]{4, 14, 6, 6, .012, .38, .45};
             case XUANCHEN -> new double[]{0, 19, 5, 6, .015, .35, .55};
-            case HUZUO -> new double[]{18, 0, 6, 4, .030, .35, .30};
+            case HUZUO -> new double[]{18, 0, 6, 4, .045, .35, .30};
             case QINUO -> new double[]{16, 0, 7, 7, .045, .35, .30};
             case LUOXIA -> new double[]{20, 0, 6, 4, .045, .35, .30};
             case QINGLUO -> new double[]{0, 15, 7, 8, .012, .40, .60};
@@ -68,7 +68,7 @@ public final class RoleStatGrowthChecks {
             h.assertTrue(role.getId().equals(data.getCharacterId()), "Selected " + role.getId());
             double[] base = role == CharacterType.KEHENG ? new double[]{55, 45, 35, 40, .75, 2, 4}
                     : role == CharacterType.YINZHE ? new double[]{62, 30, 30, 32, .70, 2, 4}
-                    : role == CharacterType.HUZUO ? new double[]{58, 30, 23, 28, .70, 2, 4}
+                    : role == CharacterType.HUZUO ? new double[]{70, 30, 23, 28, .70, 2, 4}
                     : role == CharacterType.QINUO ? new double[]{58, 30, 22, 28, .70, 2, 4}
                     : new double[]{role == CharacterType.LUOXIA ? 100 : 65, 30,
                     role == CharacterType.JIE ? 35 : 45, role == CharacterType.JIE ? 35 : 45,

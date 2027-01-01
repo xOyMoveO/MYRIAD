@@ -150,7 +150,25 @@ final class TwinControlChecks {
         f.check(t.canUlt() && !t.canSwap(),"Ultimate lock ends before the transfer cooldown");
     }
 
+    private static void piercingDart(AiPolicyFixture f) {
+        var p=setup(f,0,6);
+        var first=f.target();
+        var second=f.hero("hanze");
+        var start=p.position();
+        second.setPos(start.add(8,0,0));
+        float a=first.getHealth(), b=second.getHealth();
+        f.check(TwinControls.press(p,0),"Cast through two opponents");
+        f.advance(12);
+        f.check(first.getHealth()<a && second.getHealth()<b,"Both targets on the line are hit");
+        f.check(TwinControls.press(p,0),"One rope after piercing");
+        f.advance(6);
+        f.check(Math.abs(p.distanceTo(first)-4)<.2 && Math.abs(p.distanceTo(second)-8)<.2,
+                "Only the first hero is pulled");
+        f.check(!TwinControls.press(p,0),"Later hits cannot grant a third cast");
+    }
+
     static void run(AiPolicyFixture f) {
+        piercingDart(f);
         farTransfer(f);
         camps(f,false);
         camps(f,true);

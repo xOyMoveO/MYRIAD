@@ -48,7 +48,8 @@ abstract class AiHeroPolicy {
 
     record Context(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
             AiDifficulty difficulty, AiProgressionManager.HeroBuild build,
-            TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
+            TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness,
+            String wingSite) {
         boolean passiveB() { return FirstGroupSkills.byId(build.passiveId()).index() == 1; }
         boolean majorB() { return FirstGroupSkills.byId(build.majorId()).index() == 5; }
         boolean ultimateB() { return FirstGroupSkills.byId(build.ultimateId()).index() == 7; }

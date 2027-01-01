@@ -391,7 +391,9 @@ public final class TwinChecks {
                 s.launch--;
                 for (int tick=0;tick<3;tick++) s.update();
                 h.assertTrue(s.wei==(i%2==0) && s.snapshot().swap()==40 && s.snapshot().duration()==40,"Cooldown "+i);
-                h.assertTrue(s.ad(false)==400 && s.ad(true)==406
+                h.assertTrue(p.getMaxHealth()==1710 && TwinState.max(s.actor)==1710
+                        && s.ad(false)==412 && s.ad(true)==418
+                        && s.bonusAd(false)==342 && s.bonusAd(true)==342
                         && p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?139:137)
                         && s.actor.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?137:139)
                         && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE)==104

@@ -59,7 +59,7 @@ public final class TwinRules {
     }
     public static int weiCooldown(int index,int rank) {
         return switch(index) {
-            case 2 -> 200-20*rank;
+            case 2 -> 130-6*rank;
             case 3 -> 390-30*rank;
             case 4 -> rank<=5?280-20*rank:230-10*rank;
             case 5 -> 340-20*rank;
@@ -70,7 +70,7 @@ public final class TwinRules {
     public static double speed(int rank) { return .07+.03*rank; }
     public static double trickShield(int rank) { return .08+.02*rank; }
     public static double relay(int level,double bonus) { return 20+3*level+.65*bonus; }
-    public static double q(boolean wei,int rank,double ad) { return (wei?20+.80*ad:10+.65*ad)+15*rank; }
+    public static double q(boolean wei,int rank,double ad) { return (wei?55+.80*ad:45+.65*ad)+15*rank; }
     public static double ultimate(int rank,double bonus) { return 80+80*rank+1.5*bonus; }
     public static double hunt(int rank,double bonus) { return 20+40*rank+.60*bonus; }
     public static double first(int rank) { return .3+.05*rank; }

@@ -221,7 +221,9 @@ public final class TwinState {
         return active+(forWei?TwinRules.WEI_ATTACK_BONUS:-TwinRules.WEI_ATTACK_BONUS);
     }
     double bonusAd() { return bonusAd(wei); }
-    double bonusAd(boolean fromWei) { return ad(fromWei)-(fromWei?64:58); }
+    double bonusAd(boolean fromWei) {
+        return ad(fromWei)-CharacterType.HUZUO.initialAd()-(fromWei ? TwinRules.WEI_ATTACK_BONUS : 0);
+    }
     static float hp(LivingEntity e) {
         if (isPartner(e)) return ((ActorEntity)e).state.reserve;
         return JiarenManager.isJiaren(e.getUUID())?JiarenManager.hp(e.getUUID()):e.getHealth();

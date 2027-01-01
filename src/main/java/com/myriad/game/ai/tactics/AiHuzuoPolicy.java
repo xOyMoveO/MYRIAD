@@ -93,6 +93,19 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             }
         }
         if (t.ordering()) return orders.pending(c, t);
+        boolean staged = orders.returning(c, t);
+        if (staged && c.wingSite() == null) {
+            double saving = AiMacroPlanner.distanceToLane(c.obs(), self.pos())
+                    - AiMacroPlanner.distanceToLane(c.obs(), t.partner());
+            if (saving >= 9 && t.canSwap() && grounded(c) && !c.player().isShiftKeyDown()
+                    && c.now() >= nextSwap && self.pos().distanceToSqr(t.partner()) <= 40 * 40)
+                return custom(SWAP, null).move(MoveInput.NONE);
+            staged = t.positioning() || saving >= 9 && t.canSwap();
+        }
+        if (!staged && c.wingSite() != null) {
+            Plan setup = orders.stageReturn(c, t);
+            if (setup != null) return setup;
+        }
         // Following has its own route and recovery. Never brake or swap backwards to escort it.
         boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
         boolean exposedPartner = follow && t.partner() != null && Duels.fighting()
@@ -101,7 +114,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                         > Duels.radius() - 2;
         boolean unsafe = follow && (exposedPartner || t.unavailable() || t.blocked()
                 || !AiSkillPlacement.safeEngage(c.obs(), t.partner(), false));
-        if (unsafe || follow && !c.enemy() && !c.incoming()) return follow(c);
+        if (unsafe || !staged && follow && !c.enemy() && !c.incoming()) return follow(c);
         boolean skill = c.now() >= nextSkill && !self.silenced();
         boolean swap = t.canSwap() && c.now() >= nextSwap && !c.player().isShiftKeyDown()
                 && self.pos().distanceTo(t.partner()) <= (c.difficulty() == AiDifficulty.HARD ? 25 : 10)
@@ -387,6 +400,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (!ok && code == R && !c.ultimateB()) nextOpening = c.now() + 14;
         if (code == SWAP) nextSwap = c.now() + 10;
         if (ok && code == SWAP) {
+            orders.completeTransfer();
             // After a body change, wait for the new HUD before interpreting Q as a second press.
             lastQPress = c.now();
             lunged = false;
