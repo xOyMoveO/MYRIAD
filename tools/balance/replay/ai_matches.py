@@ -20,7 +20,8 @@ HERO_NAMES = dict(chixiao="赤霄", fenjue="焚诀", hanze="寒泽", luoxia="落
                   yingxiao="夜影", sulan="素岚", xuanchen="墨尘", shuo="朔", yinzhe="殷蛰", qinuo="奇诺",
                   jie="界", huzuo="胡作、胡为")
 NAMES = dict(HERO_NAMES, guardian="守护", destruction="毁灭", easy="简单", normal="普通", hard="困难")
-ASSIST = {"damage": 100, "tank": 100, "income": 100}
+LEGACY_ASSIST = {"damage": 100, "tank": 100, "income": 100}
+ASSIST = {**LEGACY_ASSIST, "xp": 100}
 RESULT = re.compile(r'\[ai-full\] winner="?(guardian|destruction)"? crystal=(\d+) report=([^\r\n]+)')
 CONDITIONS = ("arenaId", "scenarioId", "tempo", "seed")
 SOURCES = ("sourceId", "sourceSha", "rulesSha256")
@@ -96,7 +97,9 @@ def validate(data, assume_default_assist=False, *, budget_profile=None):
     if assumed:
         require(assume_default_assist, "unverified_assist")
     else:
-        require(all(s.get("assistPercent") == ASSIST for s in seats), "assisted_or_partial_assist")
+        # XP used to share the income multiplier. Never mix schemas within a single match.
+        require(any(all(s.get("assistPercent") == expected for s in seats)
+                    for expected in (ASSIST, LEGACY_ASSIST)), "assisted_or_partial_assist")
     for s in seats:
         require(s.get("buildName") is None or isinstance(s.get("buildName"), str), "invalid_build")
         require(type(s.get("level")) is int and 1 <= s["level"] <= 20 and number(s.get("totalGoldEarned")),
@@ -561,7 +564,7 @@ def markdown(report):
             continue
         c = data["coverage"]
         lines += [f'## {title} · 从 {c["inputs"]} 项输入中纳入 {c["accepted"]} 场', "",
-                  f'旧局假定三项辅助均为 100% 的有 {c["assumedAssist"]} 场，'
+                  f'旧局假定各项辅助均为 100% 的有 {c["assumedAssist"]} 场，'
                   f'外部声明夹具且经日志核对种子的有 {c["declaredFixtures"]} 场。'
                   f'缺失配对条件 {c["missingConditions"]} 场，未标识源码版本 {c["missingVersion"]} 场，'
                   f'未提供规则摘要 {c["missingRules"]} 场。', ""]

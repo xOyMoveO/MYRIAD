@@ -139,6 +139,19 @@ class Reports(unittest.TestCase):
         current["seats"][0]["lowMotionReturnTicks"] = 40
         self.assertIsNone(stats.seat_metrics(current["seats"][0], 120)["stationaryNoCombatPct"])
 
+    def test_split_xp_matches_and_legacy_income(self):
+        data = sample()
+        self.assertFalse(stats.validate(data))
+        data["seats"][0]["assistPercent"]["xp"] = 105
+        with self.assertRaisesRegex(ValueError, "assisted_or_partial_assist"):
+            stats.validate(data, assume_default_assist=True)
+        del data["seats"][0]["assistPercent"]["xp"]
+        with self.assertRaisesRegex(ValueError, "assisted_or_partial_assist"):
+            stats.validate(data)
+        for seat in data["seats"][1:]:
+            del seat["assistPercent"]["xp"]
+        self.assertFalse(stats.validate(data))
+
     def test_quarantine_and_input_errors(self):
         non_default = sample(1)
         non_default["seats"][0]["assistPercent"]["tank"] = 105
