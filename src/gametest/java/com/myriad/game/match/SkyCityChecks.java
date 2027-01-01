@@ -1,0 +1,81 @@
+package com.myriad.game.match;
+
+import com.mojang.authlib.GameProfile;
+import com.myriad.Myriad;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.realm.SkyApproach;
+import com.myriad.game.realm.SkyCity;
+import java.util.UUID;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+final class SkyCityChecks {
+    private SkyCityChecks() {}
+
+    static void run(ArenaFixtureChecks.Suite s) throws Exception {
+        var level=s.server.overworld();
+        var id = new UUID(427,88);
+        var city = new SkyCity(s.world,level,id);
+        for (var c : city.cells())
+            s.check(level.getBlockState(c.pos()).is(Blocks.AIR),"CF-1 nonair "+c);
+        s.check(city.install() && !city.install(),"seven island reservation");
+        try {
+            int[] travel = new int[4];
+            int i=0;
+            for (SkyApproach approach : city.islands()) {
+                var actor=new AiHeroPlayer(s.server,level,new GameProfile(new UUID(427,100+i),"ai_temple"+i),
+                        id,0,"[AI] 天都");
+                try {
+                    var start=approach.ground(SkyApproach.Entry.INNER);
+                    var landing=approach.landing();
+                    actor.setPos(start);
+                    actor.setOnGround(true);
+                    actor.setYRot(start.x<0 ? 90 : -90);
+                    int tick=walk(actor,landing,0);
+                    tick=walk(actor,new Vec3(landing.x,103,.5),tick);
+                    tick=walk(actor,new Vec3(.5,103,.5),tick);
+                    travel[i++]=tick;
+                    Myriad.LOGGER.info("[realmfall-city] {} -> {} ticks={}",start,actor.position(),tick);
+                } finally {
+                    actor.discardEphemeralResources();
+                    actor.discard();
+                }
+            }
+            s.check(Math.abs(travel[0]-travel[1])<=2 && Math.abs(travel[2]-travel[3])<=2,"mirror travel");
+            for (int t=1;t<=820;t++) {
+                s.check(city.advance(t),"ferry step "+t);
+                if (t==160 || t==410 || t==820) for (var ship : city.ferries()) {
+                    var deck = ship.world(Vec3.ZERO);
+                    var dock = new Vec3(deck.x<0 ? -29.5 : 30.5,99,deck.z);
+                    for (int j=0;j<=5;j++) {
+                        var p = net.minecraft.core.BlockPos.containing(deck.lerp(dock,j/5.0));
+                        s.check(level.isEmptyBlock(p) && level.isEmptyBlock(p.above())
+                                && !level.isEmptyBlock(p.below()),"dock gap "+p);
+                    }
+                }
+            }
+        } finally {
+            var next = new SkyCity(s.world,level,new UUID(427,89));
+            s.check(!next.install() && !next.cleanup(),"foreign sky owner");
+            var recovered = new SkyCity(s.world,level,id);
+            s.check(recovered.cleanup(),"recover all three volumes");
+            s.check(s.server.saveEverything(true,true,true),"save after skyline");
+            recovered.releaseAfterSave();
+        }
+        s.check(city.cells().stream().allMatch(c->level.getBlockState(c.pos()).is(Blocks.AIR)),"CF-1 residue");
+        Myriad.LOGGER.info("[realmfall-city] four island routes, temple, twin ferries, {} static blocks restored",
+                city.cells().size());
+    }
+
+    private static int walk(AiHeroPlayer actor, Vec3 target, int tick) {
+        for (int i=0;i<240;i++) {
+            var difference = target.subtract(actor.position());
+            if (actor.onGround() && difference.lengthSqr()<.16) return tick;
+            float yaw=(float)Math.toDegrees(Math.atan2(-difference.x,difference.z));
+            actor.motion().submitNavigation(new MoveInput(1,0,false,false,false),yaw,++tick);
+            actor.tickAuthoritative(tick);
+        }
+        throw new AssertionError("stalled "+actor.position()+" to "+target);
+    }
+}

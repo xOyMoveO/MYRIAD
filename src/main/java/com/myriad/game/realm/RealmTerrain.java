@@ -27,6 +27,10 @@ public final class RealmTerrain {
     public enum Tile {
         MARBLE(Blocks.QUARTZ_BLOCK), RIB(Blocks.QUARTZ_PILLAR), INLAY(Blocks.GOLD_BLOCK),
         LIGHT(Blocks.SEA_LANTERN), GLASS(Blocks.GLASS),
+        LAPIS(Blocks.LAPIS_BLOCK), TEAL(Blocks.DARK_PRISMARINE), SAND(Blocks.CUT_SANDSTONE),
+        TRIM(Blocks.SMOOTH_QUARTZ), CARVED(Blocks.CHISELED_QUARTZ_BLOCK),
+        NORTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH)),
+        SOUTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH)),
         WEST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST)),
         EAST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
         final BlockState state;

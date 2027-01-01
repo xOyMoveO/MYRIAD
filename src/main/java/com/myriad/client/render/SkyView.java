@@ -5,23 +5,55 @@ import com.myriad.network.MinimapProjection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.particles.DustParticleOptions;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
 /** Public marker only. No actors, future plan or terrain sampling. The only producer is the smoke fixture. */
 public final class SkyView {
     public enum Layer { GROUND, SKY }
-    private static final DustParticleOptions GOLD = new DustParticleOptions(0xffcc61,1.5f);
-    private static final DustParticleOptions BLUE = new DustParticleOptions(0x6de8ee,1.25f);
     private static SkyView current;
+    private CherryRiftAnimation warden;
+    private long wardenStart;
+
+    public static void awaken() {
+        var sky=active();
+        if (sky==null) return;
+        sky.warden=CherryRiftAnimation.load(Minecraft.getInstance().getResourceManager(),"cloudforge_sky_warden");
+        if (sky.warden==null) throw new IllegalStateException("Missing Warden animation");
+        sky.wardenStart=sky.level.getGameTime();
+    }
+
+    private void submitWarden(LevelRenderContext context, Vec3 camera) {
+        if (warden==null) return;
+        var mc=Minecraft.getInstance();
+        var position=new Vec3(.5,112,.5).subtract(camera);
+        if (position.lengthSqr()>96*96) return;
+        float time=level.getGameTime()-wardenStart+context.levelState().worldPartialTicks;
+        boolean attacking=time>=40 && time<40+warden.attack.duration();
+        var clip=attacking ? warden.attack : warden.idle;
+        var pose=context.poseStack();
+        pose.pushPose();
+        try {
+            pose.translate(position.x,position.y,position.z);
+            pose.rotate(com.mojang.math.Axis.YP,(float)(-Math.PI/2));
+            pose.scale(12,12,12);
+            var parts=warden.prepare(mc.getItemModelResolver(),mc.player,
+                    new net.minecraft.client.renderer.item.ItemStackRenderState[0]);
+            warden.submit(clip,attacking ? time-40 : time%clip.duration(),parts,pose,context.submitNodeCollector(),
+                    0x00f000f0,net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,0);
+        } finally { pose.popPose(); }
+    }
+
     private final ClientLevel level;
     private final Vec3 foot, top;
     private final int quality;
     private final boolean reduced;
     private final long opens;
     private final boolean committed;
-    private long sampled = Long.MIN_VALUE;
 
     private SkyView(ClientLevel level, SkyApproach ramp, int quality, boolean reduced,
                     int warningTicks, boolean committed) {
@@ -48,29 +80,66 @@ public final class SkyView {
         return current;
     }
 
-    /** Geometry uses world coordinates. Particles are emitted at tick time, never inside a render pass. */
-    public static void tick() {
+    /** A single submission per visible anchor. The draw callback uses only its captured pose and time. */
+    public static void collect(LevelRenderContext context) {
         var sky = active();
         if (sky==null) return;
-        long now = sky.level.getGameTime();
-        if (now == sky.sampled || now%4!=0) return;
-        sky.sampled = now;
-        int count = 12 + 8*sky.quality;
-        for (int layer=0;layer<=(sky.quality>=2?2:1);layer++) {
-            double phase = sky.reduced ? 0 : (now%400)*Math.PI/200*(layer==1 ? -1 : 1);
-            double radius = 4+1.5*layer;
-            for (int i=0;i<count;i++) {
-                double angle = phase + i*2*Math.PI/count;
-                Vec3 p = sky.top.add(Math.cos(angle)*radius,
-                        3+layer*2+Math.sin(angle)*layer,Math.sin(angle)*radius);
-                sky.level.addParticle(layer==1 ? BLUE : GOLD,p.x,p.y,p.z,0,0,0);
+        var camera = context.levelState().cameraRenderState.pos;
+        if (camera==null || camera.distanceToSqr(sky.top)>96*96) return;
+        sky.submitWarden(context,camera);
+        var center = sky.top.subtract(camera).add(0,4.5,0);
+        double phase = sky.reduced ? 0 : (sky.level.getGameTime()%1200
+                + context.levelState().worldPartialTicks)*Math.TAU/1200;
+        int detail = sky.quality;
+        int segments = 32+16*detail;
+        int gold = sky.committed ? 0xfff8cf72 : 0xffffac4d;
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(), RenderTypes.debugQuads(), (pose,buf)->{
+            var halo = new Halo(pose,buf,center);
+            halo.band(4.2,.19,0,phase,segments,gold);
+            halo.band(4.55,.055,0,phase,segments,0xfff5f1d2);
+            halo.band(5.35,.12,.35,-phase,segments,0xff56ded3);
+            if (detail>0) halo.band(5.7,.055,.35,-phase,segments,0xffd3fffe);
+            if (detail>1) halo.band(6.2,.085,-.32,phase,segments,0xffffe2a0);
+            for (int i=0;i<12;i++) {
+                double angle=phase+i*Math.TAU/12;
+                double height=i%3==0 ? .78 : .34;
+                halo.diamond(4.34,angle,height,.22,gold);
+                if (detail>1) halo.diamond(4.34,angle,height*.62,.12,0xff12647e);
+                if (detail==3 && i%3==0) halo.diamond(4.34,angle,height*.35,.07,0xffdefbff);
             }
+        });
+    }
+
+    private record Halo(PoseStack.Pose pose, VertexConsumer buf, Vec3 center) {
+        void band(double radius, double width, double tilt, double phase, int segments, int color) {
+            for (int i=0;i<segments;i++) {
+                double a=i*Math.TAU/segments, b=(i+1)*Math.TAU/segments;
+                point(radius-width,a,tilt,phase,color);
+                point(radius+width,a,tilt,phase,color);
+                point(radius+width,b,tilt,phase,color);
+                point(radius-width,b,tilt,phase,color);
+            }
+        }
+        void point(double radius, double angle, double tilt, double phase, int color) {
+            double x=radius*Math.cos(angle), z=radius*Math.sin(angle);
+            buf.addVertex(pose,(float)(center.x+x*Math.cos(phase)-z*Math.sin(phase)),
+                    (float)(center.y+z*tilt),(float)(center.z+x*Math.sin(phase)+z*Math.cos(phase))).setColor(color);
+        }
+        void diamond(double radius, double angle, double height, double width, int color) {
+            double dx=Math.cos(angle), dz=Math.sin(angle);
+            float x=(float)(center.x+dx*radius), y=(float)center.y, z=(float)(center.z+dz*radius);
+            float tx=(float)(-dz*width), tz=(float)(dx*width);
+            buf.addVertex(pose,x,y+(float)height,z).setColor(color);
+            buf.addVertex(pose,x+tx,y,z+tz).setColor(color);
+            buf.addVertex(pose,x,y-(float)height,z).setColor(color);
+            buf.addVertex(pose,x-tx,y,z-tz).setColor(color);
         }
     }
 
     public static void hud(GuiGraphicsExtractor gui) {
         var sky = active();
         if (sky==null) return;
+        if (sky.warden!=null) return;
         long seconds = Math.ceilDiv(Math.max(0,sky.opens-sky.level.getGameTime()),20);
         var label = sky.committed ? Component.translatable("realmfall.entrance", (int)sky.top.y)
                 : seconds>0 ? Component.translatable("realmfall.warning",seconds)

@@ -175,12 +175,11 @@ public final class AiEncounterCapture {
     private static void skyApproach(ClientGameTestContext client, MinecraftServer server, UUID host) {
         var route = new com.myriad.game.realm.SkyApproach(true, true);
         var arena = MatchArena.arenaLevel(server);
-        var file = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("rf-probe.json");
-        var patch = new com.myriad.game.realm.RealmTerrain(file,arena,UUID.randomUUID(),
-                com.myriad.game.realm.SkyApproach.CF1,route.cells(),route::authorized);
+        var root = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        var patch = new com.myriad.game.realm.SkyCity(root,arena,UUID.randomUUID());
         var start = route.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
         execute(client,server,()->{
-            for (var cell : route.cells()) arena.getChunkAt(cell.pos());
+            for (var cell : patch.cells()) arena.getChunkAt(cell.pos());
             server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-38,true);
         });
         client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1,200);
@@ -190,7 +189,7 @@ public final class AiEncounterCapture {
         client.waitTicks(40);
         execute(client,server,()->{
             try {
-                if (patch.install()!=com.myriad.game.realm.TerrainPatch.Result.APPLIED)
+                if (!patch.install())
                     throw new AssertionError("Blocked sky approach");
             } catch (IOException e) { throw new AssertionError(e); }
             server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-28,true);
@@ -235,6 +234,21 @@ public final class AiEncounterCapture {
             });
             client.waitTicks(15);
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
+            client.runOnClient(mc -> SkyView.awaken());
+            // Fixed inspection points after the input check. These are not traversal evidence.
+            for (var name : List.of("dock","temple","strike","overlook")) {
+                execute(client,server,()->{
+                    var p=server.getPlayerList().getPlayer(host);
+                    if (name.equals("overlook")) p.setGameMode(GameType.SPECTATOR);
+                    switch (name) {
+                        case "dock" -> p.teleportTo(arena,-29.5,99,-17.5,Set.of(),-56,9,true);
+                        case "temple", "strike" -> p.teleportTo(arena,-22.5,103,.5,Set.of(),-90,-18,true);
+                        case "overlook" -> p.teleportTo(arena,-45,137,48,Set.of(),-137,29,true);
+                    }
+                });
+                client.waitTicks(name.equals("strike") ? 44 : 28);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+name));
+            }
         } finally {
             client.runOnClient(mc -> SkyView.clear());
             execute(client,server,()->{
@@ -242,7 +256,7 @@ public final class AiEncounterCapture {
                 if (server.getPlayerList().getPlayer(host).level() == arena)
                     throw new AssertionError("Player still in arena before removal");
                 try {
-                    if (patch.restore()!=com.myriad.game.realm.TerrainPatch.Result.CLEAN)
+                    if (!patch.cleanup())
                         throw new AssertionError("Unclean sky approach");
                     if (!server.saveEverything(true,true,true)) throw new AssertionError("Save failed");
                     patch.releaseAfterSave();

@@ -1,0 +1,192 @@
+package com.myriad.game.realm;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+
+import static com.myriad.game.realm.RealmTerrain.Tile.*;
+import static com.myriad.game.realm.TerrainPatch.Result.*;
+
+/** CF-1 construction study. Separate bridge spans and two nonintersecting moving volumes. */
+public final class SkyCity {
+    private final RealmTerrain masonry;
+    private final List<RealmTerrain.Cell> cells;
+    private final List<SkyShuttle> ferries;
+    private final List<SkyApproach> islands = new ArrayList<>();
+    private final Path root;
+    private boolean active;
+    private boolean owned;
+
+    public SkyCity(Path root, ServerLevel level, UUID match) {
+        this.root = root;
+        var blocks = new LinkedHashMap<BlockPos,RealmTerrain.Cell>();
+        for (boolean north : new boolean[]{true,false}) for (boolean west : new boolean[]{true,false}) {
+            var access = new SkyApproach(north,west);
+            islands.add(access);
+            for (var c : access.cells()) put(blocks,c);
+        }
+        build(blocks);
+        cells = List.copyOf(blocks.values());
+        masonry = new RealmTerrain(root.resolve("sky-stone.json"),level,match,SkyApproach.CF1,cells,
+                p -> islands.stream().anyMatch(a -> a.authorized(p)) || airspace(p));
+        ferries = List.of(SkyShuttle.ferry(root.resolve("sky-north.json"),level,match,true),
+                SkyShuttle.ferry(root.resolve("sky-south.json"),level,match,false));
+    }
+
+    private static boolean airspace(BlockPos p) {
+        int x = Math.abs(p.getX()), z = Math.abs(p.getZ()), y = p.getY();
+        if (x>35 || z>34 || y<89 || y>119) return false;
+        if (x<=27 && Math.abs(z-18)<=2 && y==98) return false;
+        return (x>=25 && z>=3) || z<=3 || x<=10 && z<=10;
+    }
+
+    public List<RealmTerrain.Cell> cells() { return cells; }
+    public List<SkyApproach> islands() { return List.copyOf(islands); }
+    public List<SkyShuttle> ferries() { return ferries; }
+
+    private static void put(LinkedHashMap<BlockPos,RealmTerrain.Cell> out, RealmTerrain.Cell c) {
+        var prior = out.putIfAbsent(c.pos(),c);
+        if (prior!=null && !prior.equals(c)) throw new IllegalArgumentException("Overlap " + prior + " " + c);
+    }
+
+    private static void build(LinkedHashMap<BlockPos,RealmTerrain.Cell> out) {
+        class Stone {
+            void at(int x,int y,int z,RealmTerrain.Tile t) { put(out,new RealmTerrain.Cell(x,y,z,t)); }
+        }
+        var b = new Stone();
+        // The two flanks retain a level boarding bay despite the one-block difference on the ground.
+        for (int side : new int[]{-1,1}) {
+            int x = 30*side;
+            for (int bank : new int[]{-1,1}) {
+                int start = bank<0 ? 24 : 25;
+                int floor = bank<0 ? 94 : 93;
+                for (int i=start;i>=2;i--) {
+                    boolean stairs = i>=21 || i<=14 && i>=11;
+                    int y = i>=21 ? floor+start-i+1 : i>=15 ? 98 : Math.min(102,113-i);
+                    for (int w=-1;w<=1;w++) b.at(x+w,y,i*bank,
+                            stairs ? bank<0 ? SOUTH : NORTH : w==0 ? CARVED : TRIM);
+                    if (i>=16 && i<=20) b.at(side*28,y,i*bank,i==18 ? LIGHT : INLAY);
+                    if (i==7 || i==16 || i==20) {
+                        b.at(side*32,y,i*bank,TEAL);
+                        b.at(side*32,y+1,i*bank,LIGHT);
+                    }
+                }
+                // Taper the underside. Leave the original ground corridor and both stair mouths open.
+                int center = bank<0 ? -28 : 29;
+                for (int layer=1;layer<=3;layer++) {
+                    int radius=3-layer;
+                    for (int i=-radius;i<=radius;i++) for (int j=-radius;j<=radius;j++) {
+                        if (Math.abs(i)+Math.abs(j)<=radius+1)
+                            b.at(x+i,floor-layer,center+j,layer==3 ? LIGHT : layer==2 ? INLAY : TEAL);
+                    }
+                }
+                for (int w=-2; w<=2; w++) {
+                    b.at(x+w,floor,center+4*bank,w==0 ? CARVED : TEAL);
+                    if (w!=0) b.at(x+w,floor+1,center+4*bank,Math.abs(w)==2 ? INLAY : RIB);
+                    if (Math.abs(w)==2) b.at(x+w,floor+2,center+4*bank,LIGHT);
+                }
+            }
+            // Width three; alternating opaque parapets leave short, symmetric shooting windows.
+            for (int i=10;i<=31;i++) {
+                for (int w=-1;w<=1;w++) b.at(side*i,102,w,i%5==0 ? INLAY : w==0 ? CARVED : MARBLE);
+                if (i<28) for (int bank : new int[]{-1,1}) {
+                    b.at(side*i,102,bank*2,TEAL);
+                    b.at(side*i,103,bank*2,i%6==0 ? LIGHT : TRIM);
+                    if (i%6>=2 && i%6<=4) b.at(side*i,104,bank*2,RIB);
+                }
+            }
+        }
+        // Three stepped rings, open east and west gates. Solid shoulders shield the lane below.
+        for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
+            int radius=Math.max(Math.max(Math.abs(x),Math.abs(z)),(Math.abs(x)+Math.abs(z)+4)/2);
+            if (radius>9) continue;
+            var tile = switch (radius) {
+                case 9,4 -> TEAL;
+                case 8,3 -> INLAY;
+                case 2 -> CARVED;
+                default -> x==0 || z==0 ? RIB : TRIM;
+            };
+            b.at(x,102,z,tile);
+            if (radius==9 && Math.abs(z)>1) {
+                b.at(x,103,z,TRIM);
+                b.at(x,104,z,Math.abs(x)%4==0 ? LIGHT : TEAL);
+            }
+            if (radius<=7 && radius>=6) b.at(x,101,z,TEAL);
+            if (radius<=5 && radius>=4) b.at(x,100,z,SAND);
+        }
+        for (int side : new int[]{-1,1}) for (int bank : new int[]{-1,1}) {
+            int x=6*side,z=6*bank;
+            for (int y=103;y<=113;y++) b.at(x,y,z,switch(y) {
+                case 103,109 -> INLAY;
+                case 104,110 -> CARVED;
+                case 112 -> LIGHT;
+                case 113 -> TEAL;
+                default -> RIB;
+            });
+            for (int w=-1;w<=1;w++) for (int v=-1;v<=1;v++) {
+                if (w==0 && v==0) continue;
+                b.at(x+w,110,z+v,TEAL);
+                b.at(x+w,111,z+v,Math.abs(w)+Math.abs(v)==2 ? INLAY : TRIM);
+            }
+        }
+        for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
+            double r=Math.hypot(x,z);
+            if (r>=7.55 && r<8.55) b.at(x,114,z,Math.abs(x)==Math.abs(z) ? LIGHT : INLAY);
+            if (r>=4.5 && r<5.5) b.at(x,116,z,x*z==0 ? LIGHT : TEAL);
+        }
+    }
+
+    public boolean install() throws IOException {
+        if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
+            return false;
+        if (masonry.install()!=APPLIED) return false;
+        owned = true;
+        boolean complete = false;
+        try {
+            for (var ferry : ferries) {
+                if (!ferry.begin()) return false;
+            }
+            active = true;
+            complete = true;
+            return true;
+        } finally {
+            if (!complete) cleanup();
+        }
+    }
+
+    public boolean advance(long tick) {
+        if (!active) return false;
+        for (var ferry : ferries) if (!ferry.step(tick)) {
+            active=false;
+            return false;
+        }
+        return true;
+    }
+
+    public boolean cleanup() throws IOException {
+        active=false;
+        boolean clean=true;
+        // On restart use the trusted route footprints, including a ferry interrupted mid-column.
+        for (int i=ferries.size()-1;i>=0;i--) {
+            var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
+            if (!Files.notExists(file)) clean &= ferries.get(i).cleanup()==CLEAN;
+        }
+        return masonry.restore()==CLEAN && clean;
+    }
+
+    public void releaseAfterSave() throws IOException {
+        if (active) throw new IOException("Sky city still active");
+        for (int i=0;i<ferries.size();i++) {
+            var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
+            if (!Files.notExists(file)) ferries.get(i).releaseAfterSave();
+        }
+        masonry.releaseAfterSave();
+        owned=false;
+    }
+}

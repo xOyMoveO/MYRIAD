@@ -19,10 +19,8 @@ import net.minecraft.world.phys.Vec3;
  * Riders travel continuously within the supported inner three blocks of a five-wide deck.
  */
 public final class SkyShuttle {
-    private static final int Y = 96, Z = -40;
-    private static final int WEST = -19, EAST = 19;
-    private static final IslandRoute LINE = new IslandRoute(new Vec3(WEST+.5,Y+1,Z+.5),
-            new Vec3(EAST+.5,Y+1,Z+.5), 190, 160);
+    private final int y, centerZ, west, east;
+    private final IslandRoute line;
     public record Seat(UUID match, UUID actor, Vec3 local) {}
     private final UUID match;
     private final ServerLevel level;
@@ -32,30 +30,46 @@ public final class SkyShuttle {
     private boolean failed;
 
     public SkyShuttle(Path journal, ServerLevel level, UUID match) {
+        this(journal, level, match, 96, -40, 19, false);
+    }
+
+    static SkyShuttle ferry(Path journal, ServerLevel level, UUID match, boolean north) {
+        return new SkyShuttle(journal,level,match,98,north ? -18 : 18,25,!north);
+    }
+
+    private SkyShuttle(Path journal, ServerLevel level, UUID match, int y, int centerZ, int extent, boolean reverse) {
+        this.y = y;
+        this.centerZ = centerZ;
+        this.west = -extent;
+        this.east = extent;
+        int from = reverse ? east : west;
+        line = new IslandRoute(new Vec3(from+.5,y+1,centerZ+.5),
+                new Vec3(-from+.5,y+1,centerZ+.5),extent*10,160);
         this.level = level;
         this.match = match;
         var cells = new ArrayList<RealmTerrain.Cell>();
-        for (int x = WEST-2; x <= EAST+2; x++)
-            for (int z = Z-2; z <= Z+2; z++)
-                cells.add(new RealmTerrain.Cell(x,Y,z, RealmTerrain.Tile.MARBLE));
+        for (int x = west-2; x <= east+2; x++)
+            for (int z = centerZ-2; z <= centerZ+2; z++)
+                cells.add(new RealmTerrain.Cell(x,y,z, RealmTerrain.Tile.MARBLE));
         terrain = new RealmTerrain(journal, level, match, SkyApproach.CF1, cells,
-                p -> p.getY()==Y && Math.abs(p.getZ()-Z)<=2 && p.getX()>=WEST-2 && p.getX()<=EAST+2);
+                p -> p.getY()==y && Math.abs(p.getZ()-centerZ)<=2 && p.getX()>=west-2 && p.getX()<=east+2);
     }
 
     public boolean begin() throws IOException {
         if (tick >= 0 || failed || !terrain.reserve()) return false;
         tick = 0;
-        for (int x = WEST-2; x <= WEST+2; x++) if (!column(x, true)) return fail();
+        int dock = BlockPos.containing(line.at(tick)).getX();
+        for (int x = dock-2; x <= dock+2; x++) if (!column(x, true)) return fail();
         return true;
     }
 
     private boolean column(int x, boolean put) {
         var before = (put ? Blocks.AIR : Blocks.QUARTZ_BLOCK).defaultBlockState();
         var after = (put ? Blocks.QUARTZ_BLOCK : Blocks.AIR).defaultBlockState();
-        var region = new AABB(x,Y,Z-2,x+1,Y+1.01,Z+3);
+        var region = new AABB(x,y,centerZ-2,x+1,y+1.01,centerZ+3);
         if (!level.getEntitiesOfClass(Entity.class, region).isEmpty()) return false;
-        for (int z = Z-2; z <= Z+2; z++) {
-            var pos = new BlockPos(x,Y,z);
+        for (int z = centerZ-2; z <= centerZ+2; z++) {
+            var pos = new BlockPos(x,y,z);
             if (!level.isLoaded(pos) || !level.getBlockState(pos).equals(before)) return false;
             level.setBlockAndUpdate(pos, after);
             if (!level.getBlockState(pos).equals(after)) return false;
@@ -68,10 +82,10 @@ public final class SkyShuttle {
         return false;
     }
 
-    public Vec3 world(Vec3 local) { return LINE.worldPoint(tick, local); }
+    public Vec3 world(Vec3 local) { return line.worldPoint(tick, local); }
 
     private boolean supported(Entity entity) {
-        var local = LINE.localPoint(tick, entity.position());
+        var local = line.localPoint(tick, entity.position());
         return entity.level() == level && entity.isAlive() && Math.abs(local.y) < .01
                 && Math.abs(local.x) <= 1.5 && Math.abs(local.z) <= 1.5
                 && level.getBlockState(entity.blockPosition().below()).is(Blocks.QUARTZ_BLOCK);
@@ -84,7 +98,7 @@ public final class SkyShuttle {
 
     public Seat disconnect(Entity entity) {
         if (!attached.remove(entity.getUUID(), entity)) return null;
-        return new Seat(match, entity.getUUID(), LINE.localPoint(tick, entity.position()));
+        return new Seat(match, entity.getUUID(), line.localPoint(tick, entity.position()));
     }
 
     public Vec3 rejoinPoint(Seat seat, Entity actor) {
@@ -99,7 +113,7 @@ public final class SkyShuttle {
 
     public boolean launch(Entity entity, Vec3 relativeVelocity) {
         if (failed || !supported(entity) || !attached.remove(entity.getUUID(), entity)) return false;
-        entity.setDeltaMovement(LINE.onDetach(tick, relativeVelocity));
+        entity.setDeltaMovement(line.onDetach(tick, relativeVelocity));
         entity.setOnGround(false);
         entity.syncVelocity = true;
         return true;
@@ -107,9 +121,9 @@ public final class SkyShuttle {
 
     public boolean step(long next) {
         if (failed || tick < 0 || next != tick+1) return false;
-        var delta = LINE.at(next).subtract(LINE.at(tick));
-        int x = BlockPos.containing(LINE.at(tick)).getX();
-        int direction = BlockPos.containing(LINE.at(next)).getX()-x;
+        var delta = line.at(next).subtract(line.at(tick));
+        int x = BlockPos.containing(line.at(tick)).getX();
+        int direction = BlockPos.containing(line.at(next)).getX()-x;
         if (direction != 0 && !column(x + 3*direction, true)) return fail();
         for (var actor : List.copyOf(attached.values())) {
             if (!supported(actor)) {
@@ -124,6 +138,8 @@ public final class SkyShuttle {
         tick = next;
         return true;
     }
+
+    public void releaseAfterSave() throws IOException { terrain.releaseAfterSave(); }
 
     public TerrainPatch.Result cleanup() throws IOException {
         failed = true;
