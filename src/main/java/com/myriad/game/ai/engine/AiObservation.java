@@ -1,5 +1,6 @@
 package com.myriad.game.ai.engine;
 
+import com.myriad.character.skills.huzuo.TwinControls;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.arena.MatchTempo;
@@ -112,9 +113,12 @@ public record AiObservation(
     }
 
     /** Reticle/chain prompts depend on contact with a target. Release them with the observed frame. */
-    public enum TwinQ { NONE, PULL, LEAP }
+    public enum TwinQ { NONE, PULL }
     public record OwnerHints(int venomLayers, int venomAim, boolean venomJump, TwinQ twinQ, boolean rivetTowReachable,
-                             boolean fullDraw) {
+                             boolean fullDraw, TwinControls.Prompts twins) {
+        public OwnerHints(int layers, int aim, boolean jump, TwinQ twin, boolean tow, boolean fullDraw) {
+            this(layers, aim, jump, twin, tow, fullDraw, null);
+        }
         public OwnerHints(int layers, int aim, boolean jump, TwinQ twin, boolean tow) {
             this(layers, aim, jump, twin, tow, false);
         }

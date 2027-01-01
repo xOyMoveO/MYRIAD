@@ -63,6 +63,16 @@ public final class AiDefense {
         };
     }
 
+    // A ready spell may extend counterReach. It must not make ordinary attacks reach farther.
+    static double tradeRange(AiObservation.SelfState self) {
+        return switch (self.characterId()) {
+            case "hanze", "qingluo", "xuanchen", "yunsheng" -> MagicBullet.MAX_RANGE - .25;
+            case "yike" -> YikeBasicAttack.RANGE - .25;
+            case "luoxia" -> LuoxiaBow.NORMAL_RANGE - .5;
+            default -> 14.5;
+        };
+    }
+
     // Attacks which can answer from cover. Do not count a dash, a ward, a shield or a tether to an ally.
     static double poke(ServerPlayer player, String skill) {
         return switch (skill) {

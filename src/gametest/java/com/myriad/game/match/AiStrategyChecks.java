@@ -1266,9 +1266,11 @@ public final class AiStrategyChecks {
         var chase = sight(alone, "hanze", 25, .30, true);
         h.assertTrue(!AiMacroPlanner.shouldRecallNow(chase, home)
                 && AiDefense.unsafeRecall(chase, 60) && !AiDefense.unsafeRecall(chase, 20),
-                "Outside current range, but a 10-block pursuit fits only the longer channel");
-        h.assertTrue(AiDefense.unsafeRecall(sight(alone, "hanze", 30, .38, true), 50)
-                && !AiDefense.unsafeRecall(sight(alone, "hanze", 30, -.28, true), 50),
+                "Outside current range, but a 13-block pursuit fits only the longer channel");
+        // A 12-block bolt needs five ticks of flight. 45 ticks of sprint close 17.1 blocks.
+        h.assertTrue(AiDefense.unsafeRecall(sight(alone, "hanze", 28, .38, true), 50)
+                && !AiDefense.unsafeRecall(sight(alone, "hanze", 28, -.28, true), 50)
+                && !AiDefense.unsafeRecall(sight(alone, "hanze", 30, .38, true), 50),
                 "Observed sprint and turn away change the intercept deadline");
         h.assertTrue(AiMacroPlanner.shouldRecallNow(sight(alone, "hanze", 72, .28, true), home)
                 && AiMacroPlanner.shouldRecallNow(alone, home)

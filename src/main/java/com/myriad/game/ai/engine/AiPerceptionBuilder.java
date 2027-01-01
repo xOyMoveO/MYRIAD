@@ -264,8 +264,9 @@ public final class AiPerceptionBuilder {
         if ("rivet".equals(data.getCharacterId()) && data.getBuff("g1_rivet_tow_reachable") > 0) return OwnerHints.TOW;
         if ("huzuo".equals(data.getCharacterId())) {
             var twin = TwinControls.read(p);
-            if (twin != null && twin.secondQ()) {
-                return new OwnerHints(0, 0, false, twin.wei() ? TwinQ.LEAP : TwinQ.PULL, false);
+            if (twin != null) {
+                var prompts = twin.prompts();
+                return new OwnerHints(0, 0, false, prompts.pull() ? TwinQ.PULL : TwinQ.NONE, false, false, prompts);
             }
         }
         return OwnerHints.NONE;

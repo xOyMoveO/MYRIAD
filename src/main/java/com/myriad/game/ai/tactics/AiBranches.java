@@ -33,9 +33,18 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
                 template.defenseSpec(), template.cooldownSpec());
     }
 
+    /** Invest in the full relay against a frontline tank or support until pressure calls for defense. */
+    public static boolean duelRelay(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
+        if (hero != CharacterType.HUZUO || tactics.difficulty() != AiDifficulty.HARD
+                || tactics.alternate() || tactics.needMana()) return false;
+        var role = AiHeroPool.roleOf(opponent);
+        return role == AiHeroPool.Role.VANGUARD || role == AiHeroPool.Role.SUPPORT;
+    }
+
     /** Only public picks and the bot's previous round are available at preparation. */
     public static AiBranches duel(CharacterType hero, CharacterType opponent, AiDuelTactics tactics) {
         if (tactics.difficulty() == AiDifficulty.EASY) return null;
+        if (duelRelay(hero, opponent, tactics)) return new AiBranches(false, false, false);
         var role = AiHeroPool.roleOf(opponent);
         return choose(hero, role.isRanged() || tactics.rangedPressure(),
                 role == AiHeroPool.Role.ASSASSIN || tactics.holdCenter(), role.isFrontline(),
@@ -64,7 +73,9 @@ public record AiBranches(boolean passiveB, boolean majorB, boolean ultimateB) {
             case QINUO -> new AiBranches(tanks || screen, screen && !dive || ranged, tanks && !pressured);
             case KEHENG -> new AiBranches(ranged || pressured, dive || !screen, tanks || !carry);
             case YINZHE -> new AiBranches(!ranged, pressured || dive, tanks || carry);
-            case HUZUO -> new AiBranches(ranged || dive, pressured || !screen, dive || carry);
+            // Use the bridge against ranged opponents and preserve the paired root behind a screen.
+            case HUZUO -> new AiBranches(dive || ranged && !screen, dive || pressured || !screen && !ranged,
+                    dive || pressured && !screen);
         };
     }
 }

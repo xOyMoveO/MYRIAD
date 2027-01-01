@@ -265,7 +265,7 @@ public final class AiMicroEngine {
         AiReactionBuffer.TrackedEnemy nearestEnemy = null;
         double nearestEnemyDist = Double.POSITIVE_INFINITY;
         double engageScanRange = dedicatedPveTask ? 13.0 : (diff == AiDifficulty.HARD ? 38.0 : 34.0);
-        double waveEngagementCap = self.role().isRanged() ? 14.5 : 9.5;
+        double waveEngagementCap = self.role().isRanged() ? AiDefense.tradeRange(self) : 9.5;
 
         for (var e : enemies) {
             if (e.isCurrentlyVisible()) {
@@ -280,9 +280,9 @@ public final class AiMicroEngine {
                 }
                 if (dist > engageScanRange) continue;
                 boolean urgentPeel = urgentAlly != null && e.lastKnownPos.distanceToSqr(urgentAlly.pos()) <= 100.0;
-                boolean immediateTrade = e.hasLineOfSight && dist <= (self.role().isRanged() ? 14.5 : 6.5);
+                boolean immediateTrade = e.hasLineOfSight && dist <= (self.role().isRanged() ? AiDefense.tradeRange(self) : 6.5);
                 boolean defensiveShot = baseEmergency && e.hasLineOfSight && self.role().isRanged()
-                        && dist <= (self.role() == AiHeroPool.Role.RANGED_DPS ? 22.0 : 15.0);
+                        && dist <= Math.max(self.counterReach(), AiDefense.tradeRange(self));
                 if (baseEmergency && !defensiveShot && dist > 9.0 && ownCrystal != null && macroGoal != null
                         && e.lastKnownPos.distanceToSqr(macroGoal) > 18.0 * 18.0
                         && e.lastKnownPos.distanceToSqr(ownCrystal) > 18.0 * 18.0) continue;
@@ -299,7 +299,7 @@ public final class AiMicroEngine {
                 // HARD FRONT-TOWER LINE GUARD: NEVER cross behind an alive enemy front tower to chase enemies!
                 // Ranged heroes may poke a visible enemy just behind the tower ONLY if already within shoot range!
                 if (AiTerritorySafety.isBehindFrontEnemyTower(obs, e.lastKnownPos, AiTerritorySafety.BEHIND_FRONT_TOWER_MARGIN)) {
-                    if (!self.role().isRanged() || !e.hasLineOfSight || dist > 14.5) {
+                    if (!self.role().isRanged() || !e.hasLineOfSight || dist > AiDefense.tradeRange(self)) {
                         continue;
                     }
                 }
@@ -364,7 +364,7 @@ public final class AiMicroEngine {
                 && !territoryDanger && (!targetUnderTower || allowDive)
                 && !AiTerritorySafety.isInForbiddenEnemyTerritory(obs, bestVisible.lastKnownPos)
                 && effectiveRatio(bestVisible) <= 0.24f
-                && bestVisible.lastKnownPos.distanceTo(self.pos()) <= (self.role().isRanged() ? 14.5 : 5.5)
+                && bestVisible.lastKnownPos.distanceTo(self.pos()) <= (self.role().isRanged() ? AiDefense.tradeRange(self) : 5.5)
                 && self.hpRatio() >= (nearbyVisibleEnemies >= 2 ? 0.46f : 0.22f)
                 && (nearbyVisibleEnemies <= 1 || hasBackup(obs));
         // A vulnerable target may interrupt a stance lock, but cannot override danger.
@@ -598,7 +598,7 @@ public final class AiMicroEngine {
     /** Stop chasing a kiter on a dead-end route until they return to reach or expose themselves. */
     private boolean shouldBreakPursuit(AiObservation.SelfState self, AiReactionBuffer.TrackedEnemy e,
             double dist, AiDifficulty diff, long now) {
-        boolean reachable = e.hasLineOfSight && (dist <= (self.role().isRanged() ? 14.5 : 3.6)
+        boolean reachable = e.hasLineOfSight && (dist <= (self.role().isRanged() ? AiDefense.tradeRange(self) : 3.6)
                 || (!self.role().isRanged() && self.escapeReady() && dist <= 8.0));
         if (reachable || e.crowdControlled && dist <= 12.0) {
             if (e.id.equals(abandonedTarget)) abandonedTarget = null;
@@ -644,7 +644,7 @@ public final class AiMicroEngine {
         boolean easy = diff == AiDifficulty.EASY;
         boolean hard = diff == AiDifficulty.HARD;
         double hpRatio = effectiveRatio(e);
-        double reach = self.role().isRanged() ? 14.5 : self.escapeReady() ? 9.0 : 4.0;
+        double reach = self.role().isRanged() ? AiDefense.tradeRange(self) : self.escapeReady() ? 9.0 : 4.0;
         if (hard) reach = Math.max(reach, AiHardTrade.bowRange(obs, e));
         boolean actionable = e.hasLineOfSight && dist <= reach;
         double score = 10.0 - dist * (easy ? 0.65 : 0.36);
