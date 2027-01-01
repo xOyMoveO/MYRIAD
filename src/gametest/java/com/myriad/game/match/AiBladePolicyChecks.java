@@ -1,6 +1,11 @@
 package com.myriad.game.match;
 
+import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
+import com.myriad.character.FirstGroupSkills;
+import com.myriad.character.HeroProgression;
+import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVisuals;
 import com.myriad.character.skills.jie.JieBlade;
 import com.myriad.character.skills.jie.JieState;
 import com.myriad.character.skills.lingyuan.EmbeddedSwords;
@@ -9,9 +14,12 @@ import com.myriad.character.skills.sulan.GaleThrustSkill;
 import com.myriad.character.skills.sulan.WindEyes;
 import com.myriad.character.skills.yingxiao.ShadowClones;
 import com.myriad.game.ai.AiActionGateway;
+import com.myriad.game.ai.AiDifficulty;
 import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.ai.engine.AiDuelTactics;
 import com.myriad.game.ai.engine.AiMicroEngine.Decision;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
+import com.myriad.game.ai.tactics.AiBranches;
 import com.myriad.game.ai.tactics.AiHeroCombatRouter;
 import com.myriad.game.ai.tactics.AiMacroPlanner;
 import com.myriad.game.ai.tactics.AiProgressionManager;
@@ -31,6 +39,10 @@ final class AiBladePolicyChecks {
         shadows(f);
         bait(f);
         crescent(f);
+        jieRoutes(f);
+        jieTiers(f);
+        breathOnly(f);
+        huntOverrun(f);
         huntDirection(f);
         duelTarget(f);
         riftRecall(f);
@@ -283,6 +295,104 @@ final class AiBladePolicyChecks {
         router.onTickCombat(p, f.seat(), obs, f.memory(), micro, p.motion(), actions, f.now());
         f.check(!JieState.isolated(p) && RecallSystem.isChanneling(p), "Normal recall resumes immediately after return");
         RecallSystem.cancel(p);
+    }
+
+    private static void jieRoutes(AiPolicyFixture f) {
+        for (boolean duel : new boolean[]{false, true}) {
+            for (int style = 0; style < 3; style++) {
+                var plan = HeroProgression.plan("jie", style, duel);
+                f.check(plan.branches() == new int[]{1, 0, 7}[style] && plan.order().valid()
+                        && plan.order().choice(0) == Option.ARMOR_PIERCE.choice, "Jie recommendation " + style);
+            }
+        }
+        for (var difficulty : new AiDifficulty[]{AiDifficulty.NORMAL, AiDifficulty.HARD}) {
+            var tactics = new AiDuelTactics(difficulty, null);
+            var front = AiBranches.duel(CharacterType.JIE, CharacterType.CHIXIAO, tactics);
+            var carry = AiBranches.duel(CharacterType.JIE, CharacterType.LUOXIA, tactics);
+            var build = new AiProgressionManager(CharacterType.JIE, false, front).build();
+            f.check(front.mask() == 7 && carry.mask() == 0 && build.strengthSpec() == Option.ARMOR_PIERCE
+                    && build.attributePriority().get(1).equals("speed"), "Jie adapts branches and stats together");
+        }
+        var mixed = new AiProgressionManager(CharacterType.JIE, false, AiBranches.fromMask(4));
+        var p = f.setup("jie", mixed, 6);
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.check(PlayerDataProvider.get(p).getBuff("jie_fold_lock") > 0, "A stationary opening allows Fold without a seam");
+
+        mixed = new AiProgressionManager(CharacterType.JIE, false, AiBranches.fromMask(2));
+        p = f.setup("jie", mixed, 8);
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.advance(8);
+        f.target().setPos(p.position().add(2.8, 0, 0));
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.advance(11);
+        f.check(!JieState.isolated(p) && PlayerDataProvider.get(p).getBuff("jie_barrier_wave") > 0,
+                "Jie does not discard an active wave to enter Solitary Sky");
+    }
+
+    private static void jieTiers(AiPolicyFixture f) {
+        // The same wounded enemy at two ranges. Only the decision tier changes.
+        for (var tier : AiDifficulty.values()) {
+            for (double distance : new double[]{7.5, 9}) {
+                var p = f.setup("jie", false, distance);
+                f.target().setHealth(f.target().getMaxHealth() * .25f);
+                f.prime(tier);
+                play(f, Stance.ENGAGE);
+                f.advance(8);
+                boolean chase = tier == AiDifficulty.HARD || tier == AiDifficulty.NORMAL && distance < 8;
+                f.check(JieState.outside(p) == chase, "Rift approach " + tier + " at " + distance);
+                if (!chase) continue;
+                // Align to the actual 16-tick emission, independent of the fixture's start tick.
+                for (int i = 0; i < 16 && f.obs().ownerHints().riftCue() == null; i++) f.advance(1);
+                f.check(f.memory().latestAvailable().ownerHints().riftCue() == null, "No instant ripple " + tier);
+                f.advance(7);
+                var cue = f.memory().latestAvailable().ownerHints().riftCue();
+                f.check(cue != null && cue.ripple() && f.obs().visibleEnemies().isEmpty(),
+                        "A delayed owner ripple is not an attackable body " + tier);
+                var move = f.think(Stance.ENGAGE);
+                f.check(move.moveOverride() != null && move.moveOverride().forward() > 0
+                        && move.targetId() == null, "Jie walks toward the ripple without locking " + tier);
+                f.check(f.think(Stance.RETREAT).moveOverride() == null, "Retreat cancels the cue approach");
+            }
+        }
+    }
+
+    private static void breathOnly(AiPolicyFixture f) {
+        var route = new AiProgressionManager(CharacterType.JIE, false, AiBranches.fromMask(1));
+        var p = f.setup("jie", route, 3);
+        f.target().setHealth(f.target().getMaxHealth() * .7f);
+        var data = PlayerDataProvider.get(p);
+        for (String skill : new String[]{"jie_gouyue", "jie_tanyue", "jie_gutian"}) data.setCooldown(skill, 100);
+        f.prime();
+        play(f, Stance.ENGAGE);
+        f.advance(8);
+        for (int i = 0; i < 24 && f.obs().ownerHints().riftCue() == null; i++) f.advance(1);
+        f.advance(7);
+        var cue = f.memory().latestAvailable().ownerHints().riftCue();
+        f.check(cue != null && !cue.ripple() && cue.point().distanceTo(p.position().add(2, 0, 0)) < .01
+                        && f.obs().visibleEnemies().isEmpty(), "Breath carries only the two-block sound marker");
+        var move = f.think(Stance.ENGAGE);
+        f.check(move.targetId() == null && move.moveOverride() != null && move.moveOverride().forward() > 0,
+                "Follow the heard direction without acquiring the injured player");
+    }
+
+    private static void huntOverrun(AiPolicyFixture f) {
+        var p = f.setup("jie", false, 3.1);
+        f.prime();
+        play(f, Stance.POKE);
+        var ring = AbilityRuntime.context(f.target(), FirstGroupSkills.node("jie", 1));
+        var far = p.position().add(7, 0, 0);
+        AbilityVisuals.field(ring, far, 3.5, 50);
+        f.advance(8);
+        var frame = f.memory().latestAvailable();
+        f.check(frame.nearDanger(far, 0) && !frame.unsafeDash(p.position().add(2.2, 0, 0)),
+                "Only the full seven-block Moon Hunt path runs into danger");
+        play(f, Stance.ENGAGE);
+        f.check(PlayerDataProvider.get(p).getBuff("jie_hunt_second") > 0 && p.distanceTo(f.target()) > 3,
+                "Hold the second cut when the target can dodge and expose the far end");
+        AbilityVisuals.cancelSkill(ring);
     }
 
     private static void huntDirection(AiPolicyFixture f) {

@@ -4,6 +4,8 @@ import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.SkillTargets;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.ai.MatchControl;
 import com.myriad.player.PlayerDataProvider;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,6 +33,7 @@ final class SilverWake extends JieRework.Art {
         if (PlayerDataProvider.get(p).skillLevel("jie_liubai") <= 0) return;
         Cast c = AbilityRuntime.context(p, com.myriad.character.FirstGroupSkills.byId("jie_liubai"));
         var origin = p.position();
+        long started = c.now();
         com.myriad.character.ability.AbilityVisuals.emit(c,2,origin.add(0,.06,0),origin.add(0,0,1),RADIUS,360,DURATION_TICKS,false);
         var layer = SolitarySky.layer(p);
         var contacts = new HashMap<UUID,Contact>();
@@ -57,6 +60,9 @@ final class SilverWake extends JieRework.Art {
                         && crossed(previous.point.subtract(origin), pos.subtract(origin));
                 if (!inside && !crossedEdge) continue;
                 affected.add(id);
+                if (t instanceof ServerPlayer victim && (victim instanceof AiHeroPlayer || MatchControl.driving(victim))) {
+                    MatchControl.warnings(victim).spentSilverWake(p.getId(), started);
+                }
                 JieAudio.play(p,pos,"string",.66f,1f);
                 com.myriad.character.ability.AbilityVisuals.burst(c,pos.add(0,.65,0),1.05);
                 if (!JieCombat.immune(t)) JieState.slow(c,t,.45f+.09f*(c.rank-1),30+2*(c.rank-1));

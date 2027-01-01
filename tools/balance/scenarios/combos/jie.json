@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "scenarioId": "jie.zero_preparation",
-  "scenarioVersion": 1,
-  "baselineCommit": "b944c6cd",
+  "scenarioVersion": 2,
+  "baselineCommit": "91de68ea",
   "role": "jie",
   "applicableBuilds": "all_terminal_combinations",
   "category": "zero_preparation",
@@ -35,6 +35,7 @@
     "jie_gouyue": {
       "source": "src/main/java/com/myriad/character/skills/jie/MoonHook.java",
       "range": 6.5,
+      "motion": 3,
       "events": [
         {
           "kind": "jie_hook",
@@ -45,26 +46,30 @@
     },
     "jie_ruxi": {
       "source": "src/main/java/com/myriad/character/skills/jie/RiftWalk.java",
+      "motion": 6,
       "events": [
         {
           "kind": "jie_ruxi",
-          "at": 0
+          "at": 6,
+          "clock": "action_tick"
         }
       ]
     },
     "jie_tanyue": {
       "source": "src/main/java/com/myriad/character/skills/jie/MoonHunt.java",
-      "range": 4.0,
+      "range": 3.5,
+      "motion": 3,
       "events": [
         {
           "kind": "jie_tanyue",
-          "at": 2,
+          "at": 3,
           "clock": "action_tick"
         }
       ]
     },
     "jie_hengguan": {
       "source": "src/main/java/com/myriad/character/skills/jie/RiftBarrier.java",
+      "motion": 4,
       "events": [
         {
           "kind": "jie_hengguan",
@@ -76,6 +81,7 @@
     "jie_gutian": {
       "source": "src/main/java/com/myriad/character/skills/jie/SolitarySky.java",
       "range": 4.0,
+      "motion": 9,
       "events": [
         {
           "kind": "jie_gutian",
@@ -87,10 +93,11 @@
     "jie_hefeng": {
       "source": "src/main/java/com/myriad/character/skills/jie/FoldHeavens.java",
       "range": 9.0,
+      "motion": 24,
       "events": [
         {
           "kind": "jie_hefeng",
-          "at": 14,
+          "at": 20,
           "clock": "action_tick"
         }
       ]
@@ -148,7 +155,7 @@
         "control",
         "damage"
       ],
-      "reason": "合成轨按敌方位于 2.8 格银环内简化触发留白减速与 3 跳真伤，未模拟敌人绕边避环。"
+      "reason": "合成轨按敌方位于 3.5 格银环内简化触发留白减速与 3 跳真伤，未模拟敌人绕边避环。"
     },
     "jie_ruxi": {
       "axes": [
@@ -175,7 +182,7 @@
   "scripted": [
     {
       "scenarioId": "jie.rift_backstab_opener",
-      "scenarioVersion": 1,
+      "scenarioVersion": 2,
       "category": "ambush",
       "status": "candidate_l3_partial",
       "applicableBuilds": [
@@ -184,7 +191,7 @@
         "jie_hefeng"
       ],
       "startState": {
-        "distance": 3.8,
+        "distance": 3.2,
         "preconditions": [
           "入隙起手贴近后返回触发破界首击与留白银环，再衔接钩月背刺与探月。"
         ]
