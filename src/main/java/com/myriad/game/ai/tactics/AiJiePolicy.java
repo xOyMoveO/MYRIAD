@@ -9,7 +9,6 @@ import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine.Stance;
 import com.myriad.player.PlayerDataProvider;
 import java.util.UUID;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** Moon Hook into a duel/three cuts, or a ranged seam folded across the enemy front. */
@@ -121,12 +120,12 @@ final class AiJiePolicy extends AiHeroPolicy {
         } else if (!hunt) {
             if (c.ready(3) && !JieState.isolated(c.player()) && !hook && d < 3.65 && !lastHit
                     && (engage || peel) && self.hpRatio() > (peel ? .42 : .56)
-                    && !insideDuelTarget(c)) return shot(3, 0);
+                    && !insideTarget(c)) return shot(3, 0);
         }
         if (c.majorB()) {
             if (!wave && c.ready(2) && d <= 10.5 && (!lastHit || d > 6.45 || !c.ready(0))) return cast(2);
         } else if (!hunt && c.ready(2) && d < 3.45) return shot(2, 0);
-        if (c.ready(0) && !hook && d < 6.45 && firstHookTarget(c) && (!wave || peel || d < 4 || lastHit)) return shot(0, 0);
+        if (c.ready(0) && !hook && d < 6.45 && firstInLine(c) && (!wave || peel || d < 4 || lastHit)) return shot(0, 0);
         if (phase && !hunt && !hook && !wave && !lastHit && (c.incoming() || pressure && self.hpRatio() < .45f)) {
             return cast(1);
         }
@@ -135,35 +134,6 @@ final class AiJiePolicy extends AiHeroPolicy {
             if (c.safe(self.pos().add(away))) return track(0).move(BACK);
         }
         return strike(c);
-    }
-
-    private static boolean firstHookTarget(Context c) {
-        Vec3 from = c.obs().self().pos();
-        Vec3 line = c.focus().lastKnownPos.subtract(from).multiply(1, 0, 1);
-        double length = line.length();
-        Vec3 direction = line.normalize();
-        for (var body : c.obs().visibleEnemies()) {
-            if (!body.id().equals(c.focus().id) && body.lineOfSight()
-                    && inFront(from, direction, length, body.pos())) return false;
-        }
-        for (var unit : c.obs().objectives()) {
-            if (unit.isMinion() && unit.health() > 0 && unit.faction() != c.obs().self().faction()
-                    && inFront(from, direction, length, unit.pos())) return false;
-        }
-        return true;
-    }
-
-    private static boolean inFront(Vec3 from, Vec3 direction, double length, Vec3 body) {
-        var offset = body.subtract(from);
-        double along = offset.dot(direction);
-        return along > 0 && along < length - .3 && Math.abs(offset.y) < 1.8
-                && Math.abs(offset.x * direction.z - offset.z * direction.x) < .9;
-    }
-
-    private static boolean insideDuelTarget(Context c) {
-        // Cast.target needs an entering face. Estimate the standing hitbox from released sight only.
-        var center = c.focus().lastKnownPos.add(0, .9, 0);
-        return AABB.ofSize(center, .6, 1.8, .6).inflate(.65).contains(c.obs().self().eyePos());
     }
 
     private Plan farm(Context c) {

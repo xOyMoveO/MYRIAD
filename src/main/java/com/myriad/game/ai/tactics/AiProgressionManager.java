@@ -516,14 +516,20 @@ public final class AiProgressionManager {
         observedArmor = history.armor();
     }
 
+    /** The twin relay prioritizes Q and strength. The decoy route invests in survival and W. */
+    public static int standardStyle(CharacterType hero, boolean alternate, HeroBuild build) {
+        if (hero == CharacterType.HUZUO) return AiBranches.of(build).passiveB() ? 2 : 0;
+        return alternate ? 2 : 1;
+    }
+
     /** Change only future priorities. Keep the actual policy's mutually exclusive branches. */
     private com.myriad.character.BuildOrder path() {
-        return paths[switch (focus) {
-            case GUARD -> 0;
-            case RESOURCE -> 2;
-            case PROTECT, PRESSURE -> 1;
-            case STANDARD -> alternate ? 2 : 1;
-        }];
+        if (focus == BuildAdaptation.Focus.STANDARD) return paths[standardStyle(hero, alternate, selectedBuild)];
+        if (hero == CharacterType.HUZUO) {
+            // The twin recommendations list relay, resource and defense in this order.
+            return paths[switch (focus) { case GUARD -> 2; case RESOURCE -> 1; default -> 0; }];
+        }
+        return paths[switch (focus) { case GUARD -> 0; case RESOURCE -> 2; default -> 1; }];
     }
 
     private String nextSkill(PlayerData data) {

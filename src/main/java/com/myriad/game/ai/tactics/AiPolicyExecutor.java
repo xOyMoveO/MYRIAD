@@ -156,6 +156,9 @@ final class AiPolicyExecutor {
             Vec3 eye = plan.origin() != null ? plan.origin() : player.getEyePosition();
             if (c.enemy()) {
                 double height = plan.speed() <= 0 && c.distance() < 5 ? 1.25 : 1;
+                // A returning dart must clear the floor after passing through a nearby target.
+                if (hero == CharacterType.HUZUO && plan.slot() == AiHeroPolicy.CUSTOM
+                        && policy.customSlot(plan.code()) == AiHeroPolicy.BASIC && plan.speed() > 0) height = 1.25;
                 aim = memory.predictedAimPoint(focus.id, eye, focus.lastKnownPos.add(0, height, 0),
                         focus.lastKnownVel, flight);
             }

@@ -20,7 +20,7 @@ public final class AiHardTrade {
                 || !target.isCurrentlyVisible()) return 0;
         var cue = obs.cueFor(target.id);
         if (cue == null || cue.publicLead() < 0 || !cue.visibleToTeam()) return 0;
-        return obs.ownerHints().fullDraw() ? LuoxiaRework.STEADY_RANGE - 1.5 : LuoxiaBow.NORMAL_RANGE - .6;
+        return obs.ownerHints().fullDraw() ? LuoxiaRework.STEADY_RANGE - 1 : LuoxiaBow.NORMAL_RANGE - .6;
     }
 
     static boolean follow(AiObservation obs, TrackedEnemy target, long now) {

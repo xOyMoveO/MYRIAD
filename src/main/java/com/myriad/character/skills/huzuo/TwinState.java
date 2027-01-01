@@ -475,12 +475,15 @@ public final class TwinState {
         return available;
     }
 
+    Duet.Mark displayedMark() {
+        return chain.marks.values().stream().max(Comparator.comparingLong(m->Math.max(m.until,m.applause))).orElse(null);
+    }
     TwinViewPayload snapshot() {
         var at=solo()?solo.mask:actor.position();
         var vec=at.subtract(p.position());
         int flags=(partner.blocked?1:0)|(warning>now()?2:0)|(alarm>now()?4:0)|(actor!=null && actor.controlled()?8:0)|(partner.recall>0?16:0);
         int e=rank(5)>0?5:4,r=rank(7)>0?7:6;
-        var marked=chain.marks.values().stream().max(Comparator.comparingLong(m->Math.max(m.until,m.applause))).orElse(null);
+        var marked=displayedMark();
         int recast=(!wei && ropeUntil>now())?1:0;
         if (!wei && company.target(false)!=null) recast|=2;
         if (company.target(true)!=null) recast|=8;
