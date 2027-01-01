@@ -236,14 +236,15 @@ public final class AiEncounterCapture {
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
             client.runOnClient(mc -> SkyView.awaken());
             // Fixed inspection points after the input check. These are not traversal evidence.
-            for (var name : List.of("dock","temple","strike","overlook")) {
+            for (var name : List.of("dock","temple","strike","east","overlook")) {
                 execute(client,server,()->{
                     var p=server.getPlayerList().getPlayer(host);
                     if (name.equals("overlook")) p.setGameMode(GameType.SPECTATOR);
                     switch (name) {
                         case "dock" -> p.teleportTo(arena,-29.5,99,-17.5,Set.of(),-56,9,true);
                         case "temple", "strike" -> p.teleportTo(arena,-22.5,103,.5,Set.of(),-90,-18,true);
-                        case "overlook" -> p.teleportTo(arena,-45,137,48,Set.of(),-137,29,true);
+                        case "east" -> p.teleportTo(arena,23.5,103,.5,Set.of(),90,-18,true);
+                        case "overlook" -> p.teleportTo(arena,-37,139,41,Set.of(),-137,25,true);
                     }
                 });
                 client.waitTicks(name.equals("strike") ? 44 : 28);

@@ -41,7 +41,7 @@ public final class SkyCity {
 
     private static boolean airspace(BlockPos p) {
         int x = Math.abs(p.getX()), z = Math.abs(p.getZ()), y = p.getY();
-        if (x>35 || z>34 || y<89 || y>119) return false;
+        if (x>35 || z>34 || y<89 || y>126) return false;
         if (x<=27 && Math.abs(z-18)<=2 && y==98) return false;
         return (x>=25 && z>=3) || z<=3 || x<=10 && z<=10;
     }
@@ -113,7 +113,7 @@ public final class SkyCity {
                 default -> x==0 || z==0 ? RIB : TRIM;
             };
             b.at(x,102,z,tile);
-            if (radius==9 && Math.abs(z)>1) {
+            if (radius==9 && Math.abs(z)>1 && !(Math.abs(x)==4 && Math.abs(z)==8)) {
                 b.at(x,103,z,TRIM);
                 b.at(x,104,z,Math.abs(x)%4==0 ? LIGHT : TEAL);
             }
@@ -121,7 +121,7 @@ public final class SkyCity {
             if (radius<=5 && radius>=4) b.at(x,100,z,SAND);
         }
         for (int side : new int[]{-1,1}) for (int bank : new int[]{-1,1}) {
-            int x=6*side,z=6*bank;
+            int x=4*side,z=8*bank;
             for (int y=103;y<=113;y++) b.at(x,y,z,switch(y) {
                 case 103,109 -> INLAY;
                 case 104,110 -> CARVED;
@@ -137,8 +137,8 @@ public final class SkyCity {
         }
         for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
             double r=Math.hypot(x,z);
-            if (r>=7.55 && r<8.55) b.at(x,114,z,Math.abs(x)==Math.abs(z) ? LIGHT : INLAY);
-            if (r>=4.5 && r<5.5) b.at(x,116,z,x*z==0 ? LIGHT : TEAL);
+            if (r>=7.55 && r<8.55) b.at(x,123,z,Math.abs(x)==Math.abs(z) ? LIGHT : INLAY);
+            if (r>=4.5 && r<5.5) b.at(x,125,z,x*z==0 ? LIGHT : TEAL);
         }
     }
 

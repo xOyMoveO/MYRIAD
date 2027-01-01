@@ -8,6 +8,8 @@ import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyCity;
 import java.util.UUID;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 final class SkyCityChecks {
@@ -21,6 +23,15 @@ final class SkyCityChecks {
             s.check(level.getBlockState(c.pos()).is(Blocks.AIR),"CF-1 nonair "+c);
         s.check(city.install() && !city.install(),"seven island reservation");
         try {
+            // Ensure the crown never masks the eye or core from either approach, including a jump.
+            for (int side : new int[]{-1,1}) for (double height : new double[]{104.62,105.87}) {
+                var eye = new Vec3(.5+side*23,height,.5);
+                for (double y : new double[]{113.25,117.25,120}) {
+                    var line = new ClipContext(eye,new Vec3(.5,y,.5),ClipContext.Block.COLLIDER,
+                            ClipContext.Fluid.NONE,s.players.getFirst());
+                    s.check(level.clip(line).getType()==HitResult.Type.MISS,"masked boss "+side+" "+y);
+                }
+            }
             int[] travel = new int[4];
             int i=0;
             for (SkyApproach approach : city.islands()) {
