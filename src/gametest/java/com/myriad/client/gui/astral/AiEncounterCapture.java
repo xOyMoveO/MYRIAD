@@ -202,7 +202,36 @@ public final class AiEncounterCapture {
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().attack()==0,40);
         client.waitTicks(20);
         System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sweep"));
-        execute(client,server,()->GameManager.get().stopSkyTrial());
+        execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                .5,103,-1.5,Set.of(),0,20,true));
+        for (int i=24;i>0;i--) {
+            int expected=i-1;
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.WARDEN,80);
+            client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().health()==expected,60);
+        }
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.CLAIM,80);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().progress()>20,60);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-core"));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.HELD,80);
+        execute(client,server,()->{
+            if (!host.equals(GameManager.skyBattle().snapshot().owner())) throw new AssertionError("Wrong holder");
+            server.getPlayerList().getPlayer(host).teleportTo(arena,.5,81,.5,Set.of(),0,5,true);
+        });
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.MID,80);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.WARNING,80);
+        client.waitTicks(8);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-deploy"));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.FORTRESS,100);
+        execute(client,server,()->{
+            var objective=GameManager.skyBattle().snapshot();
+            if (objective.site()!=SkyEncounter.Site.MID || objective.phase()!=SkyEncounter.Phase.FORTRESS)
+                throw new AssertionError("Wrong fortress");
+            System.out.println("[realmfall-client] PASS 24 shell hits, claim and deployment");
+            GameManager.get().stopSkyTrial();
+        });
         client.waitFor(mc->SkyBattleView.current()==null,30);
     }
 
@@ -275,7 +304,10 @@ public final class AiEncounterCapture {
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-landing"));
             client.runOnClient(mc -> SkyView.awaken());
             skyRings(client,server,host);
-            client.runOnClient(mc -> SkyView.awaken());
+            client.runOnClient(mc -> {
+                SkyView.show(route,2,false,0,true);
+                SkyView.awaken();
+            });
             // Fixed inspection points after the input check. These are not traversal evidence.
             for (var name : List.of("dock","temple","strike","east","overlook")) {
                 execute(client,server,()->{

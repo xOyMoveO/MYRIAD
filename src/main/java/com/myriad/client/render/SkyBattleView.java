@@ -53,7 +53,9 @@ public final class SkyBattleView {
     }
 
     private static int nextBeam(int left) {
-        for (int t:new int[]{460,390,320}) if (left>=t) return left-t;
+        if (left>=460) return left-460;
+        if (left>=390) return left-390;
+        if (left>=320) return left-320;
         return -1;
     }
 
@@ -99,9 +101,11 @@ public final class SkyBattleView {
                     var ring=new SkyView.Halo(pose,buf,p.add(0,.055,0));
                     ring.band(1.45,.085,0,0,64,GOLD);
                     ring.band(1.68,.035,0,0,64,TEAL);
+                    var gem=new SkyView.Halo(pose,buf,p.add(0,.94,0));
+                    gem.crystal(.32,.57,.22);
                     for (int j=0;j<counts[i];j++) {
-                        var crown=new SkyView.Halo(pose,buf,p.add(0,.6+.42*j,0));
-                        for (int k=0;k<4;k++) crown.diamond(.28,k*Math.PI/2,.25,.215,GOLD);
+                        var crown=new SkyView.Halo(pose,buf,p.add(0,.34+.19*j,0));
+                        crown.band(.59+.06*j,.042,.12,0,48,GOLD);
                     }
                 }
             }
@@ -109,7 +113,9 @@ public final class SkyBattleView {
             if (f.phase()==Phase.CORE) {
                 new SkyView.Halo(pose,buf,origin).band(3,.09,0,0,64,TEAL);
                 var gem=new SkyView.Halo(pose,buf,origin.add(0,1.15,0));
-                for (int i=0;i<8;i++) gem.diamond(.43,i*Math.PI/4,.79,.18,GOLD);
+                gem.crystal(.51,.85,.18);
+                gem.band(.87,.045,.46,0,64,GOLD);
+                gem.band(.96,.026,-.46,0,64,GOLD);
             }
             if (f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS) {
                 var center=Site.values()[f.site()].center.subtract(camera);

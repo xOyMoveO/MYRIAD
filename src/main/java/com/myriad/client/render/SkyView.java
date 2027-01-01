@@ -192,6 +192,33 @@ public final class SkyView {
             buf.addVertex(pose,(float)(center.x+x*Math.cos(phase)-z*Math.sin(phase)),
                     (float)(center.y+z*tilt),(float)(center.z+x*Math.sin(phase)+z*Math.cos(phase))).setColor(color);
         }
+        private static final double[] radii={0,.78,1,1,.74,0};
+        private static final double[] heights={-1,-.29,-.055,.055,.33,1};
+        private static final int[][] palette={
+            {0xff124b68,0xff17627d,0xff257f92,0xff1b566b},
+            {0xff168591,0xff3ec6cb,0xff67dfdb,0xff23a7b3},
+            {0xffba782f,0xffe6a440,0xffffda78,0xfffff0bd},
+            {0xff5ce0db,0xff98f4e7,0xfff0fffb,0xff45bacc},
+            {0xff126883,0xff31bec9,0xffadfff3,0xff21889d}
+        };
+
+        /** Cut crystal with two bevels and a narrow metal girdle. Continuous faces at every scale. */
+        void crystal(double size,double height,double turn) {
+            for (int i=0;i<8;i++) {
+                double a=turn+i*Math.TAU/8,b=turn+(i+1)*Math.TAU/8;
+                for (int j=0;j<5;j++) {
+                    int color=palette[j][i%4];
+                    facet(a,radii[j]*size,heights[j]*height,color);
+                    facet(a,radii[j+1]*size,heights[j+1]*height,color);
+                    facet(b,radii[j+1]*size,heights[j+1]*height,color);
+                    facet(b,radii[j]*size,heights[j]*height,color);
+                }
+            }
+        }
+        void facet(double angle,double radius,double y,int color) {
+            buf.addVertex(pose,(float)(center.x+Math.cos(angle)*radius),(float)(center.y+y),
+                    (float)(center.z+Math.sin(angle)*radius)).setColor(color);
+        }
         void diamond(double radius, double angle, double height, double width, int color) {
             double dx=Math.cos(angle), dz=Math.sin(angle);
             float x=(float)(center.x+dx*radius), y=(float)center.y, z=(float)(center.z+dz*radius);
