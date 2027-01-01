@@ -179,7 +179,7 @@ final class RealmDuoChecks {
                 shuttle(server);
                 return;
             }
-            if (ground==null) {
+            if (trial==null) {
                 check(gm.trialSeats().size()==6 && AiMatchRuntime.aiPlayers().size()==4,"six active seats");
                 gates=signal("gates");
                 aperture=signal("aperture");
@@ -193,9 +193,13 @@ final class RealmDuoChecks {
                     strip.install();
                 }
                 var scene=new Probe();
-                ground=new TrialGround(root.resolve("world"),site,scene);
-                for (var c:ground.cells()) level.getChunkAt(c.pos());
-                check(ground.install(),"unobstructed site");
+                // This journey owns its own surveyed strip and landing. Installing the
+                // unrelated centre court would create a second journal under the lane AI.
+                if (strip==null) {
+                    ground=new TrialGround(root.resolve("world"),site,scene);
+                    for (var c:ground.cells()) level.getChunkAt(c.pos());
+                    check(ground.install(),"unobstructed site");
+                }
                 trial=new RealmTrial(crossing!=null || beast!=null?"colossus":gravity!=null?"inversion":sea!=null?"whalesea":gates || aperture?"gatestation":"convergence",scene,site,gm.getMatchElapsedTicks(level.getGameTime()),gm.trialSeats());
                 gm.attachRealmTrial(trial);
                 Myriad.LOGGER.info("[realm-duo] installed session={}",site.session());
@@ -499,6 +503,7 @@ final class RealmDuoChecks {
     private final Map<UUID,Integer> contacts=new HashMap<>();
     private final Map<UUID,Integer> phases=new HashMap<>();
     private double largestStep,largestWalk,contactError;
+    private double separation=Double.POSITIVE_INFINITY;
     private int checked,chunkPeak;
     private long physicsPeak;
     private String badCrossing;
@@ -507,6 +512,12 @@ final class RealmDuoChecks {
     private void monitor(RealmScene.Frame frame,long nanos) {
         if (round==0 || dropped || badCrossing!=null) return;
         physicsPeak=Math.max(physicsPeak,nanos);
+        separation=Math.min(separation,humans.getFirst().position().distanceTo(humans.getLast().position()));
+        if (separation<2) {
+            badCrossing="adjacent carriers at "+frame.tick()+" gap="+separation;
+            Myriad.LOGGER.error("[realm-duo] {}",badCrossing);
+            return;
+        }
         chunkPeak=Math.max(chunkPeak,frame.site().level().getChunkSource().getLoadedChunksCount());
         for (var player:humans) {
             var id=player.getUUID();
@@ -573,6 +584,7 @@ final class RealmDuoChecks {
             Myriad.LOGGER.info("[realm-duo] continuous checked={} maxStep={} maxWalk={} toeSamples={}/{} maxGap={} peakChunks={} peakPhysicsNs={} cells={} columns={}",
                     checked,largestStep,largestWalk,contacts.get(p.getUUID()),contacts.get(o.getUUID()),contactError,chunkPeak,
                     physicsPeak,strip.size(),strip.chunks());
+            Myriad.LOGGER.info("[realm-duo] minimum separation={}",separation);
             dropped=true;
             o.connection.disconnect(net.minecraft.network.chat.Component.literal("Realmfall crossing test"));
         } else if (dropped && !resumed) {
@@ -586,11 +598,13 @@ final class RealmDuoChecks {
             Myriad.LOGGER.info("[realm-duo] resumed tick={} feet={} step={}",trial.tick(),next.position(),crossing.phase(next.getUUID()));
         } else if (resumed && signal("finish")) {
             gm.resetToLobby(server,true);
+            check(GameManager.realmTrial()==null && crossing.beast(p)==null && crossing.beast(o)==null,
+                    "crossing view after lobby");
+            check(ground==null && !Files.exists(root.resolve("world/realm-trial.json")),"unexpected centre court");
             strip.restore();
-            check(GameManager.realmTrial()==null && crossing.beast(p)==null && ground.restore()
-                    && server.saveEverything(true,true,true),"crossing release");
+            check(server.saveEverything(true,true,true),"crossing save barrier");
             strip.releaseAfterSave();
-            ground.releaseAfterSave();
+            check(!Files.exists(root.resolve("world/realm-crossing.json")),"crossing journal retained");
             finished=true;
             Myriad.LOGGER.info("[realm-duo] PASS run={} exact inputs=4 participants=6 restored and saved",run);
         }

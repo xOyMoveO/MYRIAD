@@ -23,7 +23,7 @@ public final class WorldbearerRender {
     private static final double UNIT=8, PREVIEW=1d/80;
     private record Model(int[][] faces,Part[] parts) {}
     private record Part(String id,int lod,int group,int eye,int rgb,int cap,double[] vertices) {}
-    private record Piece(int lod,int group,int eye,boolean lake,int[] colors,float[] xyz,AABB bounds) {}
+    private record Piece(int lod,int group,int eye,boolean lake,int[] colors,float[] xyz,float[][] tiled,AABB bounds) {}
 
     private static final class Mesh {
         static final long START=System.nanoTime();
@@ -50,10 +50,12 @@ public final class WorldbearerRender {
             for (var v:points) bounds=bounds.minmax(new AABB(v,v));
             var xyz=new float[72];
             var colors=new int[6];
+            var tiled=new float[6][];
             int n=0;
             for (int i=0;i<6;i++) {
                 var face=SOURCE.faces[i];
                 Vec3 a=points[face[0]];
+                tiled[i]=subdivide(a,points[face[1]],points[face[2]],points[face[3]]);
                 var normal=points[face[1]].subtract(a).cross(points[face[3]].subtract(a)).normalize();
                 int base=normal.y>.65?p.cap:p.rgb;
                 double light=.86+.19*normal.y-.10*normal.x-.05*normal.z;
@@ -65,8 +67,30 @@ public final class WorldbearerRender {
                     xyz[n++]=(float)v.z;
                 }
             }
-            return new Piece(p.lod,p.group,p.eye,p.id.equals("lake"),colors,xyz,bounds);
+            return new Piece(p.lod,p.group,p.eye,p.id.equals("lake"),colors,xyz,tiled,bounds);
         }
+        // Fog distance is interpolated from the vertices. A face spanning hundreds of
+        // blocks may otherwise fade out directly under a nearby, still-visible tree.
+        // Bake one non-overlapping grid, replacing the coarse face only on the 1:1 route.
+        private static float[] subdivide(Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
+            int cols=Math.max(1,(int)Math.ceil(a.distanceTo(b)/(32*PREVIEW)));
+            int rows=Math.max(1,(int)Math.ceil(a.distanceTo(d)/(32*PREVIEW)));
+            if (cols==1 && rows==1) return null;
+            float[] data=new float[12*cols*rows];
+            int n=0;
+            for (int y=0;y<rows;y++) for (int x=0;x<cols;x++) {
+                for (int corner=0;corner<4;corner++) {
+                    double u=(x+(corner==1 || corner==2?1:0))/(double)cols;
+                    double v=(y+(corner>=2?1:0))/(double)rows;
+                    var point=a.lerp(b,u).lerp(d.lerp(c,u),v);
+                    data[n++]=(float)point.x;
+                    data[n++]=(float)point.y;
+                    data[n++]=(float)point.z;
+                }
+            }
+            return data;
+        }
+
         private static int shade(int rgb,double scale,int shift) {
             return Math.min(255,(int)(((rgb>>shift)&255)*scale))<<shift;
         }
@@ -97,7 +121,8 @@ public final class WorldbearerRender {
                 pose.fullScale()?anchor.add(-196,-8,286):anchor.add(0,10,0);
         // Uniform camera-relative compression for the distant silhouette only. Change
         // depth continuously, preserve angular size, and reach 1:1 before foot contact.
-        double distance=pose.passage()?Math.max(0,camera.x-Worldbearer.CROSSING.foot(false,true).maxX):0;
+        double distance=pose.passage()?Math.max(camera.x-Worldbearer.CROSSING.foot(false,true).maxX,
+                camera.y-Worldbearer.CROSSING.stableCity().y):0;
         double depth=distance>26 ? 26/distance : 1;
         var relative=center.subtract(camera).scale(depth);
         var projected=camera.add(relative);
@@ -123,13 +148,18 @@ public final class WorldbearerRender {
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.entitySolid(WHITE),(matrix,buf)->{
             for (int i=0;i<total;i++) {
                 var part=visible[i];
-                var v=part.xyz;
                 float y=(float)(relative.y+height(part,pose,step,scale));
                 boolean awake=part.eye>0 && part.eye<=pose.lit();
-                for (int j=0;j<v.length;j+=3) {
-                    buf.addVertex(matrix,(float)relative.x+scale*v[j],y+scale*v[j+1],(float)relative.z+scale*v[j+2])
-                            .setColor(awake?0xffffe58a:part.colors[j/12]).setUv(.5f,.5f)
-                            .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xf000f0).setNormal(matrix,0,1,0);
+                for (int face=0;face<6;face++) {
+                    boolean fine=pose.passage() && part.tiled[face]!=null;
+                    var v=fine?part.tiled[face]:part.xyz;
+                    int end=fine?v.length:12*(face+1);
+                    int tint=awake?0xffffe58a:part.colors[face];
+                    for (int j=fine?0:12*face;j<end;j+=3) {
+                        buf.addVertex(matrix,(float)relative.x+scale*v[j],y+scale*v[j+1],(float)relative.z+scale*v[j+2])
+                                .setColor(tint).setUv(.5f,.5f)
+                                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xf000f0).setNormal(matrix,0,1,0);
+                    }
                 }
             }
         });

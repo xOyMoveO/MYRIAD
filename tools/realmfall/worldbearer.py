@@ -25,10 +25,11 @@ def crossing_clearance(mesh):
             high[1]+=4  # complete stroke of the right foreleg
         bounds.append((part['id'],low,high))
     for z in [-239.5,-235.5]:
-        berth=z+203
+        outside=214-(z+239.5)
+        berth=-32.5-(z+239.5)
         # The top-contact segments are checked in the rising foot's frame.
-        path=[(420.5,16,z),(184.3,16,z),(184.3,36,z),(182.5,36,z),(210,44,z),
-              (210,285,z),(210,285,berth),(48.5,285,berth),(48.5,240,berth)]
+        path=[(420.5,16,z),(184.3,16,z),(184.3,36,z),(182.5,36,z),(outside,44,z),
+              (outside,285,z),(outside,285,berth),(48.5,285,berth),(48.5,240,berth)]
         for start,end in zip(path,path[1:]):
             lo=[min(a,b)-d for a,b,d in zip(start,end,(.299,0,.299))]
             hi=[max(a,b)+d for a,b,d in zip(start,end,(.299,1.8,.299))]

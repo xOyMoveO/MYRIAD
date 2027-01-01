@@ -56,7 +56,8 @@ public final class WorldbearerCrossing implements RealmScene {
 
     private static Vec3 at(double x,double y,double z) { return CROSSING.anchor().add(x,y,z); }
     public static Vec3 start(boolean west) { return at(420.5,16,west?-239.5:-235.5); }
-    private static Vec3 landing(Rider r) { return at(48.5,240,r.lane-start(true).z-36.5); }
+    private static double lateral(Rider r) { return r.lane-start(true).z; }
+    private static Vec3 landing(Rider r) { return at(48.5,240,-32.5-lateral(r)); }
     private static Vec3 exit(Rider r) { return new Vec3(186.5,42,r.lane); }
 
     private static boolean road(Vec3 point) {
@@ -150,8 +151,11 @@ public final class WorldbearerCrossing implements RealmScene {
         var end=landing(r);
         // Clear the ankle before rising, pass outside the moving armour (max X 204),
         // then cross over the canopy (max Y 280 on this transect).
-        return List.of(new Vec3(210,70,r.lane),new Vec3(210,311,r.lane),
-                new Vec3(210,311,end.z),new Vec3(end.x,311,end.z),end);
+        // Offset both bends as well as the endpoints. The two cages must never
+        // merge onto the same line or cross while turning onto the lake approach.
+        double outside=214-lateral(r);
+        return List.of(new Vec3(outside,70,r.lane),new Vec3(outside,311,r.lane),
+                new Vec3(outside,311,end.z),new Vec3(end.x,311,end.z),end);
     }
 
     private boolean advance(Member m,Rider r,long before) {
