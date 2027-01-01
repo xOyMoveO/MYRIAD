@@ -133,6 +133,7 @@ public final class QingluoZoneUltChecks {
             var previous = hero(replacement.add(0, 0, 6), "shuo", Faction.GUARDIAN, true);
             var current = hero(replacement.add(0, 0, -6), "shuo", Faction.GUARDIAN, true);
             learn(owner, 4);
+            checkArrayWalls();
             var pressure = new QingluoPressureChecks(h, this);
             final float[] saved = new float[8];
             final SpiritBuds.Bud[] arrayBud = new SpiritBuds.Bud[2];
@@ -607,6 +608,53 @@ public final class QingluoZoneUltChecks {
             h.assertTrue(Math.abs(ModShieldSystem.value(current) - opening * .22) < .01,
                     "Replacement field still refreshes on schedule at " + age);
         }
+    }
+
+    private void checkArrayWalls() {
+        Vec3 center = arena().add(0, .025, 0);
+        var caster = hero(center.add(0, 0, -5), "qingluo", Faction.GUARDIAN, true);
+        learn(caster, 4);
+        BlockPos base = BlockPos.containing(center);
+        for (int y = 0; y < 3; y++) {
+            for (int z = -4; z <= 4; z++) {
+                for (int x = 2; x <= 4; x++) setBlock(base.offset(x, y, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        castPoint(caster, 4, center);
+        var buds = SpiritBuds.snapshot(caster);
+        h.assertTrue(buds.size() == 2 && buds.stream().anyMatch(b -> b.pos.distanceTo(center.add(-3.5, 0, 0)) < .001),
+                "E-A preserves the open side at 3.5 blocks");
+        var right = buds.stream().map(b -> b.pos).filter(pos -> pos.x > center.x).findFirst().orElseThrow();
+        h.assertTrue(right.x <= center.x + 1.2 && right.x >= center.x + .75 && Math.abs(right.z - center.z) < .001,
+                "E-A pushes the blocked bud just inside the outer wall, offset=" + right.subtract(center));
+
+        SpiritBuds.clear(caster);
+        for (int y = 0; y < 3; y++) {
+            for (int x = -4; x < 2; x++) setBlock(base.offset(x, y, 2), Blocks.BARRIER.defaultBlockState());
+        }
+        caster.setYRot(-45);
+        castPoint(caster, 4, center);
+        buds = SpiritBuds.snapshot(caster);
+        h.assertTrue(buds.size() == 2 && buds.stream().allMatch(b -> b.pos.x <= center.x + 1.2
+                        && b.pos.z <= center.z + 1.2 && b.pos.y == center.y)
+                        && buds.get(0).pos.distanceTo(buds.get(1).pos) > 2,
+                "E-A stops before a diagonal corner even when the endpoint beyond a thin barrier is clear");
+
+        SpiritBuds.clear(caster);
+        caster.setYRot(0);
+        castPoint(caster, 4, center.add(1.45, 0, 1.45));
+        buds = SpiritBuds.snapshot(caster);
+        h.assertTrue(buds.size() == 2 && buds.stream().allMatch(b -> b.pos.x <= center.x + 1.2
+                        && b.pos.z <= center.z + 1.2) && buds.get(0).pos.distanceTo(buds.get(1).pos) >= 3.49,
+                "E-A makes room for both buds when the center itself hugs a corner");
+
+        SpiritBuds.clear(caster);
+        caster.setYRot(-45);
+        castPoint(caster, 4, center.add(1.45, 0, 1.45));
+        buds = SpiritBuds.snapshot(caster);
+        h.assertTrue(buds.size() == 2 && buds.get(0).pos.distanceTo(buds.get(1).pos) > 2
+                        && buds.stream().allMatch(b -> b.pos.x <= center.x + 1.2 && b.pos.z <= center.z + 1.2),
+                "E-A keeps the two buds separate when both sides face a wall");
     }
 
     Vec3 arena() {

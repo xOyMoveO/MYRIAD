@@ -3098,7 +3098,7 @@
   "skill.myriad.g2_hanze_ua.hover.limit": "移动或禁锢时也能收阵。碎墙、冰雕碎裂和溅射合并计数，同一目标从第 2 次受击起，每次只受到 {overlap_pct}% 伤害。",
   "skill.myriad.g2_hanze_ub.hover.limit": "冰垒破裂时覆盖前方 6.5 格、后方 2.5 格、宽 8 格的区域，以及每段周围 5 格。可以跳过冰垒，投射物也能穿过。 云铸峡山口禁止覆盖冰障，原伤害与护盾仍结算。",
   "skill.myriad.g2_qingluo_n2.hover.limit": "被风墙拦截时不会种下灵苞。命中小兵或野怪时，灵苞也会种在目标脚下。",
-  "skill.myriad.g2_qingluo_ma.hover.limit": "每次刷新只补到初始护盾的 {refresh_pct}%，剩余护盾更多时则保留原值。每人限 1 个阵。种植不受墙体限制。配合仁心只需 2 秒成熟。",
+  "skill.myriad.g2_qingluo_ma.hover.limit": "每次刷新只补到初始护盾的 {refresh_pct}%，剩余护盾更多时则保留原值。每人限 1 个阵。灵苞遇墙会向阵心退让。配合仁心只需 2 秒成熟。",
   "skill.myriad.g2_qingluo_ub.hover.limit": "借命触发时会清空护盾。透支期间生命回到至少 25%，或参与击杀就能脱险并再回 11.25% 最大生命；青萝给自己施加借命时，额外回复仅约 5.06%。掉入虚空时借命无效。青萝阵亡或换角会解除保护。",
   "skill.myriad.g2_yunsheng_pb.hover.limit": "魔法弹普攻也能触发，冷却 6 秒。共振触发时若过去 1 秒已奏铃则不重复，直击奏铃使用独立 6 秒冷却。6 秒沉默免疫期内，再次触发改为减速 30%。",
   "skill.myriad.g2_yunsheng_ma.hover.limit": "放下新铃台后，技能改从新铃台发出，旧阵仍然有效。云笙需要看得见契约队友，才能让队友获得加速。",
