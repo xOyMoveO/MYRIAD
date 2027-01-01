@@ -363,7 +363,7 @@ public final class AiEncounterCapture {
 
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
-        execute(client,server,()->GameManager.get().startSkyTrial());
+        execute(client,server,()->GameManager.get().startSkyTrial().guideEnabled(false));
         fly(client,server,host);
         for (int i=0;i<3;i++) {
             var target=SkyEncounter.ANCHORS.get(i);
@@ -447,6 +447,7 @@ public final class AiEncounterCapture {
             try {
                 if (!patch.install())
                     throw new AssertionError("Blocked sky approach");
+                GameManager.get().startSkyCamps(true, SkyEncounter.AWAKEN);
             } catch (IOException e) { throw new AssertionError(e); }
             server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-28,true);
         });
@@ -535,6 +536,19 @@ public final class AiEncounterCapture {
                 });
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
             }
+            client.runOnClient(mc->SkyView.clear());
+            execute(client,server,()->{
+                var p=server.getPlayerList().getPlayer(host);
+                p.teleportTo(arena,lookout.x,lookout.y,lookout.z,Set.of(),122,1,true);
+                var mobs=arena.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                        new net.minecraft.world.phys.AABB(-36,93,-34,-24,104,-22),m->m.skyForm()!=null);
+                if (mobs.size()!=2) throw new AssertionError("No sky camp pair "+mobs.size());
+                System.out.println("[realmfall-client] active camps "+mobs.stream().map(m->m.skyForm().name()).toList());
+            });
+            client.waitFor(mc->mc.level.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                    new net.minecraft.world.phys.AABB(-36,93,-34,-24,104,-22),m->m.skyForm()!=null).size()==2,80);
+            client.waitTicks(15);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sky-camp"));
             templePilot(client,server,host);
         } finally {
             client.runOnClient(mc -> SkyView.clear());

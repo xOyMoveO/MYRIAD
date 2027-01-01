@@ -27,6 +27,8 @@ public final class SkillSystem {
 
     /** 槽位技能：0=Q, 1=W, 2=E, 3=R, 4=F；训练模式下跳过对局/阵营/法力/冷却校验与扣除 */
     public static void cast(ServerPlayer player, int slot) {
+        var trial = GameManager.realmTrial();
+        if (trial != null && trial.seated(player.getUUID())) return;
         com.myriad.game.lobby.RecallSystem.cancel(player);
         if (player.isSpectator() || !player.isAlive()) return;
         if (!com.myriad.game.ModState.isActiveFor(player)) {

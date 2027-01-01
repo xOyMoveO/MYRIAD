@@ -2,6 +2,8 @@ package com.myriad.game.arena;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.myriad.game.GameManager;
+import com.myriad.game.realm.RealmTerrain;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -76,12 +78,17 @@ public final class CloudforgeLayout {
     /** The block below can be solid even on a ridge or in the outer canal. */
     public static boolean landing(net.minecraft.world.entity.player.Player p, Vec3 feet) {
         if (!(p instanceof ServerPlayer player) || !MatchArena.cloudforge() || !MatchArena.isArenaLevel(player.level())
-                || com.myriad.game.GameManager.cloudforgeEvents()==null) return true;
+                || GameManager.cloudforgeEvents()==null) return true;
         var bounds=p.getBoundingBox().move(feet.subtract(p.position())).deflate(1e-6);
         for (int z=(int)Math.floor(bounds.minZ);z<=Math.floor(bounds.maxZ);z++) {
             for (int x=(int)Math.floor(bounds.minX);x<=Math.floor(bounds.maxX);x++) {
                 double floor = floorY(x, z);
-                if (!Double.isFinite(floor) || Math.abs(feet.y - floor) > .501) return false;
+                if (Double.isFinite(floor) && Math.abs(feet.y - floor) <= .501) continue;
+                // Point selection adds 0.025 above the surface. Every off-map column under the
+                // footprint must still be backed by the live installation, even at platform edges.
+                int top = (int)Math.floor(feet.y + .001);
+                if (feet.y - top >= .08 || !GameManager.get().isParticipant(player.getUUID())
+                        || !RealmTerrain.supports(player.level(), new BlockPos(x, top - 1, z))) return false;
             }
         }
         return true;

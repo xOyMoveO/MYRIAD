@@ -652,7 +652,9 @@ public final class AiMatchRuntime {
                         && !HeroRespawnSystem.isWaiting(ai)) {
                     try {
                         var battle=GameManager.skyBattle();
-                        if (battle!=null && battle.guide(ai,gameTime))
+                        var trial = GameManager.realmTrial();
+                        if (battle != null && battle.guide(ai, gameTime)
+                                || trial != null && trial.guide(ai, gameTime))
                             ctrl.tickProgressionOnly(ai,seat,AiActionGateway.INSTANCE,gameTime);
                         else ctrl.tick(ai, seat, ai.motion(), AiActionGateway.INSTANCE, gameTime);
                     } catch (Exception ex) {

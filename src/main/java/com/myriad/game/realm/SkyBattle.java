@@ -4,7 +4,7 @@ import com.myriad.combat.DamageCalc;
 import com.myriad.combat.NpcCombat;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.CloudforgeEvents;
-import com.myriad.network.Packets;
+import com.myriad.network.RealmWire;
 import com.myriad.network.payload.SkyBattlePayload;
 import com.myriad.network.payload.SkyBattlePayload.Action;
 import com.myriad.network.payload.SkyBattlePayload.SkyAction;
@@ -25,7 +25,14 @@ public final class SkyBattle {
     private final UUID session=UUID.randomUUID();
     private final List<Seat> seats;
     private final SkyEncounter encounter;
+    private final Layout map;
     private final long start;
+    private boolean guideEnabled=true;
+    private final Map<UUID,SkyCombat> impacts=new HashMap<>();
+    private final Map<Integer,SkyCombat> bodies=new HashMap<>();
+    private final Map<UUID,Long> visits=new HashMap<>();
+    private SkyFortress fortress;
+    private ServerLevel arena;
     private final Map<UUID,Long> ready=new HashMap<>();
     private final Map<UUID,SkyAction> pending=new HashMap<>();
     private final Map<UUID,SkyBattlePayload> frames=new HashMap<>();
@@ -35,10 +42,23 @@ public final class SkyBattle {
     private final Map<UUID,SkyPilot> pilots=new HashMap<>();
     private long tick=-1;
 
-    public SkyBattle(List<Seat> roster,long start) {
+    public SkyBattle(List<Seat> roster,long start) { this(roster,start,false); }
+
+    public SkyBattle(List<Seat> roster,long start,boolean cherry) {
+        map=layout(cherry);
         this.start=start;
         seats=List.copyOf(roster);
-        encounter=new SkyEncounter(session,seats);
+        encounter=new SkyEncounter(session,seats,cherry);
+    }
+
+    public void guideEnabled(boolean enabled) {
+        guideEnabled=enabled;
+        if (!enabled) pilots.clear();
+    }
+
+    void struck(ServerPlayer player,SkyCombat target) {
+        if (tick>=0 && bodies.get(target.node())==target && ready.getOrDefault(player.getUUID(),0L)<=tick+1)
+            impacts.putIfAbsent(player.getUUID(),target);
     }
 
     public Snapshot snapshot() { return encounter.snapshot(); }
@@ -57,7 +77,7 @@ public final class SkyBattle {
     }
 
     public boolean guide(com.myriad.game.ai.AiHeroPlayer player,long now) {
-        if (GameManager.skyBattle()!=this || !CloudforgeEvents.canAct(player)) return false;
+        if (!guideEnabled || GameManager.skyBattle()!=this || !CloudforgeEvents.canAct(player)) return false;
         var id=player.getUUID();
         var frame=frames.get(id);
         return frame!=null && pilots.computeIfAbsent(id,key->new SkyPilot()).tick(player,frame,now);
@@ -67,7 +87,7 @@ public final class SkyBattle {
         var id=player.getUUID();
         claiming.remove(id);
         pending.remove(id);
-        frames.remove(id);
+        if (frames.remove(id)!=null) RealmWire.hide(player,session,tick);
         offeredSince.remove(id);
         var flight=wind.get(id);
         if (flight!=null) flight.stop();
@@ -77,45 +97,99 @@ public final class SkyBattle {
         return feet.distanceToSqr(center)<=9;
     }
 
+    private int stone(Snapshot s,Vec3 feet) {
+        if (tick<AWAKEN || (tick-AWAKEN)%1800>=340) return -1;
+        for (int i=0;i<map.stones().size();i++)
+            if ((s.stones() & 1<<i)==0 && feet.distanceToSqr(map.stones().get(i))<=1.44) return i;
+        return -1;
+    }
+
+    private UUID recipient(Snapshot state,ServerPlayer source) {
+        UUID best=null;
+        double distance=9;
+        for (var seat:seats) {
+            if (seat.team()!=state.team() || seat.id().equals(source.getUUID())) continue;
+            var p=GameManager.get().participantPlayer(seat.id());
+            if (!CloudforgeEvents.canAct(p) || p.level()!=source.level() || !source.hasLineOfSight(p)) continue;
+            double next=p.distanceToSqr(source);
+            if (next<distance || next==distance && best==null) {
+                best=seat.id();
+                distance=next;
+            }
+        }
+        return best;
+    }
+
+    private boolean insideCourt(Vec3 feet) {
+        var d=feet.subtract(map.court());
+        return Math.abs(d.x)<5 && Math.abs(d.z)<5 && d.y>=-.5 && d.y<6;
+    }
+
+    private boolean passage(UUID id,ServerPlayer p,boolean entering) {
+        if (!SkyFortress.land(p,entering ? map.court() : map.gate())) return false;
+        if (entering) visits.put(id,tick+300);
+        else visits.remove(id);
+        return true;
+    }
+
     private Action option(Snapshot state,UUID id,Actor actor,ServerPlayer player) {
         if (!actor.available() || ready.getOrDefault(id,0L)>tick) return Action.NONE;
+        if (insideCourt(actor.feet())) return Action.EXIT;
         var flight=wind.get(id);
         if (flight!=null && !actor.interrupted()) {
             if (flight.active(tick)) return Action.FOLD;
-            if (flight.charged() && !player.onGround()) return Action.GLIDE;
+            if (flight.canDeploy(player) && !player.onGround()) return Action.GLIDE;
             if (flight.ready(player,tick)) return Action.RISE;
         }
         var feet=actor.feet();
+        if (!actor.interrupted()) {
+            if (stone(state,feet)>=0) return Action.STONE;
+            if (state.opened() && feet.distanceToSqr(map.gate())<=1) return Action.ENTER;
+            if (state.opened() && state.lit()==15 && state.health()==0 && !state.restored()
+                    && state.phase()!=Phase.CORE && near(feet,map.center())) return Action.RESTART;
+        }
         switch (state.phase()) {
             case RINGS -> {
-                for (int i=0;i<3;i++) if (state.rings().get(i)>0 && near(feet,ANCHORS.get(i)))
+                for (int i=0;i<3;i++) if (state.rings().get(i)>0 && near(feet,map.anchors().get(i)))
                     return Action.values()[Action.WEST.ordinal()+i];
             }
-            case WARDEN -> { if (near(feet,CENTER)) return Action.WARDEN; }
+            case WARDEN -> { if (near(feet,map.center())) return Action.WARDEN; }
             case CORE -> {
-                if (near(feet,CENTER) && !actor.interrupted()) return claiming.contains(id) ? Action.CANCEL : Action.CLAIM;
+                if (near(feet,map.center()) && !actor.interrupted()) return claiming.contains(id) ? Action.CANCEL : Action.CLAIM;
             }
             case HELD -> {
-                if (id.equals(state.owner())) for (var site:Site.values()) if (near(feet,site.center))
-                    return Action.values()[Action.SPRING.ordinal()+site.ordinal()];
+                if (id.equals(state.owner())) {
+                    for (var site:Site.values()) if (near(feet,map.site(site)))
+                        return Action.values()[Action.SPRING.ordinal()+site.ordinal()];
+                    if (recipient(state,player)!=null) return Action.TRANSFER;
+                }
             }
             case FORTRESS -> {
-                if (GameManager.get().queueFaction(id)!=state.team() && near(feet,state.site().center)) return Action.COUNTER;
+                if (fortress==null) return Action.NONE;
+                boolean deck=fortress.onDeck(player);
+                double distance=feet.distanceToSqr(deck ? map.deck(state.site()) : map.site(state.site()));
+                if (deck && distance>=4) return Action.DESCEND;
+                if (!deck && state.until()-tick<=300 && distance>=4 && distance<=12.25) return Action.ASCEND;
+                if (GameManager.get().queueFaction(id)!=state.team() && distance<=9) return Action.COUNTER;
             }
             default -> {}
         }
-        return Action.NONE;
+        return flight!=null && !actor.interrupted() && flight.canSummon(player,tick) ? Action.RISE : Action.NONE;
     }
 
     public void tick(ServerLevel level,long elapsed) {
         long now=AWAKEN+elapsed-start;
-        if (GameManager.skyBattle()!=this || now<=tick || elapsed<start) return;
+        if (GameManager.skyBattle()!=this || now<=tick || elapsed<start || arena!=null && arena!=level) return;
+        arena=level;
         if (now!=tick+1) {
             pending.clear();
+            impacts.clear();
             claiming.clear();
             wind.clear();
         }
         tick=now;
+        var city=SkyCity.active(level);
+        if (city!=null && tick%20==0) city.refresh();
         var gm=GameManager.get();
         var actors=new HashMap<UUID,Actor>();
         var players=new HashMap<UUID,ServerPlayer>();
@@ -125,16 +199,20 @@ public final class SkyBattle {
             var p=gm.participantPlayer(id);
             if (!CloudforgeEvents.live(p) || p.level()!=level) {
                 claiming.remove(id);
-                frames.remove(id);
+                if (frames.remove(id)!=null && p!=null) RealmWire.hide(p,session,tick);
+                offeredSince.remove(id);
                 wind.remove(id);
                 pilots.remove(id);
                 continue;
             }
             players.put(id,p);
+            if (insideCourt(p.position())) {
+                if (!before.opened() || tick>=visits.getOrDefault(id,-1L)) passage(id,p,false);
+            } else visits.remove(id);
             var sample=new Actor(p.position(),CloudforgeEvents.canAct(p),p.hurtTime>0,false);
-            if (!sample.available() || sample.interrupted() || !near(sample.feet(),CENTER)
+            if (!sample.available() || sample.interrupted() || !near(sample.feet(),map.center())
                     || before.phase()!=Phase.CORE) claiming.remove(id);
-            var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,SkyWind.STATIONS));
+            var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,map.stations()));
             var request=pending.get(id);
             if (request!=null && request.action()==option(before,id,sample,p)) {
                 if (request.action()==Action.CLAIM) claiming.add(id);
@@ -158,9 +236,15 @@ public final class SkyBattle {
                 }
             }
             // A live carrier retains the core through stuns and ability channels, but cannot deploy.
-            actors.put(id,new Actor(sample.feet(),sample.available(),sample.interrupted(),claiming.contains(id),true));
+            var input=pending.get(id);
+            boolean using=input!=null && (input.action()==Action.STONE || input.action()==Action.RESTART);
+            actors.put(id,new Actor(sample.feet(),sample.available(),sample.interrupted(),claiming.contains(id)||using,true));
         }
         encounter.step(tick,actors);
+        if (before.phase()==Phase.WARNING && encounter.snapshot().phase()==Phase.FORTRESS) {
+            fortress=SkyFortress.deploy(level,before.cherry(),before.site());
+            if (fortress==null) encounter.deploymentFailed();
+        }
         // Resolve the telegraphed impact once, before accepting a hit on its final tick.
         var strike=encounter.strike();
         boolean beam=encounter.beam()!=0;
@@ -169,11 +253,25 @@ public final class SkyBattle {
             var p=players.get(id);
             if (p==null) continue;
             Vec3 feet=p.position();
-            if (strike!=null && strike.active() && strike.covers(feet))
+            if (strike!=null && strike.active() && strike.covers(feet)) {
+                float hp=p.getHealth();
                 NpcCombat.environmentHit(p,p.getMaxHealth()*.12f,DamageCalc.Kind.MAGIC);
-            if (beam && seat.team()!=before.team() && feet.distanceToSqr(before.site().center)<=36)
+                if (GameManager.skyBattle()!=this) return;
+                if ((strike.attack()==Attack.SWEEP || strike.attack()==Attack.SHOCK)
+                        && p.isAlive() && p.getHealth()<hp && !SkyCamps.resistKnockback(p)) {
+                    var away=feet.subtract(map.center()).multiply(1,0,1).normalize();
+                    p.setDeltaMovement(away.scale(.32).add(0,.14,0));
+                    p.syncVelocity=true;
+                }
+            }
+            if (beam && seat.team()!=before.team() && feet.distanceToSqr(map.site(before.site()))<=36)
                 NpcCombat.environmentHit(p,p.getMaxHealth()*.15f,DamageCalc.Kind.MAGIC);
             if (GameManager.skyBattle()!=this) return;
+            var target=impacts.get(id);
+            if (target!=null && target.accepts(p) && encounter.impact(id,tick,target.node())) {
+                ready.put(id,tick+16);
+                continue;
+            }
             var r=pending.get(id);
             if (r==null || !CloudforgeEvents.canAct(p)) continue;
             var action=r.action();
@@ -181,12 +279,25 @@ public final class SkyBattle {
                 case WEST,EAST,NORTH,WARDEN -> encounter.hit(id,tick,action.ordinal()-Action.WEST.ordinal());
                 case SPRING,FORGE,MID -> encounter.deploy(id,tick,Site.values()[action.ordinal()-Action.SPRING.ordinal()]);
                 case COUNTER -> encounter.counter(id,tick);
+                case TRANSFER -> encounter.transfer(id,tick,recipient(before,p));
+                case STONE -> encounter.activate(id,tick,stone(before,feet));
+                case ENTER -> passage(id,p,true);
+                case EXIT -> passage(id,p,false);
+                case RESTART -> encounter.restart(id,tick);
+                case ASCEND -> fortress!=null && encounter.snapshot().phase()==Phase.FORTRESS && fortress.ascend(p);
+                case DESCEND -> fortress!=null && fortress.descend(p);
                 default -> false;
             };
             if (accepted) ready.put(id,tick+16);
         }
         pending.clear();
+        impacts.clear();
         var state=snapshot();
+        SkyCombat.sync(this,level,map,state,bodies);
+        if (fortress!=null && state.phase()!=Phase.FORTRESS) {
+            for (var p:players.values()) if (fortress.onDeck(p)) fortress.descend(p);
+            if (fortress.restore()) fortress=null;
+        }
         strike=encounter.strike();
         for (var seat:seats) {
             var id=seat.id();
@@ -196,20 +307,42 @@ public final class SkyBattle {
             var last=frames.get(id);
             if (tick%4!=0 && last!=null && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
-                    && last.power()==state.power() && !beam && (strike==null || !strike.active())) continue;
+                    && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
+                    && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD) && !beam && (strike==null || !strike.active())) continue;
             var frame=new SkyBattlePayload(session,tick,state.phase(),state.rings().get(0),state.rings().get(1),
                     state.rings().get(2),state.health(),action,id.equals(state.channel())?state.progress():0,
                     strike==null?-1:strike.attack().ordinal(),strike==null?-1:(int)(strike.impact()-tick),
-                    state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power());
+                    state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power(),
+                    state.cherry(),state.stones(),state.lit(),state.opened(),state.restored(),
+                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team());
             if (last==null || action!=last.action()) offeredSince.put(id,tick);
             frames.put(id,frame);
             var participant=gm.seat(id);
-            if (participant==null || participant.isHuman()) Packets.sendToPlayer(player,frame);
+            if (participant==null || participant.isHuman()) RealmWire.publish(player,frame,city);
         }
     }
 
     public void close() {
+        if (snapshot().phase()==Phase.FINISHED) return;
+        var gm=GameManager.get();
+        if (gm!=null) for (var seat:seats) {
+            var p=gm.participantPlayer(seat.id());
+            if (p==null) continue;
+            if (p.level()==arena) {
+                if (insideCourt(p.position())) passage(seat.id(),p,false);
+                if (fortress!=null && fortress.onDeck(p)) fortress.descend(p);
+            }
+            if (!(p instanceof com.myriad.game.ai.AiHeroPlayer)) RealmWire.clear(p,session,Math.max(0,tick));
+        }
         encounter.freeze();
+        bodies.values().forEach(SkyCombat::discard);
+        bodies.clear();
+        visits.clear();
+        if (fortress!=null && !fortress.restore())
+            com.myriad.Myriad.LOGGER.error("Fortress footprint occupied at end of sky trial {}",session);
+        fortress=null;
+        arena=null;
+        impacts.clear();
         pilots.clear();
         wind.values().forEach(SkyWind::close);
         wind.clear();

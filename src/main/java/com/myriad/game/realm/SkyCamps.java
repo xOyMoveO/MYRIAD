@@ -1,21 +1,43 @@
 package com.myriad.game.realm;
 
+import com.myriad.Myriad;
+import com.myriad.game.GameManager;
+import com.myriad.game.arena.CloudforgeEvents;
+import com.myriad.game.arena.MatchArena;
 import com.myriad.game.arena.MatchTempo;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.MonsterType;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /** CF-1 replaces slots on their next spawn. The same life can never pay twice across a stage change. */
 public final class SkyCamps {
     public enum Form {
-        SPRITE("sprite",false), FALCON("falcon",true), SENTINEL("sentinel",false),
-        COLOSSUS("colossus",false), DRAKE("drake",true);
+        SPRITE("sprite",false,1.65F,.76F,1.04F,1.42F,19,11),
+        FALCON("falcon",true,2.1F,.79F,1.56F,1.48F,19,11),
+        SENTINEL("sentinel",false,2.1F,1.18F,1.34F,2.25F,19,11),
+        COLOSSUS("colossus",false,3.25F,1.58F,2.34F,3.20F,32,24),
+        DRAKE("drake",true,3.5F,1.3F,2.38F,2.55F,36,26);
         public final String model;
+        private final MonsterType.CherryModel body;
+        private final com.myriad.game.arena.CherryRiftAttackTiming timing;
+        public MonsterType.CherryModel body() { return body; }
+        public com.myriad.game.arena.CherryRiftAttackTiming timing() { return timing; }
         final boolean flies;
-        Form(String id, boolean flies) { this.model="cloudforge_sky_"+id; this.flies=flies; }
+        Form(String id,boolean flies,float scale,float lift,float width,float height,int duration,int hit) {
+            model="cloudforge_sky_"+id;
+            this.flies=flies;
+            body=new MonsterType.CherryModel(scale,lift,width,height);
+            timing=new com.myriad.game.arena.CherryRiftAttackTiming(duration,hit);
+        }
     }
     public record Motion(double lift, boolean telegraph, boolean grounded) {}
     public record Value(int gold,int xp) {
@@ -28,8 +50,27 @@ public final class SkyCamps {
     private final Map<String,Spawn> occupied = new HashMap<>();
     private final Map<String,Long> last = new HashMap<>();
     private final boolean northFirst;
+    private final long advance;
+    private boolean closed;
+    private static final Identifier LIGHT_FALL = Identifier.fromNamespaceAndPath(Myriad.MODID, "sky_colossus");
+    private static final int LIGHT_FALL_TICKS = 15 * 20;
+    private static final class Perks {
+        final EnumSet<Form> ready = EnumSet.noneOf(Form.class);
+        long lightUntil;
+    }
+
+    // Bind one-shot rewards to this participant's live body. A disconnected replacement cannot
+    // inherit the old object's effects or replay the receipt.
+    private final Map<ServerPlayer, Perks> rewards = new IdentityHashMap<>();
 
     public SkyCamps(List<MonsterManager.SpawnPointInfo> points, boolean northFirst) {
+        this(points, northFirst, 0);
+    }
+
+    /** Only the isolated capture fixture accelerates the stage clock. */
+    public SkyCamps(List<MonsterManager.SpawnPointInfo> points, boolean northFirst, long advance) {
+        if (advance < 0 || advance > SkyEncounter.AWAKEN) throw new IllegalArgumentException("Invalid camp clock");
+        this.advance = advance;
         this.northFirst=northFirst;
         for (var p : points) {
             if (MonsterType.byId(p.typeId())==null || sources.putIfAbsent(p.id(),p)!=null)
@@ -44,9 +85,10 @@ public final class SkyCamps {
         var tempo=MatchTempo.CLOUDFORGE_V1;
         var value=new Value(tempo.supply().campGold(type.goldFor(tempo)),tempo.supply().campXp(type.xpFor(tempo)));
         var field=new Spawn(id,generation,null,Vec3.atBottomCenterOf(p.pos()),value);
-        if (elapsed<4200 || !(id.startsWith("w_") || id.startsWith("e_"))) return field;
+        elapsed = Math.addExact(elapsed, advance);
+        if (elapsed<RealmClock.Stage.ARRIVAL.tick || !(id.startsWith("w_") || id.startsWith("e_"))) return field;
         int side=id.startsWith("w_") ? -1 : 1;
-        boolean deep=elapsed>=9600, full=elapsed>=14400;
+        boolean deep=elapsed>=RealmClock.Stage.DEEP.tick, full=elapsed>=RealmClock.Stage.FULL.tick;
         Form form=switch (id.substring(2)) {
             case "hare_front" -> Form.SPRITE;
             case "scout_in" -> Form.FALCON;
@@ -81,24 +123,96 @@ public final class SkyCamps {
     }
 
     public Spawn spawn(String id,long generation,long elapsed) {
-        if (occupied.containsKey(id) || generation<=last.getOrDefault(id,-1L)) return null;
+        if (closed || occupied.containsKey(id) || generation<=last.getOrDefault(id,-1L)) return null;
         var slot=resolve(id,generation,elapsed);
         // A displaced incumbent (e.g. the scout during the late colossus handoff) owns its pad until death.
         if (slot.form!=null && occupied.values().stream().anyMatch(s -> s.feet.equals(slot.feet))) {
             var original=sources.get(id);
             var fallback=new Spawn(id,generation,null,Vec3.atBottomCenterOf(original.pos()),slot.value);
             occupied.put(id,fallback);
-            last.put(id,generation);
             return fallback;
         }
         occupied.put(id,slot);
-        last.put(id,generation);
         return slot;
+    }
+
+    /** Records can be equal across games. Only this actual allocation belongs to the trial. */
+    public boolean owns(Spawn slot) {
+        return !closed && slot != null && occupied.get(slot.source) == slot;
+    }
+
+    /** A failed entity insertion does not spend this generation. */
+    public void abort(Spawn slot) {
+        if (owns(slot)) occupied.remove(slot.source);
     }
 
     /** Consumes the same slot for either presentation. Global farm modifiers remain with the reward caller. */
     public Value finish(Spawn slot) {
-        return slot!=null && occupied.remove(slot.source,slot) ? slot.value : null;
+        if (!owns(slot)) return null;
+        occupied.remove(slot.source);
+        last.put(slot.source, slot.generation);
+        return slot.value;
+    }
+
+    private boolean eligible(ServerPlayer player) {
+        return !closed && GameManager.skyCamps() == this && MatchArena.isArenaLevel(player.level())
+                && CloudforgeEvents.live(player);
+    }
+
+    /** Called once from the ordinary farm payout, after the lethal and current-seat checks. */
+    public void reward(Spawn slot, ServerPlayer player) {
+        if (!owns(slot) || slot.form == null || !eligible(player)) return;
+        var perks = rewards.computeIfAbsent(player, ignored -> new Perks());
+        if (slot.form == Form.COLOSSUS) {
+            var fall = player.getAttribute(Attributes.FALL_DAMAGE_MULTIPLIER);
+            if (fall == null) return;
+            if (!fall.hasModifier(LIGHT_FALL)) {
+                fall.addTransientModifier(new AttributeModifier(LIGHT_FALL, -.5, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            }
+            perks.lightUntil = player.level().getGameTime() + LIGHT_FALL_TICKS;
+        }
+        perks.ready.add(slot.form);
+    }
+
+    public boolean has(ServerPlayer player, Form form) {
+        var perks = rewards.get(player);
+        return perks != null && eligible(player) && perks.ready.contains(form)
+                && (form != Form.COLOSSUS || player.level().getGameTime() < perks.lightUntil);
+    }
+
+    boolean spend(ServerPlayer player, Form form) {
+        return form != Form.COLOSSUS && has(player, form) && rewards.get(player).ready.remove(form);
+    }
+
+    /** Applies to environmental displacements only. Never cancel the damage or a hero's control. */
+    public static boolean resistKnockback(ServerPlayer player) {
+        var camps = GameManager.skyCamps();
+        return camps != null && camps.spend(player, Form.SENTINEL);
+    }
+
+    private static void clearFall(ServerPlayer player, Perks perks) {
+        if (!perks.ready.remove(Form.COLOSSUS)) return;
+        var fall = player.getAttribute(Attributes.FALL_DAMAGE_MULTIPLIER);
+        if (fall != null) fall.removeModifier(LIGHT_FALL);
+    }
+
+    public void tick(long now) {
+        rewards.entrySet().removeIf(entry -> {
+            var player = entry.getKey();
+            var perks = entry.getValue();
+            boolean gone = !eligible(player);
+            if (gone || now >= perks.lightUntil) clearFall(player, perks);
+            return gone || perks.ready.isEmpty();
+        });
+    }
+
+    public void close() {
+        MonsterManager.retireSky(this);
+        closed = true;
+        rewards.forEach(SkyCamps::clearFall);
+        rewards.clear();
+        occupied.clear();
+        last.clear();
     }
 
     /** 2.5 s of continuous melee reach per 6 s circuit. No hovering forever. */

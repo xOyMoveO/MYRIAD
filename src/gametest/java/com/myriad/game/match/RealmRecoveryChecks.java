@@ -6,9 +6,18 @@ import com.myriad.game.realm.RealmClock;
 import com.myriad.game.realm.RealmPlan;
 import com.myriad.game.realm.RealmRun;
 import com.myriad.game.realm.RealmSchedule;
+import com.myriad.game.realm.RealmTerrain;
+import com.myriad.game.realm.TerrainPatch;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.block.Blocks;
 
 import static com.myriad.game.realm.RealmChannel.Result.*;
 import static com.myriad.game.realm.RealmSchedule.Channel.*;
@@ -19,6 +28,93 @@ final class RealmRecoveryChecks {
 
     private static void check(boolean ok, String label) {
         if (!ok) throw new AssertionError(label);
+    }
+
+    /** A synthetic GameTest fallback for machines without a dedicated fixture. No imported run is reused. */
+    static boolean restartOnly(MinecraftServer server) throws IOException {
+        String stage = System.getenv("MYRIAD_REALMFALL_RESTART");
+        if (stage == null || stage.isBlank()) return false;
+        var suite = new ArenaFixtureChecks.Suite(server);
+        Path directory = Path.of("").toAbsolutePath().normalize();
+        check(Boolean.getBoolean("myriad.combatTests") && Boolean.getBoolean("fabric-api.gametest")
+                && System.getProperty("myriad.aiMapRun") == null && directory.endsWith("run-fabric-gametest")
+                && suite.world.toRealPath().equals(directory.resolve("world")), "isolated synthetic GameTest only");
+        restart(suite, stage);
+        return true;
+    }
+
+    /** Dedicated entry uses ArenaFixtureChecks' synthetic-only manifest check. Each stage is a fresh JVM. */
+    static void restart(ArenaFixtureChecks.Suite suite, String stage) throws IOException {
+        var level = suite.server.overworld();
+        String token = System.getenv().getOrDefault("MYRIAD_REALMFALL_RESTART_ID", "first");
+        check(token.matches("[a-z0-9]{1,16}"), "invalid restart token");
+        Path root = suite.world.resolve("realm-restart-" + token);
+        var pid = Long.toString(ProcessHandle.current().pid());
+        if (stage.equals("realm-write")) Files.createDirectory(root);
+        check(Files.isDirectory(root) && !Files.isSymbolicLink(root), "missing synthetic restart directory");
+        var id = new UUID(427, 590);
+        var other = new UUID(427, 591);
+        var map = "synthetic-restart-v1";
+        Path game = root.resolve("run.json"), journal = root.resolve("platform.json");
+        var cells = new ArrayList<RealmTerrain.Cell>();
+        for (BlockPos p : BlockPos.betweenClosed(-45, 218, -45, -39, 218, -39)) {
+            level.getChunk(p.getX() >> 4, p.getZ() >> 4);
+            cells.add(new RealmTerrain.Cell(p.getX(), p.getY(), p.getZ(), RealmTerrain.Tile.MARBLE));
+        }
+        var patch = new RealmTerrain(journal, level, id, map, cells, p -> p.getY() == 218
+                && p.getX() >= -45 && p.getX() <= -39 && p.getZ() >= -45 && p.getZ() <= -39);
+        var receipt = new RealmRun.Receipt("ring", 1, new UUID(427, 7));
+        var expected = RealmPlan.draw(427, List.of());
+        var external = cells.getLast().pos();
+        switch (stage) {
+            case "realm-write" -> {
+                var run = RealmRun.open(game, id, map, 427, true, RealmPlan.Pool.FULL).orElseThrow();
+                run.playing(4200);
+                check(run.install(level, patch) == TerrainPatch.Result.APPLIED && run.award(receipt), "checkpoint");
+                run.freeze(true);
+                // Emulate an older chunk reaching disk. Preserve an unrelated edit until explicit repair.
+                for (int i = 17; i < cells.size(); i++)
+                    level.setBlockAndUpdate(cells.get(i).pos(), Blocks.AIR.defaultBlockState());
+                level.setBlockAndUpdate(external, Blocks.STONE.defaultBlockState());
+                check(suite.server.saveEverything(true, true, true), "flush partial platform");
+            }
+            case "realm-recover" -> {
+                check(!pid.equals(Files.readString(root.resolve("realm-write"))), "expected second JVM");
+                var run = RealmRun.resume(game, id, map);
+                check(run.snapshot().state() == RealmClock.State.FROZEN && run.snapshot().plan().equals(expected)
+                        && run.snapshot().tick() == 4200 && run.receipts().equals(Set.of(receipt)), "frozen reload");
+                run.freeze(false);
+                check(!run.award(new RealmRun.Receipt("ring", 2, receipt.seat()))
+                        && run.history().equals(List.of(new RealmPlan.Previous(expected))), "immutable result");
+                for (int i = 0; i < cells.size(); i++) {
+                    var block = i < 17 ? Blocks.QUARTZ_BLOCK : i == 48 ? Blocks.STONE : Blocks.AIR;
+                    check(level.getBlockState(cells.get(i).pos()).is(block), "disk block " + i);
+                }
+                check(!run.cleanup(level, List.of(patch)) && run.snapshot().state() == RealmClock.State.QUARANTINED
+                        && level.getBlockState(external).is(Blocks.STONE), "blocked by foreign edit");
+                RealmRunChecks.rejected(() -> RealmRun.open(game, other, map, 1, true, RealmPlan.Pool.FULL));
+                check(cells.stream().limit(48).allMatch(c -> level.getBlockState(c.pos()).is(Blocks.AIR)),
+                        "recover owned cells");
+                level.setBlockAndUpdate(external, Blocks.AIR.defaultBlockState());
+                check(run.cleanup(level, List.of(patch)), "verified recovery");
+            }
+            case "realm-verify" -> {
+                check(!pid.equals(Files.readString(root.resolve("realm-recover"))), "expected third JVM");
+                var run = RealmRun.resume(game, id, map);
+                check(run.snapshot().state() == RealmClock.State.RESTORED && run.receipts().equals(Set.of(receipt))
+                        && run.history().equals(List.of(new RealmPlan.Previous(expected))) && Files.notExists(journal)
+                        && cells.stream().allMatch(c -> level.getBlockState(c.pos()).is(Blocks.AIR)), "clean disk");
+                var next = RealmRun.open(game, other, map, 428, true, RealmPlan.Pool.FULL).orElseThrow();
+                check(next.receipts().isEmpty() && !next.snapshot().plan().worlds().getFirst()
+                        .equals(expected.worlds().getFirst()), "no reward or world repeat");
+                next.freeze(false);
+                next.cleanup(true);
+            }
+            default -> throw new IllegalArgumentException("Unknown realm restart stage " + stage);
+        }
+        Files.writeString(root.resolve(stage), pid, java.nio.file.StandardOpenOption.CREATE_NEW);
+        suite.check(true, "realm restart " + stage + " verified, pid=" + pid);
+        Myriad.LOGGER.info("[realmfall-restart] stage={} pid={} token={} seed=427 cells=49 verified", stage, pid, token);
     }
 
     static void run() throws IOException {
@@ -45,6 +141,7 @@ final class RealmRecoveryChecks {
                 check(restored.snapshot().state()==RealmClock.State.RESTORED && restored.history().size()<=3,"release");
             }
         } finally {
+            Files.deleteIfExists(path.resolveSibling(path.getFileName() + ".occupied"));
             Files.deleteIfExists(path);
             Files.deleteIfExists(dir);
         }
@@ -68,8 +165,14 @@ final class RealmRecoveryChecks {
         var stream = new RealmChannel(audience);
         check(stream.receive(full)==ACCEPTED && stream.receive(clock)==NEED_FULL && stream.visible()==null,
                 "pause after a gap");
-        check(stream.receive(delta)==NEED_FULL && stream.receive(correction)==ACCEPTED
-                && stream.receive(delta)==STALE && stream.visible().equals(update), "recovery");
+        var lateDelta = stream.receive(delta);
+        var lateFull = stream.receive(RealmChannel.encode(audience,2,null,sky));
+        check((lateDelta==NEED_FULL || lateDelta==STALE) && (lateFull==NEED_FULL || lateFull==STALE)
+                && stream.visible()==null, "late data cannot reopen a gapped stream");
+        check(stream.receive(correction)==ACCEPTED && stream.receive(delta)==STALE && stream.visible().equals(update),
+                "recovery");
+        check(stream.receive(RealmChannel.encode(audience,5,null,none))==STALE && stream.visible().equals(update),
+                "new serial cannot rewind the match clock");
         for (var foreign : java.util.List.of(new RealmChannel.Audience(viewer,viewer,7,1),
                 new RealmChannel.Audience(match,match,7,1), new RealmChannel.Audience(match,viewer,8,1),
                 new RealmChannel.Audience(match,viewer,7,2)))

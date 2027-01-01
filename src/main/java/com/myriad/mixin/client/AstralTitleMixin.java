@@ -1,6 +1,7 @@
 package com.myriad.mixin.client;
 
 import com.myriad.client.gui.astral.*;
+import com.myriad.client.gui.realm.RealmJournalScreen;
 import com.myriad.client.intro.TrialClient;
 import com.myriad.client.gui.lobby.HeroArchiveScreen;
 import com.myriad.client.state.ClientPreferences.Option;
@@ -103,6 +104,8 @@ abstract class AstralTitleMixin extends Screen {
             online.setTooltip(Tooltip.create(reason));
         }
         int q=l.height()-2,qx=l.left()+l.width()+4;
+        addRenderableWidget(new AstralButton(qx,l.y(2),Math.min(l.width(),width-qx-8),l.height(),
+                RealmJournalScreen.t("title"),false,()->minecraft.gui.setScreen(new RealmJournalScreen(this))));
         if (multi.active && ReturnTargets.server(minecraft)!=null) myriad$tool(qx,l.y(0)+1,q,"play",text("reconnect"),
                 ()->ReturnTargets.reconnect(this,()->myriad$invoke(multiplayer)));
         if (ReturnTargets.world(minecraft)!=null) myriad$tool(qx,l.y(1)+1,q,"play",text("continue"),()->{
@@ -155,6 +158,7 @@ abstract class AstralTitleMixin extends Screen {
             return;
         }
         scene(g,"title",width,height);
+        RealmJournalScreen.titleBackdrop(g,width,height);
         if(motion() && Option.UI_BACKGROUND.on()) {
             float t=(System.nanoTime()%900_000_000_000L)/1e9f;
             Opening.stars(g,width,height,t,Option.UI_PARTICLES.value()*Option.UI_QUALITY.value()/2);

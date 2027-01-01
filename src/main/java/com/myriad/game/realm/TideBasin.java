@@ -39,8 +39,15 @@ public record TideBasin(AABB limits, int shallow, int full) {
     /** No retrospective damage when a seat reconnects. Call once per authoritative tick. */
     public Optional<Swim> step(Diver before, long elapsed, Vec3 eye, Vec3 input, boolean sprint,
                                boolean vent, Vec3 current) {
+        return step(before,elapsed,eye,input,sprint,vent,current,0);
+    }
+
+    /** A short-lived surge raises this volume only. Its expiry never restarts the tide clock. */
+    public Optional<Swim> step(Diver before, long elapsed, Vec3 eye, Vec3 input, boolean sprint,
+                               boolean vent, Vec3 current, int surge) {
         if (elapsed <= before.tick) return Optional.empty();
-        double depth = limits.minY + tide(elapsed).blocks - eye.y;
+        if (surge < 0 || surge > limits.getYsize()) throw new IllegalArgumentException("Surge height");
+        double depth = limits.minY + Math.max(tide(elapsed).blocks, surge) - eye.y;
         boolean submerged = limits.contains(eye) && depth > 0;
         boolean deep = submerged && depth >= 6 && !vent;
         int exposure = Math.clamp(before.pressureTicks + (deep ? 1 : vent ? -8 : -2),0,1000);

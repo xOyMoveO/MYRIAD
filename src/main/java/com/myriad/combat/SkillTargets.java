@@ -43,6 +43,7 @@ public final class SkillTargets {
     /** Opposing targets, including structures for basic attacks and just-defeated targets for hit receipts. */
     public static boolean hostile(ServerPlayer caster, Entity target) {
         return canTarget(caster, target) && !sameTeam(caster, target)
+                && (!(target instanceof com.myriad.game.realm.SkyCombat node) || node.accepts(caster))
                 && !com.myriad.character.skills.yinzhe.GuBeetle.allied(caster,target);
     }
 

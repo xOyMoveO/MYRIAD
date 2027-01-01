@@ -16,7 +16,7 @@ public final class RealmChannel {
     private static final int ROUTES=1, WARNING=2, DOCK=4, FULL=8;
     private static final int HEADER=4+16+16+8+4+8+8+1;
     private final Audience audience;
-    private long sequence;
+    private long sequence, observed;
     private PublicState current;
     private boolean gap;
 
@@ -56,11 +56,14 @@ public final class RealmChannel {
         if (!audience.equals(new Audience(uuid(b),uuid(b),b.getLong(),b.getInt()))) return Result.STALE;
         long serial=b.getLong(), elapsed=b.getLong();
         int mask=Byte.toUnsignedInt(b.get());
-        if (serial<=sequence || current!=null && elapsed<current.elapsed) return Result.STALE;
+        if (serial<=sequence || elapsed>=0 && elapsed<observed) return Result.STALE;
         if (elapsed<0 || mask>7 && mask!=15 || b.remaining()!=
                 ((mask&ROUTES)!=0 ? 1 : 0)+((mask&WARNING)!=0 ? 2 : 0)+((mask&DOCK)!=0 ? 1 : 0))
             return Result.INVALID;
+        // A valid delta beyond a gap supersedes earlier full packets even while the view is hidden.
+        observed=elapsed;
         if ((mask&FULL)==0 && (gap || current==null || serial!=sequence+1)) {
+            sequence=serial;
             gap=true;
             return Result.NEED_FULL;
         }

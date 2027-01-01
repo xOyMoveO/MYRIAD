@@ -1,5 +1,6 @@
 package com.myriad.client.gui.lobby;
 
+import com.myriad.client.gui.realm.RealmJournalScreen;
 import com.myriad.client.gui.polish.ButtonSkin;
 import com.myriad.client.gui.polish.ButtonSkin.Mark;
 import com.myriad.client.gui.polish.ButtonSkin.Face;
@@ -131,13 +132,15 @@ public final class LobbyScreen extends PanelScreen {
         foot=height-nav-6;
         int start=left+(safe>=475?75:24);
         int desired = Math.max(87,font.width(lobby("guide")) + 14);
-        int each=Math.min(desired,(left+safe-start-3*nav-24)/4);
+        int each=Math.min(desired,(left+safe-start-3*nav-24)/5);
         place("home",ui.button(start,5,each,nav,label("current"),Kind.TAB,()->setInitialFocus(main)).selected(true));
         place("archive",ui.button(start+each,5,each,nav,lobby("guide"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new HeroArchiveScreen(this))));
         place("history",ui.button(start+each*2,5,each,nav,label("history"),Kind.TAB,MatchResultsStore::history));
         place("tutorial",ui.button(start+each*3,5,each,nav,lobby("tutorial"),Kind.TAB,
                 ()->minecraft.gui.setScreen(new TutorialScreen(this,false))));
+        place("realms",ui.button(start+each*4,5,each,nav,RealmJournalScreen.t("short"),Kind.TAB,
+                ()->minecraft.gui.setScreen(new RealmJournalScreen(this))));
         place("notices",ui.icon(x+w-3*nav-12,5,nav,LobbyNotices.t("notices"),"report",
                 ()->minecraft.gui.setScreen(new LobbyNotices(this))));
         place("options",ui.icon(x+w-2*nav-6,5,nav,label("settings"),"settings",

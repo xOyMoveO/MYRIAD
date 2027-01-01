@@ -32,8 +32,14 @@ public final class RealmfallChecks {
     }
     public static void run(GameTestHelper h) {
         try {
+            if (RealmRecoveryChecks.restartOnly(h.getLevel().getServer())) {
+                h.succeed();
+                return;
+            }
             plans();
             RealmRunChecks.run();
+            RealmJournalChecks.run();
+            RealmWireChecks.run();
             travel();
             failurePaths();
             RealmSpaceChecks.gates();
@@ -155,13 +161,51 @@ public final class RealmfallChecks {
         var tempo=AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"));
         var hash=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
                 java.nio.file.Path.of("arena-map.json"))).getAsJsonObject().get("mapSha256").getAsString();
-        if (tempo==MatchTempo.CHERRY_V3) {
+        var scope = System.getenv().getOrDefault("MYRIAD_REALMFALL_ONLY", "all");
+        Myriad.LOGGER.info("[realmfall] imported test scope={}", scope);
+        boolean all = scope.equals("all");
+        boolean cherry = tempo == MatchTempo.CHERRY_V3;
+        if (cherry) {
             check(hash.equals(com.myriad.game.realm.SkyGarden.FRONTLINE),"Cherry fingerprint");
-            SkyGardenChecks.run(s);
+        } else {
+            check(tempo==MatchTempo.CLOUDFORGE_V1 && hash.equals(com.myriad.game.realm.SkyApproach.CF1),
+                    "CF-1 fingerprint");
+        }
+        if (!all) {
+            switch (scope) {
+                case "recovery" -> {
+                    check(!cherry, "recovery requires CF-1");
+                    cloudforge(s, true);
+                }
+                case "sky" -> {
+                    if (cherry) SkyGardenChecks.run(s);
+                    else {
+                        try {
+                            CherryMinionRouteChecks.openMatch(s, false);
+                            for (int x=-9;x<=8;x++) for (int z=-5;z<=3;z++) s.server.overworld().getChunk(x,z);
+                            SkyCityChecks.run(s);
+                        } finally {
+                            GameManager.get().resetToLobby(s.server, false);
+                            s.removePlayers();
+                        }
+                    }
+                }
+                case "pilot" -> { if (cherry) SkyPilotChecks.garden(s); else SkyPilotChecks.run(s); }
+                default -> worlds(s, cherry, scope);
+            }
             return;
         }
-        check(tempo==MatchTempo.CLOUDFORGE_V1 && hash.equals(com.myriad.game.realm.SkyApproach.CF1),
-                "CF-1 fingerprint");
+        if (cherry) {
+            SkyGardenChecks.run(s);
+            SkyPilotChecks.garden(s);
+        } else {
+            cloudforge(s, false);
+            SkyPilotChecks.run(s);
+        }
+        worlds(s, cherry, "worlds");
+    }
+
+    private static void cloudforge(ArenaFixtureChecks.Suite s, boolean recoveryOnly) throws Exception {
         var level=s.server.overworld();
         var cells=new ArrayList<BlockPos>();
         for (BlockPos p : BlockPos.betweenClosed(-33,94,-33,-27,94,-27)) cells.add(p.immutable());
@@ -185,6 +229,7 @@ public final class RealmfallChecks {
             CherryMinionRouteChecks.openMatch(s,false);
             for (int x=-9;x<=8;x++) for(int z=-5;z<=3;z++) level.getChunk(x,z);
             RealmTerrainChecks.run(s,cells);
+            if (recoveryOnly) return;
             SkyApproachChecks.run(s);
             SkyShuttleChecks.run(s);
             SkyWindChecks.run(s);
@@ -236,5 +281,26 @@ public final class RealmfallChecks {
                 s.removePlayers();
             }
         }
+
+    }
+
+
+
+
+    private static void worlds(ArenaFixtureChecks.Suite s, boolean cherry, String scope) throws Exception {
+        var available = List.of(
+                new TrialGroundChecks.World("whalesea", com.myriad.game.realm.worlds.WhaleSea::new, WhaleSeaChecks::run),
+                new TrialGroundChecks.World("gatestation", com.myriad.game.realm.worlds.GateStation::new, GateStationChecks::run),
+                new TrialGroundChecks.World("machinecity", com.myriad.game.realm.worlds.MachineCity::new, MachineCityChecks::run),
+                new TrialGroundChecks.World("ghostmarket", com.myriad.game.realm.worlds.GhostMarket::new, GhostMarketChecks::run),
+                new TrialGroundChecks.World("timeruins", com.myriad.game.realm.worlds.TimeRuins::new, TimeRuinsChecks::run),
+                new TrialGroundChecks.World("mothertree", com.myriad.game.realm.worlds.MotherTree::new, MotherTreeChecks::run),
+                new TrialGroundChecks.World("starfall", com.myriad.game.realm.worlds.Starfall::new, StarfallChecks::run),
+                new TrialGroundChecks.World("inversion", com.myriad.game.realm.worlds.Inversion::new, InversionChecks::run),
+                new TrialGroundChecks.World("colossus", com.myriad.game.realm.worlds.Colossus::new, ColossusChecks::run),
+                new TrialGroundChecks.World("convergence", com.myriad.game.realm.worlds.Convergence::new, ConvergenceChecks::run));
+        var selected = available.stream().filter(w -> scope.equals("worlds") || scope.equals(w.key())).toList();
+        check(!selected.isEmpty(), "unknown scene " + scope);
+        TrialGroundChecks.run(s, cherry, selected);
     }
 }

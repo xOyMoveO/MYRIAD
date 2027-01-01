@@ -58,6 +58,7 @@ public final class BasicAttackAssist {
                 && (target instanceof ServerPlayer hero && TrainingGround.canFight(hero)
                         && CharacterType.byId(PlayerDataProvider.get(hero).getCharacterId()) != null
                         || target instanceof LaneMinionEntity && LaneSystem.factionOf(target) != null
+                        || target instanceof com.myriad.game.realm.SkyCombat
                         || MonsterManager.isMonster(target)
                         || JiarenManager.isJiaren(target.getUUID()));
     }

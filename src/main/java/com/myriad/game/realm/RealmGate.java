@@ -36,6 +36,29 @@ public record RealmGate(long revision, Mouth entry, Mouth exit) {
         return exit.frame.world(halfTurn(entry.frame.local(velocity)));
     }
 
+    public record Arrival(Vec3 feet, Vec3 velocity, float yaw) {}
+
+    /** Grounded gates. Test the entire standing body at both rims, keeping lateral and vertical offset. */
+    public Optional<Arrival> enter(Vec3 feet, double width, double height, float yaw,
+                                   Vec3 velocity, Predicate<Vec3> clearExit) {
+        if (entry.frame.up() != net.minecraft.core.Direction.UP
+                || exit.frame.up() != net.minecraft.core.Direction.UP
+                || !(width > 0 && height > 0) || !Float.isFinite(yaw) || !Double.isFinite(velocity.lengthSqr()))
+            return Optional.empty();
+        var center = feet.add(0, height / 2, 0);
+        var local = entry.frame.local(center.subtract(entry.center));
+        if (!(local.z >= -.001 && local.z <= 1.75
+                && Math.abs(local.x) + width / 2 <= Math.min(entry.halfWidth, exit.halfWidth)
+                && Math.abs(local.y) + height / 2 <= Math.min(entry.halfHeight, exit.halfHeight) + 1e-6))
+            return Optional.empty();
+        Vec3 landing = exit.center.add(exit.frame.world(new Vec3(-local.x, local.y, width / 2 + .35)))
+                .add(0, -height / 2, 0);
+        if (!clearExit.test(landing)) return Optional.empty();
+        var look = rotate(new Vec3(-Math.sin(Math.toRadians(yaw)), 0, Math.cos(Math.toRadians(yaw))));
+        float facing = (float)Math.toDegrees(Math.atan2(-look.x, look.z));
+        return Optional.of(new Arrival(landing, rotate(velocity), facing));
+    }
+
     /** A caller clips the source ray to the nearest occluder. Reject back faces, rims and blocked exits. */
     public Optional<Flight> through(Flight ray, double radius, double unobstructed,
                                     Predicate<Vec3> clearExit) {

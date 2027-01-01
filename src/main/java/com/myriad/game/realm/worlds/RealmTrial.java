@@ -1,0 +1,216 @@
+package com.myriad.game.realm.worlds;
+
+import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
+import com.myriad.game.ai.AiHeroPlayer;
+import com.myriad.game.arena.CloudforgeEvents;
+import com.myriad.game.realm.SkyEncounter.Seat;
+import com.myriad.game.realm.worlds.RealmScene.Frame;
+import com.myriad.game.realm.worlds.RealmScene.Hint;
+import com.myriad.game.realm.worlds.RealmScene.Member;
+import com.myriad.game.realm.worlds.RealmScene.Site;
+import com.myriad.network.RealmWire;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+
+/** Transient experiment attached by the isolated fixture, after the ground transaction commits.
+ * One authority for human and AI presses. The scene rechecks its own range, costs and phase.
+ */
+public final class RealmTrial {
+    private static final int FRAME_INTERVAL = 4, MAX_AGE = 12, PRESS_INTERVAL = 4;
+
+    private static final class Viewer {
+        final ServerPlayer player;
+        final ArrayDeque<Long> tickets = new ArrayDeque<>();
+        Hint hint;
+        String pending;
+        long ready;
+
+        Viewer(ServerPlayer player) { this.player = player; }
+
+        void revoke() {
+            tickets.clear();
+            hint = null;
+            pending = null;
+        }
+    }
+
+    private final String key;
+    private final RealmScene scene;
+    private final Site site;
+    private final long start;
+    private final UUID match;
+    private final Map<UUID, Faction> roster = new LinkedHashMap<>();
+    private final Map<UUID, Viewer> viewers = new HashMap<>();
+    private final Map<UUID, TrialPilot> pilots = new HashMap<>();
+    private final Set<UUID> interrupted = new HashSet<>();
+    private long tick = -1;
+    private boolean closed;
+
+    public RealmTrial(String key, RealmScene scene, Site site, long start, List<Seat> seats) {
+        this.key = key;
+        this.scene = scene;
+        this.site = site;
+        this.start = start;
+        var gm = GameManager.get();
+        if (seats.isEmpty() || seats.size() != gm.participantCount() || !gm.isQueuedMatch()
+                || gm.getPhase() != GameManager.Phase.PLAYING || start < 0)
+            throw new IllegalArgumentException("Trial requires a live locked roster");
+        var first = gm.seat(seats.getFirst().id());
+        if (first == null) throw new IllegalArgumentException("Unknown trial roster");
+        match = first.matchId();
+        for (var seat : seats) {
+            var registered = gm.seat(seat.id());
+            if (registered == null || !match.equals(registered.matchId()) || seat.team() != registered.faction()
+                    || seat.team() != gm.queueFaction(seat.id()) || roster.put(seat.id(), seat.team()) != null)
+                throw new IllegalArgumentException("Invalid trial seat");
+        }
+    }
+
+    public Site site() { return site; }
+    public String key() { return key; }
+    public long tick() { return tick; }
+    public Hint hint(UUID actor) {
+        var view = viewers.get(actor);
+        return view == null ? null : view.hint;
+    }
+
+    public boolean allows(ServerPlayer viewer, ServerPlayer target) {
+        return closed || viewer.level() != site.level() || target.level() != site.level()
+                || !roster.containsKey(target.getUUID()) || scene.allows(viewer, target);
+    }
+
+    public boolean seated(UUID actor) { return !closed && roster.containsKey(actor) && scene.seated(actor); }
+
+    private boolean live(ServerPlayer p) {
+        if (p == null || p.level() != site.level() || !CloudforgeEvents.live(p)) return false;
+        var registered = GameManager.get().seat(p.getUUID());
+        return registered != null && match.equals(registered.matchId()) && roster.get(p.getUUID()) == registered.faction();
+    }
+
+    private static boolean usable(Hint hint) { return hint != null && hint.actionable(); }
+
+    public static void request(ServerPlayer player, UUID session, long tick) {
+        var trial = GameManager.realmTrial();
+        if (trial == null || trial.closed || !trial.site.session().equals(session)
+                || !player.level().getServer().isSameThread()) return;
+        var id = player.getUUID();
+        var view = trial.viewers.get(id);
+        if (view == null || view.player != player || view.pending != null || trial.tick < view.ready
+                || !usable(view.hint) || tick < trial.tick - MAX_AGE || !view.tickets.contains(tick)
+                || !trial.live(player) || !CloudforgeEvents.canAct(player) || player.hurtTime > 0
+                || trial.interrupted.contains(id)) return;
+        view.pending = view.hint.key();
+        view.ready = trial.tick + PRESS_INTERVAL;
+        // Accept at most one intent from any of the frames issued before this press.
+        view.tickets.clear();
+    }
+
+    public boolean guide(AiHeroPlayer player, long now) {
+        if (closed || GameManager.realmTrial() != this || !live(player) || !CloudforgeEvents.canAct(player))
+            return false;
+        return pilots.computeIfAbsent(player.getUUID(), id -> new TrialPilot()).tick(player, this, now);
+    }
+
+    public void interrupt(ServerPlayer player) {
+        var id = player.getUUID();
+        if (closed || !roster.containsKey(id)) return;
+        var view = viewers.get(id);
+        if (view != null && view.player != player) return;
+        interrupted.add(id);
+        if (view != null) view.revoke();
+    }
+
+    public void tick(ServerLevel level, long elapsed) {
+        if (closed || GameManager.realmTrial() != this || level != site.level()
+                || elapsed < start || elapsed - start <= tick) return;
+        long now = elapsed - start;
+        if (now != tick + 1) viewers.values().forEach(Viewer::revoke);
+        tick = now;
+        var members = new ArrayList<Member>();
+        var presses = new HashSet<UUID>();
+        for (var seat : roster.entrySet()) {
+            var id = seat.getKey();
+            var player = GameManager.get().participantPlayer(id);
+            if (!live(player)) {
+                hide(id, player);
+                continue;
+            }
+            var view = viewers.get(id);
+            if (view == null || view.player != player) {
+                pilots.remove(id);
+                viewers.put(id, view = new Viewer(player));
+            }
+            boolean hit = interrupted.contains(id) || player.hurtTime > 0;
+            var member = new Member(player, seat.getValue() == Faction.GUARDIAN, CloudforgeEvents.canAct(player), hit);
+            members.add(member);
+            if (member.canAct() && !hit && view.pending != null) {
+                var current = scene.hint(member);
+                if (usable(current) && view.pending.equals(current.key())) presses.add(id);
+            }
+            view.pending = null;
+        }
+        interrupted.clear();
+        scene.tick(new Frame(site, now, members, presses));
+        if (closed || GameManager.realmTrial() != this) return;
+        for (var member : members) {
+            var player = member.player();
+            if (!live(player)) {
+                hide(member.id(), player);
+                continue;
+            }
+            var hint = scene.hint(member);
+            if (usable(hint) && (member.interrupted() || interrupted.contains(member.id()) || !CloudforgeEvents.canAct(player)))
+                hint = new Hint(hint.key(), hint.point(), hint.remaining(), false);
+            publish(viewers.get(member.id()), hint);
+        }
+    }
+
+    private void publish(Viewer view, Hint next) {
+        var prior = view.hint;
+        boolean changed = prior == null || next == null || !prior.key().equals(next.key())
+                || prior.actionable() != next.actionable();
+        if (changed) view.tickets.clear();
+        view.hint = next;
+        boolean human = !(view.player instanceof AiHeroPlayer);
+        if (human && !changed && tick % FRAME_INTERVAL != 0) return;
+        if (human) RealmWire.publish(view.player, site.session(), tick, next);
+        if (usable(next)) {
+            while (!view.tickets.isEmpty() && view.tickets.getFirst() < tick - MAX_AGE) view.tickets.removeFirst();
+            view.tickets.addLast(tick);
+        }
+    }
+
+    private void hide(UUID id, ServerPlayer player) {
+        var view = viewers.remove(id);
+        pilots.remove(id);
+        if (view != null && player != null && view.player == player && !player.isRemoved()
+                && !(player instanceof AiHeroPlayer)) RealmWire.hide(player, site.session(), tick);
+    }
+
+    public void close() {
+        if (closed) return;
+        closed = true;
+        try {
+            scene.close(site);
+        } finally {
+            for (var id : roster.keySet()) {
+                var player = GameManager.get().participantPlayer(id);
+                if (player != null && !player.isRemoved() && !(player instanceof AiHeroPlayer))
+                    RealmWire.clear(player, site.session(), Math.max(0, tick));
+            }
+            viewers.clear();
+            pilots.clear();
+            interrupted.clear();
+        }
+    }
+}

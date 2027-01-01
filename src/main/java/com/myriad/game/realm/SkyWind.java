@@ -1,5 +1,7 @@
 package com.myriad.game.realm;
 
+import com.myriad.game.GameManager;
+import com.myriad.game.realm.SkyCamps.Form;
 import java.util.UUID;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
@@ -19,6 +21,8 @@ public final class SkyWind {
     private final List<AABB> pads;
     private SkyGlide wing = SkyGlide.EMPTY;
     private long nextCharge;
+    private Vec3 turnStart;
+    private long turnUntil;
     private long lastTick = -1;
     private boolean closed;
     private boolean inside;
@@ -40,13 +44,30 @@ public final class SkyWind {
         return !closed && !charged() && !active(tick) && tick>=nextCharge && standing(player);
     }
 
+    boolean canDeploy(ServerPlayer player) {
+        var camps = GameManager.skyCamps();
+        return !closed && (charged() || camps != null && camps.has(player, Form.SPRITE));
+    }
+
+    /** A personal wind launch uses the existing RISE request. Never spend it on a regular pad. */
+    boolean canSummon(ServerPlayer player, long tick) {
+        var camps = GameManager.skyCamps();
+        return !closed && !charged() && !active(tick) && player.onGround() && !standing(player)
+                && camps != null && camps.has(player, Form.DRAKE)
+                && level.noCollision(player, player.getBoundingBox().expandTowards(0, 2, 0));
+    }
+
     private boolean standing(ServerPlayer actor) {
         if (!actor.onGround()) return false;
         for (var pad:pads) if (pad.contains(actor.position())) return true;
         return false;
     }
 
-    void stop() { wing=SkyGlide.EMPTY; }
+    void stop() {
+        wing = SkyGlide.EMPTY;
+        turnStart = null;
+        turnUntil = 0;
+    }
 
     /** Invoke before movement. A hit must never be overwritten by steering that same tick. */
     public boolean step(ServerPlayer actor, long tick, Action action) {
@@ -63,12 +84,16 @@ public final class SkyWind {
         boolean standing = standing(actor);
         boolean entering = standing && !inside;
         inside = standing;
-        if (actor.onGround() && !wing.charged()) wing = SkyGlide.EMPTY;
+        if (actor.onGround() && !wing.charged()) stop();
         if (action != Action.NONE && action != Action.DEPLOY) {
-            wing = wing.cancel();
+            if (!wing.charged()) stop();
             return false;
         }
-        if ((automatic && entering || rise && standing) && tick >= nextCharge && !wing.charged()) {
+        var camps = GameManager.skyCamps();
+        boolean regular = (automatic && entering || rise && standing) && tick >= nextCharge && !wing.charged();
+        boolean summon = rise && !regular && camps != null && canSummon(actor, tick)
+                && camps.spend(actor, Form.DRAKE);
+        if (regular || summon) {
             wing = wing.wind(tick);
             nextCharge = tick + RECHARGE;
             actor.setDeltaMovement(0, 1.05, 0);
@@ -76,10 +101,23 @@ public final class SkyWind {
             actor.setOnGround(false);
             return true;
         }
-        if (action == Action.DEPLOY) wing = wing.launch(tick, !actor.onGround());
+        if (action == Action.DEPLOY && !actor.onGround() && !wing.active(tick)) {
+            if (!wing.charged() && camps != null && camps.spend(actor, Form.SPRITE)) wing = wing.wind(tick);
+            wing = wing.launch(tick, true);
+            turnStart = null;
+            turnUntil = 0;
+        }
         if (!wing.active(tick)) return false;
         Vec3 direction = Vec3.directionFromRotation(0, actor.getYRot());
-        actor.setDeltaMovement(wing.steer(tick, direction, actor.getDeltaMovement()));
+        // The baseline wing already turns instantly. Preserve extra horizontal speed through the
+        // next sharp turn (at least 45 degrees) without extending the glide or negating a hit.
+        if (turnStart == null) turnStart = direction;
+        if (turnStart.dot(direction) <= Math.sqrt(.5)) {
+            if (camps != null && camps.spend(actor, Form.FALCON)) turnUntil = tick + 5;
+            turnStart = direction;
+        }
+        var motion = wing.steer(tick, direction, actor.getDeltaMovement());
+        actor.setDeltaMovement(tick < turnUntil ? motion.multiply(1.25, 1, 1.25) : motion);
         actor.syncVelocity = true;
         actor.resetFallDistance();
         return true;
@@ -87,6 +125,6 @@ public final class SkyWind {
 
     public void close() {
         closed = true;
-        wing = SkyGlide.EMPTY;
+        stop();
     }
 }

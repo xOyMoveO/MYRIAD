@@ -1,5 +1,9 @@
 package com.myriad.network;
 
+import com.myriad.network.payload.RealmFramePayload;
+import com.myriad.network.payload.SkyBattlePayload.SkyAction;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+
 import com.myriad.game.duel.DuelView;
 import com.myriad.network.payload.HeroSkinPayload;
 import com.myriad.network.payload.DuelActionPayload;
@@ -1513,10 +1517,17 @@ public final class NetworkSetup {
         PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.CloudforgePayload.Request.TYPE, com.myriad.network.payload.CloudforgePayload.Request.CODEC);
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.CloudforgePayload.Request.TYPE,
                 (request,context) -> com.myriad.game.arena.CloudforgeEvents.request(context.player(),request));
-        PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.SkyBattlePayload.TYPE, com.myriad.network.payload.SkyBattlePayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE, com.myriad.network.payload.SkyBattlePayload.SkyAction.CODEC);
-        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE,
-                (request,context) -> com.myriad.game.realm.SkyBattle.request(context.player(),request));
+        PayloadTypeRegistry.clientboundPlay().register(RealmFramePayload.TYPE, RealmFramePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SkyAction.TYPE, SkyAction.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RealmFramePayload.Press.TYPE, RealmFramePayload.Press.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RealmFramePayload.Sync.TYPE, RealmFramePayload.Sync.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(SkyAction.TYPE,
+                (request,context) -> RealmWire.request(context.player(),request));
+        ServerPlayNetworking.registerGlobalReceiver(RealmFramePayload.Press.TYPE,
+                (request,context) -> RealmWire.request(context.player(),request));
+        ServerPlayNetworking.registerGlobalReceiver(RealmFramePayload.Sync.TYPE,
+                (request,context) -> RealmWire.resync(context.player(),request));
+        ServerPlayConnectionEvents.DISCONNECT.register((listener,server) -> RealmWire.disconnect(listener.player));
         PayloadTypeRegistry.clientboundPlay().register(MapIntelPayload.TYPE, MapIntelPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);

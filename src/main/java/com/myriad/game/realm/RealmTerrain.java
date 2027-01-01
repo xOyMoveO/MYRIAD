@@ -3,10 +3,13 @@ package com.myriad.game.realm;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -43,7 +46,40 @@ public final class RealmTerrain {
         public BlockPos pos() { return new BlockPos(x, y, z); }
     }
 
-    private record Intent(int version, UUID match, String map, String before, List<Cell> cells) {}
+    private record Intent(int version, UUID match, String map, String dimension, String before, List<Cell> cells) {}
+    private record Support(Path journal, UUID match, Tile tile) {}
+
+    // Keep level references out of the values so an abandoned test server cannot pin a world in memory.
+    private static final Map<ServerLevel, Map<BlockPos, Support>> ACTIVE = new WeakHashMap<>();
+
+    /** A reserved journal, an old saved block or a matching material alone never authorizes a landing. */
+    public static boolean supports(ServerLevel level, BlockPos floor) {
+        if (!level.getServer().isSameThread()) return false;
+        var deck = ACTIVE.get(level);
+        if (deck == null) return false;
+        var owned = deck.get(floor);
+        if (owned == null || !level.isLoaded(floor)) return false;
+        var state = level.getBlockState(floor);
+        if (!state.equals(owned.tile.state)) {
+            deck.remove(floor);
+            return false;
+        }
+        return !state.getCollisionShape(level, floor).isEmpty();
+    }
+
+    static UUID owner(ServerLevel level, BlockPos floor, Path journal) {
+        if (!supports(level, floor)) return null;
+        var support = ACTIVE.get(level).get(floor);
+        return support.journal.equals(journal.toAbsolutePath().normalize()) ? support.match : null;
+    }
+
+    private void withdraw() {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Off-thread terrain change");
+        var deck = ACTIVE.get(level);
+        if (deck == null) return;
+        deck.values().removeIf(owned -> owned.journal.equals(path) && owned.match.equals(expected.match));
+        if (deck.isEmpty()) ACTIVE.remove(level);
+    }
 
     private final Path path;
     private final ServerLevel level;
@@ -53,11 +89,12 @@ public final class RealmTerrain {
 
     public RealmTerrain(Path path, ServerLevel level, UUID match, String map, List<Cell> cells,
                         Predicate<BlockPos> authorized) {
-        this.path = path;
-        this.level = level;
-        this.authorized = authorized;
+        this.path = path.toAbsolutePath().normalize();
+        this.level = Objects.requireNonNull(level);
+        this.authorized = Objects.requireNonNull(authorized);
         if (cells.isEmpty() || map.isBlank()) throw new IllegalArgumentException("Empty template or fingerprint");
-        expected = new Intent(1, Objects.requireNonNull(match), map, "minecraft:air", List.copyOf(cells));
+        expected = new Intent(2, Objects.requireNonNull(match), map, level.dimension().identifier().toString(),
+                "minecraft:air", List.copyOf(cells));
         var unique = new HashSet<BlockPos>();
         var box = new AABB(cells.getFirst().pos());
         for (Cell cell : cells) {
@@ -67,11 +104,23 @@ public final class RealmTerrain {
         bounds = box.expandTowards(0, .1, 0);
     }
 
+    String binding(Path checkpoint, RealmClock.Snapshot owner, ServerLevel arena) throws IOException {
+        Path file = checkpoint.toAbsolutePath().normalize();
+        if (!path.getParent().equals(file.getParent()) || path.equals(file) || level != arena
+                || !expected.match.equals(owner.match()) || !expected.map.equals(owner.terrain()))
+            throw new IOException("Wrong realm terrain owner");
+        return path.getFileName() + ":" + RealmFile.fingerprint(expected);
+    }
+
+    private boolean writable(BlockPos pos) {
+        return authorized.test(pos) && level.isLoaded(pos) && level.getBlockEntity(pos) == null;
+    }
+
     private boolean clear() {
         if (!level.getServer().isSameThread()) throw new IllegalStateException("Off-thread terrain change");
         for (Cell cell : expected.cells) {
             var pos = cell.pos();
-            if (!authorized.test(pos) || !level.isLoaded(pos) || level.getBlockEntity(pos) != null) return false;
+            if (!writable(pos)) return false;
         }
         // Include actors standing on the surface during removal. Never evict or bury them.
         for (var actor : level.getEntitiesOfClass(Entity.class, bounds)) {
@@ -91,8 +140,12 @@ public final class RealmTerrain {
     }
 
     /** Reserve all cells before writing. Pending intent also blocks a second match after interruption. */
+    boolean available() {
+        return Files.notExists(path) && clear() && expected.cells.stream().allMatch(this::original);
+    }
+
     boolean reserve() throws IOException {
-        if (!Files.notExists(path) || !clear() || !expected.cells.stream().allMatch(this::original)) return false;
+        if (!available()) return false;
         RealmFile.write(path, expected);
         return true;
     }
@@ -101,11 +154,13 @@ public final class RealmTerrain {
         if (!reserve()) return REJECTED;
         try {
             for (Cell cell : expected.cells) {
-                if (!original(cell)) return restore();
-                level.setBlockAndUpdate(cell.pos(), cell.tile.state);
-                if (!placed(cell)) return restore();
+                if (!writable(cell.pos()) || !original(cell)
+                        || !level.setBlockAndUpdate(cell.pos(), cell.tile.state) || !placed(cell)) return restore();
             }
-            return expected.cells.stream().allMatch(this::placed) ? APPLIED : restore();
+            if (!expected.cells.stream().allMatch(this::placed)) return restore();
+            var deck = ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
+            for (Cell cell : expected.cells) deck.put(cell.pos(), new Support(path, expected.match, cell.tile));
+            return APPLIED;
         } catch (RuntimeException failure) {
             try {
                 if (restore() != CLEAN) failure.addSuppressed(new IOException("Terrain requires recovery"));
@@ -118,23 +173,26 @@ public final class RealmTerrain {
 
     /** Idempotent even when chunk writes reached disk in a different order from the intent. */
     public TerrainPatch.Result restore() throws IOException {
+        withdraw();
         if (Files.notExists(path)) {
             return clear() && expected.cells.stream().allMatch(this::original) ? CLEAN : QUARANTINED;
         }
         if (!expected.equals(RealmFile.read(path, Intent.class)) || !clear()) return QUARANTINED;
         for (Cell cell : expected.cells.reversed()) {
-            if (placed(cell)) level.setBlockAndUpdate(cell.pos(), Blocks.AIR.defaultBlockState());
+            if (writable(cell.pos()) && placed(cell)) level.setBlockAndUpdate(cell.pos(), Blocks.AIR.defaultBlockState());
         }
-        if (!expected.cells.stream().allMatch(this::original)) return QUARANTINED;
+        if (!clear() || !expected.cells.stream().allMatch(this::original)) return QUARANTINED;
         // Retain intent until the owner confirms a save barrier. A process exit may replay older chunks.
         return CLEAN;
     }
 
     public void releaseAfterSave() throws IOException {
-        if (!expected.equals(RealmFile.read(path, Intent.class)) || !clear()
-                || !expected.cells.stream().allMatch(this::original)) {
+        // A process may have stopped after deletion but before the enclosing run was released.
+        if (!clear() || !expected.cells.stream().allMatch(this::original))
             throw new IOException("Cannot release dirty terrain");
-        }
+        withdraw();
+        if (Files.notExists(path)) return;
+        if (!expected.equals(RealmFile.read(path, Intent.class))) throw new IOException("Wrong terrain journal");
         Files.delete(path);
     }
 }

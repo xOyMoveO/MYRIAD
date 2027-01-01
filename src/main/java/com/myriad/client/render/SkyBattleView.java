@@ -2,6 +2,11 @@ package com.myriad.client.render;
 
 import com.myriad.MyriadClient;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.client.gui.realm.RealmJournalClient;
+import com.myriad.client.state.MinimapClientState;
+import com.myriad.game.realm.worlds.RealmScene.Hint;
+import com.myriad.network.RealmReceiver;
+import com.myriad.network.payload.RealmFramePayload;
 import com.myriad.network.Packets;
 import com.myriad.network.payload.SkyBattlePayload;
 import com.myriad.network.payload.SkyBattlePayload.Action;
@@ -18,33 +23,74 @@ import static com.myriad.game.realm.SkyEncounter.*;
 
 public final class SkyBattleView {
     private SkyBattleView() {}
-    private static SkyBattlePayload latest;
+    private static RealmReceiver stream=new RealmReceiver();
     private static ClientLevel level;
-    private static long received;
+    private static long requested=-10;
     private static final int GOLD=0xffffd580, TEAL=0xff78f3ea, DANGER=0xffff7450;
 
-    public static void receive(SkyBattlePayload next) {
-        var mc=Minecraft.getInstance();
-        if (mc.level==null || latest!=null && latest.session().equals(next.session()) && latest.tick()>=next.tick()) return;
-        latest=next;
-        level=mc.level;
-        received=level.getGameTime();
+    public static void disconnect() {
+        stream=new RealmReceiver();
+        level=null;
+        requested=-10;
+        RealmMapLayer.reset();
+        RealmJournalClient.clear();
+        SkyView.clear();
     }
 
-    public static SkyBattlePayload current() {
-        var mc=Minecraft.getInstance();
-        if (level!=mc.level || mc.player==null || level==null || level.getGameTime()-received>12) {
-            level=null;
-            latest=null;
-            return null;
-        }
-        return mc.getCameraEntity()==mc.player && !mc.player.isSpectator() ? latest : null;
+    private static long version() {
+        var map=MinimapClientState.snapshot();
+        return map==null ? 0 : map.mapVersion();
     }
+
+    public static void receive(RealmFramePayload next) {
+        var mc=Minecraft.getInstance();
+        if (mc.level==null || mc.player==null) return;
+        if (mc.level!=level) {
+            stream.hide();
+            level=mc.level;
+            requested=-10;
+            RealmMapLayer.reset();
+        }
+        long now=level.getGameTime();
+        var previous=stream.scope();
+        var result=stream.accept(next,mc.player.getUUID(),level.dimension().identifier().toString(),version(),now);
+        if (result==RealmReceiver.Result.STALE) return;
+        if (!next.scope().equals(previous)) RealmMapLayer.reset();
+        if (result==RealmReceiver.Result.NEED_FULL) {
+            if (now-requested>=4 || requested>now) {
+                requested=now;
+                Packets.sendToServer(new RealmFramePayload.Sync(next.scope().session(),next.scope().view()));
+            }
+        } else if (result==RealmReceiver.Result.HIDDEN) {
+            RealmMapLayer.reset();
+            if (next.kind()==RealmFramePayload.Kind.CLEAR) RealmJournalClient.clear();
+        } else {
+            RealmMapLayer.update(stream.sky(),stream.hint(),stream.transit());
+            if (stream.sky()!=null) RealmJournalClient.sky(stream.sky());
+            else RealmJournalClient.hint(next.scope().session(),next.tick(),stream.hint());
+        }
+    }
+
+    static boolean visible() {
+        var mc=Minecraft.getInstance();
+        if (level==null || level!=mc.level || mc.player==null || stream.scope()==null
+                || stream.scope().version()!=version() || !stream.fresh(level.getGameTime())) return false;
+        return mc.getCameraEntity()==mc.player && mc.player.isAlive() && !mc.player.isSpectator();
+    }
+
+    public static SkyBattlePayload current() { return visible() ? stream.sky() : null; }
+
+    static int age() { return (int)Math.clamp(level.getGameTime()-stream.received(),0,4); }
 
     static boolean interact() {
-        var f=current();
-        if (f==null || f.action()==Action.NONE) return false;
-        Packets.sendToServer(new SkyBattlePayload.SkyAction(f.session(),f.tick(),f.action()));
+        if (!visible()) return false;
+        var f=stream.sky();
+        var scope=stream.scope();
+        if (f!=null && f.action()!=Action.NONE)
+            Packets.sendToServer(new SkyBattlePayload.SkyAction(f.session(),f.tick(),f.action(),scope.view(),stream.sequence()));
+        else if (stream.hint()!=null && stream.hint().actionable())
+            Packets.sendToServer(new RealmFramePayload.Press(scope.session(),scope.view(),stream.sequence(),stream.tick()));
+        else return false;
         return true;
     }
 
@@ -59,44 +105,106 @@ public final class SkyBattleView {
         return -1;
     }
 
-    static boolean hud(GuiGraphicsExtractor g) {
-        var f=current();
-        if (f==null) return false;
+    private static Component text(String key,Object... args) {
+        return Component.translatable("realmfall.sky."+key,args);
+    }
+
+    private static Component site(SkyBattlePayload frame,Site site) {
+        if (!frame.cherry() || site==Site.MID) return label(site);
+        return text(site==Site.SPRING?"cherry_west":"cherry_east");
+    }
+
+    private static Component key(Component action) {
+        return CloudforgeOverlay.conflict(Minecraft.getInstance()) ? Component.translatable("cloudforge.conflict")
+                : text("key",MyriadClient.KEY_BATTLEFIELD.getTranslatedKeyMessage(),action);
+    }
+
+    private static void panel(GuiGraphicsExtractor g,Component line,int color,int progress) {
+        var font=Minecraft.getInstance().font;
+        int x=g.guiWidth()/2,y=18,width=font.width(line);
+        float scale=Math.min(1f,(g.guiWidth()-28f)/Math.max(1,width));
+        int half=Math.round(width*scale/2)+7;
+        g.fill(x-half,y-4,x+half,y+12,0xeb0a1b2c);
+        g.fill(x-half,y+11,x+half,y+12,color);
+        if (progress>0) g.fill(x-half,y+10,x-half+2*half*progress/60,y+12,TEAL);
+        g.pose().pushMatrix();
+        g.pose().translate(x,y+4-4*scale);
+        g.pose().scale(scale,scale);
+        g.centeredText(font,line,0,0,0xfffdf3db);
+        g.pose().popMatrix();
+    }
+
+    private static void hint(GuiGraphicsExtractor g,Hint h) {
         var mc=Minecraft.getInstance();
-        int beam=nextBeam(f.remaining());
+        var line=Component.translatable("myriad.realm."+h.key());
+        var d=h.point().subtract(mc.player.position());
+        int time=Math.max(0,h.remaining()-age());
+        if (time>0) line.append(" · ").append(text("seconds",Math.ceilDiv(time,20)));
+        if (h.actionable()) line=key(line).copy();
+        else if (d.lengthSqr()>1) {
+            double yaw=Math.atan2(-d.x,d.z)-Math.toRadians(mc.player.getYRot());
+            int sector=Math.floorMod((int)Math.round(yaw*4/Math.PI),8);
+            String arrow="↑↗→↘↓↙←↖".substring(sector,sector+1);
+            if (d.horizontalDistanceSqr()<1) arrow="";
+            String elevation=d.y>2 ? " +" + Math.round(d.y) : d.y < -2 ? " "+Math.round(d.y) : "";
+            line.append("  "+arrow+" "+Math.round(d.length())+"m"+elevation);
+        }
+        panel(g,line,h.actionable()?TEAL:time>0 && time<=60?DANGER:GOLD,0);
+    }
+
+    static boolean hud(GuiGraphicsExtractor g) {
+        if (!visible()) return false;
+        var f=stream.sky();
+        if (f==null) { hint(g,stream.hint()); return true; }
+        int remaining=Math.max(0,f.remaining()-age()),beam=nextBeam(remaining);
+        Component site=f.site()<0 ? Component.empty() : site(f,Site.values()[f.site()]);
         var line=switch (f.phase()) {
             case RINGS -> label(f.phase(),f.west(),f.east(),f.north());
-            case WARDEN -> f.attack()>=0 ? label(Attack.values()[f.attack()],f.impact())
-                    : Component.translatable("realmfall.sky.health",f.health());
+            case WARDEN -> f.attack()>=0 ? label(Attack.values()[f.attack()],Math.max(0,f.impact()-age()))
+                    : text("health",f.health());
             case CORE -> label(f.phase(),f.progress()*100/60);
-            case HELD -> label(f.phase(),Math.ceilDiv(f.remaining(),20));
-            case WARNING -> label(f.phase(),label(Site.values()[f.site()]),Math.ceilDiv(f.remaining(),20));
-            case FORTRESS -> beam>=0 ? Component.translatable("realmfall.sky.pulse",label(Site.values()[f.site()]),beam)
-                    : label(f.phase(),f.power(),Math.ceilDiv(f.remaining(),20));
-            default -> null;
+            case HELD -> text(f.carrier() ? "carrying" : f.friendly() ? "allied" : "opposed",Math.ceilDiv(remaining,20));
+            case WARNING -> label(f.phase(),site,Math.ceilDiv(remaining,20));
+            case FORTRESS -> beam>=0 ? text("pulse",site,beam)
+                    : label(f.phase(),f.power(),Math.ceilDiv(remaining,20));
+            default -> text(f.restored()?"renewed":f.opened()?"court":"stones",Integer.bitCount(f.lit()));
         };
-        if (f.action()==Action.RISE || f.action()==Action.GLIDE || f.action()==Action.FOLD)
-            line=Component.translatable("realmfall.sky.wind");
-        if (line==null) return false;
+        boolean danger=f.attack()>=0 || f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS && beam>=0;
         if (f.action()!=Action.NONE) {
-            var key=MyriadClient.KEY_BATTLEFIELD;
-            line=line.copy().append("    ").append(CloudforgeOverlay.conflict(mc)
-                    ? Component.translatable("cloudforge.conflict")
-                    : Component.translatable("realmfall.sky.key",key.getTranslatedKeyMessage(),label(f.action())));
+            var caption=switch (f.action()) {
+                case SPRING -> site(f,Site.SPRING);
+                case FORGE -> site(f,Site.FORGE);
+                default -> label(f.action());
+            };
+            line=line.copy().append("   ").append(key(caption));
         }
-        int x=g.guiWidth()/2, y=18, half=mc.font.width(line)/2+7;
-        g.fill(x-half,y-4,x+half,y+12,0xeb0a1b2c);
-        int color=f.attack()>=0 || f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS && beam>=0 ? DANGER : GOLD;
-        g.fill(x-half,y+11,x+half,y+12,color);
-        if (f.progress()>0) g.fill(x-half,y+10,x-half+2*half*f.progress()/60,y+12,TEAL);
-        g.centeredText(mc.font,line,x,y,0xfffdf3db);
+        if (!danger && !f.restored() && f.phase()!=Phase.SPENT && f.phase()!=Phase.FINISHED) {
+            long tide=Math.floorMod(f.tick()-AWAKEN,1800);
+            if (tide<340 || f.opened()) line=line.copy().append("   ").append(f.opened()
+                    ? text("court",Integer.bitCount(f.lit())) : text("tide",Integer.bitCount(f.stones()),Math.ceilDiv(340-tide,20)));
+        }
+        panel(g,line,danger ? DANGER : f.friendly() ? TEAL : GOLD,f.progress());
         return true;
+    }
+
+    static void collectHint(LevelRenderContext context,Vec3 camera) {
+        if (!visible() || stream.hint()==null) return;
+        var h=stream.hint();
+        var point=h.point().subtract(camera);
+        if (point.lengthSqr()>72*72) return;
+        int color=h.actionable()?TEAL:h.remaining()>0 && h.remaining()<=60?DANGER:GOLD;
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
+            var ring=new SkyView.Halo(pose,buf,point.add(0,.08,0));
+            ring.band(.78,.06,0,0,32,color);
+            for (int i=0;i<4;i++) ring.diamond(.87,i*Math.PI/2,.24,.1,color);
+        });
     }
 
     static void collect(LevelRenderContext context, Vec3 camera, SkyBattlePayload f) {
         if (f==null) return;
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
-            for (var station:com.myriad.game.realm.SkyWind.STATIONS) {
+            var map=layout(f.cherry());
+            for (var station:map.stations()) {
                 var p=station.subtract(camera);
                 if (p.lengthSqr()>48*48) continue;
                 var marker=new SkyView.Halo(pose,buf,p.add(0,.07,0));
@@ -106,7 +214,7 @@ public final class SkyBattleView {
             if (f.phase()==Phase.RINGS) {
                 int[] counts={f.west(),f.east(),f.north()};
                 for (int i=0;i<3;i++) if (counts[i]>0) {
-                    var p=ANCHORS.get(i).subtract(camera);
+                    var p=map.anchors().get(i).subtract(camera);
                     var ring=new SkyView.Halo(pose,buf,p.add(0,.055,0));
                     ring.band(1.45,.085,0,0,64,GOLD);
                     ring.band(1.68,.035,0,0,64,TEAL);
@@ -118,7 +226,25 @@ public final class SkyBattleView {
                     }
                 }
             }
-            var origin=CENTER.subtract(camera).add(0,.06,0);
+            for (int i=0;i<map.stones().size();i++) {
+                var p=map.stones().get(i).subtract(camera);
+                if (p.lengthSqr()>48*48) continue;
+                var stone=new SkyView.Halo(pose,buf,p.add(0,.06,0));
+                int color=(f.stones()&1<<i)!=0 ? TEAL : (f.lit()&1<<i)!=0 ? GOLD : 0xffa5bdd5;
+                stone.band(1.2,.06,0,0,32,color);
+                stone.diamond(.65,0,.45,.24,color);
+                stone.diamond(.65,Math.PI,.45,.24,color);
+            }
+            if (f.opened()) for (var gate:java.util.List.of(map.gate(),map.court())) {
+                var p=gate.subtract(camera);
+                new SkyView.Halo(pose,buf,p.add(0,.08,0)).band(1.35,.09,0,0,40,TEAL);
+            }
+            var origin=map.center().subtract(camera).add(0,.06,0);
+            if (f.phase()==Phase.WARDEN) {
+                var weak=new SkyView.Halo(pose,buf,origin.add(0,1.18,0));
+                weak.crystal(.64,1.12,.25);
+                weak.band(1.12,.08,.35,0,40,GOLD);
+            }
             if (f.phase()==Phase.CORE) {
                 new SkyView.Halo(pose,buf,origin).band(3,.09,0,0,64,TEAL);
                 var gem=new SkyView.Halo(pose,buf,origin.add(0,1.15,0));
@@ -127,12 +253,17 @@ public final class SkyBattleView {
                 gem.band(.96,.026,-.46,0,64,GOLD);
             }
             if (f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS) {
-                var center=Site.values()[f.site()].center.subtract(camera);
+                var site=Site.values()[f.site()];
                 int color=f.phase()==Phase.WARNING || nextBeam(f.remaining())>=0 ? DANGER : TEAL;
-                for (double h:new double[]{.1,23}) {
-                    var ring=new SkyView.Halo(pose,buf,center.add(0,h,0));
+                for (var p:java.util.List.of(map.site(site),map.deck(site))) {
+                    var ring=new SkyView.Halo(pose,buf,p.subtract(camera).add(0,.10,0));
                     ring.band(6,.12,0,0,80,color);
                     ring.band(3,.05,0,0,64,GOLD);
+                    if (f.phase()==Phase.FORTRESS) {
+                        var power=new SkyView.Halo(pose,buf,p.subtract(camera).add(0,.85,0));
+                        power.crystal(.44,.82,.22);
+                        power.band(.89,.06,.2,0,36,f.friendly()?TEAL:DANGER);
+                    }
                 }
             }
             if (f.attack()<0) return;

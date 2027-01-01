@@ -23,6 +23,7 @@ final class SkyCityChecks {
             s.check(level.getBlockState(c.pos()).is(Blocks.AIR),"CF-1 nonair "+c);
         s.check(city.install() && !city.install(),"seven island reservation");
         try {
+            RealmHeroChecks.run(s, "SKY_CITY", false, 427L);
             // Ensure the crown never masks the eye or core from either approach, including a jump.
             for (int side : new int[]{-1,1}) for (double height : new double[]{104.62,105.87}) {
                 var eye = new Vec3(.5+side*23,height,.5);
@@ -35,6 +36,7 @@ final class SkyCityChecks {
             SkySightChecks.survey(s,city.cells(),"CF-1");
             SkyCampChecks.run(s);
             SkyBattleChecks.run(s);
+            SkyHuntChecks.run(s);
             int[] travel = new int[4];
             int i=0;
             for (SkyApproach approach : city.islands()) {
@@ -73,7 +75,15 @@ final class SkyCityChecks {
             var next = new SkyCity(s.world,level,new UUID(427,89));
             s.check(!next.install() && !next.cleanup(),"foreign sky owner");
             var recovered = new SkyCity(s.world,level,id);
-            s.check(recovered.cleanup(),"recover all three volumes");
+            if (!recovered.cleanup()) {
+                for (var entity : level.getAllEntities()) {
+                    if (city.cells().stream().anyMatch(c -> new net.minecraft.world.phys.AABB(c.pos())
+                            .expandTowards(0, .1, 0).intersects(entity.getBoundingBox()))) {
+                        Myriad.LOGGER.error("[realmfall-city] blocked by {} at {}",entity,entity.position());
+                    }
+                }
+                throw new AssertionError("recover all three volumes");
+            }
             s.check(s.server.saveEverything(true,true,true),"save after skyline");
             recovered.releaseAfterSave();
         }

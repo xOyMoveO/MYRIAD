@@ -113,6 +113,7 @@ public final class ArenaFixtureChecks implements ModInitializer {
                         Files.readString(manifest)).getAsJsonObject().get("kind").getAsString()))
                     throw new IllegalStateException("Dedicated fixture stages require the generator's new synthetic instance");
                 switch (stage) {
+                    case "realm-write", "realm-recover", "realm-verify" -> RealmRecoveryChecks.restart(suite, stage);
                     case "training" -> {
                         var training = server.getLevel(TrainingGroundMap.KEY);
                         if (training == null) throw new IllegalStateException("Training dimension missing from dedicated server");

@@ -30,6 +30,7 @@ public final class CloudforgeOverlay {
     private static CherryRiftAnimation gate, seal, supply, lantern;
 
     static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
+        SkyView.reload(resources);
         gate=CherryRiftAnimation.load(resources,"cloudforge_gate");
         seal=CherryRiftAnimation.load(resources,"cloudforge_seal");
         supply=CherryRiftAnimation.load(resources,"cloudforge_supply");
@@ -87,6 +88,7 @@ public final class CloudforgeOverlay {
         boolean pressed=false;
         while (key.consumeClick()) pressed=true;
         if (pressed && !held && mc.gui.screen()==null && !conflict(mc)
+                && !com.myriad.client.input.TacticalMapInput.isOpen()
                 && !SkyBattleView.interact() && active() && frame.near()>=0)
             Packets.sendToServer(new CloudforgePayload.Request(frame.match(),frame.round(),frame.near(),frame.progress()<0,++seq));
         held=key.isDown();

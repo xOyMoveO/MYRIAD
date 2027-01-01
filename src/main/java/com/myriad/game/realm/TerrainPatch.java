@@ -55,6 +55,7 @@ public final class TerrainPatch<P,S> {
         for (int i=owned.size()-1;i>=0;i--) {
             P p=owned.get(i);
             try {
+                if (!allowed.test(p)) continue;
                 if (after.equals(surface.read(p))) surface.set(p,before);
                 if (before.equals(surface.read(p))) owned.remove(i);
             } catch (RuntimeException failure) {

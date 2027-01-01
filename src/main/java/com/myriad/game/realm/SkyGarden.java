@@ -33,6 +33,7 @@ public final class SkyGarden {
             }
         }
         court();
+        for (var c:SkyFortress.court(SkyEncounter.layout(true).court())) blocks.put(c.pos(),c);
     }
 
     private static Vec3 feet(int x,int y,int z) { return new Vec3(x+.5,y,z+.5); }
@@ -49,6 +50,7 @@ public final class SkyGarden {
 
     public List<RealmTerrain.Cell> cells() { return List.copyOf(blocks.values()); }
     public static boolean authorized(BlockPos pos) {
+        if (SkyFortress.courtSpace(SkyEncounter.layout(true).court(),pos)) return true;
         int x=pos.getX(),y=pos.getY(),z=pos.getZ();
         if (y<81 || y>110) return false;
         if (y>=102) return x>=-33 && x<=40 && z>=-3 && z<=54;

@@ -114,6 +114,7 @@ public final class LobbyClient {
                 clear();
                 if (com.myriad.client.duel.DuelClient.owns(screen) || screen instanceof LobbyScreen || screen instanceof AiLobbyScreen
                         || screen instanceof HeroArchiveScreen || screen instanceof PartyScreen
+                        || screen instanceof com.myriad.client.gui.realm.RealmJournalScreen
                         || screen instanceof DraftScreen || screen instanceof MatchOfferScreen
                         || screen instanceof com.myriad.client.gui.lobby.TrainScreen) {
                     mc.setScreenAndShow(null);

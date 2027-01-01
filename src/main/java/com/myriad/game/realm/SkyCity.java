@@ -15,6 +15,9 @@ import static com.myriad.game.realm.TerrainPatch.Result.*;
 
 /** CF-1 construction study. Separate bridge spans and two nonintersecting moving volumes. */
 public final class SkyCity {
+    private static final java.util.Map<ServerLevel,SkyCity> ACTIVE=new java.util.IdentityHashMap<>();
+    private final ServerLevel level;
+    private final UUID match;
     private final RealmTerrain masonry;
     private final List<RealmTerrain.Cell> cells;
     private final List<SkyShuttle> ferries;
@@ -25,6 +28,8 @@ public final class SkyCity {
 
     public SkyCity(Path root, ServerLevel level, UUID match) {
         this.root = root;
+        this.level=level;
+        this.match=match;
         var blocks = new LinkedHashMap<BlockPos,RealmTerrain.Cell>();
         for (boolean north : new boolean[]{true,false}) for (boolean west : new boolean[]{true,false}) {
             var access = new SkyApproach(north,west);
@@ -32,6 +37,7 @@ public final class SkyCity {
             for (var c : access.cells()) put(blocks,c);
         }
         build(blocks);
+        for (var c:SkyFortress.court(SkyEncounter.layout(false).court())) put(blocks,c);
         cells = List.copyOf(blocks.values());
         masonry = new RealmTerrain(root.resolve("sky-stone.json"),level,match,SkyApproach.CF1,cells,
                 p -> islands.stream().anyMatch(a -> a.authorized(p)) || airspace(p));
@@ -40,10 +46,17 @@ public final class SkyCity {
     }
 
     private static boolean airspace(BlockPos p) {
+        if (SkyFortress.courtSpace(SkyEncounter.layout(false).court(),p)) return true;
         int x = Math.abs(p.getX()), z = Math.abs(p.getZ()), y = p.getY();
         if (x>35 || z>34 || y<89 || y>126) return false;
         if (x<=27 && Math.abs(z-18)<=2 && y==98) return false;
         return (x>=25 && z>=3) || z<=3 || x<=10 && z<=10;
+    }
+
+    public static SkyCity active(ServerLevel level) { return ACTIVE.get(level); }
+
+    void refresh() {
+        for (var island:islands) for (var entry:SkyApproach.Entry.values()) island.refresh(level,entry);
     }
 
     public List<RealmTerrain.Cell> cells() { return cells; }
@@ -163,6 +176,8 @@ public final class SkyCity {
             for (var ferry : ferries) {
                 if (!ferry.begin()) return false;
             }
+            refresh();
+            ACTIVE.put(level,this);
             active = true;
             complete = true;
             return true;
@@ -182,7 +197,9 @@ public final class SkyCity {
 
     public boolean cleanup() throws IOException {
         active=false;
-        boolean clean=true;
+        var owner=ACTIVE.get(level);
+        if (owner!=null && owner.match.equals(match)) ACTIVE.remove(level);
+        boolean clean=SkyFortress.recover(root,level,match,false,false);
         // On restart use the trusted route footprints, including a ferry interrupted mid-column.
         for (int i=ferries.size()-1;i>=0;i--) {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
@@ -197,6 +214,7 @@ public final class SkyCity {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
             if (!Files.notExists(file)) ferries.get(i).releaseAfterSave();
         }
+        SkyFortress.recover(root,level,match,false,true);
         masonry.releaseAfterSave();
         owned=false;
     }

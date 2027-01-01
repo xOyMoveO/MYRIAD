@@ -421,6 +421,8 @@ public final class AbilityRuntime {
     private static AbilitySkill passive(ServerPlayer p){var d=PlayerDataProvider.get(p);if(!FirstGroupSkills.active(d.getCharacterId()))return null;
         var n=FirstGroupSkills.selected(d.getCharacterId(),0,d.getSkillLevels());return n!=null&&d.skillLevel(n.getId())>0?n:null;}
     public static void request(ServerPlayer p,PlayerData d,AbilitySkill skill){
+        var realmTrial = com.myriad.game.GameManager.realmTrial();
+        if (realmTrial != null && realmTrial.seated(p.getUUID())) return;
         request(p,d,skill,skill.commitWindupTicks(p));
     }
     /** Server-owned delayed-payment policy. The ordinary input entry remains immediate.
@@ -473,6 +475,8 @@ public final class AbilityRuntime {
         return c;
     }
     public static void confirm(ServerPlayer p){
+        var realmTrial = com.myriad.game.GameManager.realmTrial();
+        if (realmTrial != null && realmTrial.seated(p.getUUID())) return;
         var o=owner(p);var skill=FirstGroupSkills.byId(o.pending);if(skill==null)return;
         var d=PlayerDataProvider.get(p);if(!valid(p)||!skill.role().equals(d.getCharacterId())){cancel(p);return;}
         if(FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()),skill.slot(),d.getSkillLevels())!=skill){cancel(p);return;}

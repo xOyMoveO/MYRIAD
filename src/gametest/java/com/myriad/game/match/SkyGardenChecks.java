@@ -12,6 +12,7 @@ import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.realm.RealmTerrain;
 import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.SkyFortress;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
@@ -54,6 +55,8 @@ final class SkyGardenChecks {
                         && !level.isEmptyBlock(crab.below()),"crab landing");
                 checkGround(s);
                 SkySightChecks.survey(s,cells,"Cherry");
+                RealmHeroChecks.run(s, "SKY_CITY", true, 427L);
+                SkyBattleChecks.run(s);
                 int count=0;
                 for (var name:com.myriad.character.CharacterType.ids()) {
                     int[] arrival=new int[2],returning=new int[2];
@@ -87,8 +90,10 @@ final class SkyGardenChecks {
                 s.check(VisionSystem.brushInfos().equals(bushes),"changed brushes");
             } finally {
                 var recovery=new RealmTerrain(file,level,id,SkyGarden.FRONTLINE,cells,SkyGarden::authorized);
+                s.check(SkyFortress.recover(s.world,level,id,true,false),"garden fortress rollback");
                 s.check(recovery.restore()==CLEAN,"garden rollback");
                 s.check(s.server.saveEverything(true,true,true),"garden save");
+                SkyFortress.recover(s.world,level,id,true,true);
                 recovery.releaseAfterSave();
             }
             s.check(cells.stream().allMatch(c->level.getBlockState(c.pos()).is(Blocks.AIR)),"garden residue");
