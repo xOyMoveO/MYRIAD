@@ -14,7 +14,6 @@ import com.myriad.character.skills.shuo.ShuoSkillVfx;
 import com.myriad.character.skills.tianxing.ThunderGuardSkill;
 import com.myriad.character.skills.yike.YikeVfx;
 import com.myriad.game.GameManager;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.ArrayList;
@@ -38,7 +37,7 @@ public final class AiSkillWarnings {
 
     public void clear() { cues.clear(); }
 
-    public void accept(AiHeroPlayer viewer, AbilityVfxPayload p) {
+    public void accept(ServerPlayer viewer, AbilityVfxPayload p) {
         if (p.personal() || p.owner() == viewer.getId() || p.kind() == FLIGHT || !p.valid()) return;
         if (p.kind() == CANCEL) {
             if (!cues.isEmpty()) cues.removeIf(c -> canceled(c.packet, p));
@@ -82,7 +81,7 @@ public final class AiSkillWarnings {
     }
 
     /** Copy geometry only, into the same reaction buffer as the observed enemies and projectiles. */
-    public List<AiDangerZone> observe(AiHeroPlayer viewer, List<AiObservation.EnemyHeroView> visible, long now) {
+    public List<AiDangerZone> observe(ServerPlayer viewer, List<AiObservation.EnemyHeroView> visible, long now) {
         if (cues.isEmpty()) return List.of();
         var pos = viewer.position();
         List<AiDangerZone> seen = null;

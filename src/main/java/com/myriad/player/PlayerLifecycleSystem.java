@@ -205,6 +205,7 @@ public final class PlayerLifecycleSystem {
             arena = com.myriad.game.duel.DuelArena.level(server);
             if (arena != null && !Duels.paused()) TacticalSupplySystem.tick(arena);
         } else if (manager != null && ModState.isEnabled() && arena != null) {
+            if (com.myriad.game.ai.MatchControl.waitForPlayers(server)) return;
             MatchTabPayload.sync(server);
             TeamStatusPayload.sync(server);
             manager.tick(server, server.overworld().getGameTime());
@@ -281,6 +282,7 @@ public final class PlayerLifecycleSystem {
         }
 
         if (ModState.isActiveFor(player) && Duels.reconnect(player)) return;
+        if (ModState.isActiveFor(player)) com.myriad.game.ai.MatchControl.reconnect(player);
         MatchSpectators.leave(player);
         TrainingGround.onLogin(player);
         if (!ModState.isEnabled()) {
@@ -293,6 +295,7 @@ public final class PlayerLifecycleSystem {
         VanillaSession.capture(player);
         FullGameReset.onLogin(player);
         Duels.deliver(player,false);
+        com.myriad.game.ReportOutbox.deliver(player);
         if (!RealmSession.isManaged() && !server.isDedicatedServer() && SESSION_PLAYERS.add(player.getUUID())
                 && (GameManager.get() == null || GameManager.get().getPhase() == GameManager.Phase.WAITING)) {
             resetForHostSession(player);
@@ -349,6 +352,11 @@ public final class PlayerLifecycleSystem {
         if (!(subject instanceof ServerPlayer player)) return;
         com.myriad.game.arena.CloudforgeEvents.disconnect(player);
         if (Duels.disconnect(player)) return;
+        if (com.myriad.game.ai.MatchControl.disconnect(player)) {
+            GameManager.get().onPlayerQuit(player);
+            RealmSession.onPlayerDisconnect(player);
+            return;
+        }
         com.myriad.character.skills.huzuo.TwinReconnect.logout(player);
         TrainingGround.onLogout(player);
         AbilityRuntime.clear(player);

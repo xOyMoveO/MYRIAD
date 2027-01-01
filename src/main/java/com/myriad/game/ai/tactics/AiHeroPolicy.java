@@ -1,11 +1,12 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.AttributeSpecializations.Option;
 import com.myriad.character.CharacterType;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
 import com.myriad.game.ai.engine.AiMicroEngine;
 import com.myriad.game.ai.engine.AiObservation;
@@ -30,7 +31,7 @@ abstract class AiHeroPolicy {
     double clearRange(Context c) { return 0; }
     void reset() {}
     MoveInput travel(MoveInput step, long now) { return step; }
-    boolean needsFountain(AiHeroPlayer player, AiObservation obs) { return false; }
+    boolean needsFountain(ServerPlayer player, AiObservation obs) { return false; }
     void accepted(Context c, Plan p) {}
 
     /** Optional real basic input when this policy would only track an out-of-range enemy. */
@@ -41,7 +42,7 @@ abstract class AiHeroPolicy {
     /** Report only the committing edge, never a preview, hold tick or cancellation. */
     int customSlot(int code) { return CUSTOM; }
 
-    record Context(AiHeroPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
+    record Context(ServerPlayer player, AiObservation obs, AiMicroEngine.Decision micro, long now,
             AiDifficulty difficulty, AiProgressionManager.HeroBuild build,
             TrackedEnemy focus, AiFarmTarget farm, boolean retreat, boolean commit, IntPredicate readiness) {
         boolean passiveB() { return FirstGroupSkills.byId(build.passiveId()).index() == 1; }

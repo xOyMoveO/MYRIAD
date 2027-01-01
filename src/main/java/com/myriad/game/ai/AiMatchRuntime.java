@@ -397,6 +397,19 @@ public final class AiMatchRuntime {
     }
 
     /** Sends unlisted PlayerInfo profiles for all currently active AI players to a newly joined/reconnected human. */
+    static void retain(AiHeroPlayer body) {
+        AI_PLAYERS.put(body.getUUID(),body);
+        syncProfilesToAllEligibleViewers(body.level().getServer(),List.of(body));
+        body.level().addNewPlayer(body);
+        body.aiConnection().resetPosition();
+    }
+
+    static void release(AiHeroPlayer body) {
+        AI_PLAYERS.remove(body.getUUID(),body);
+        body.discardEphemeralResources();
+        if (!body.isRemoved()) body.level().removePlayerImmediately(body, Entity.RemovalReason.DISCARDED);
+    }
+
     public static void syncProfilesToViewer(ServerPlayer viewer) {
         if (viewer == null || viewer instanceof AiHeroPlayer || viewer.connection == null || AI_PLAYERS.isEmpty()) {
             return;
@@ -454,7 +467,11 @@ public final class AiMatchRuntime {
      * multiplier for configured AI victims. Never alters human seats, public baselines, or non-PLAYING states.
      */
     public static float applyCombatAssist(Entity rawAttacker, LivingEntity victim, float amount) {
-        if (!Float.isFinite(amount) || amount <= 0.0F || AI_PLAYERS.isEmpty()) {
+        return applyCombatAssist(rawAttacker, rawAttacker, victim, amount);
+    }
+
+    public static float applyCombatAssist(Entity rawAttacker, Entity direct, LivingEntity victim, float amount) {
+        if (!Float.isFinite(amount) || amount <= 0.0F) {
             return amount;
         }
         GameManager gm = GameManager.get();
@@ -464,7 +481,9 @@ public final class AiMatchRuntime {
         float adjusted = amount;
         Entity resolvedAttacker = rawAttacker instanceof Projectile proj && proj.getOwner() != null
                 ? proj.getOwner() : rawAttacker;
-        if (resolvedAttacker instanceof AiHeroPlayer aiAttacker
+        if (resolvedAttacker instanceof ServerPlayer actor && MatchControl.origin(actor,direct))
+            adjusted=MatchControl.offensiveAssist().scaleOutgoingDamage(adjusted);
+        else if (resolvedAttacker instanceof AiHeroPlayer aiAttacker
                 && isRegisteredAiForCurrentMatch(aiAttacker)
                 && !TrainingMode.isEnabled(aiAttacker)) {
             MatchSeat seat = SEATS.get(aiAttacker.getUUID());
@@ -477,7 +496,9 @@ public final class AiMatchRuntime {
         if (com.myriad.game.duel.Duels.active() && com.myriad.character.skills.huzuo.TwinState.isPartner(victim)) {
             victim = com.myriad.character.skills.huzuo.TwinState.owner(victim);
         }
-        if (victim instanceof AiHeroPlayer aiVictim
+        if (victim instanceof ServerPlayer actor && MatchControl.driving(actor))
+            adjusted=MatchControl.assist(actor).scaleIncomingDamage(adjusted);
+        else if (victim instanceof AiHeroPlayer aiVictim
                 && isRegisteredAiForCurrentMatch(aiVictim)
                 && !TrainingMode.isEnabled(aiVictim)) {
             MatchSeat seat = SEATS.get(aiVictim.getUUID());
@@ -492,7 +513,26 @@ public final class AiMatchRuntime {
      * Single-application gold/XP income assist hook for this seat only.
      * Opening 500 gold (grantOpeningPurse) bypasses this hook and stays fixed at 500.
      */
+    public static int scaleXp(ServerPlayer player, int amount) {
+        if (MatchControl.driving(player)) return MatchControl.assist(player).scaleXp(amount);
+        if (amount <= 0 || !(player instanceof AiHeroPlayer ai)) {
+            return amount;
+        }
+        GameManager gm = GameManager.get();
+        if (gm == null || gm.getPhase() != GameManager.Phase.PLAYING
+                || TrainingMode.isEnabled(ai)
+                || !isRegisteredAiForCurrentMatch(ai)) {
+            return amount;
+        }
+        MatchSeat seat = SEATS.get(ai.getUUID());
+        if (seat == null || !seat.isAi()) {
+            return amount;
+        }
+        return seat.statAssist().scaleXp(amount);
+    }
+
     public static int scaleIncome(ServerPlayer player, int amount) {
+        if (MatchControl.driving(player)) return MatchControl.assist(player).scaleIncome(amount);
         if (amount <= 0 || !(player instanceof AiHeroPlayer ai)) {
             return amount;
         }
@@ -628,14 +668,14 @@ public final class AiMatchRuntime {
 
         // Include ticks spent waiting for respawn in the match-wide AI time distribution.
         if (phase == GameManager.Phase.PLAYING) {
-            workTimer.observe(server, gameTime);
+            if (workTimer!=null) workTimer.observe(server, gameTime);
         }
         // Snapshot iteration list so an abort/cleanup inside the loop exits safely.
         List<UUID> ids = new ArrayList<>(AI_PLAYERS.keySet());
         for (UUID id : ids) {
             AiHeroPlayer ai = AI_PLAYERS.get(id);
             MatchSeat seat = SEATS.get(id);
-            if (ai == null || seat == null) continue;
+            if (ai == null || seat == null || seat.isHuman()) continue;
             FaultTracker fault = FAULTS.computeIfAbsent(id, ignored -> new FaultTracker());
             AiSeatController ctrl = CONTROLLERS.getOrDefault(id, AiSeatController.IDLE);
 
@@ -763,6 +803,7 @@ public final class AiMatchRuntime {
      * PlayerInfo profiles, scoreboard team entries, and connection adapters. Safe to call repeatedly.
      */
     public static void cleanup(MinecraftServer server) {
+        MatchControl.clear();
         List<AiHeroPlayer> players = new ArrayList<>(AI_PLAYERS.values());
         List<UUID> removedIds = new ArrayList<>();
 

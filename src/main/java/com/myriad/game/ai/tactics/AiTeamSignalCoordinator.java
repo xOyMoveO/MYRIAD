@@ -1,9 +1,10 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMatchRuntime;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiObservation;
@@ -201,7 +202,7 @@ public final class AiTeamSignalCoordinator {
 
     /** Sends at most one throttled, team-staggered signal within legal 18-block range via AiActionGateway. */
     public boolean tryEmitSignal(
-            AiHeroPlayer player,
+            ServerPlayer player,
             MatchSeat seat,
             AiObservation obs,
             TeamSignalKind kind,
@@ -231,7 +232,7 @@ public final class AiTeamSignalCoordinator {
 
     /** Seat cooldown exceeds the five-second signal TTL, so the same ping cannot elicit two replies. */
     public void maybeReplyToSignal(
-            AiHeroPlayer player,
+            ServerPlayer player,
             MatchSeat seat,
             AiObservation obs,
             SignalResponse response,

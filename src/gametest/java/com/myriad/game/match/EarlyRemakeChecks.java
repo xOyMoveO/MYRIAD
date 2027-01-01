@@ -28,7 +28,7 @@ public final class EarlyRemakeChecks {
             var voter = team.getLast();
             var opponent = suite.opponent(missing);
             var waiting = suite.player(22);
-            suite.lobby(waiting, "join", "");
+            MatchRoomChecks.action(suite,waiting,com.myriad.network.RoomProtocol.Op.CREATE,-1,0,"3v3");
             var history = suite.world.resolve("myriad_last_match.json");
             String previous = Files.isRegularFile(history) ? Files.readString(history) : null;
 
@@ -59,12 +59,12 @@ public final class EarlyRemakeChecks {
             suite.lobby(voter, "remake", old);
             suite.check(match.getPhase() == GameManager.Phase.PLAYING, "reconnected seat invalidates former vote");
             suite.lobby(voter, "remake", current);
-            suite.check(match.getPhase() == GameManager.Phase.WAITING && QueueLobby.snapshot(waiting).position() == 1
+            suite.check(match.getPhase() == GameManager.Phase.WAITING && com.myriad.game.lobby.MatchRooms.view(waiting).host()
                     && QueueLobby.snapshot(voter).position() == 0, "one request remakes and preserves next player's queue");
             suite.check(java.util.Objects.equals(previous, Files.isRegularFile(history) ? Files.readString(history) : null),
                     "remake leaves last completed match history intact");
             reconnect(suite, missing);
-            suite.lobby(waiting, "leave", "");
+            MatchRoomChecks.action(suite,waiting,com.myriad.network.RoomProtocol.Op.LEAVE,-1,0,"");
             suite.command("myriad arena 3v3");
             var roster = suite.players.subList(0, 4);
             for (String event : List.of("tower", "kill", "normal")) {

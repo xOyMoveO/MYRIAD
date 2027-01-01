@@ -38,8 +38,30 @@ public record MatchReportPayload(UUID round, int sheetHash, String arena, int se
     public record Sample(int second, int gold, int xp) {}
 
     /** -1 means that the match began before recording was available. */
+    /** Subset of the original seat totals. Null in pre-room archives and for seats without a takeover. */
+    public record Contribution(int kills, int deaths, int assists, int gold, int damage, int taken, int healing) {
+        private void write(FriendlyByteBuf b) {
+            b.writeVarInt(kills);
+            b.writeVarInt(deaths);
+            b.writeVarInt(assists);
+            b.writeVarInt(gold);
+            b.writeVarInt(damage);
+            b.writeVarInt(taken);
+            b.writeVarInt(healing);
+        }
+        private static Contribution read(FriendlyByteBuf b) {
+            return new Contribution(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                    b.readVarInt(), b.readVarInt(), b.readVarInt());
+        }
+    }
+
     public record Seat(UUID id, int healing, int shielding, int control, int building, int camps,
-                       int casts, int skillDamage, int basicDamage, List<Sample> samples, List<String> honors) {
+                       int casts, int skillDamage, int basicDamage, List<Sample> samples, List<String> honors,
+                       Contribution takeover) {
+        public Seat(UUID id, int healing, int shielding, int control, int building, int camps,
+                    int casts, int skillDamage, int basicDamage, List<Sample> samples, List<String> honors) {
+            this(id,healing,shielding,control,building,camps,casts,skillDamage,basicDamage,samples,honors,null);
+        }
         public Seat {
             samples = List.copyOf(samples);
             honors = List.copyOf(honors);
@@ -62,13 +84,15 @@ public record MatchReportPayload(UUID round, int sheetHash, String arena, int se
                 buf.writeVarInt(sample.xp);
             });
             PayloadBuffers.writeCollection(b, honors, (buf, key) -> buf.writeUtf(key, 16));
+            b.writeBoolean(takeover!=null);
+            if (takeover!=null) takeover.write(b);
         }
 
         private static Seat read(FriendlyByteBuf b) {
             return new Seat(b.readUUID(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
                     b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
                     MatchReportPayload.read(b, MAX_SAMPLES, v -> new Sample(v.readVarInt(), v.readVarInt(), v.readVarInt())),
-                    MatchReportPayload.read(b, 10, v -> v.readUtf(16)));
+                    MatchReportPayload.read(b, 10, v -> v.readUtf(16)), b.readBoolean()?Contribution.read(b):null);
         }
     }
 

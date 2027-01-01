@@ -25,6 +25,10 @@ public final class HeroRespawnSystem {
     private record Waiting(long until, Vec3 point, GameType mode, UUID target) {}
     private static final Map<UUID, Waiting> WAITING = new HashMap<>();
     private HeroRespawnSystem() {}
+    public static void delay(long ticks) {
+        WAITING.replaceAll((id,w)->GameManager.get().isParticipant(id) ?
+                new Waiting(w.until+ticks,w.point,w.mode,w.target):w);
+    }
     public static void clear() { WAITING.clear(); }
     public static boolean isWaiting(ServerPlayer player) { return WAITING.containsKey(player.getUUID()); }
     public static long deadline(UUID id) {

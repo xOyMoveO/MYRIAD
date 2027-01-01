@@ -41,6 +41,14 @@ public final class MatchResultsStore {
     private MatchResultsStore() {}
 
     public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.game.ReportOutbox.ReportDelivery.TYPE,(d,context)->{
+            var mc=context.client();
+            var store=archive(mc);
+            if (store==null || !d.report().matches(d.results()) || mc.player==null
+                    || !mc.player.getUUID().equals(d.report().seats().get(d.report().self()).id())) return;
+            var game=new MatchHistory.Game(d.ended(),d.results(),d.report(),null);
+            save(mc,store,game);
+        });
         ClientPlayNetworking.registerGlobalReceiver(MatchReportPayload.TYPE, (payload, context) -> pending = payload);
         ClientPlayNetworking.registerGlobalReceiver(Praise.TYPE, (payload, context) -> {
             if (report != null && payload.validKind() && report.round().equals(payload.round())) {
@@ -84,17 +92,21 @@ public final class MatchResultsStore {
         if (detail != null && archive != null) {
             var game = new MatchHistory.Game(System.currentTimeMillis(), payload, detail, recap,
                     payload.entries().get(detail.self()).character().equals(lastRole)?lastBuild:"",lives);
-            archive.save(game).exceptionally(error -> {
-                com.myriad.Myriad.LOGGER.warn("Could not save local match result", error);
-                mc.execute(() -> {
-                    if (latest == payload && mc.player != null)
-                        mc.player.sendSystemMessage(Component.translatable("screen.myriad.report.io_error"));
-                });
-                return false;
-            });
+            save(mc,archive,game);
         }
         MatchBgm.onMatchResults(payload);
         mc.setScreenAndShow(new MatchResultsScreen(payload, detail, recap, null, true).withLives(lives));
+    }
+
+    private static void save(Minecraft mc,MatchHistory archive,MatchHistory.Game game) {
+        var connection=mc.getConnection();
+        archive.save(game).thenCompose(saved->saved?java.util.concurrent.CompletableFuture.completedFuture(true):
+                archive.containsRound(game)).whenComplete((stored,failure)->mc.execute(()->{
+            if (failure!=null) com.myriad.Myriad.LOGGER.warn("Could not store result",failure);
+            if (connection==null || mc.getConnection()!=connection || mc.player==null) return;
+            if (Boolean.TRUE.equals(stored)) Packets.sendToServer(new com.myriad.game.ReportOutbox.ReportReceipt(game.report().round()));
+            else mc.player.sendSystemMessage(Component.translatable("screen.myriad.report.io_error"));
+        }));
     }
 
     public static void clear() {

@@ -55,6 +55,12 @@ public record ProgressAction(long sequence, String role, String id, int previous
         return applied;
     }
 
+    /** The local server controller has no client request counter or UI receipt. */
+    public boolean applyForController(ServerPlayer player) {
+        if (com.myriad.game.ai.MatchControl.driving(player)) return apply(player);
+        return player instanceof com.myriad.game.ai.AiHeroPlayer && handleAndReport(player);
+    }
+
     private boolean apply(ServerPlayer player) {
         var data = PlayerDataProvider.get(player);
         if (data == null || !role.equals(data.getCharacterId()) || !FirstGroupSkills.active(role)) return false;

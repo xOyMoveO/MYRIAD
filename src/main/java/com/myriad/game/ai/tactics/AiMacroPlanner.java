@@ -1,10 +1,11 @@
 package com.myriad.game.ai.tactics;
 
+import net.minecraft.server.level.ServerPlayer;
+
 import com.myriad.character.skills.yike.YikeBasicAttack;
 import com.myriad.game.Faction;
 import com.myriad.game.ai.AiActionGateway;
 import com.myriad.game.ai.AiDifficulty;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiHeroPool;
 import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.engine.AiArenaNavGrid;
@@ -249,7 +250,7 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
     }
 
     @Override
-    public boolean interact(AiObservation obs, AiHeroPlayer actor,
+    public boolean interact(AiObservation obs, ServerPlayer actor,
                             AiActionGateway actions, long now) {
         var view = obs.arena().banks();
         if (view == null) return false;

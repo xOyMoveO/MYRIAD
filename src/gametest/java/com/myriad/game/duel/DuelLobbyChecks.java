@@ -1,5 +1,9 @@
 package com.myriad.game.duel;
 
+import com.myriad.game.match.MatchRoomChecks;
+import com.myriad.game.lobby.MatchRooms;
+import com.myriad.network.RoomProtocol.Op;
+
 import com.myriad.game.GameManager;
 import com.myriad.game.ModState;
 import com.myriad.game.ai.AiMatchRuntime;
@@ -73,10 +77,10 @@ public final class DuelLobbyChecks {
                 var c = suite.player(73);
                 try {
                     emptyWatch(c);
-                    challenges(a, b, c);
-                    random(a, b, c);
+                    privateRoom(a, b, c);
                     publicMirror(a, b, c);
                     aiWatch(a, c);
+                    exhibition(a, c);
                 } finally {
                     Duels.abort(server);
                     if (completed != null) {
@@ -131,57 +135,35 @@ public final class DuelLobbyChecks {
         suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c), "cannot spectate empty state");
     }
 
-    private void challenges(ServerPlayer a, ServerPlayer b, ServerPlayer c) {
-        String invite = "invite:" + b.getGameProfile().name();
-        var asked = act(a, invite);
-        suite.check(asked.status().equals("inviting") && asked.ticks() == 600, "30 second named challenge");
-        suite.check(state(b).status().equals("invited") && state(c).other().isEmpty(), "recipient-only challenge");
-        send(c, asked.revision(), "accept");
-        suite.check(!DuelLobby.tryStart(server, null), "third seat cannot accept");
-        act(b, "decline");
-        suite.check(!DuelLobby.reserved(a.getUUID()) && !DuelLobby.reserved(b.getUUID()), "decline releases both");
-        var second = act(a, invite);
-        send(b, asked.revision(), "accept");
-        suite.check(second.revision() != asked.revision() && !DuelLobby.tryStart(server, null), "old token refused");
-        suite.clock(server.overworld().getGameTime() + 600);
-        send(b, second.revision(), "accept");
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        suite.check(!DuelLobby.tryStart(server, null) && !DuelLobby.reserved(a.getUUID()), "deadline is exclusive");
+    private void exhibition(ServerPlayer organizer,ServerPlayer guest) {
+        MatchRooms.manage(server,"fixture","grant "+organizer.getUUID());
+        try {
+            MatchRoomChecks.action(suite,organizer,Op.HOST,0,0,"1v1");
+            MatchRoomChecks.action(suite,organizer,Op.AI,0,0,"normal,mirror,100,100,100,100");
+            MatchRoomChecks.action(suite,organizer,Op.AI,1,0,"hard,mirror,125,80,100,100");
+            MatchRoomChecks.action(suite,organizer,Op.START,0,0,"");
+            suite.check(Duels.active() && Duels.open() && Duels.spectator(organizer.getUUID()),
+                    "exhibition starts with organizer watching");
+            Duels.tick(server);
+            var roles=watchInfo(guest).roles();
+            suite.check(roles.size()==2 && roles.getFirst().equals(roles.getLast()),"double mirror resolves once");
+            lobbyAction(guest,"spectate");
+            lobbyAction(organizer,"stop_spectating");
+            Duels.tick(server);
+            suite.check(Duels.active() && Duels.spectator(guest.getUUID()),"one viewer keeps exhibition alive");
+            lobbyAction(guest,"stop_spectating");
+            Duels.tick(server);
+            suite.check(!Duels.active() && !AiMatchRuntime.hasSeats(),"final viewer releases both AI seats");
+        } finally {
+            MatchRooms.manage(server,"fixture","revoke "+organizer.getUUID());
+        }
     }
 
-    private void random(ServerPlayer a, ServerPlayer b, ServerPlayer c) {
-        act(a, "search");
-        act(b, "search");
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        var first = state(a);
-        suite.check(first.status().equals("confirm") && first.ticks() == 300
-                && first.revision() == state(b).revision(), "15 second shared random confirmation");
-        act(a, "accept");
-        suite.clock(server.overworld().getGameTime() + 300);
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        suite.check(state(a).status().equals("searching") && !DuelLobby.reserved(b.getUUID()),
-                "only the confirmed seat stays in line on timeout");
-        act(b, "search");
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        act(b, "decline");
-        suite.check(state(a).status().equals("searching"), "declined opponent may requeue");
-        act(b, "search");
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        act(a, "consent");
-        act(a, "accept");
-        suite.check(!DuelLobby.tryStart(server, null), "one confirmation cannot start a random pair");
-        act(b, "accept");
-        suite.check(!DuelLobby.tryStart(server, new DuelLobby.Priority(3, Long.MAX_VALUE, 0)),
-                "three ready humans outrank a pair");
-        act(b, "cancel");
-        suite.check(state(a).status().equals("searching") && !DuelLobby.reserved(b.getUUID()),
-                "a partner dropping a confirmed pair leaves the other ticket in line");
-        act(b, "search");
-        DuelLobby.poll(server, server.overworld().getGameTime());
-        act(a, "accept");
-        act(b, "accept");
-        suite.check(DuelLobby.tryStart(server, new DuelLobby.Priority(1, 0, 0)) && Duels.active()
-                && !Duels.open(), "human pair outranks one human and one consent stays private");
+    private void privateRoom(ServerPlayer a,ServerPlayer b,ServerPlayer c) {
+        act(a,"search");
+        act(a,"invite:"+b.getGameProfile().name());
+        suite.check(!Duels.active() && !MatchRooms.waiting(),"retired challenge and search cannot reserve players");
+        MatchRoomChecks.duel(suite,a,b,"",false);
         act(c, "watch");
         suite.check(!Duels.spectator(c.getUUID()) && !MatchSpectators.watching(c), "private camera denied");
         var privateInfo = watchInfo(c);
@@ -196,11 +178,7 @@ public final class DuelLobbyChecks {
     }
 
     private void publicMirror(ServerPlayer a, ServerPlayer b, ServerPlayer c) {
-        act(a, "consent");
-        act(b, "consent");
-        act(a, "invite:" + b.getGameProfile().name());
-        act(b, "accept");
-        QueueLobby.tick(server);
+        MatchRoomChecks.duel(suite,a,b,"",true);
         suite.check(Duels.open() && Duels.participant(a.getUUID()) && Duels.participant(b.getUUID()),
                 "named challenge enters through the queue");
         var pickWatch = watchInfo(c);
@@ -276,9 +254,12 @@ public final class DuelLobbyChecks {
         act(b, "arm");
         act(b, "surrender");
         suite.check(!Duels.active(), "post-round surrender completes one series");
-        suite.check(act(a, "rematch").status().equals("inviting"), "rematch sends a fresh invitation");
-        act(b, "rematch");
-        suite.check(DuelLobby.tryStart(server, null) && !Duels.open(), "rematch cannot inherit spectator consent");
+        MatchRoomChecks.action(suite,a,Op.REMATCH,-1,0,"");
+        suite.check(MatchRooms.view(b).prompts().size()==1 && !MatchRooms.view(b).member(),"fresh invitation without reservation");
+        MatchRoomChecks.action(suite,b,Op.JOIN,-1,0,"");
+        MatchRoomChecks.action(suite,b,Op.READY,1,0,"");
+        MatchRoomChecks.action(suite,a,Op.START,-1,0,"");
+        suite.check(Duels.active() && !Duels.open(), "rematch cannot inherit spectator consent");
         VisionSystem.revealCombatant(a, 3);
         VisionSystem.revealCombatant(c, 3);
         suite.check(Duels.disconnect(b) && Duels.paused(), "rematch disconnect starts a local pause");
@@ -294,8 +275,7 @@ public final class DuelLobbyChecks {
     }
 
     private void aiWatch(ServerPlayer a, ServerPlayer c) {
-        act(a, "ai:hanze:1:100:100");
-        QueueLobby.tick(server);
+        MatchRoomChecks.duel(suite,a,null,"hanze",false);
         suite.check(Duels.active() && !Duels.open(), "AI 1v1 without consent stays private");
         var privateAi = watchInfo(c);
         suite.check(privateAi.seconds() < 0 && privateAi.roles().isEmpty(),
@@ -308,9 +288,7 @@ public final class DuelLobbyChecks {
         suite.check(afterPrivate.seconds() < 0 && afterPrivate.roles().isEmpty(),
                 "watch screen returns to empty state after AI duel ends");
 
-        act(a, "consent");
-        act(a, "ai:hanze:1:100:100");
-        QueueLobby.tick(server);
+        MatchRoomChecks.duel(suite,a,null,"hanze",true);
         suite.check(Duels.active() && Duels.open(), "consented AI 1v1 is open to spectators");
         var aiPick = watchInfo(c);
         suite.check(aiPick.seconds() >= 0 && aiPick.roles().isEmpty(),

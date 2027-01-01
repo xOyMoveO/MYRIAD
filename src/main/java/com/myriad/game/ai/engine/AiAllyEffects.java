@@ -18,7 +18,6 @@ import com.myriad.character.skills.xuanchen.InkPortals;
 import com.myriad.character.skills.xuanchen.InkProtectionArraySkill;
 import com.myriad.character.skills.yunsheng.ConvergingChorusSkill;
 import com.myriad.combat.SkillTargets;
-import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
 import java.util.ArrayList;
@@ -53,7 +52,7 @@ public final class AiAllyEffects {
         claspUntil = 0;
     }
 
-    public void accept(AiHeroPlayer viewer, AbilityVfxPayload p) {
+    public void accept(ServerPlayer viewer, AbilityVfxPayload p) {
         if (p.personal() || p.kind() != SEAL && p.kind() != WALL && p.kind() != CANCEL
                 && !(p.kind() == BEAM && p.theme() == HERB)) return;
         if (!p.valid()) return;
@@ -132,7 +131,7 @@ public final class AiAllyEffects {
         return null;
     }
 
-    public List<View> observe(AiHeroPlayer viewer, long now) {
+    public List<View> observe(ServerPlayer viewer, long now) {
         if (cues.isEmpty()) return List.of();
         List<View> result = null;
         for (int i = cues.size() - 1; i >= 0; i--) {
@@ -197,7 +196,7 @@ public final class AiAllyEffects {
 
     // Each anchor only carries a heading. Pair two actual visible seals of the
     // same refresh. One visible end must never reveal an unseen exit.
-    private Vec3 partner(AiHeroPlayer viewer, Cue c) {
+    private Vec3 partner(ServerPlayer viewer, Cue c) {
         for (var other : cues) {
             if (other == c || other.kind != Kind.GATE || other.visual.started() != c.visual.started()
                     || !other.source.equals(c.source)) continue;
@@ -206,7 +205,7 @@ public final class AiAllyEffects {
         return null;
     }
 
-    private static boolean visible(AiHeroPlayer viewer, Vec3 point) {
+    private static boolean visible(ServerPlayer viewer, Vec3 point) {
         return point.distanceToSqr(viewer.position()) <= 24 * 24 && VisionSystem.canSeePosition(viewer, point)
                 && AiPerceptionBuilder.clearRay(viewer.level(), viewer, point.add(0, .5, 0));
     }

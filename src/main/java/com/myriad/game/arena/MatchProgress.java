@@ -20,12 +20,14 @@ public final class MatchProgress {
     // Fabric may run the normal shutdown callbacks after SERVER_STARTED throws.
     // A server may replace its checkpoint only after it has finished loading it.
     private static MinecraftServer writableServer;
+    private static long generation;
+    private static final java.util.Map<MinecraftServer,Long> restored=new java.util.WeakHashMap<>();
     public static final Gson JSON = new GsonBuilder().enableComplexMapKeySerialization().create();
     private static Path path(MinecraftServer s) { return s.getWorldPath(LevelResource.ROOT).resolve("myriad_fabric_match.json"); }
     public static void save(MinecraftServer server) { persist(server); }
 
     static boolean persist(MinecraftServer server) {
-        if (Boolean.getBoolean("myriad.combatTests")) return true;
+        if (Boolean.getBoolean("myriad.combatTests") || com.myriad.game.ai.MatchControl.recovering()) return true;
         if (server != writableServer || GameManager.get()==null) return false;
         try {
             JsonObject root = checkpoint();
@@ -44,7 +46,12 @@ public final class MatchProgress {
 
     public static JsonObject checkpoint() {
         var root = new JsonObject();
-        root.addProperty("version", 1);
+        root.addProperty("version", 2);
+        root.addProperty("generation",++generation);
+        if (com.myriad.game.ai.MatchControl.active() && GameManager.get().getPhase()!=GameManager.Phase.ENDED
+                && GameManager.get().getPhase()!=GameManager.Phase.WAITING) {
+            root.add("controllers",com.myriad.game.ai.MatchControl.checkpoint(GameManager.get().serverForCheckpoint()));
+        }
         root.addProperty("enabled", ModState.isEnabled());
         if (ModState.isEnabled()) root.addProperty("session", ModState.session());
         root.addProperty("arena", MatchArena.active().id);
@@ -94,7 +101,14 @@ public final class MatchProgress {
             savedAiMatch = mObj.has("aiMatch") && mObj.get("aiMatch").getAsBoolean();
         }
         boolean frozen = hasFrozenResult(root);
-        if (savedAiMatch && !frozen) {
+        boolean current=root.has("controllers") && root.has("version") && root.get("version").getAsInt()==2;
+        long seq=root.has("generation")?root.get("generation").getAsLong():0;
+        if (current && restored.getOrDefault(server,-1L)>=seq) return;
+        generation=Math.max(generation,seq);
+        boolean oldActive=!current && (!root.has("version") || root.get("version").getAsInt()<2)
+                && root.has("match") && root.getAsJsonObject("match").has("phase")
+                && !"WAITING".equals(root.getAsJsonObject("match").get("phase").getAsString());
+        if (!current && (savedAiMatch || oldActive) && !frozen) {
             if (MatchArena.cloudforge()) CloudforgeEvents.close(MatchArena.arenaLevel(server));
             // Unfinished AI matches are never resumed across restarts: mark no-fault abort and return humans to lobby.
             GameManager.abortRestoredAiMatch(root.get("match"), server);
@@ -112,7 +126,7 @@ public final class MatchProgress {
         }
         // Only the immutable result and the original ending deadline survive. Neither AI
         // controllers nor live objectives are restored and endMatch is never evaluated again.
-        if (savedAiMatch) com.myriad.game.ai.AiMatchRuntime.cleanup(server);
+        if (savedAiMatch || current) com.myriad.game.ai.AiMatchRuntime.cleanup(server);
         GameManager.restore(root.get("match"), server);
         ModState.resume(root.get("enabled").getAsBoolean(), root.has("session") ? root.get("session").getAsString() : "");
         TrainingMode.setEnabled(root.has("training") && root.get("training").getAsBoolean());
@@ -128,6 +142,21 @@ public final class MatchProgress {
         }
         if (ModState.isEnabled() && (GameManager.get().getPhase() == GameManager.Phase.PLAYING || frozen)) {
             HeroRespawnSystem.restore(root.get("respawns"));
+        }
+        if (current && !frozen && ModState.isEnabled()) {
+            com.myriad.game.lobby.MatchRooms.clear();
+            try {
+                com.myriad.game.ai.MatchControl.restore(server,root.get("controllers"));
+                restored.put(server,seq);
+            } catch (RuntimeException failure) {
+                com.myriad.Myriad.LOGGER.error("Cannot restore room generation {}",seq,failure);
+                try {
+                    var path=path(server);
+                    if (Files.isRegularFile(path)) Files.copy(path,path.resolveSibling("myriad_failed_match_"+seq+".json"));
+                } catch (Exception copyFailure) { failure.addSuppressed(copyFailure); }
+                GameManager.abortRestoredAiMatch(root.get("match"),server);
+                HeroRespawnSystem.clear();
+            }
         }
     }
 

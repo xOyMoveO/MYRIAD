@@ -51,8 +51,7 @@ public final class SkillKeyGuide {
     /** Called only from explicit player actions. Never intercept an already queued player. */
     public static void before(Screen parent, Runnable action) {
         if (locked()) return;
-        var ai = LobbyClient.aiSnapshot();
-        if (offer() && LobbyClient.snapshot().position() == 0 && (ai == null || !ai.inInvite())) {
+        if (offer() && LobbyClient.snapshot().position() == 0 && !com.myriad.client.gui.lobby.RoomClient.member()) {
             open(parent, action);
         } else action.run();
     }

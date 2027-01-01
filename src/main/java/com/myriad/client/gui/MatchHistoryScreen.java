@@ -269,7 +269,7 @@ public final class MatchHistoryScreen extends ResultView {
             var key = game.report().round();
             int y = 117 + 22*i;
             var line = Component.literal(game.date()+"  "+map(game.report().arena())+(game.sheet().hasAi() ? " AI" : "")+"  ")
-                    .append(tr(game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss"))
+                    .append(tr("interrupted".equals(game.sheet().aiSummary())?"interrupted":game.sheet().winner().isEmpty() ? "draw" : game.victory() ? "win" : "loss"))
                     .append("  "+hero(game.self().character())+"  "+kda(game.self())+"  "+clock(game.sheet().durationSeconds()));
             var row = bind("row."+key, textButton(x, y, w-33, 20, line, Face.ROW, false, () -> {
                 focus = "row."+key;

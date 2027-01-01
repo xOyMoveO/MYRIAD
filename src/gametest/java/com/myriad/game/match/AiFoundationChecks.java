@@ -480,16 +480,16 @@ public final class AiFoundationChecks {
         AtomicInteger deathCallbacks = new AtomicInteger();
         AiMatchRuntime.setController(enemyAi.getUUID(), new AiSeatController() {
             @Override
-            public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+            public void tick(net.minecraft.server.level.ServerPlayer player, MatchSeat seat, AiMotionController motion,
                     AiActionGateway actions, long gameTime) {}
 
             @Override
-            public void onDeath(AiHeroPlayer player, MatchSeat seat) {
+            public void onDeath(net.minecraft.server.level.ServerPlayer player, MatchSeat seat) {
                 deathCallbacks.incrementAndGet();
             }
 
             @Override
-            public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+            public boolean isLegitimatelyWaiting(net.minecraft.server.level.ServerPlayer player, long gameTime) {
                 return true;
             }
         });
@@ -1043,8 +1043,8 @@ public final class AiFoundationChecks {
         GameManager gm = GameManager.get();
 
         // External player waits in pure-human queue; AI abort must preserve their queue position.
-        suite.lobby(externalQueued, "join", "");
-        suite.check(QueueLobby.snapshot(externalQueued).position() == 1, "external player queued at position 1");
+        MatchRoomChecks.action(suite,externalQueued,com.myriad.network.RoomProtocol.Op.CREATE,-1,0,"3v3");
+        suite.check(com.myriad.game.lobby.MatchRooms.view(externalQueued).host(), "external player queued at position 1");
 
         suite.check(gm.startSeatedMatch(server, List.of(human), defaultSpecs(human)), "start fault-recovery match");
         var roles = List.of(CharacterType.YIKE, CharacterType.YINGXIAO, CharacterType.HANZE,
@@ -1060,11 +1060,11 @@ public final class AiFoundationChecks {
         AtomicInteger recovers = new AtomicInteger(0);
         AiMatchRuntime.setController(watchedAi.getUUID(), new AiSeatController() {
             @Override
-            public void tick(AiHeroPlayer player, MatchSeat seat, AiMotionController motion,
+            public void tick(net.minecraft.server.level.ServerPlayer player, MatchSeat seat, AiMotionController motion,
                     AiActionGateway actions, long gameTime) {}
 
             @Override
-            public void onRecover(AiHeroPlayer player, MatchSeat seat) {
+            public void onRecover(net.minecraft.server.level.ServerPlayer player, MatchSeat seat) {
                 recovers.incrementAndGet();
                 if (autoRecover.get()) {
                     faulted.set(false);
@@ -1072,7 +1072,7 @@ public final class AiFoundationChecks {
             }
 
             @Override
-            public boolean isLegitimatelyWaiting(AiHeroPlayer player, long gameTime) {
+            public boolean isLegitimatelyWaiting(net.minecraft.server.level.ServerPlayer player, long gameTime) {
                 return !faulted.get();
             }
 
@@ -1128,7 +1128,7 @@ public final class AiFoundationChecks {
                 "unrecoverable AI stall triggers automatic no-penalty abort to WAITING");
         suite.check(AiMatchRuntime.aiPlayers().isEmpty() && !AiMatchRuntime.hasSeats(),
                 "abort clears all AI entities and seats");
-        suite.check(QueueLobby.snapshot(externalQueued).position() == 1,
+        suite.check(com.myriad.game.lobby.MatchRooms.view(externalQueued).host(),
                 "external queued player keeps queue position after AI fault abort");
         suite.check(humanPackets.stream().anyMatch(ClientboundPlayerInfoRemovePacket.class::isInstance),
                 "abort removes AI PlayerInfo from human observer");

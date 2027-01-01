@@ -153,27 +153,18 @@ public final class LobbyInteractionChecks {
             check.accept(initialText.contains("3v3") && initialText.contains("0 / 6") && initialText.contains("Waiting"),
                     "Astrolabe hologram shows 3v3 map, 0/6 queue count, and waiting status");
 
-            sendLobbyAction(server, p1, "join", "");
-            sendLobbyAction(server, p2, "join", "");
-            PlayerDataProvider.onServerTick(server);
-            String queuedText = astrolabeHolo.getText().getString();
-            check.accept(queuedText.contains("2 / 6"),
-                    "Astrolabe hologram updates live to 2 / 6 when players join queue");
-
-            sendLobbyAction(server, p1, "propose", "");
-            PlayerDataProvider.onServerTick(server);
-            String proposeText = astrolabeHolo.getText().getString();
-            check.accept(proposeText.contains("15"),
-                    "Astrolabe hologram shows 15s short-handed countdown when proposal starts");
-
-            long baseTick = server.overworld().getGameTime();
-            ((ServerLevelData) server.overworld().getLevelData()).setGameTime(baseTick + 100);
+            var rooms=new ArenaFixtureChecks.Suite(server);
+            MatchRoomChecks.action(rooms,p1,com.myriad.network.RoomProtocol.Op.CREATE,0,0,"3v3");
+            MatchRoomChecks.action(rooms,p2,com.myriad.network.RoomProtocol.Op.JOIN,-1,0,"");
             QueueLobby.tick(server);
-            String midCountdownText = astrolabeHolo.getText().getString();
-            check.accept(midCountdownText.contains("10"),
-                    "Astrolabe hologram counts down live to 10s as server ticks advance");
-
-            ((ServerLevelData) server.overworld().getLevelData()).setGameTime(baseTick + 300);
+            check.accept(astrolabeHolo.getText().getString().contains("2 / 6"),"room updates hologram");
+            MatchRoomChecks.action(rooms,p1,com.myriad.network.RoomProtocol.Op.SIZE,1,1,"");
+            MatchRoomChecks.action(rooms,p2,com.myriad.network.RoomProtocol.Op.READY,1,0,"");
+            long baseTick=server.overworld().getGameTime();
+            ((ServerLevelData)server.overworld().getLevelData()).setGameTime(baseTick+300);
+            QueueLobby.tick(server);
+            check.accept(manager.getPhase()==GameManager.Phase.WAITING,"no automatic start after 15s");
+            MatchRoomChecks.action(rooms,p1,com.myriad.network.RoomProtocol.Op.START,0,0,"");
             QueueLobby.tick(server);
             String draftText = astrolabeHolo.getText().getString();
             check.accept(manager.getPhase() == GameManager.Phase.PICKING && draftText.contains("Draft"),
@@ -183,8 +174,8 @@ public final class LobbyInteractionChecks {
             server.getCommands().getDispatcher().execute("myriad arena 5v5", server.createCommandSourceStack());
             PlayerDataProvider.onServerTick(server);
             String riftText = astrolabeHolo.getText().getString();
-            check.accept(riftText.contains("5v5") && riftText.contains("0 / 10"),
-                    "Astrolabe hologram updates to 5v5 map and 0 / 10 capacity after reset and mode change");
+            check.accept(riftText.contains("5v5") && riftText.contains("0 / 6"),
+                    "Astrolabe hologram updates to legacy arena without opening extra seats after reset and mode change");
 
             // 3. Right-click Astrolabe opens Lobby Panel; right-click SE Compendium opens Compendium browse mode
             Interaction astrolabeHitbox = findByTag(lobby, LobbyEntities.TAG_ASTROLABE_INTERACTION, Interaction.class);

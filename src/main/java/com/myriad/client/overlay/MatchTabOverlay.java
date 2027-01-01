@@ -42,7 +42,7 @@ public final class MatchTabOverlay {
                 && mc.gui.screen() == null && mc.options.keyPlayerList.isDown();
     }
     public static void render(GuiGraphicsExtractor gui, Font font) {
-        if (!active()) return;
+        if (!active() || com.myriad.client.gui.lobby.RoomClient.observerTab()) return;
         draw(gui,font,snapshotLevel == Minecraft.getInstance().level ? snapshot : null);
     }
     public static void preview(GuiGraphicsExtractor gui, Font font) {
@@ -114,15 +114,19 @@ public final class MatchTabOverlay {
             int scoreX = right - f.width(score);
             int goldX = right - f.width(gold);
             int respawnX = respawn.isEmpty() ? scoreX : scoreX - 6 - f.width(respawn);
-            g.text(f, f.plainSubstrByWidth(entry.name(), Math.max(0, respawnX - x - 28)), x + 22, y, 0xFFF4F4F4);
+            boolean mark=entry.ai() || !entry.aiTag().isBlank();
+            var display=entry.ai()?entry.name().replaceFirst("^\\[AI] ",""):entry.name();
+            var name=f.plainSubstrByWidth(display,Math.max(0,respawnX-x-28-(mark?12:0)));
+            g.text(f,name,x+22,y,0xFFF4F4F4);
+            if (mark) com.myriad.client.gui.lobby.SeatMarks.BOT.draw(g,x+25+f.width(name),y);
             g.text(f, score, scoreX, y, 0xFFE2C587);
             if (!respawn.isEmpty()) g.text(f, respawn, respawnX, y, 0xFFFFA295);
             g.text(f, gold, goldX, y + 11, 0xFFFFD570);
             // Avoid repeating character name for AI rows (whose name is already "[AI] <Hero>").
             String sub;
             int subColor = 0xFF9DB1C8;
-            if (entry.ai()) {
-                sub = entry.aiTag() != null && !entry.aiTag().isBlank() ? entry.aiTag() : "AI";
+            if (entry.ai() || !entry.aiTag().isBlank()) {
+                sub = entry.aiTag() != null && !entry.aiTag().isBlank() ? com.myriad.client.gui.lobby.RoomClient.localizedTag(entry.aiTag()) : "AI";
                 if (sub.contains("%")) subColor = 0xFFF2B649;
             } else {
                 sub = role == null ? "—" : Component.translatable("character.myriad." + role.getId()).getString();

@@ -63,7 +63,7 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
                 boolean isAi = seat != null && seat.isAi();
                 return new Entry(id, gm.queueName(id), gm.queuePickedRole(id),
                         NetworkSetup.factionId(gm.queueFaction(id)), 0, gm.killsOf(id), gm.deathsOf(id), gm.assists().total(id), 0,
-                        offlineRespawnTick(gm, id, now), isAi, isAi ? GameManager.formatAiSeatTag(seat) : "");
+                        offlineRespawnTick(gm, id, now), isAi, isAi ? GameManager.formatAiSeatTag(seat) : com.myriad.game.ai.MatchControl.tag(id,false));
             }).toList();
         } else {
             entries = server.getPlayerList().getPlayers().stream()
@@ -87,7 +87,7 @@ public record MatchTabPayload(long elapsedTicks, long serverTick, List<Entry> pl
                 NetworkSetup.factionId(gm == null ? null : gm.factionOf(player)), d == null ? 1 : d.getLevel(),
                 gm == null ? 0 : gm.killsOf(player), gm == null ? 0 : gm.deathsOf(player), gm == null ? 0 : gm.assists().total(player.getUUID()),
                 d == null ? 0 : d.getMatchGoldEarned(), respawnTick(gm, player.getUUID()),
-                isAi, isAi ? GameManager.formatAiSeatTag(seat) : "");
+                isAi, isAi ? GameManager.formatAiSeatTag(seat) : com.myriad.game.ai.MatchControl.tag(player.getUUID(),false));
     }
 
     private static long offlineRespawnTick(GameManager gm, UUID id, long now) {

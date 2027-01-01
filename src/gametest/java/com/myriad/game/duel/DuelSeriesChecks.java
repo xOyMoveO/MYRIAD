@@ -15,12 +15,6 @@ public final class DuelSeriesChecks {
     public static void run() {
         DuelBuildChecks.run();
         DuelReportChecks.run();
-        var many = new DuelLobby.Priority(3, 40, 5);
-        var two = new DuelLobby.Priority(2, 20, 6);
-        var one = new DuelLobby.Priority(1, 5, 1);
-        require(many.compareTo(two) < 0 && two.compareTo(one) < 0, "actual humans outrank waiting time");
-        require(two.compareTo(new DuelLobby.Priority(2, 21, 3)) < 0
-                && two.compareTo(new DuelLobby.Priority(2, 20, 7)) < 0, "time and stable sequence");
         require(DuelLobby.Ai.parse("ai:random:0:50:200") != null
                 && DuelLobby.Ai.parse("ai:mirror:1:55:205") == null
                 && DuelLobby.Ai.parse("ai:rivet:2:56:100") == null
