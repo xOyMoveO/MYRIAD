@@ -109,6 +109,8 @@ public final class SkyFortress {
             if (!p.teleportTo(level,at.x,at.y,at.z,java.util.Set.of(),p.getYRot(),p.getXRot(),true)) continue;
             p.setDeltaMovement(Vec3.ZERO);
             p.resetFallDistance();
+            var sky=com.myriad.game.GameManager.skyBattle();
+            if (sky!=null) sky.landed(p);
             return true;
         }
         return false;

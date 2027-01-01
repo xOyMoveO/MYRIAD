@@ -190,6 +190,7 @@ public final class RealmfallChecks {
                         }
                     }
                 }
+                case "fall" -> SkyDropChecks.run(s,cherry);
                 case "lifecycle" -> RealmLifecycleChecks.run(s,cherry);
                 case "retreat" -> TrialRetreatChecks.run(s, cherry);
                 case "pilot" -> { if (cherry) SkyPilotChecks.garden(s); else SkyPilotChecks.run(s); }
@@ -207,6 +208,7 @@ public final class RealmfallChecks {
         TrialRetreatChecks.run(s, cherry);
         RealmLifecycleChecks.run(s, cherry);
         worlds(s, cherry, "worlds");
+        SkyDropChecks.run(s,cherry);
     }
 
     private static void cloudforge(ArenaFixtureChecks.Suite s, boolean recoveryOnly) throws Exception {

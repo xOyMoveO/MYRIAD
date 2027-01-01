@@ -113,7 +113,7 @@ public class RongYanLaoLongSkill extends Skill {
                      double dz = e.getZ() - z.center.z;
                      double dist = Math.sqrt(dx * dx + dz * dz);
                      if (dist <= 4.0) {
-                        pushOut(e, dx, dz, dist);
+                        pushOut(player, e, dx, dz, dist);
                         if (now - z.lastTick >= 20L) {
                            DamageCalc.dealPercentMaxHealthDamage(player, e, .01F, Kind.PHYSICAL, 1);
                            level.sendParticles(ParticleTypes.FLAME, e.getX(), e.getY() + 0.8, e.getZ(), 5, 0.2, 0.2, 0.2, 0.02);
@@ -125,7 +125,7 @@ public class RongYanLaoLongSkill extends Skill {
                            float dmg = 52.0F + 12.0F * (z.level - 1)
                                    + (2.80F + 0.12F * (z.level - 1)) * z.ad;
                            DamageCalc.dealSkillDamage(player, e, dmg, Kind.PHYSICAL, 1);
-                           knockBack(e, dx, dz, 1.1);
+                           knockBack(player, e, dx, dz, 1.1);
                         }
                      }
                   }
@@ -279,19 +279,19 @@ public class RongYanLaoLongSkill extends Skill {
       }
    }
 
-   private static void pushOut(LivingEntity e, double dx, double dz, double dist) {
+   private static void pushOut(ServerPlayer player, LivingEntity e, double dx, double dz, double dist) {
       double strength = 0.12 + 0.06 * Math.max(0.0, 4.0 - dist);
       double nx = dist < 0.05 ? 1.0 : dx / dist;
       double nz = dist < 0.05 ? 0.0 : dz / dist;
-      com.myriad.combat.effect.KnockbackBuffer.apply(e,
+      com.myriad.combat.effect.KnockbackBuffer.apply(player, e,
          new Vec3(nx * strength, Math.max(-0.1, e.getDeltaMovement().y), nz * strength));
    }
 
-   private static void knockBack(LivingEntity e, double dx, double dz, double strength) {
+   private static void knockBack(ServerPlayer player, LivingEntity e, double dx, double dz, double strength) {
       double dist = Math.sqrt(dx * dx + dz * dz);
       double nx = dist < 0.05 ? 1.0 : dx / dist;
       double nz = dist < 0.05 ? 0.0 : dz / dist;
-      com.myriad.combat.effect.KnockbackBuffer.apply(e, new Vec3(nx * strength, 0.3, nz * strength));
+      com.myriad.combat.effect.KnockbackBuffer.apply(player, e, new Vec3(nx * strength, 0.3, nz * strength));
    }
 
    public static void clearFor(ServerPlayer player) {

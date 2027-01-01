@@ -147,8 +147,10 @@ final class MoonHook extends JieRework.Art {
             if (SolitarySky.layer(p) != room || !t.isAlive() || !c.enemy(t)
                     || !SolitarySky.inside(t, t.position().add(step))) return;
             var next = t.position().add(step);
-            if (t.level().noCollision(t, t.getBoundingBox().move(step)))
+            if (t.level().noCollision(t, t.getBoundingBox().move(step))) {
                 t.teleportTo(next.x, next.y, next.z);
+                if (step.lengthSqr()>.0001) com.myriad.game.realm.SkyDescent.displaced(c.player,t);
+            }
         });
     }
 

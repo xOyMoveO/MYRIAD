@@ -205,6 +205,8 @@ public final class WindDomainSkill extends AbilitySkill {
         Vec3 oldPos = enemy.position();
         KnockbackBuffer.beginIndependent(enemy);
         enemy.move(MoverType.SHULKER, safeOffset);
+        if (enemy.position().distanceToSqr(oldPos)>.0001)
+            com.myriad.game.realm.SkyDescent.displaced(c.player,enemy);
         enemy.resetFallDistance();
         if (enemy instanceof ServerPlayer sp && sp.connection != null) {
             sp.connection.teleport(sp.getX(), sp.getY(), sp.getZ(), sp.getYRot(), sp.getXRot());

@@ -133,8 +133,10 @@ final class SkyBattleChecks {
             use(visitor,Action.ENTER);
             suite.check(visitor.position().distanceToSqr(map.court())<5,"court entry");
             advance(16);
+            visitor.fallDistance=24;
             use(visitor,Action.EXIT);
-            suite.check(visitor.position().distanceToSqr(map.gate())<5,"court exit");
+            suite.check(visitor.position().distanceToSqr(map.gate())<5 && visitor.fallDistance==0
+                    && battle.fallSource(visitor)==null,"court exit");
         }
         b.setPos(0,180,0);
         advance(16);
@@ -167,10 +169,11 @@ final class SkyBattleChecks {
         use(a,Action.RISE);
         use(a,Action.GLIDE);
         var impact=new net.minecraft.world.phys.Vec3(-.31,.13,.11);
-        a.setDeltaMovement(impact);
-        com.myriad.game.arena.CloudforgeEvents.interrupt(a);
+        com.myriad.combat.effect.KnockbackBuffer.clear(a.getUUID());
+        suite.check(com.myriad.combat.effect.KnockbackBuffer.apply(b,a,impact),"opposing shove");
         advance(2);
-        suite.check(a.getDeltaMovement().equals(impact),"glide overrode combat");
+        suite.check(a.getDeltaMovement().equals(impact) && battle.fallSource(a)==b,
+                "glide overrode accepted motion");
         a.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         a.setOnGround(true);
         ritual(a,b);

@@ -36,6 +36,12 @@ public final class KnockbackBuffer {
         return true;
     }
 
+    public static boolean apply(net.minecraft.server.level.ServerPlayer source, LivingEntity target, Vec3 motion) {
+        if (!apply(target,motion)) return false;
+        if (motion.horizontalDistanceSqr()>0) com.myriad.game.realm.SkyDescent.displaced(source,target);
+        return true;
+    }
+
     /** Skill-owned pushes can explicitly replace a prior impulse while preserving interruption identity. */
     public static long beginIndependent(LivingEntity target) {
         NEXT_ALLOWED.put(target.getUUID(), DuelClock.now(target) + BUFFER_TICKS);

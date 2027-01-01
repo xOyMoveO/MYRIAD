@@ -41,6 +41,7 @@ public final class SkyBattle {
     private final Map<UUID,SkyBattlePayload> frames=new HashMap<>();
     private final Map<UUID,Long> offeredSince=new HashMap<>();
     private final Set<UUID> claiming=new HashSet<>();
+    private final SkyDescent descent=new SkyDescent();
     private final Map<UUID,SkyWind> wind=new HashMap<>();
     private final Map<UUID,SkyPilot> pilots=new HashMap<>();
     private long tick=-1;
@@ -98,7 +99,26 @@ public final class SkyBattle {
         return frame!=null && pilots.computeIfAbsent(id,key->new SkyPilot()).tick(player,frame,now);
     }
 
+    void displaced(ServerPlayer source,ServerPlayer victim) {
+        if (victim.level()==arena && descent.force(source,victim,tick)) interrupt(victim);
+    }
+
+    void landed(ServerPlayer player) {
+        descent.forget(player.getUUID());
+        var flight=wind.get(player.getUUID());
+        if (flight!=null) flight.stop();
+    }
+
+    public ServerPlayer fallSource(ServerPlayer victim) {
+        return victim.level()==arena ? descent.source(victim,tick) : null;
+    }
+
+    public float fallDamage(ServerPlayer victim,float incoming) {
+        return victim.level()==arena ? descent.amount(victim,tick,incoming) : incoming;
+    }
+
     public void disconnect(ServerPlayer player) {
+        descent.forget(player.getUUID());
         interrupt(player);
         impacts.remove(player.getUUID());
         pilots.remove(player.getUUID());
@@ -207,6 +227,7 @@ public final class SkyBattle {
             impacts.clear();
             claiming.clear();
             wind.clear();
+            descent.clear();
         }
         tick=now;
         var city=SkyCity.active(level);
@@ -225,6 +246,7 @@ public final class SkyBattle {
                 if (frames.remove(id)!=null && p!=null) RealmWire.hide(p,session,tick);
                 offeredSince.remove(id);
                 wind.remove(id);
+                descent.forget(id);
                 pilots.remove(id);
                 continue;
             }
@@ -241,6 +263,7 @@ public final class SkyBattle {
                 if (request.action()==Action.CLAIM) claiming.add(id);
                 if (request.action()==Action.CANCEL) claiming.remove(id);
             } else pending.remove(id);
+            boolean launched=false;
             if (!sample.available() || sample.interrupted()) flight.stop();
             else {
                 var input=pending.get(id);
@@ -250,14 +273,16 @@ public final class SkyBattle {
                     case FOLD -> SkyWind.Action.CANCEL;
                     default -> SkyWind.Action.NONE;
                 };
-                if (flight.advance(p,tick,movement,false,action==Action.RISE)
-                        && !(p instanceof com.myriad.game.ai.AiHeroPlayer)) {
+                boolean moved=flight.advance(p,tick,movement,false,action==Action.RISE);
+                launched=moved && action==Action.RISE;
+                if (moved && !(p instanceof com.myriad.game.ai.AiHeroPlayer)) {
                     // Settled after the tracker pass. Snapshot the impulse now, before the next player
                     // packet can replace it. Other observers track the actor's ordinary movement.
                     p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket(p));
                     p.syncVelocity=false;
                 }
             }
+            descent.observe(p,tick,launched);
             // A live carrier retains the core through stuns and ability channels, but cannot deploy.
             var input=pending.get(id);
             boolean using=input!=null && (input.action()==Action.STONE || input.action()==Action.RESTART);
@@ -369,6 +394,7 @@ public final class SkyBattle {
         pilots.clear();
         wind.values().forEach(SkyWind::close);
         wind.clear();
+        descent.clear();
         frames.clear();
         offeredSince.clear();
         pending.clear();

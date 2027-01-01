@@ -472,6 +472,10 @@ public final class DamageEventSystem {
         }
         // 模组护盾在全部攻防修正完成后吸收最终伤害；生命扣除阶段不再依赖原版吸收生命。
         if (event.getAmount() > 0.0f) {
+            if (entity instanceof ServerPlayer hero && event.getSource().is(DamageTypes.FALL)) {
+                var sky=com.myriad.game.GameManager.skyBattle();
+                if (sky!=null) event.setAmount(sky.fallDamage(hero,event.getAmount()));
+            }
             event.postDefense=event.getAmount();
             float absorbed = event.consumeShield();
             if (absorbed > 0.0f) {
