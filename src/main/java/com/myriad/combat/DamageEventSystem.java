@@ -93,6 +93,8 @@ public final class DamageEventSystem {
         if (target instanceof ServerPlayer hero && VisionSystem.tactical(hero)) {
             VisionSystem.revealCombatant(hero);
             com.myriad.game.arena.TacticalSupplySystem.interruptDismantle(hero);
+            var sky=com.myriad.game.GameManager.skyBattle();
+            if (sky!=null) sky.interrupt(hero);
         } else if (target instanceof com.myriad.character.skills.huzuo.ActorEntity actor
                 && VisionSystem.tactical(com.myriad.character.skills.huzuo.TwinState.owner(actor))) {
             VisionSystem.revealCombatant(actor);

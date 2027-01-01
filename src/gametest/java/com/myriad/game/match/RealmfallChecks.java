@@ -36,6 +36,11 @@ public final class RealmfallChecks {
             RealmRunChecks.run();
             travel();
             failurePaths();
+            RealmSpaceChecks.gates();
+            RealmControlChecks.run();
+            RealmTransitChecks.run();
+            RealmRecoveryChecks.run();
+            SkyEncounterChecks.run();
             String run=System.getProperty("myriad.aiMapRun");
             if (run!=null) island(h,run);
             Myriad.LOGGER.info("[realmfall] plans, restore, movement math, failure paths passed. import={}",run);
@@ -147,7 +152,16 @@ public final class RealmfallChecks {
         var s=new ArenaFixtureChecks.Suite(h.getLevel().getServer());
         s.command("myriad mod on");
         s.command("myriad arena 3v3");
-        check(AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"))==MatchTempo.CLOUDFORGE_V1,"CF1");
+        var tempo=AiMapFixture.verify(s,run,System.getProperty("myriad.aiScenario"));
+        var hash=com.google.gson.JsonParser.parseString(java.nio.file.Files.readString(
+                java.nio.file.Path.of("arena-map.json"))).getAsJsonObject().get("mapSha256").getAsString();
+        if (tempo==MatchTempo.CHERRY_V3) {
+            check(hash.equals(com.myriad.game.realm.SkyGarden.FRONTLINE),"Cherry fingerprint");
+            SkyGardenChecks.run(s);
+            return;
+        }
+        check(tempo==MatchTempo.CLOUDFORGE_V1 && hash.equals(com.myriad.game.realm.SkyApproach.CF1),
+                "CF-1 fingerprint");
         var level=s.server.overworld();
         var cells=new ArrayList<BlockPos>();
         for (BlockPos p : BlockPos.betweenClosed(-33,94,-33,-27,94,-27)) cells.add(p.immutable());
@@ -171,6 +185,11 @@ public final class RealmfallChecks {
             CherryMinionRouteChecks.openMatch(s,false);
             for (int x=-9;x<=8;x++) for(int z=-5;z<=3;z++) level.getChunk(x,z);
             RealmTerrainChecks.run(s,cells);
+            SkyApproachChecks.run(s);
+            SkyShuttleChecks.run(s);
+            SkyWindChecks.run(s);
+            RealmSpaceChecks.gravity(s);
+            SkyCityChecks.run(s);
             for (int first : new int[]{1,2}) {
                 // Restore a known gate order rather than waiting for two independent random openings.
                 var state=MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents()).getAsJsonObject();

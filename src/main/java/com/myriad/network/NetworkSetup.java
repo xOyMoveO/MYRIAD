@@ -1513,6 +1513,10 @@ public final class NetworkSetup {
         PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.CloudforgePayload.Request.TYPE, com.myriad.network.payload.CloudforgePayload.Request.CODEC);
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.CloudforgePayload.Request.TYPE,
                 (request,context) -> com.myriad.game.arena.CloudforgeEvents.request(context.player(),request));
+        PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.SkyBattlePayload.TYPE, com.myriad.network.payload.SkyBattlePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE, com.myriad.network.payload.SkyBattlePayload.SkyAction.CODEC);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE,
+                (request,context) -> com.myriad.game.realm.SkyBattle.request(context.player(),request));
         PayloadTypeRegistry.clientboundPlay().register(MapIntelPayload.TYPE, MapIntelPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);

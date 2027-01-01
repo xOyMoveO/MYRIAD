@@ -19,7 +19,7 @@ final class RealmTerrainChecks {
         var id = new UUID(427, 1);
         var cells = points.stream().map(p -> new RealmTerrain.Cell(p.getX(), p.getY(), p.getZ(),
                 p.getX() == -30 ? RealmTerrain.Tile.INLAY : RealmTerrain.Tile.MARBLE)).toList();
-        var map = "24cabd84fdd1cf3735111622be245bc5344986fefb52c2386ca1785fa3ca37a6";
+        var map = com.myriad.game.realm.SkyApproach.CF1;
         var area = java.util.Set.copyOf(points);
         var patch = new RealmTerrain(file, level, id, map, cells, area::contains);
         var rider = suite.players.getFirst();

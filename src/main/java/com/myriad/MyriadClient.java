@@ -166,6 +166,8 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.render.CloudforgeOverlay::collect);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
+                com.myriad.client.render.SkyView::collect);
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
                 com.myriad.client.duel.DuelStage::collectSubmits);
         com.myriad.game.lane.VisionSystem.bindClientFoliage(com.myriad.client.render.FogOfWarClient::foliage);
         net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(
@@ -877,6 +879,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
                         com.myriad.client.overlay.KeyHintOverlay.render(g,d);
                     com.myriad.client.duel.DuelHud.draw(g);
                     com.myriad.client.render.CloudforgeOverlay.hud(g);
+                    com.myriad.client.render.SkyView.hud(g);
                 });
         suppressStatusLayer(net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements.ARMOR_BAR,
                 com.myriad.client.state.LobbyHudPolicy::suppressesVanillaArmorBar);

@@ -73,7 +73,7 @@ public final class CloudforgeOverlay {
                 && backdrop.getPath().endsWith("cloudforge_3v3_v1");
     }
 
-    private static boolean conflict(Minecraft mc) {
+    static boolean conflict(Minecraft mc) {
         var key=MyriadClient.KEY_BATTLEFIELD;
         if (key.isUnbound()) return true;
         for (var other : mc.options.keyMappings) if (other!=key
@@ -86,7 +86,8 @@ public final class CloudforgeOverlay {
         var key=MyriadClient.KEY_BATTLEFIELD;
         boolean pressed=false;
         while (key.consumeClick()) pressed=true;
-        if (pressed && !held && active() && frame.near()>=0 && mc.gui.screen()==null && !conflict(mc))
+        if (pressed && !held && mc.gui.screen()==null && !conflict(mc)
+                && !SkyBattleView.interact() && active() && frame.near()>=0)
             Packets.sendToServer(new CloudforgePayload.Request(frame.match(),frame.round(),frame.near(),frame.progress()<0,++seq));
         held=key.isDown();
     }

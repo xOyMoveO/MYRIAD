@@ -288,6 +288,8 @@ final class NetworkClientSetup {
                 payload.entries()));
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.CloudforgePayload.TYPE,
                 (payload, context) -> com.myriad.client.render.CloudforgeOverlay.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.SkyBattlePayload.TYPE,
+                (payload, context) -> com.myriad.client.render.SkyBattleView.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.MapIntelPayload.TYPE,
                 (payload, context) -> com.myriad.client.state.MinimapClientState.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(MinimapSnapshotPayload.TYPE,

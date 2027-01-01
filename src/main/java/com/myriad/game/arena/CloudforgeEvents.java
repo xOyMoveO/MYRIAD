@@ -152,6 +152,8 @@ public final class CloudforgeEvents {
     }
 
     public static void interrupt(ServerPlayer p) {
+        var sky=GameManager.skyBattle();
+        if (sky!=null) sky.interrupt(p);
         var events=GameManager.cloudforgeEvents();
         if (events!=null) {
             events.channels.remove(p.getUUID());
@@ -214,12 +216,12 @@ public final class CloudforgeEvents {
         e.requests.put(id,req);
     }
 
-    private static boolean live(ServerPlayer p) {
+    public static boolean live(ServerPlayer p) {
         return p!=null && !p.isRemoved() && p.isAlive() && !p.isSpectator() && !HeroRespawnSystem.isWaiting(p)
                 && !JieState.isolated(p) && GameManager.get().hasCurrentQueueSeat(p);
     }
 
-    private static boolean canAct(ServerPlayer p) {
+    public static boolean canAct(ServerPlayer p) {
         if (!live(p) || p.getCamera()!=p || PlayerDataProvider.get(p).getBuff("g1_stun")>0
                 || AbilityRuntime.channeling(p) || com.myriad.character.ability.SkillChargeSystem.active(p)) return false;
         var q=QinuoControls.read(p);

@@ -651,7 +651,10 @@ public final class AiMatchRuntime {
                         && !ai.isSpectator()
                         && !HeroRespawnSystem.isWaiting(ai)) {
                     try {
-                        ctrl.tick(ai, seat, ai.motion(), AiActionGateway.INSTANCE, gameTime);
+                        var battle=GameManager.skyBattle();
+                        if (battle!=null && battle.guide(ai,gameTime))
+                            ctrl.tickProgressionOnly(ai,seat,AiActionGateway.INSTANCE,gameTime);
+                        else ctrl.tick(ai, seat, ai.motion(), AiActionGateway.INSTANCE, gameTime);
                     } catch (Exception ex) {
                         threw = true;
                         faultReason = "controller_exception:" + ex.getClass().getSimpleName();

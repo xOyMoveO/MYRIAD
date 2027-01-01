@@ -165,7 +165,7 @@ class Sculpt:
             return [k if i==axis else 0 for i in range(3)]
         self.pose(bone,channel,v(0),v(windup),v(hit),v(hit*.45),v(0))
 
-    def write(self):
+    def write(self, *, source=SRC, painter=chased_metal, style="chased_metal"):
         import copy
         idle = copy.deepcopy(self.tracks["move"])
         for bone,keys in idle.items():
@@ -176,17 +176,17 @@ class Sculpt:
                     value[axis]=str(float(value[axis])*(0 if "leg" in bone.lower() or "back" in bone or "front" in bone else .48))
         self.tracks["idle"]=idle
         spec = dict(meta=dict(name=self.name),target="entity",parts=self.parts,
-                    atlas=dict(width=512,height=unwrap(self.parts),regions=[],style="chased_metal"),
+                    atlas=dict(width=512,height=unwrap(self.parts),regions=[],style=style),
                     face_details=[dict(id="detail_"+p["id"],kind="geometry",part=p["id"]) for p in self.parts],
                     animation=dict(tracks=self.tracks,hit=self.hit,duration=self.duration))
-        src = SRC/(self.name+".spec.json")
+        src = source/(self.name+".spec.json")
         src.write_text(export.write_json(spec))
         spec = generator.load_json(src)
         counter = itertools.count()
         def uid():
             return str(uuid.uuid5(uuid.NAMESPACE_URL, self.name+str(next(counter))))
         generator._uuid = uid
-        generator.render_atlas = chased_metal
+        generator.render_atlas = painter
         model, png, notes = generator.generate(spec,preserve_subgrid=True)
         groups = {}
         def bones(nodes):
@@ -207,7 +207,7 @@ class Sculpt:
                     dict(uuid=uid(),channel="timeline",time=self.hit/20,data_points=[dict(script="hit")])])
             model["animations"].append(dict(uuid=uid(),name=name,loop="loop" if name!="attack" else "once",
                 length=(48 if name=="idle" else 24 if name=="move" else self.duration)/20,snapping=20,animators=animators))
-        bb = SRC/(self.name+".bbmodel")
+        bb = source/(self.name+".bbmodel")
         bb.write_text(export.write_json(model))
         (ASSETS/f"textures/item/cherry_rift/{self.name}.png").write_bytes(png)
         def convert(point):
@@ -229,7 +229,7 @@ class Sculpt:
         (ASSETS/f"models/{model_path}.json").write_text(export.write_json(item))
         (ASSETS/f"items/cherry_rift/{self.name}.json").write_text(export.write_json(
             dict(model=dict(type="minecraft:model",model="myriad:"+model_path))))
-        files, timing=export.compile_model(self.name, SRC)
+        files, timing=export.compile_model(self.name, source)
         for path,data in files.items():
             path.parent.mkdir(exist_ok=True,parents=True)
             path.write_text(export.write_json(data))
