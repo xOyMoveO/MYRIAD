@@ -21,7 +21,7 @@ public final class ArchiveDiagramChecks {
         var q = HeroArchiveScreen.costs(FirstGroupSkills.node("huzuo", 2), 1);
         var zuo = q.getFirst().text().getString();
         var wei = q.getLast().text().getString();
-        if (!zuo.contains("35") || !zuo.contains("8") || !wei.contains("40") || !wei.contains("9"))
+        if (!zuo.contains("35") || !zuo.contains("6") || !wei.contains("40") || !wei.contains("6.2"))
             throw new AssertionError("Translated Q costs: " + zuo + " / " + wei);
         boolean chinese = Minecraft.getInstance().getLanguageManager().getSelected().equals("zh_cn");
         var terms = com.myriad.client.hud.TermHints.matchedTerms(chinese
@@ -205,8 +205,8 @@ public final class ArchiveDiagramChecks {
             }
         }
         var q = HeroArchiveScreen.costs(FirstGroupSkills.node("huzuo", 2), 1);
-        h.assertTrue(q.getFirst().mana()==35 && q.getFirst().cooldownTicks()==160
-                && q.getLast().mana()==40 && q.getLast().cooldownTicks()==180, "Body-dependent Q costs " + q);
+        h.assertTrue(q.getFirst().mana()==35 && q.getFirst().cooldownTicks()==120
+                && q.getLast().mana()==40 && q.getLast().cooldownTicks()==124, "Body-dependent Q costs " + q);
         for (var role : CharacterType.playableValues()) {
             var list = FirstGroupSkills.candidates(role.getId());
             for (var a : list) {

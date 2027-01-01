@@ -495,6 +495,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ? CenduGeometry.build(displayed, visualAge, reduced, reduced ? 0 : cenduQuality)
                 : com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.owns(displayed)
                 ? com.myriad.character.skills.fenjue.vfx.FlameCrossSlashVfx.forView(displayed, visualAge, reduced, camera.position())
+                : OperaGeometry.needsView(displayed)
+                ? OperaGeometry.forView(displayed,visualAge,reduced,camera.position())
                 : AbilityVfxGeometry.build(displayed, visualAge, reduced);
         boolean warning=recipe.theme()==10 && recipe.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CHARGING
                 && recipe.owner()!=mc.player.getId();

@@ -70,7 +70,7 @@ final class AiCombatFootwork {
                 double spacing = switch (self.characterId()) {
                     case "cendu" -> 5.35;
                     case "jie" -> self.counterReach() > 10 ? 7.5 : 2.85;
-                    case "huzuo" -> twinSpacing(obs, false);
+                    case "huzuo" -> twinSpacing(obs, hard && obs.visibleEnemies().size() == 1);
                     case "keheng" -> 4.15;
                     case "lingyuan", "sulan", "rivet", "yinzhe" -> 2.55;
                     case "shuo", "yingxiao" -> 2.35;
@@ -439,12 +439,12 @@ final class AiCombatFootwork {
                 && !AiTerritorySafety.isUnderUnescortedEnemyDefense(obs, goal, 0.75);
     }
 
-    static double twinSpacing(AiObservation obs, boolean closeForDuelRelay) {
+    static double twinSpacing(AiObservation obs, boolean closeForRelay) {
         var prompts = obs.ownerHints().twins();
         if (prompts != null && prompts.wei()) return TwinRules.BLADE_RANGE - .45;
         // The usual follow slot is two blocks behind Hu Zuo. Leave room for that
         // offset and the last step of the moving reserve before the next lunge.
-        if (closeForDuelRelay && prompts != null && prompts.markTicks() > 0
+        if (closeForRelay && prompts != null && prompts.markTicks() > 0
                 && obs.self().hpRatio() > .5 && !obs.nearDanger(obs.self().pos(), 1))
             return TwinRules.WEI_Q_DASH_RANGE - 2 - .65;
         return TwinRules.DART_RANGE - .8;

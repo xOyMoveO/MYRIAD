@@ -16,11 +16,15 @@ final class AiTwinOrders {
     static final int PRESS = 7, PLACE = 8, CANCEL = 9;
     private Vec3 goal;
     private UUID opponent;
+    private String camp;
+    private long returnUntil;
     private long opened, retry, holdUntil;
 
     void reset() {
         goal = null;
         opponent = null;
+        camp = null;
+        returnUntil = 0;
         opened = retry = holdUntil = 0;
     }
 
@@ -87,10 +91,57 @@ final class AiTwinOrders {
         return null;
     }
 
+    private static boolean canStage(Context c, TwinControls t) {
+        return c.difficulty() == AiDifficulty.HARD && c.wingSite() != null && !c.enemy()
+                && !c.incoming() && !c.retreat() && c.obs().visibleEnemies().isEmpty()
+                && c.obs().self().hpRatio() > .55 && t.reserve() > .65 && t.canPosition()
+                && !c.obs().self().isCrowdControlled() && !AiInvasion.enemySide(c.obs(), c.obs().self().pos());
+    }
+
+    /** Stage toward the friendly lane while the controlled body clears its assigned camp. */
+    Plan stageReturn(Context c, TwinControls t) {
+        if (camp != null || c.now() < retry || !t.following() || c.player().isShiftKeyDown()
+                || !canStage(c, t)) return null;
+        var self = c.obs().self().pos();
+        var site = c.obs().camps().stream().filter(m -> c.wingSite().equals(m.spawnPointId())).findFirst().orElse(null);
+        if (site == null || site.riftCrab() || self.distanceToSqr(site.marker()) > 11 * 11
+                || AiInvasion.enemySide(c.obs(), site.marker())) return null;
+        Vec3 lane = AiMacroPlanner.nearestLanePoint(c.obs(), self);
+        if (lane == null || lane.distanceTo(self) < 14) return null;
+        // Leave room for collision checks and avoid planting the reserve in the wave itself.
+        Vec3 toward = lane.subtract(self).normalize();
+        for (int setback : new int[]{4, 7, 10}) {
+            Vec3 at = self.add(toward.scale(Math.min(27, lane.distanceTo(self) - setback)));
+            if (self.distanceToSqr(at) < 100 || !safe(c, t, at)) continue;
+            goal = at;
+            opponent = null;
+            camp = c.wingSite();
+            return AiHeroPolicy.custom(PRESS, null);
+        }
+        retry = c.now() + 20;
+        return null;
+    }
+
+    void completeTransfer() { camp = null; }
+
+    boolean returning(Context c, TwinControls t) {
+        if (camp == null) return false;
+        if (c.now() >= returnUntil || !t.canPosition() || t.reserve() < .55 || t.blocked()
+                || t.following() || c.retreat() || c.incoming() || c.enemy()
+                || c.wingSite() != null && !camp.equals(c.wingSite())
+                || !AiSkillPlacement.safeEngage(c.obs(), t.partner(), false)) {
+            camp = null;
+            return false;
+        }
+        return true;
+    }
+
     Plan pending(Context c, TwinControls t) {
         long age = c.now() - opened;
-        if (goal == null || age > 15 || !eligible(c, t) || !c.focus().id.equals(opponent)
-                || !safe(c, t, goal) || c.obs().self().pos().distanceToSqr(goal) > 100) {
+        boolean valid = camp != null ? canStage(c, t) && camp.equals(c.wingSite())
+                : eligible(c, t) && c.focus().id.equals(opponent);
+        if (goal == null || age > 15 || !valid || !safe(c, t, goal)
+                || c.obs().self().pos().distanceToSqr(goal) > (camp == null ? 100 : 32 * 32)) {
             return AiHeroPolicy.custom(CANCEL, null);
         }
         Vec3 aim = AiSkillPlacement.groundAim(c.player().position(), goal, 32);
@@ -99,7 +150,10 @@ final class AiTwinOrders {
 
     boolean act(Context c, AiActionGateway actions, int code) {
         if (code == PRESS) {
-            if (!actions.twinOrder(c.player(), 4)) return false;
+            if (!actions.twinOrder(c.player(), 4)) {
+                camp = null;
+                return false;
+            }
             opened = c.now();
             return true;
         }
@@ -111,6 +165,8 @@ final class AiTwinOrders {
         if (ok) {
             goal = null;
             boolean placed = code == PLACE;
+            if (!placed) camp = null;
+            if (camp != null) returnUntil = c.now() + 45 * 20;
             retry = c.now() + (placed ? 40 : 14);
             holdUntil = placed ? c.now() + 85 : 0;
         }

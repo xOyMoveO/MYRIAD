@@ -565,6 +565,24 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
                 return new Plan(Directive.SCREEN_ALLY, point, "defend_camp");
             }
         }
+        // A neutral regroup can revoke the opening assignment before the first spawn.
+        // Finish only a safe small camp we were actually sent to and have already reached.
+        if (job == Job.LINE && seat != null && seat.difficulty() == AiDifficulty.HARD && "huzuo".equals(self.characterId())
+                && committedGoal != null && committedCampId != null && lastPlan.directive() == Directive.CLEAR_WING_CAMP
+                && obs.arena().matchElapsedTicks() <= obs.arena().tempo().firstWaveTicks() + 200
+                && self.hpRatio() >= .55 && self.pos().distanceToSqr(committedGoal) <= 14 * 14
+                && !AiInvasion.enemySide(obs, committedGoal) && !AiWingRotation.mustReturn(obs, committedGoal)
+                && !AiTeamCoordinator.isOwnOuterPressured(obs, myFaction)
+                && !teamPlan.shouldCommitAllIn() && !teamPlan.shouldPlaySafeBehind()) {
+            var camp = findTrackedCamp(obs, committedCampId, committedGoal);
+            var type = camp == null ? null : MonsterType.byId(camp.typeId());
+            if (type != null && type.isSmallMonster()
+                    && adopted.orders().entrySet().stream().noneMatch(e -> !e.getKey().equals(self.playerId())
+                        && committedCampId.equals(e.getValue().bid().site()))) {
+                var current = continueCampCommitment(obs, gameTime);
+                if (current != null) return current;
+            }
+        }
         if (job == Job.CAMP && teamPlan.junglerCampPos() != null
                 && (!returningFromCamp || committedGoal != null) && gameTime >= campRetryTick
                 && self.hpRatio() >= .5 && (opening || !AiWingRotation.mustReturn(obs, teamPlan.junglerCampPos()))) {
@@ -1763,6 +1781,12 @@ public class AiMacroPlanner implements AiTacticalBrain.MacroAdvisor {
             distance -= length;
         }
         return lane.getLast();
+    }
+
+    static Vec3 nearestLanePoint(AiObservation obs, Vec3 position) {
+        var path = obs.arena().laneWaypoints();
+        LanePoint at = project(path, position, Double.POSITIVE_INFINITY);
+        return at == null ? null : pointAt(path, at.along());
     }
 
     static Vec3 laneHeading(AiObservation obs, Vec3 position) {

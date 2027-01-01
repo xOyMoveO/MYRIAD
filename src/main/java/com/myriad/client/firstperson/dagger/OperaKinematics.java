@@ -393,10 +393,11 @@ public final class OperaKinematics {
             case Q_CAST -> {
                 // Precision straight rope-dart launch & taut line hold.
                 double wind = pulse(p, 0.18, 0.22);
-                double cast = pulse(p, 0.24, 0.66);
-                a[0] = (float) (0.10 * wind - 0.18 * cast);
+                double cast = pulse(p, 0.16, 0.57);
+                double feed = pulse(p, 0.54, 0.68);
+                a[0] = (float) (0.10 * wind - 0.18 * cast + 0.13 * feed);
                 a[1] = (float) (0.10 * wind - 0.02 * cast);
-                a[2] = (float) (0.08 * wind - 0.34 * cast);
+                a[2] = (float) (0.08 * wind - 0.34 * cast + 0.11 * feed);
                 a[3] = (float) (-0.25 * wind + 0.32 * cast);
                 a[4] = (float) (0.30 * wind - 0.92 * cast);
                 a[5] = (float) (-0.18 * wind + 0.42 * cast);
@@ -430,6 +431,19 @@ public final class OperaKinematics {
                 fx[0] = (float) wave * 0.6f;
                 fx[1] = (float) wave * 0.55f;
             }
+            case W_LAND -> {
+                // Drop the weight immediately, then flick the dart clear of the paper fan.
+                double plant=pulse(p/.62,.24,.35);
+                double rebound=pulse((p-.23)/.77,.35,.50);
+                a[0]=(float)(.12*plant-.09*rebound);
+                a[1]=(float)(-.21*plant+.08*rebound);
+                a[2]=(float)(-.09*plant-.15*rebound);
+                a[3]=(float)(-.36*plant+.46*rebound);
+                a[4]=(float)(-.78*plant+.26*rebound);
+                a[5]=(float)(.63*plant-.30*rebound);
+                fx[0]=(float)rebound;
+                fx[4]=(float)(-.38*plant+.13*rebound);
+            }
             case W_SWAP -> {
                 // Quick blink tuck & flourish re-appearance.
                 double blink = pulse(p, 0.20, 0.50);
@@ -443,30 +457,33 @@ public final class OperaKinematics {
             }
             case E1_DASH -> {
                 // Tightrope hook-and-glide leaning right-forward.
-                double glide = pulse(p, 0.16, 0.68);
-                a[0] = (float) (-0.14 * glide);
-                a[1] = (float) (0.10 * glide);
+                double glide = pulse(p, 0.16, 0.58);
+                double brace = pulse((p-.52)/.48,.28,.46);
+                a[0] = (float) (-0.14 * glide + .14 * brace);
+                a[1] = (float) (0.10 * glide - .12 * brace);
                 a[2] = (float) (-0.30 * glide);
                 a[3] = (float) (0.24 * glide);
-                a[4] = (float) (-0.78 * glide);
+                a[4] = (float) (-0.78 * glide + .48 * brace);
                 a[5] = (float) (0.35 * glide);
-                fx[0] = (float) glide;
+                fx[0] = (float) Math.max(glide,brace);
                 fx[3] = (float) (-0.35 * glide);
                 fx[4] = (float) (-0.18 * glide);
             }
             case E2_MASK -> {
                 // Disguise mask sweep across left periphery (clear of crosshair).
-                double veil = pulse(p, 0.24, 0.64);
-                a[0] = (float) (0.08 * veil);
-                a[1] = (float) (-0.06 * veil);
-                a[2] = (float) (0.05 * veil);
-                a[3] = (float) (-0.22 * veil);
-                a[4] = (float) (0.25 * veil);
+                double veil = pulse(p, 0.14, 0.48);
+                double close = pulse((p-.08)/.92, 0.22, 0.36);
+                a[0] = (float) (0.07 * veil - .21 * close);
+                a[1] = (float) (0.11 * veil - .14 * close);
+                a[2] = (float) (-.14 * close);
+                a[3] = (float) (-.52 * close);
+                a[4] = (float) (.31 * veil - .48 * close);
+                a[5] = (float) (-.65 * close);
                 m[0] = (float) veil;
-                m[1] = -0.44f + (float) (0.12 * veil);
+                m[1] = -0.51f + (float) (0.15 * close);
                 m[2] = -0.14f + (float) (0.16 * veil);
                 m[3] = -0.82f;
-                m[4] = 0.44f;
+                m[4] = .82f - (float)(.68 * close);
                 fx[3] = (float) (0.18 * veil);
             }
             case R1_OPEN -> {
@@ -483,17 +500,19 @@ public final class OperaKinematics {
             }
             case R1_PHASE_1, R1_PHASE_2 -> {
                 double sgn = act == Action.R1_PHASE_1 ? 1.0 : -1.0;
-                double cut = pulse(p, 0.18, 0.54);
+                double cut = pulse(p, 0.12, 0.32);
+                double recoil = pulse((p-.21)/.79,.27,.38);
                 a[0] = (float) (-0.22 * cut * sgn);
                 a[1] = (float) (0.04 * cut);
-                a[2] = (float) (-0.30 * cut);
+                a[2] = (float) (-0.34 * cut + .13 * recoil);
                 a[3] = (float) (0.72 * cut * sgn);
                 a[4] = (float) (-0.68 * cut);
                 a[5] = (float) (0.88 * cut * sgn);
                 fx[0] = (float) cut;
                 fx[1] = (float) cut * 0.95f;
                 fx[2] = (float) (-0.4 * sgn);
-                fx[3] = (float) (-0.28 * cut * sgn);
+                fx[3] = (float) (-0.32 * cut * sgn);
+                fx[4] = (float) (-.30 * cut + .12 * recoil);
             }
             case R1_FINALE -> {
                 // Grand finale whip & pull-in salute.
@@ -523,7 +542,19 @@ public final class OperaKinematics {
                 m[3] = -0.84f;
                 m[4] = 0.36f;
             }
-            case R2_SCATTER, SOLO_CURTAIN -> {
+            case R2_SCATTER -> {
+                double flare=pulse(p,.14,.40);
+                double gather=pulse((p-.30)/.70,.45,.54);
+                a[0]=(float)(.14*flare-.17*gather);
+                a[1]=(float)(.12*flare-.12*gather);
+                a[2]=(float)(-.24*flare+.06*gather);
+                a[3]=(float)(.80*flare-.40*gather);
+                a[4]=(float)(.29*flare-.54*gather);
+                a[5]=(float)(.74*flare-.65*gather);
+                fx[0]=(float)gather;
+                fx[1]=(float)(flare*.75);
+            }
+            case SOLO_CURTAIN -> {
                 // Sweeping curtain flourish outward.
                 double sweep = pulse(p, 0.18, 0.58);
                 a[0] = (float) (-0.20 * sweep);
@@ -729,9 +760,25 @@ public final class OperaKinematics {
                 a[11] = (float) (0.36 * open);
                 fx[4] = (float) (0.22 * open);
             }
-            case R1_PHASE_1 -> evalWeiAction(Action.BASIC_1, p, a, fx, m);
-            case R1_PHASE_2 -> evalWeiAction(Action.BASIC_2, p, a, fx, m);
-            case R1_FINALE -> evalWeiAction(Action.BASIC_3, p, a, fx, m);
+            case R1_PHASE_1, R1_PHASE_2, R1_FINALE -> {
+                boolean finish=act==Action.R1_FINALE;
+                boolean off=act==Action.R1_PHASE_2;
+                double strike=pulse(p,.14,.32), lift=pulse((p-.22)/.78,.28,.4);
+                for (int i=0;i<2;i++) {
+                    int k=i*6;
+                    double sign=i==0?1:-1;
+                    double reach=finish || off==(i==1) ? 1 : .38;
+                    a[k]=(float)(sign*reach*(-.22*strike+.16*lift));
+                    a[k+1]=(float)(.055*strike-.12*reach*lift);
+                    a[k+2]=(float)(-.32*reach*strike+.065*lift);
+                    a[k+3]=(float)(-.71*sign*reach*strike);
+                    a[k+4]=(float)(-.86*reach*strike+.40*lift);
+                    a[k+5]=(float)(sign*(.82*reach*strike-.34*lift));
+                }
+                fx[1]=(float)strike;
+                fx[2]=off?.51f:-.51f;
+                fx[4]=(float)(-.31*strike+.12*lift);
+            }
             case R2_TOSS -> {
                 double toss = pulse(p, 0.24, 0.68);
                 a[0] = (float) (0.08 * toss);
@@ -744,7 +791,17 @@ public final class OperaKinematics {
                 m[3] = -0.86f;
                 m[4] = 0.36f;
             }
-            case R2_SCATTER, W_SWAP, SOLO_CURTAIN -> {
+            case R2_SCATTER -> {
+                double flare=pulse(p,.17,.36), close=pulse((p-.30)/.7,.42,.52);
+                a[0]=(float)(.16*flare-.17*close);
+                a[1]=(float)(.14*flare-.08*close);
+                a[2]=(float)(-.17*flare-.06*close);
+                a[3]=(float)(-.53*flare+.64*close);
+                a[5]=(float)(-.68*flare+.72*close);
+                a[6]=-a[0]; a[7]=a[1]; a[8]=a[2]; a[9]=-a[3]; a[11]=-a[5];
+                fx[1]=(float)(flare*.8);
+            }
+            case W_LAND, W_SWAP, SOLO_CURTAIN -> {
                 double sweep = pulse(p, 0.18, 0.56);
                 a[0] = (float) (0.14 * sweep);
                 a[1] = (float) (0.04 * sweep);

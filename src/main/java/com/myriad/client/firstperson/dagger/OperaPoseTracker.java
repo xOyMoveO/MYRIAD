@@ -34,14 +34,15 @@ public final class OperaPoseTracker {
         Q_CAST(12.0, 0.16, 0.62),
         Q_RECAST(11.0, 0.12, 0.55),
         W_CAST(11.0, 0.18, 0.55),
+        W_LAND(10.0, 0.10, 0.48),
         W_SWAP(10.0, 0.10, 0.48),
         E1_DASH(12.0, 0.12, 0.58),
         E2_MASK(13.0, 0.14, 0.58),
-        R1_OPEN(14.0, 0.20, 0.65),
+        R1_OPEN(10.0, 0.20, 0.65),
         R1_PHASE_1(11.0, 0.12, 0.56),
         R1_PHASE_2(11.0, 0.12, 0.56),
         R1_FINALE(14.0, 0.14, 0.62),
-        R2_TOSS(10.0, 0.18, 0.58),
+        R2_TOSS(7.0, 0.18, 0.58),
         R2_SCATTER(13.0, 0.12, 0.58),
         SOLO_HUNT(12.0, 0.12, 0.55),
         SOLO_CURTAIN(13.0, 0.14, 0.58),
@@ -313,6 +314,7 @@ public final class OperaPoseTracker {
             case CLOSE_FIELD -> Action.Q_RECAST;
             case IAI_SPAWN -> Action.W_CAST;
             case STEP -> Action.W_SWAP;
+            case DROP_FIELD -> Action.W_LAND;
             case PURSUE -> Action.E1_DASH;
             case IAI_WATCH -> Action.E2_MASK;
             case LINE_READY -> Action.R1_OPEN;

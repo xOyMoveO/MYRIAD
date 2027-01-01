@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenarioId": "huzuo.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "baselineCommit": "b944c6cd",
   "role": "huzuo",
   "applicableBuilds": "all_terminal_combinations",
@@ -28,7 +28,7 @@
     "zero_extra_delay"
   ],
   "basicAttack": {
-    "range": 5.0,
+    "range": 6.0,
     "source": "src/main/java/com/myriad/character/skills/huzuo/TwinRules.java"
   },
   "skills": {
@@ -90,6 +90,11 @@
         "judgment": true
       },
       {
+        "action": "recast",
+        "skill": "w",
+        "judgment": true
+      },
+      {
         "action": "cast",
         "skill": "w",
         "judgment": true
@@ -126,6 +131,18 @@
       ],
       "reason": "换身残影诱骗、敌方击碎暴露视野与低血远距急救换身依赖多人博弈，单目标轨未计入团队收益。"
     },
+    "huzuo_dart": {
+      "axes": ["damage", "control"],
+      "reason": "单目标轨只结算一次绳镖伤害。多人穿透顺序、优先连住英雄和无英雄时的回退目标由服务端复核。"
+    },
+    "huzuo_double": {
+      "axes": ["damage", "movement"],
+      "reason": "纸人按直线行进。复按由动作表决定，遇墙、纸人被击碎及落点不安全需在引擎复核。"
+    },
+    "huzuo_bridge": {
+      "axes": ["control", "movement"],
+      "reason": "只估计拉向当前敌人的落地定身。绕墙、搭档布位和其他敌人后续触线需在引擎复核。"
+    },
     "huzuo_masks": {
       "axes": [
         "support",
@@ -138,13 +155,13 @@
         "movement",
         "support"
       ],
-      "reason": "假戏真做纸人阵的视野欺骗、拉扯空间和真身掩护未计入单人输出，仅记录换位位移路程。"
+      "reason": "按起手圆心复核第二拍定身，纸人换位简化成一维位移，视野欺骗与真身掩护需在引擎复核。"
     }
   },
   "scripted": [
     {
       "scenarioId": "huzuo.duet_swap_burst",
-      "scenarioVersion": 1,
+      "scenarioVersion": 2,
       "category": "burst_relay",
       "status": "candidate_l3_partial",
       "applicableBuilds": [
@@ -155,7 +172,7 @@
       "startState": {
         "distance": 3.5,
         "preconditions": [
-          "胡作 Q 挂印接 R 好戏开场定身，近距换身胡为 Q 触发合印并二段追刺接翻身强化普攻。"
+          "胡作 Q 挂印接 R 好戏开场眩晕，近距换身胡为 Q 触发合印并二段追刺接翻身强化普攻。"
         ]
       },
       "opponentCondition": "solo",

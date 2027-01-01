@@ -120,6 +120,10 @@ public final class AiPolicyFixture {
         run(helper, List.of("huzuo", "qinuo", "yinzhe", "luoxia", "chixiao", "hanze"), TwinRotationChecks::run);
     }
 
+    public static void twinControl(GameTestHelper helper) {
+        run(helper, List.of("huzuo", "qinuo", "yinzhe", "luoxia", "chixiao", "hanze"), TwinControlChecks::run);
+    }
+
     AiHeroPlayer fixedTwins(AiBranches branches, double distance, DuelBuild plan, AiDifficulty tier) {
         var p = setup("huzuo", new AiProgressionManager(CharacterType.HUZUO, false, branches), distance);
         target.setPos(403.5, 64, 92.5);

@@ -73,14 +73,12 @@ public final class OperaRenderer extends EntityRenderer<ActorEntity, OperaRender
         float age = entity.tickCount + partial;
         s.age = age;
         boolean walking = (entity.look() & 8) != 0;
-        boolean striking = (entity.look() & 16) != 0;
         boolean reduced = LobbyClient.reducedMotion();
 
         s.walkBlend = walking ? 1.0f : 0.0f;
         s.step = walking ? (float) Math.sin(age * 0.56f) * 0.54f : 0.0f;
         s.flutter = reduced ? 0.0f : (float) Math.sin(age * 0.16f) * (walking ? 0.22f : 0.13f);
-        // Smooth rhythmic strike curve during duet/curtain swings instead of a binary snap.
-        s.strike = striking ? (0.55f + 0.45f * (float) Math.sin(age * 0.65f)) : 0.0f;
+        s.strike = entity.swingWeight(partial) * (reduced ? .70f : 1f);
 
         String root = s.wei ? "opera_wei_" : "opera_zuo_";
         String[] parts = {"hair", "mask", "coat", "arm", "leg", "ribbon", s.wei ? "opera_long" : "red_thread", "opera_short"};

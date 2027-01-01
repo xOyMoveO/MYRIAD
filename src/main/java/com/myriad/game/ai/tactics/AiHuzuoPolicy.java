@@ -93,6 +93,19 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             }
         }
         if (t.ordering()) return orders.pending(c, t);
+        boolean staged = orders.returning(c, t);
+        if (staged && c.wingSite() == null) {
+            double saving = AiMacroPlanner.distanceToLane(c.obs(), self.pos())
+                    - AiMacroPlanner.distanceToLane(c.obs(), t.partner());
+            if (saving >= 9 && t.canSwap() && grounded(c) && !c.player().isShiftKeyDown()
+                    && c.now() >= nextSwap && self.pos().distanceToSqr(t.partner()) <= 40 * 40)
+                return custom(SWAP, null).move(MoveInput.NONE);
+            staged = t.positioning() || saving >= 9 && t.canSwap();
+        }
+        if (!staged && c.wingSite() != null) {
+            Plan setup = orders.stageReturn(c, t);
+            if (setup != null) return setup;
+        }
         // Following has its own route and recovery. Never brake or swap backwards to escort it.
         boolean follow = t.canFollow() && c.now() >= nextFollow && !self.rooted();
         boolean exposedPartner = follow && t.partner() != null && Duels.fighting()
@@ -101,7 +114,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                         > Duels.radius() - 2;
         boolean unsafe = follow && (exposedPartner || t.unavailable() || t.blocked()
                 || !AiSkillPlacement.safeEngage(c.obs(), t.partner(), false));
-        if (unsafe || follow && !c.enemy() && !c.incoming()) return follow(c);
+        if (unsafe || !staged && follow && !c.enemy() && !c.incoming()) return follow(c);
         boolean skill = c.now() >= nextSkill && !self.silenced();
         boolean swap = t.canSwap() && c.now() >= nextSwap && !c.player().isShiftKeyDown()
                 && self.pos().distanceTo(t.partner()) <= (c.difficulty() == AiDifficulty.HARD ? 25 : 10)
@@ -117,6 +130,12 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             Plan duel = duel(c, t, swap, skill, threat, hardDuel);
             if (duel != null) return duel;
         }
+        if (skill && c.farm() != null && c.farm().kind() == AiFarmTarget.Kind.CAMP
+                && c.difficulty() != AiDifficulty.EASY && !c.incoming() && !c.retreat()
+                && c.obs().visibleEnemies().isEmpty()) {
+            Plan camp = clearCamp(c, t);
+            if (camp != null) return camp;
+        }
         // The farm selector accounts for the outer surface of large camps and structures.
         if (t.canAttack() && (c.farm() != null || c.distance() <= basicRange(c))) {
             return customShot(HIT, t.wei() ? 0 : DART);
@@ -128,6 +147,29 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (c.farm() != null && t.wei() && swap && t.reserve() > .53 && c.distance() > TwinRules.BLADE_RANGE
                 && t.partner().distanceTo(c.aim()) <= TwinRules.DART_RANGE && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         return c.target() ? track(t.wei() ? 0 : DART) : idle();
+    }
+
+    /** The team planner has already selected a visible camp. Keep mana for the next fight. */
+    private Plan clearCamp(Context c, TwinControls t) {
+        var self = c.obs().self();
+        if (!t.wei() && landPaper(c, t, c.aim())) return custom(W, null);
+        if (self.manaRatio() < .35 || self.hpRatio() < .40) return null;
+        if (c.ready(Q) && !t.secondQ()) {
+            if (!t.wei()) return customShot(Q, TwinRules.ROPE_SPEED);
+            if (!self.rooted() && c.distance() < TwinRules.WEI_Q_DASH_RANGE
+                    && c.safe(c.aim().multiply(1, 0, 1).add(0, self.pos().y, 0))) return customShot(Q, 0);
+        }
+        if (t.wei() || c.difficulty() != AiDifficulty.HARD || self.manaRatio() < .50) return null;
+        if (c.majorB() && c.ready(E) && c.distance() < TwinRules.MASK_RADIUS) return custom(E, null);
+        if (c.ready(W) && self.skillReady(W) && t.runner() == null && c.distance() > 3)
+            return customShot(W, 0);
+        return null;
+    }
+
+    private static boolean landPaper(Context c, TwinControls t, Vec3 target) {
+        Vec3 runner = t.runner();
+        return runner != null && c.ready(W) && runner.distanceTo(target) < TwinRules.PAPER_RADIUS - .25
+                && c.safe(runner);
     }
 
     /** Only spend the handoff if the new body can fight from its actual landing point. */
@@ -253,7 +295,9 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                     && (enemy.crowdControlled || marked || peel || d < 4 || easy)
                     && (!weave || enemy.crowdControlled || t.wei() || !marked || c.now() - lastDart >= 15)
                     && !insideTarget(c) && firstInLine(c)) return customShot(R, 0);
-            if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400 && d < 6
+            // Peeling can still use the paper screen before an approaching enemy enters the circle.
+            if (c.ultimateB() && self.pos().distanceToSqr(t.partner()) <= 400
+                    && (d <= TwinRules.STAGE_RADIUS || peel && d < 6)
                     && (c.incoming() || self.hpRatio() < .72 || c.obs().visibleEnemies().size() > 1)) {
                 return custom(R, null);
             }
@@ -267,6 +311,8 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
             if (swap && t.reserve() > .4 && d > 4.4 && !t.veiled() && !c.ready(Q)
                     && t.partner().distanceTo(enemy.lastKnownPos) < 8 && c.safe(t.partner())) return custom(SWAP, null).move(MoveInput.NONE);
         } else {
+            if (!easy && fight && !c.incoming() && self.hpRatio() > .4 && landPaper(c, t, enemy.lastKnownPos))
+                return custom(W, null);
             // Use the staged body as an E anchor only if the actual stop (one block short)
             // opens a basic attack. Keep the bridge for disengagement when merely poking.
             if (hard && c.commit() && !c.majorB() && !self.rooted() && !threat && !marked
@@ -277,8 +323,13 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
                 if (stop.distanceTo(enemy.lastKnownPos) <= TwinRules.DART_RANGE && c.safe(stop))
                     return custom(E, t.partner().add(0, 1, 0));
             }
-            if (t.partner() != null && c.majorB() && c.ready(E) && self.pos().distanceToSqr(t.partner()) < 625
-                    && (threat || peel || marked)) return custom(E, null);
+            // On a poke, keep the original disguise even when the target is outside the pulse.
+            boolean disguise = !fight && t.partner() != null && self.pos().distanceToSqr(t.partner()) <= 625;
+            if (c.majorB() && c.ready(E) && (d <= TwinRules.MASK_RADIUS || disguise) && (threat || peel || marked))
+                return custom(E, null);
+            if (hard && !c.majorB() && fight && !marked && !second && !self.rooted() && c.ready(E)
+                    && d > TwinRules.DART_RANGE && d < 8.8 && self.hpRatio() > .55
+                    && firstInLine(c) && c.safe(enemy.lastKnownPos)) return customShot(E, 0);
             if ((!weave || c.passiveB()) && c.ready(W) && self.skillReady(W) && threat && !t.veiled() && self.manaRatio() > .28) {
                 return customShot(W, 0);
             }
@@ -349,6 +400,7 @@ final class AiHuzuoPolicy extends AiHeroPolicy {
         if (!ok && code == R && !c.ultimateB()) nextOpening = c.now() + 14;
         if (code == SWAP) nextSwap = c.now() + 10;
         if (ok && code == SWAP) {
+            orders.completeTransfer();
             // After a body change, wait for the new HUD before interpreting Q as a second press.
             lastQPress = c.now();
             lunged = false;

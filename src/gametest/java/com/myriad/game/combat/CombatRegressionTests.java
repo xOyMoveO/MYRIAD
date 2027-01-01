@@ -245,6 +245,7 @@ public final class CombatRegressionTests {
         register("roster_b", RosterBChecks::run);
         register("roster_delivery", RosterDeliveryChecks::run);
         register("yinzhe_arts", com.myriad.character.skills.yinzhe.GuChecks::run);
+        register("huzuo_control", com.myriad.game.match.AiPolicyFixture::twinControl);
         register("huzuo_relay", com.myriad.character.skills.huzuo.TwinChecks::relay);
         register("huzuo_solo", com.myriad.character.skills.huzuo.TwinChecks::solo);
         register("qinuo_windows", com.myriad.character.skills.qinuo.QinuoWindows::run);
