@@ -184,7 +184,11 @@ public final class PolishButton extends Button {
         var surface = state()==State.FAILED ? ButtonSkin.Face.DANGER :
                 ButtonSkin.fitFace(face,w,h,Minecraft.getInstance().font.width(message));
         ButtonSkin.draw(g, surface,
-                x,y,w,h,active,hover,selected,visual.pressed(now),isFocused());
+                x,y,w,h,active,(kind == Kind.TAB || kind == Kind.ROW) && !selected ? 0 : hover,selected,visual.pressed(now),isFocused());
+        if ((kind == Kind.TAB || kind == Kind.ROW) && active) {
+            if (selected) g.fill(x + 2, y + 3, x + 4, y + h - 3, GOLD);
+            else if (isHoveredOrFocused()) g.outline(x + 1, y + 1, w - 2, h - 2, JADE);
+        }
         if (state() != State.READY) {
             int inset = Math.min(7, w / 12);
             visual.mark(g, x+inset, y, w-inset, h, now, reduced);

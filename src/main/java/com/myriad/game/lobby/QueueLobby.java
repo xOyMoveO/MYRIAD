@@ -252,6 +252,13 @@ public final class QueueLobby {
         long now = server.overworld().getGameTime();
         if (com.myriad.game.duel.Duels.spectator(player.getUUID())
                 && !"exit_realm".equals(request.action()) && !"stop_spectating".equals(request.action())) return;
+        if ("dummy_count".equals(request.action())) {
+            if (!manager.isParticipant(player.getUUID())) {
+                int count = com.myriad.game.arena.JiarenManager.ownedHere(player);
+                Packets.sendToPlayer(player, new com.myriad.network.NetworkSetup.DummyReply(request.token(), false, true, count));
+            }
+            return;
+        }
         if ("practice_stats".equals(request.action())) {
             com.myriad.game.training.PracticeStats.handle(player,request.value(),request.token());
             return;

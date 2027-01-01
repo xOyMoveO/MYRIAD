@@ -20,7 +20,9 @@ import static com.myriad.client.gui.polish.PolishDraw.*;
 /** Read-only comparison. Numbers are per segment before mitigation, at the same innate stats on both sides. */
 final class SkillComparison extends PanelScreen {
     record Value(String kind,double value) {}
-    private record Line(Component words,int tint) {}
+    private record Line(Component words, int tint, String field) {
+        Line(Component words, int tint) { this(words, tint, ""); }
+    }
     private final Screen parent;
     private final CharacterType role;
     private final int pair;
@@ -69,13 +71,36 @@ final class SkillComparison extends PanelScreen {
                 .mapToObj(i->limit==0?t("locked"):HeroArchiveScreen.label("rank",i)).toList();
         place("rank",ui.dropdown(x+16+bw,y+28,bw,18,choices,Math.max(0,rank-1),
                 i->{rank=i+1;scroll=0;rebuildWidgets();})).active=limit>1 && !a.isPassive();
-        columns=List.of(describe(a,bw),describe(FirstGroupSkills.node(role.getId(),pair+1),bw));
+        columns = align(describe(a,bw), describe(FirstGroupSkills.node(role.getId(),pair+1),bw));
         maximum=Math.max(0,Math.max(columns.getFirst().size(),columns.getLast().size())*12-(h-114));
         scroll=Math.clamp(scroll,0,maximum);
         place("up",ui.button(x+10,y+h-26,32,18,Component.literal("▲"),Kind.SECONDARY,()->move(-60)));
         place("down",ui.button(x+46,y+h-26,32,18,Component.literal("▼"),Kind.SECONDARY,()->move(60)));
         place("back",ui.button(x+w-106,y+h-26,96,18,Component.translatable("gui.back"),Kind.SECONDARY,this::onClose));
     }
+    private List<List<Line>> align(List<Line> left, List<Line> right) {
+        var fields = new java.util.LinkedHashSet<String>();
+        for (var side : List.of(left, right)) for (var line : side) if (!line.field.isEmpty()) fields.add(line.field);
+        var result = List.of(new ArrayList<Line>(), new ArrayList<Line>());
+        for (String field : fields) {
+            var a = left.stream().filter(l -> l.field.equals(field)).toList();
+            var b = right.stream().filter(l -> l.field.equals(field)).toList();
+            for (int i = 0; i < Math.max(a.size(), b.size()); i++) {
+                var first = i < a.size() ? a.get(i) : new Line(Component.literal("—"), MUTED);
+                var second = i < b.size() ? b.get(i) : new Line(Component.literal("—"), MUTED);
+                boolean same = first.words.getString().equals(second.words.getString());
+                result.getFirst().add(same ? new Line(first.words, MUTED) : first);
+                result.getLast().add(same ? new Line(second.words, MUTED) : second);
+            }
+        }
+        for (int i = 0; i < 2; i++) {
+            var side = i == 0 ? left : right;
+            result.get(i).add(0, side.getFirst());
+            side.stream().skip(1).filter(l -> l.field.isEmpty()).forEach(result.get(i)::add);
+        }
+        return List.of(result.getFirst(), result.getLast());
+    }
+
     private void move(int by){scroll=Math.clamp(scroll+by,0,maximum);}
     @Override public boolean mouseScrolled(double mx,double my,double dx,double dy){
         move(-(int)Math.round(dy*24));return true;
@@ -97,7 +122,7 @@ final class SkillComparison extends PanelScreen {
                 case "SHIELD"->GOLD;
                 default->v.kind().startsWith("cost")?0xff88bdff:0xff6ee6ec;
             };
-            lines.add(new Line(t(v.kind(),amount(v.value())+change),color));
+            lines.add(new Line(t(v.kind(),amount(v.value())+change),color,v.kind()));
         }
         if(rank==a.maxRank())lines.add(new Line(t("max"),GOLD));
         else if(later.isEmpty())lines.add(new Line(t("nextGate",a.isPassive()?1+rank*3:a.isUltimate()?4*(rank+1):rank+1),MUTED));
@@ -107,8 +132,8 @@ final class SkillComparison extends PanelScreen {
     }
     private void wrap(List<Line> output,String words,int width,int color){
         if(words.isBlank())return;
-        font.getSplitter().splitLines(Component.literal(words),width-12,net.minecraft.network.chat.Style.EMPTY,
-                (line,wrapped)->output.add(new Line(Component.literal(line.getString()),color)));
+        for (String row : com.myriad.client.hud.SkillTextFormatter.wrapPlain(font, words, width - 12))
+            output.add(new Line(com.myriad.client.hud.SkillTextFormatter.format(row, color), color));
     }
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt){
         art.draw(g,width,height,PageArt.Theme.ARCHIVE);
@@ -118,9 +143,12 @@ final class SkillComparison extends PanelScreen {
         g.enableScissor(x+6,y+76,x+w-6,y+h-33);
         g.fill(width/2,y+76,width/2+1,y+h-33,RULE);
         for(int side=0;side<2;side++){
-            int cy=y+79-scroll;
-            for(var row:columns.get(side)){
-                text(g,row.words(),x+11+side*(w/2),cy,w/2-20,row.tint());
+            int cy=y+91-scroll;
+            var column = columns.get(side);
+            int left = x+11+side*(w/2);
+            text(g, column.getFirst().words(), left, y + 79, w/2-20, GOLD);
+            for(var row:column.subList(1, column.size())){
+                if (cy >= y+90 && cy+font.lineHeight <= y+h-33) text(g,row.words(),left,cy,w/2-20,row.tint());
                 cy+=12;
             }
         }

@@ -209,8 +209,11 @@ public final class DuelResults extends PanelScreen {
         int me = match.seat(owner);
         var self = match.seats().get(me);
         var rival = match.seats().get(1 - me);
-        var heading = t("title").copy().append("  ·  ").append(outcome(match.winner(), me))
-                .append("   " + self.wins() + " – " + rival.wins() + "   " + time(match.durationTicks()));
+        var result = "surrender".equals(match.reason()) && match.winner() >= 0
+                ? Component.translatable(match.winner() == me ? "myriad.ui.forfeit_win" : "myriad.ui.conceded")
+                : outcome(match.winner(), me);
+        var heading = result.copy().append("  ·  ").append(Component.translatable("myriad.ui.score", self.wins(), rival.wins()))
+                .append("   " + time(match.durationTicks()));
         text(g, heading, x + 9, top + 8, w - 18, GOLD);
         var reason = t("reason." + match.reason());
         if (bout >= 0) {

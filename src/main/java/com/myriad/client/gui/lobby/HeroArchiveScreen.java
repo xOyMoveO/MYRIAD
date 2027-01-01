@@ -222,6 +222,13 @@ public final class HeroArchiveScreen extends PanelScreen {
             }) {
                 @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt){
                     boolean focus=isHoveredOrFocused();
+                    if (isHovered() || (isFocused() && minecraft.getLastInputType().isKeyboard())) {
+                        boolean after = x + w / 2 < width / 2;
+                        tipWidth = Math.min(212, after ? width - x - w - 10 : x - 10);
+                        tipLeft = after ? x + w + 4 : x - tipWidth - 4;
+                        tipTop = y;
+                        wallTip = tip;
+                    }
                     backdrop(g,Face.CARD,selected);
                     int side=Math.min(w-6,h-u(28));
                     CharacterPortrait.draw(g,role,x+(w-side)/2,y+3,side,1);
@@ -230,7 +237,7 @@ public final class HeroArchiveScreen extends PanelScreen {
                     Astral.label(g,note,x+w/2,y+h-u(7),w-4,scale*.9f,GOLD);
                 }
             });
-            card.setTooltip(Tooltip.create(tip));
+
         }
         place("prev",ui.button(left,bottom,unit*2,unit,Component.literal("‹"),Kind.SECONDARY,()->wallBy(-1))).active=wallPage>0;
         place("next",ui.button(right-unit*2,bottom,unit*2,unit,Component.literal("›"),Kind.SECONDARY,()->wallBy(1))).active=wallPage+1<wallPages;
@@ -252,6 +259,19 @@ public final class HeroArchiveScreen extends PanelScreen {
                 .append("\n").append(SkillTextFormatter.format(t("entry." + role.getId()).getString(), SkillTextFormatter.BASE_TEXT));
     }
 
+    private Component wallTip;
+    private int tipLeft, tipTop, tipWidth;
+    private void drawWallTip(GuiGraphicsExtractor g) {
+        if (wallTip == null) return;
+        var lines = font.split(wallTip, tipWidth - 12);
+        int count = Math.min(lines.size(), Math.max(1, (bottom - bodyY - 16) / 11));
+        int height = count * 11 + 12;
+        int y = Math.clamp(tipTop, bodyY, Math.max(bodyY, bottom - height - 2));
+        g.fill(tipLeft, y, tipLeft + tipWidth, y + height, 0xFC071624);
+        g.outline(tipLeft, y, tipWidth, height, 0xFF9F8556);
+        for (int i = 0; i < count; i++) g.text(font, lines.get(i), tipLeft + 6, y + 6 + i * 11, WHITE);
+        if (count < lines.size()) g.text(font, "…", tipLeft + tipWidth - 12, y + height - 10, GOLD);
+    }
     private void wallBy(int by){
         int next=Math.clamp(wallPage+by,0,wallPages-1);
         if(next!=wallPage){wallPage=next;rebuildWidgets();}
@@ -399,7 +419,14 @@ public final class HeroArchiveScreen extends PanelScreen {
     }
     private void overview() {
         lines(Component.translatable(hero.nameKey()), GOLD);
-        lines(label("role", label(AiHeroPool.roleOf(hero).name()), label(HeroFilters.difficulty(hero))), JADE);
+        var position = label(AiHeroPool.roleOf(hero).name());
+        var difficulty = label(HeroFilters.difficulty(hero));
+        var roleLine = label("role", position, difficulty);
+        if (font.width(roleLine) * scale <= right - left - inset * 3) lines(roleLine, JADE);
+        else {
+            lines(Component.translatable("myriad.ui.hero_role", position), JADE);
+            lines(Component.translatable("myriad.ui.hero_difficulty", difficulty), JADE);
+        }
         int step=(right-left-16)/3;
         for(int i=0;i<3;i++) {
             int target=i;
@@ -412,9 +439,12 @@ public final class HeroArchiveScreen extends PanelScreen {
             case 1 -> Component.translatable("hero.guide."+hero.getId());
             default -> t("timing."+hero.getId());
         },WHITE);
-        lines(t("axes"),GOLD);
-        for(int i=0;i<6;i++)lines(HeroCatalog.of(hero).evidence(hero,i),i%2==0?JADE:WHITE);
-        lines(Component.translatable("hero.guide.reworked_controls"), MUTED);
+        if (tier == 0) richLines(t("timing." + hero.getId()).getString(), JADE, 0, 0, true);
+        var catalog = HeroCatalog.of(hero);
+        var axes = java.util.stream.IntStream.range(0, 6).boxed()
+                .sorted(java.util.Comparator.comparingInt((Integer i) -> catalog.band(i)).reversed()).toList();
+        for (int i : axes.subList(0, 2)) richLines(catalog.evidence(hero,i).getString(), JADE, 0, 0, false);
+        richLines(Component.translatable("hero.guide.reworked_controls").getString(), MUTED, 0, 0, true);
         for (int level : new int[]{1, 20}) {
             var stats = FirstGroupGrowth.innateStats(hero, level);
             lines(label("stats", level, amount(FirstGroupGrowth.health(hero.getId(), level)),
@@ -800,7 +830,9 @@ public final class HeroArchiveScreen extends PanelScreen {
                     (queueStrip.visible?queueStrip.getX():right-unit)-left-6,GOLD);
             if(roles.isEmpty()) Astral.label(g,label("empty"),width/2,(bodyY+bottom)/2,width-32,scale,MUTED);
             Astral.label(g,t("wallPosition",wallPage+1,wallPages),width/2,bottom+unit/2,100,scale,GOLD);
+            wallTip = null;
             super.extractRenderState(g,mx,my,partial);
+            drawWallTip(g);
             return;
         }
         Astral.vignette(g, width, height, 0.72f);
@@ -863,7 +895,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             }
             var row = content.get(i);
             if (y > bottom) break;
-            if (y > bodyY - lineHeight) {
+            if (y >= bodyY && y + 1 + Math.ceil(font.lineHeight * scale) <= bottom - 5) {
                 if (row.bg() != 0) {
                     g.fill(left + inset / 2, y, right - inset, y + lineHeight, row.bg());
                 }

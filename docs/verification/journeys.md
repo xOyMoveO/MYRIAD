@@ -29,6 +29,21 @@ MYRIAD_BUILD_LANG=zh_cn MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabri
 MYRIAD_BUILD_LANG=en_us MYRIAD_SKILL_READABILITY_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke
 ```
 
+## 界枢、训练与设置
+
+合成世界中的界面回归按场景单独运行。每条命令都会在结束后回收测试实例。
+
+```sh
+MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_HUB_MATRIX=1 python tools/mcpfabric/dev-session.py smoke
+MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_UI_REVIEW=1 python tools/mcpfabric/dev-session.py smoke
+MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_SETTINGS_MATRIX=1 python tools/mcpfabric/dev-session.py smoke
+MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1 python tools/mcpfabric/dev-session.py smoke
+```
+
+- 对比同一技能的 `hub-cooldown-*` 截图。跨过整秒、十秒和归零时，固定栏允许倒计时变化，正文首行、技能说明、滚动条和确认键应保持位置。
+- 训练场检查物防填 150、法防空白的错误焦点，再填 80 并核对服务端双防。使用合成设施数据检查非法 ID、删除确认的默认取消及草稿。高级方案分别核对清除、撤销、Esc 和再次打开同槽。
+- 人工补测低血受控、复活跟随与塔警同帧、队长确认中成员变化、同色敌我头像、按键交换和取消、个人战报与导出路径。联机两端需使用同版本。
+
 ## 对局房间与控制权
 
 对照[房间规范](../design/match-rooms.md)分开记录以下结果。服务器专项使用独立的合成世界，每次只运行一个过滤器，并检查 XML 用例名和实际断言。

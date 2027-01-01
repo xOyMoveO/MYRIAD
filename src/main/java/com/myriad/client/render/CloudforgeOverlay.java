@@ -120,6 +120,8 @@ public final class CloudforgeOverlay {
         return frame.forged()==0?null:text("wave"+frame.forged());
     }
 
+    public static boolean interacting() { return active() && frame.near() >= 0; }
+
     public static void hud(GuiGraphicsExtractor g) {
         if (!active()) return;
         long t=time();

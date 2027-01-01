@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.mojang.authlib.GameProfile;
 import com.myriad.character.CharacterActions;
 import com.myriad.combat.VanillaMeleeAttack;
@@ -26,7 +27,7 @@ final class Escort {
         ally.snapTo(.5,Y,16.5,180,0);
         ally.setHealth(ally.getMaxHealth()*.48f);
         second=spawn(true,at(4,15));
-        second.setAiDisplayName("巡星者");
+        second.setAiDisplayName(intro("scout"));
     }
     void attend() {
         move(ally,at(0,16),.4);
@@ -49,7 +50,7 @@ final class Escort {
     AiHeroPlayer spawn(boolean friendly,Vec3 pos) {
         var level=student.level();
         var ai=new AiHeroPlayer(level.getServer(),level,new GameProfile(UUID.randomUUID(),friendly?"StarGuard":"StarRival"),
-                UUID.randomUUID(),friendly?1:2,friendly?"守星者":"试炼对手");
+                UUID.randomUUID(),friendly?1:2,friendly?intro("warden"):intro("trial_rival"));
         ai.setPos(pos);
         student.connection.send(AiMatchRuntime.createUnlistedPlayerInfoPacket(List.of(ai)));
         level.addNewPlayer(ai);
@@ -103,7 +104,7 @@ final class Escort {
         move(enemy,student.position(),100);
         if (enemy.distanceToSqr(student)<64) {
             warnings++;
-            if (warnings%100==1) student.sendSystemMessage(net.minecraft.network.chat.Component.literal("敌方准备突刺 · 横移避开"),true);
+            if (warnings%100==1) student.sendSystemMessage(net.minecraft.network.chat.Component.literal(intro("incoming_dash_sidestep")),true);
             if (warnings%100>=23 && warnings%100<=37) {
                 var d=student.position().subtract(enemy.position()).multiply(1,0,1);
                 if (d.length()>2) enemy.motion().submitMove(new AiMotionController.MoveInput(1,0,false,false,false),

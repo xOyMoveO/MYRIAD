@@ -41,9 +41,10 @@ public final class MatchTabOverlay {
         return ClientDataHolder.modEnabled() && matchTab && mc.player != null
                 && mc.gui.screen() == null && mc.options.keyPlayerList.isDown();
     }
-    public static void render(GuiGraphicsExtractor gui, Font font) {
+    public static void render(GuiGraphicsExtractor gui, Font font) { render(gui, font, 0); }
+    public static void render(GuiGraphicsExtractor gui, Font font, int top) {
         if (!active() || com.myriad.client.gui.lobby.RoomClient.observerTab()) return;
-        draw(gui,font,snapshotLevel == Minecraft.getInstance().level ? snapshot : null);
+        draw(gui,font,snapshotLevel == Minecraft.getInstance().level ? snapshot : null, top);
     }
     public static void preview(GuiGraphicsExtractor gui, Font font) {
         if (!players().isEmpty()) { draw(gui,font,snapshot); return; }
@@ -61,16 +62,26 @@ public final class MatchTabOverlay {
         return 66+Math.max(1,Math.max(left,right))*25+waiting*12;
     }
     private static void draw(GuiGraphicsExtractor gui,Font font,MatchTabPayload data) {
-        var mc = Minecraft.getInstance();
+        draw(gui, font, data, 0);
+    }
+
+    private static void draw(GuiGraphicsExtractor gui, Font font, MatchTabPayload data, int reserved) {
         List<MatchTabPayload.Entry> entries = data == null ? List.of() : data.players();
         var left = entries.stream().filter(e -> e.faction() == 1).sorted(Comparator.comparing(MatchTabPayload.Entry::name)).toList();
         var right = entries.stream().filter(e -> e.faction() == 2).sorted(Comparator.comparing(MatchTabPayload.Entry::name)).toList();
         var waiting = entries.stream().filter(e -> e.faction() == 0).toList();
         int rows = Math.max(1, Math.max(left.size(), right.size()));
         int h = 66 + rows * 25 + waiting.size() * 12;
-        float scale = Math.min(1F, Math.min((mc.getWindow().getGuiScaledWidth()-16)/480F, (mc.getWindow().getGuiScaledHeight()-24)/(float)h));
-        gui.pose().pushMatrix(); gui.pose().scale(scale);
-        int x = (int)(mc.getWindow().getGuiScaledWidth()/scale-480)/2, y = 12;
+        float scale = Math.min(1F, Math.min((gui.guiWidth()-16)/480F, (gui.guiHeight()-24)/(float)h));
+        var pose = gui.pose();
+        float top = 12 * scale;
+        if (reserved > 0 && pose.m11() > 0) {
+            top = Math.max(top, (reserved - pose.m21()) / pose.m11());
+            float available = (gui.guiHeight() - 4 - pose.m21()) / pose.m11() - top;
+            scale = Math.min(scale, Math.max(1, available) / h);
+        }
+        int x = 0, y = 0;
+        gui.pose().pushMatrix().translate((gui.guiWidth() - 480*scale)/2, top).scale(scale);
         XianxiaUiSkin.tabPanel(gui,x,y,480,h);
         gui.fill(x+239,y+8,x+240,y+35+rows*25,0xFF82805E);
         title(gui,font,Component.translatable("faction.myriad.guardian").getString(),x+120,y+10,com.myriad.game.Faction.GUARDIAN.argb());
@@ -118,7 +129,7 @@ public final class MatchTabOverlay {
             var display=entry.ai()?entry.name().replaceFirst("^\\[AI] ",""):entry.name();
             var name=f.plainSubstrByWidth(display,Math.max(0,respawnX-x-28-(mark?12:0)));
             g.text(f,name,x+22,y,0xFFF4F4F4);
-            if (mark) com.myriad.client.gui.lobby.SeatMarks.BOT.draw(g,x+25+f.width(name),y);
+            if (mark) (entry.ai() ? com.myriad.client.gui.lobby.SeatMarks.BOT : com.myriad.client.gui.lobby.SeatMarks.TAKEOVER).draw(g,x+25+f.width(name),y);
             g.text(f, score, scoreX, y, 0xFFE2C587);
             if (!respawn.isEmpty()) g.text(f, respawn, respawnX, y, 0xFFFFA295);
             g.text(f, gold, goldX, y + 11, 0xFFFFD570);

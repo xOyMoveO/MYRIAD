@@ -7,6 +7,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 public record Exercise(String id,String title,String hero,List<String> goals) {
+    public static String intro(String key) {
+        return net.minecraft.network.chat.Component.translatable("myriad.intro." + key).getString();
+    }
+
+    public String localizedTitle() { return intro(id + ".title"); }
+    public String goal(int index) { return intro(id + ".goal" + index); }
+
     public enum Mode { GUIDED, STANDARD, CHALLENGE }
     public Exercise {
         goals=List.copyOf(goals);

@@ -1,6 +1,7 @@
 package com.myriad.client;
 
 import com.myriad.client.gui.astral.AstralButton;
+import com.mojang.blaze3d.platform.InputConstants;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.ServerSocket;
@@ -340,9 +341,9 @@ final class InterfaceCapture {
                 mc.gui.setScreen(ResultArchiveChecks.preview());
             }
             case 40 -> press(screen,"screen.myriad.report.compare");
-            case 42 -> pressMetric(screen,0);
+            case 42 -> pressMetric(screen,0,11);
             case 47 -> shot(mc,"basic");
-            case 49 -> pressMetric(screen,11);
+            case 49 -> pressMetric(screen,11,12);
             case 54 -> shot(mc,"skill");
             case 56 -> press(screen,"screen.myriad.report.events");
             case 61 -> shot(mc,"events");
@@ -368,9 +369,22 @@ final class InterfaceCapture {
         }
     }
 
-    private static void pressMetric(Screen screen,int index) {
-        var stat = Component.translatable("screen.myriad.report.stat."+index);
-        press(screen, "screen.myriad.report.metric", stat);
+    private static void pressMetric(Screen screen, int from, int to) {
+        var current = Component.translatable("screen.myriad.report.metric",
+                Component.translatable("screen.myriad.report.stat." + from)).getString();
+        var target = Component.translatable("screen.myriad.report.metric",
+                Component.translatable("screen.myriad.report.stat." + to)).getString();
+        var button = screen.children().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(b -> b.active && b.getMessage().getString().startsWith(current)).findFirst().orElseThrow();
+        button.onPress(new KeyEvent(13,13,0));
+        var mc = Minecraft.getInstance();
+        for (int key : new int[]{InputConstants.KEY_DOWN, InputConstants.KEY_RETURN}) {
+            var event = new KeyEvent(key, key, 0);
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), InputConstants.PRESS, event);
+            mc.keyboardHandler.keyPress(mc.getWindow().handle(), InputConstants.RELEASE, event);
+        }
+        if (screen.children().stream().noneMatch(c -> c instanceof Button b && b.getMessage().getString().startsWith(target)))
+            throw new AssertionError("Metric dropdown did not switch to " + target);
     }
 
     static void press(Screen screen,String key,Object... args) {

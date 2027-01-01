@@ -220,7 +220,7 @@ public final class RoomClient {
             Astral.label(g,t("taken"),x,line,w-12,1,Astral.GOLD);
             for (var row:view.observed()) {
                 line+=16;
-                SeatMarks.name(g,Component.literal(row.name()),x-w/4,line,w/2-12,.9f,SeatMarks.BOT);
+                SeatMarks.name(g,Component.literal(row.name()),x-w/4,line,w/2-12,.9f,SeatMarks.TAKEOVER);
                 Astral.label(g,Component.literal(localizedTag(row.tag())),x+w/4,line,w/2-12,.9f,Astral.JADE);
             }
         } else if (regained>MenuMotion.nowMs()) {

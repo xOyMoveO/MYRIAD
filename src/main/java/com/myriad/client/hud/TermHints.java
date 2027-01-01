@@ -339,6 +339,16 @@ public final class TermHints {
             else if (panelRight + w + 8 <= g.guiWidth()) x = panelRight + 4;
         }
         y = Math.clamp(y, 4, Math.max(4, g.guiHeight() - h - 4));
+        var respawn = com.myriad.client.RespawnSpectatorView.occupied(g.guiWidth(), g.guiHeight());
+        var control = com.myriad.client.overlay.ControlStatusOverlay.footprint();
+        if (respawn == null && control != null && com.myriad.client.overlay.ControlStatusOverlay.current().active())
+            respawn = new CombatHudLayout.Bounds(control.x(), control.y(), control.w(), control.h());
+        if (respawn != null && x < respawn.right() && x + w > respawn.x() && y < respawn.bottom() && y + h > respawn.y()) {
+            if (respawn.bottom() + h + 8 <= g.guiHeight()) y = respawn.bottom() + 4;
+            else if (respawn.y() >= h + 8) y = respawn.y() - h - 4;
+            else if (respawn.x() >= w + 8) x = respawn.x() - w - 4;
+            else if (respawn.right() + w + 8 <= g.guiWidth()) x = respawn.right() + 4;
+        }
         g.nextStratum();
         g.fill(x, y, x + w, y + h, 0xFC081725);
         g.outline(x, y, w, h, 0xFF508F98);

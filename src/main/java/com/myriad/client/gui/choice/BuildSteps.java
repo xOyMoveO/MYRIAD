@@ -14,7 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 /** A finite quote for the resources seen on click. No income or points earned later can extend it. */
-record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shortGold, String blocked, String reason) {
+record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shortGold, String blocked, String reason, long missingGold) {
     record Step(String id, int previous, long price) {}
     long cost() { return actions.stream().mapToLong(Step::price).sum(); }
 
@@ -47,10 +47,11 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
         }
 
         if (skillsOnly || !access.attributes())
-            return new BuildSteps(List.copyOf(result), locked, !skillsOnly, false, blocked, reason);
+            return new BuildSteps(List.copyOf(result), locked, !skillsOnly, false, blocked, reason, 0);
         if (plan.advanced() != null)
             return advanced(plan, level, gold, buffs, moveGain, result, locked, blocked, reason);
         boolean shortGold = false;
+        long missing = 0;
         // Follow the journal priorities to the two specialization milestones, then resume primary first.
         // A permanent cap permits the other planned stat. A higher price is never a reason to switch.
         var state = new HashMap<>(buffs);
@@ -74,6 +75,11 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
                         var error = FirstGroupGrowth.purchaseError(role, level, key, rank, gold, false, choice, moveGain);
                         if ("message.myriad.equip_no_gold".equals(error)) {
                             shortGold = true;
+                            if (blocked.isEmpty()) {
+                                blocked = id;
+                                reason = error;
+                                missing = FirstGroupGrowth.price(key, rank) - gold;
+                            }
                             break purchases;
                         }
                         if (error != null) break;
@@ -85,7 +91,7 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
                 }
             }
         }
-        return new BuildSteps(List.copyOf(result), locked, !access.attributes(), shortGold, blocked, reason);
+        return new BuildSteps(List.copyOf(result), locked, !access.attributes(), shortGold, blocked, reason, missing);
     }
 
     private static BuildSteps advanced(BattlePlan plan, int level, int gold, Map<String,Integer> buffs,
@@ -130,7 +136,8 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
             if (error != null) {
                 boolean poor = "message.myriad.equip_no_gold".equals(error);
                 if (blocked.isEmpty()) { blocked = id; reason = error; }
-                if (poor) return new BuildSteps(List.copyOf(result), locked, false, true, blocked, reason);
+                if (poor) return new BuildSteps(List.copyOf(result), locked, false, true, blocked, reason,
+                        blocked.equals(id) ? FirstGroupGrowth.price(key, ranks[i]) - gold : 0);
                 if (point >= end && ++stalled >= period) break;
                 continue;
             }
@@ -144,11 +151,21 @@ record BuildSteps(List<Step> actions, boolean locked, boolean away, boolean shor
                 choices[i] = spec.choice;
             }
         }
-        return new BuildSteps(List.copyOf(result), locked, false, false, blocked, reason);
+        return new BuildSteps(List.copyOf(result), locked, false, false, blocked, reason, 0);
+    }
+
+    int pointsLeft(int available, boolean legacy) {
+        for (var step : actions) {
+            var skill = FirstGroupSkills.byId(step.id);
+            if (skill != null && (legacy || !skill.isPassive())) available--;
+        }
+        return available;
     }
 
     net.minecraft.network.chat.Component obstacle() {
         if (blocked.isEmpty()) return null;
+        if (missingGold > 0) return net.minecraft.network.chat.Component.translatable(
+                "myriad.ui.short", HubOrder.name(blocked), missingGold);
         return HubOrder.name(blocked).copy().append(" · ").append(net.minecraft.network.chat.Component.translatable(reason));
     }
 }

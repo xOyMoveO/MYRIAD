@@ -1,5 +1,6 @@
 package com.myriad.client.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.MyriadClient;
 import com.myriad.client.gui.SkillKeyScreen;
 import com.myriad.client.gui.astral.AstralButton;
@@ -26,7 +27,7 @@ public final class TrialScreen extends Screen {
     }
 
     TrialScreen(Screen parent, Page page) {
-        super(Component.literal("万象初境 · 新手教学"));
+        super(Component.literal(intro("first_realm_tutorial")));
         this.parent = parent;
         this.page = page;
     }
@@ -53,13 +54,13 @@ public final class TrialScreen extends Screen {
         span = Math.min(218, width-36);
         switch (page) {
             case WELCOME -> {
-                option(0, TrialClient.resume() ? "继续初境" : "开始新手教程",
+                option(0, TrialClient.resume() ? intro("continue_first_realm") : intro("start_tutorial"),
                         () -> minecraft.gui.setScreen(new TrialScreen(this, Page.KEYS)));
                 if (TrialClient.resume()) {
-                    pair(1,0,"稍后再说",this::onClose);
-                    pair(1,1,"课程选择",()->minecraft.gui.setScreen(new TrialScreen(this,Page.ROUTES)));
-                } else option(1,"稍后再说",this::onClose);
-                option(2, "跳过教程", () -> {
+                    pair(1,0,intro("maybe_later"),this::onClose);
+                    pair(1,1,intro("courses"),()->minecraft.gui.setScreen(new TrialScreen(this,Page.ROUTES)));
+                } else option(1,intro("maybe_later"),this::onClose);
+                option(2, intro("skip_tutorial_reopen_from_title"), () -> {
                     try {
                         var store = TrialClient.profile();
                         var p = store.read();
@@ -70,56 +71,56 @@ public final class TrialScreen extends Screen {
                 });
             }
             case ROUTES -> {
-                pair(0,0,"天刑 · 唤雷",()->keys("intro.thunder"));
-                pair(0,1,"落霞 · 射击",()->keys("intro.sunset"));
-                pair(1,0,"青萝 · 保护",()->keys("intro.dew"));
-                pair(1,1,"进阶与专项",()->{
+                pair(0,0,intro("tianxing_lightning"),()->keys("intro.thunder"));
+                pair(0,1,intro("luoxia_archery"),()->keys("intro.sunset"));
+                pair(1,0,intro("qingluo_protection"),()->keys("intro.dew"));
+                pair(1,1,intro("chapters_and_challenges"),()->{
                     try { minecraft.gui.setScreen(new Catalogue(this)); }
                     catch (RuntimeException ex) { TrialClient.problem(ex); }
                 });
-                option(2,"试炼档案",()->minecraft.gui.setScreen(new Journal(this)));
+                option(2,intro("trial_journal"),()->minecraft.gui.setScreen(new Journal(this)));
             }
             case HELP -> {
-                pair(0,0,"观看示范",()->minecraft.gui.setScreen(new DemoScreen(this)));
-                pair(0,1,"操作设置",()->minecraft.gui.setScreen(new SkillKeyScreen(this,null)));
-                pair(1,0,"降低压力",()->{
+                pair(0,0,intro("watch_demo"),()->minecraft.gui.setScreen(new DemoScreen(this)));
+                pair(0,1,intro("controls"),()->minecraft.gui.setScreen(new SkillKeyScreen(this,null)));
+                pair(1,0,intro("enable_assist"),()->{
                     var v=com.myriad.game.intro.Trial.view();
                     if (v!=null && v.step()==com.myriad.game.intro.Course.Step.DRILL)
                         minecraft.gui.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes->{
                             if (yes) TrialClient.action("assist");
                             else minecraft.gui.setScreen(this);
-                        }, Component.literal("以辅助模式重开本轮？"),Component.literal("本轮成绩将单独记录。")));
+                        }, Component.literal(intro("restart_with_assist")),Component.literal(intro("this_score_will_be_recorded_separately"))));
                     else TrialClient.action("assist");
                 });
-                pair(1,1,"跳步 · 不计分",()->TrialClient.action("skip"));
-                option(2,"返回",this::onClose);
+                pair(1,1,intro("skip_step_no_credit"),()->TrialClient.action("skip"));
+                option(2,intro("back"),this::onClose);
             }
             case KEYS -> {
-                option(0, "确认并进入初境", () -> TrialClient.start(this,route,hero,mode));
+                option(0, intro("enter_first_realm"), () -> TrialClient.start(this,route,hero,mode));
                 boolean missing=MyriadClient.KEY_SKILL_W.isUnbound() || MyriadClient.KEY_SKILL_R.isUnbound()
                         || MyriadClient.KEY_SKILL_Q.isUnbound() || MyriadClient.KEY_SKILL_E.isUnbound();
                 if ("p06".equals(route) && (MyriadClient.KEY_TACTICAL_MAP.isUnbound()
                         || MyriadClient.KEY_SIGNAL.isUnbound()
                         || com.myriad.client.input.TacticalMapKeys.warning(minecraft.options)!=null))
-                    option(1, "检查地图与信号按键", () -> minecraft.gui.setScreen(
+                    option(1, intro("review_map_and_signal_keys"), () -> minecraft.gui.setScreen(
                             new net.minecraft.client.gui.screens.options.controls.KeyBindsScreen(this, minecraft.options)));
-                else option(1, missing ? "有技能未绑定 · 快捷绑键" : "快捷绑定技能 / 修改按键",
+                else option(1, missing ? intro("unbound_skills_quick_setup") : intro("quick_setup_edit_keys"),
                         () -> minecraft.gui.setScreen(new SkillKeyScreen(this, null)));
-                option(2, "返回", this::onClose);
+                option(2, intro("back"), this::onClose);
             }
             case PAUSE -> {
-                pair(0,0,"继续练习",this::onClose);
-                pair(0,1,"重播指引",() -> { onClose(); Guide.replay(); });
-                pair(1,0,"重试当前段",() -> TrialClient.action("reset"));
-                pair(1,1,"示范 / 帮助",() -> minecraft.gui.setScreen(new TrialScreen(this,Page.HELP)));
-                pair(2,0,"从头重练",() -> TrialClient.action("restart"));
-                pair(2,1,"退出初境",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
+                pair(0,0,intro("resume_practice"),this::onClose);
+                pair(0,1,intro("replay_guidance"),() -> { onClose(); Guide.replay(); });
+                pair(1,0,intro("retry_step"),() -> TrialClient.action("reset"));
+                pair(1,1,intro("demo_help"),() -> minecraft.gui.setScreen(new TrialScreen(this,Page.HELP)));
+                pair(2,0,intro("restart_course"),() -> TrialClient.action("restart"));
+                pair(2,1,intro("exit_to_title"),() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
             }
             case RESULT -> {
-                option(0,"返回主菜单",() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
-                option(1,"重新练习",() -> TrialClient.action("restart"));
-                pair(2,0,"查看场地",this::onClose);
-                pair(2,1,"试炼档案",()->minecraft.gui.setScreen(new Journal(this)));
+                option(0,intro("return_to_title"),() -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE));
+                option(1,intro("try_again"),() -> TrialClient.action("restart"));
+                pair(2,0,intro("explore_area"),this::onClose);
+                pair(2,1,intro("trial_journal"),()->minecraft.gui.setScreen(new Journal(this)));
             }
         }
     }
@@ -133,26 +134,26 @@ public final class TrialScreen extends Screen {
         int cx = width/2, w = Math.min(width-14, 352);
         panel(g, cx-w/2, top, w, 163);
         label(g, title, cx, top+17, w-18, 1.25f, GOLD);
-        String a = "欢迎来到万象，我是引星者·星璃。", b = "给我两分钟，我们一起打完第一场试炼。";
+        String a = intro("welcome_to_myriad_i_m_xingli_your"), b = intro("let_s_try_a_two_minute_trial");
         if (page == Page.KEYS) {
-            a = "攻击 " + key(minecraft.options.keyAttack) + "   界枢 " + key(minecraft.options.keyInventory)
-                    + "   回城 " + key(MyriadClient.KEY_RECALL) + "   腰带 " + key(MyriadClient.KEY_SUPPLY_POTION);
-            b = "信号 " + key(MyriadClient.KEY_SIGNAL) + "   地图 " + key(MyriadClient.KEY_TACTICAL_MAP);
-            label(g, Component.literal("技能   " + key(MyriadClient.KEY_SKILL_Q) + " / " + key(MyriadClient.KEY_SKILL_W)
+            a = intro("attack") + key(minecraft.options.keyAttack) + intro("hub") + key(minecraft.options.keyInventory)
+                    + intro("recall") + key(MyriadClient.KEY_RECALL) + intro("belt") + key(MyriadClient.KEY_SUPPLY_POTION);
+            b = intro("signal") + key(MyriadClient.KEY_SIGNAL) + intro("map") + key(MyriadClient.KEY_TACTICAL_MAP);
+            label(g, Component.literal(intro("skills") + key(MyriadClient.KEY_SKILL_Q) + " / " + key(MyriadClient.KEY_SKILL_W)
                     + " / " + key(MyriadClient.KEY_SKILL_E) + " / " + key(MyriadClient.KEY_SKILL_R)), cx, top+34,w-20,1,JADE);
         } else if (page == Page.ROUTES) {
-            a = "基础、进阶与专项";
-            b = "按上次完成的步骤继续 · Esc 返回";
+            a = intro("basics_chapters_and_challenges");
+            b = intro("resume_at_the_last_checkpoint_esc_back");
         } else if (page == Page.HELP) {
-            a = "示范时暂停实战，可随时接管";
-            b = "降低压力单独记录，跳步不写入完成";
+            a = intro("practice_pauses_during_demos_take_over_at");
+            b = intro("assist_is_scored_separately_skips_grant_no");
         } else if (page == Page.PAUSE) {
-            a = "练习已暂停";
+            a = intro("practice_paused");
             var v=com.myriad.game.intro.Trial.view();
-            b = v!=null && !v.saved() ? "保存失败，请选择重试当前段" : "退出将回收临时世界";
+            b = v!=null && !v.saved() ? intro("save_failed_retry_the_current_step") : intro("exiting_removes_the_temporary_world_saved_progress");
         } else if (page == Page.RESULT) {
             var v=com.myriad.game.intro.Trial.view();
-            a = v==null || v.debug() ? "观摩结束 · 不计入档案" : !v.saved() ? "未保存 · 暂停后重试" : "试炼结算";
+            a = v==null || v.debug() ? intro("observation_ended_no_entry") : !v.saved() ? intro("unsaved_pause_and_retry") : intro("trial_results");
             b = v==null ? "" : v.hint();
         }
         label(g, Component.literal(a), cx, top+49,w-20,1,WHITE);

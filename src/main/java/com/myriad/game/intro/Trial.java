@@ -1,5 +1,6 @@
 package com.myriad.game.intro;
 
+import static com.myriad.game.intro.Exercise.intro;
 import com.myriad.game.ModState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -24,12 +25,12 @@ public final class Trial {
     private static volatile boolean abort;
     public static void requestAbort() { if (phase!=null) abort=true; }
     public static boolean aborting() { return abort; }
-    public static String loadingPhase() { return abort ? "正在安全退出…" : phase; }
+    public static String loadingPhase() { return abort ? intro("exiting_safely") : phase; }
     static void stage(String value) { phase=value; }
 
     public static void prepare(Path path, UUID owner, TrialStore store, TrialStore.Progress p, Course course) {
         abort=false;
-        phase="正在创建本地世界";
+        phase=intro("creating_local_world");
         pending = new Launch(path, owner, store, p, course);
     }
     static void publish(View next) { view = next; }
@@ -108,14 +109,14 @@ public final class Trial {
     }
     public static void login(ServerPlayer player) {
         if (!owns(player) || abort) return;
-        stage("正在搭建星轨");
+        stage(intro("building_the_star_trail"));
         ModState.setEnabled(true);
         try {
             lesson = new Lesson(player, launch.course, launch.store, launch.progress);
-            stage("角色已就绪");
+            stage(intro("hero_ready"));
         } catch (RuntimeException e) {
             com.myriad.Myriad.LOGGER.error("Unable to start lesson",e);
-            view = new View(Course.Step.MOVE,"课程初始化失败，按 Esc 退出重试",true,false,false,null);
+            view = new View(Course.Step.MOVE,intro("course_failed_to_start_esc_to_exit"),true,false,false,null);
         }
     }
     public static void tick() {

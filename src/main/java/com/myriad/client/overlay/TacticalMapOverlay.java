@@ -49,11 +49,16 @@ public final class TacticalMapOverlay {
 
     public static Layout layout(Minecraft mc, MinimapSnapshotPayload data) {
         int width = mc.getWindow().getGuiScaledWidth(), height = mc.getWindow().getGuiScaledHeight();
-        int legend = Math.clamp(width / 4, 108, 160);
+        int legend = Math.clamp(width / 3, 122, 176);
         int h = panelHeight(height);
         int w = Math.min(width - legend - 34, h * 4 / 3);
         if (w < 96 || h < 148) return null;
         int x = (width - w - legend - 10) / 2, y = (height - h) / 2;
+        var hud = com.myriad.client.hud.CombatHudOverlay.activeBounds(width, height);
+        if (hud != null && hud.y() >= height / 2 && hud.y() < y + h + 10) {
+            h = Math.max(148, Math.min(h, hud.y() - 18));
+            y = Math.max(8, hud.y() - h - 10);
+        }
         var backdrop = MinimapClientState.backdrop();
         var area = MinimapOverlay.area(data, backdrop, x, y, w, h);
         return area == null ? null : new Layout(width, height, x, y, w, h, legend, backdrop, area);
@@ -218,6 +223,8 @@ public final class TacticalMapOverlay {
     private static Component text(String key) { return Component.translatable("signal.myriad.map." + key); }
 
     private static void label(GuiGraphicsExtractor g, Font font, Component message, int x, int y, int w, int color) {
-        g.text(font, font.plainSubstrByWidth(message.getString(), w), x, y, color);
+        if (w <= 0) return;
+        if (font.width(message) <= w) g.text(font, message, x, y, color);
+        else com.myriad.client.gui.astral.Astral.label(g, message, x + w / 2, y + 4, w, 1, color);
     }
 }

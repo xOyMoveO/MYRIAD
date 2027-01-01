@@ -32,7 +32,7 @@ import net.minecraft.network.chat.Component;
 
 /** Short, localized learning previews. All live inputs belong to the panel owner's snapshot. */
 public record SkillHoverDetails(String name, String group, String rank, boolean locked, String summary,
-        String costs, List<String> metrics, List<SkillTooltipDescriptions.MetricLine> metricEntries,
+        String costs, String timer, List<String> metrics, List<SkillTooltipDescriptions.MetricLine> metricEntries,
         boolean hasDamage, String condition, String usual) {
     private static final String PREFIX = "screen.myriad.hover.";
     private static final String[] GROUPS = {"passive", "regular", "main", "ultimate"};
@@ -134,12 +134,13 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         if (recast > 0) variant = "recast";
         else if (shuo) variant = ClientDataHolder.syncedCounter("g1_shuo_drawn") > 0 ? "drawn" : "sheathed";
         String summary = variant.isEmpty() ? normal : text(prefix + variant);
-        String costs = "";
+        String costs = "", timer = "";
         var entries = new ArrayList<SkillTooltipDescriptions.MetricLine>();
         boolean hasDamage = false;
         if (skill instanceof RainbowShell && shotForm != ShotForm.NORMAL) {
             summary = label("mode" + yike.mode());
-            costs = mana(skill, data, rank, preview) + " · " + label("next_shot", seconds(yike.nextShot()));
+            costs = mana(skill, data, rank, preview);
+            timer = label("next_shot", seconds(yike.nextShot()));
             entries.add(new SkillTooltipDescriptions.MetricLine(
                     SkillTooltipDescriptions.MetricKind.STAT, label("shells", yike.shells()), ""));
             entries.add(new SkillTooltipDescriptions.MetricLine(
@@ -147,9 +148,14 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         } else {
             String metricId = shuo ? id + "." + variant : id;
             if (recast > 0) {
-                costs = label("second") + " · " + label("recast_time", seconds(recast));
+                costs = label("second");
+                timer = label("recast_time", seconds(recast));
             } else if (!skill.isPassive()) {
-                costs = mana(skill, data, rank, preview) + " · " + cooldown(skill, data, rank, preview, assigned);
+                costs = mana(skill, data, rank, preview) + " · " + cooldown(skill, data, rank, preview);
+                if (!preview && assigned && !(data.training() && data.noCooldown())) {
+                    int remaining = ClientDataHolder.cooldownTicks(skill.slot());
+                    if (remaining > 0) timer = label("left", seconds(remaining));
+                }
             }
             if (recast == 0 || shuo) {
                 if (Language.getInstance().has(prefix + "fields")) {
@@ -210,7 +216,7 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         }
         List<String> metrics = entries.stream().map(SkillTooltipDescriptions.MetricLine::plainText).toList();
         return new SkillHoverDetails(SkillTooltipDescriptions.abilityName(skill), group, status, locked, summary,
-                costs, metrics, List.copyOf(entries), hasDamage, condition, summary.equals(normal) ? "" : normal);
+                costs, timer, metrics, List.copyOf(entries), hasDamage, condition, summary.equals(normal) ? "" : normal);
     }
 
     private static boolean combatFormSegment(String id, int index, String variant) {
@@ -273,7 +279,7 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         return ticks;
     }
 
-    private static String cooldown(AbilitySkill skill, PlayerDataPayload data, int rank, boolean preview, boolean assigned) {
+    private static String cooldown(AbilitySkill skill, PlayerDataPayload data, int rank, boolean preview) {
         if (data.training() && data.noCooldown()) return label("train_cd");
         int ticks = effectiveCooldown(skill, data, rank);
         String value = label(preview ? "preview_cd" : "cd", seconds(ticks));
@@ -285,7 +291,6 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
                 value += label("cd_max", seconds(maxTicks));
             }
         }
-        int remaining = !preview && assigned ? ClientDataHolder.cooldownTicks(skill.slot()) : 0;
-        return remaining > 0 ? value + " · " + label("left", seconds(remaining)) : value;
+        return value;
     }
 }
