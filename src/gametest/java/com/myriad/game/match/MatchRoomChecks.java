@@ -40,8 +40,9 @@ public final class MatchRoomChecks {
         var before=MatchRooms.view(host);
         s.receive(host,new RoomRequest(++serial,0,0,CREATE,0,0,"3v3"));
         var first=MatchRooms.view(host);
-        s.check(before.room()==0 && first.host() && first.seats().size()==6 && first.takeover().equals(Bot.NORMAL),
-                "first non-admin creator owns six seats and default takeover");
+        s.check(before.room()==0 && first.host() && first.seats().size()==6 && first.takeover().equals(Bot.NORMAL)
+                && !first.realmfall(),
+                "first non-admin creator owns six seats, default takeover and default realmfall off");
         s.receive(rival,new RoomRequest(++serial,0,0,CREATE,0,0,"1v1"));
         s.check(!MatchRooms.view(rival).host() && !MatchRooms.view(rival).duel(),"one public room across modes");
         action(s,rival,JOIN,3,0,"");
@@ -59,6 +60,16 @@ public final class MatchRoomChecks {
         action(s,host,UNIFY,-1,0,"easy");
         s.check(MatchRooms.view(host).seats().stream().allMatch(v->v.ready() && (v.human()
                 || !v.bot().differs(AiDifficulty.EASY))),"full override preserves humans");
+        action(s,rival,REALMFALL,-1,-1,"");
+        s.check(!MatchRooms.view(host).realmfall(),"non-host cannot toggle realmfall");
+        action(s,host,REALMFALL,-1,-1,"");
+        s.check(MatchRooms.view(host).realmfall() && "realmfall".equals(MatchRooms.view(host).event())
+                && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
+                "host toggles realmfall on and resets non-host readiness");
+        action(s,host,REALMFALL,0,-1,"");
+        s.check(!MatchRooms.view(host).realmfall(),"host toggles realmfall back off");
+        action(s,rival,READY,1,0,"");
+        action(s,third,READY,1,0,"");
         action(s,rival,START,0,0,"");
         s.check(gm.getPhase()==Phase.WAITING,"only host can start");
         action(s,host,START,0,0,"");
@@ -71,7 +82,10 @@ public final class MatchRoomChecks {
         s.check(gm.queueCurrentPicker().equals(order.get(3)) && firstPicker.equals(gm.queuePickOrder().get(4))
                 && order.get(1).equals(gm.queuePickOrder().get(1)),"pass rotates only pending teammates");
         action(s,other,CREATE,-1,0,"1v1");
-        s.check(MatchRooms.view(other).duel() && MatchRooms.view(other).busy(),"next room remains independent");
+        s.check(MatchRooms.view(other).duel() && MatchRooms.view(other).busy() && !MatchRooms.view(other).realmfall(),
+                "next room remains independent");
+        action(s,other,REALMFALL,1,-1,"");
+        s.check(!MatchRooms.view(other).realmfall(),"1v1 duel room rejects realmfall toggle");
         action(s,other,INVITE_ALL,-1,-1,"");
         s.check(MatchRooms.view(host).prompts().isEmpty() && MatchRooms.view(rival).prompts().isEmpty(),
                 "next room cannot invite players in the current draft");

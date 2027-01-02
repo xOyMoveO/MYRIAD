@@ -434,3 +434,16 @@ python tools/mcpfabric/dev-session.py status --passive
 | 云铸峡 `8a7b04ddf1ba`、`bbb5bd3cc7a7` | 首轮协议 100 常规组自然对局因外梯降落返爬死循环导致持核 90 秒未部署。按上述 `SkyRouteAI` 修复后同种子复测 `706aa7f8ea49`、`10264e2d4f6e` 均正常部署天穹堡垒。 |
 
 上述 12 局自然试验验证了协议 100 下的完整机制闭环、稳定性与换边对称，但样本量尚不足以签收全 20 角色组合平衡（AI 后期推晶时长 27–39 分钟亦反映当前 AI 拆塔节奏，未替代 Q86 15–20 分钟真人对局体验）。正式候选池继续保持关闭，六端真机联机、音效音乐及真人主观验收保持开放。
+
+### 房间诸界降临开关与倒悬天都实局接入
+
+协议升至 101，新增 `RoomProtocol.Op.REALMFALL` 与 `RoomProtocol.View.realmfall` 字段，正式将 P1 倒悬天都接入游戏 3v3 房间对局，**新建房间默认关闭**：
+
+- **房间界面与权限**：`RoomScreen` 在 3v3 主界面地图卡下方（接管 AI 上方）及「房间设置」页同步展示「诸界降临 · 关 / 诸界降临 · 倒悬天都」开关；仅房主可切换，切换后重置非房主真人准备状态并播报 `room.myriad.event.realmfall`；1v1 单挑房拒绝切换；同房重赛保留上次选择，新建房间恒为关闭。
+- **实局托管与崩溃自愈**：新增 `SkyLiveSession` 托管房间开启诸界降临后的正式对局（云铸峡 `CLOUDFORGE_V1` 与樱隙 `CHERRY_V3`）：开局提示锁定、3:00（3,600 刻）预热区块并预告、3:30（4,200 刻）写入 `realmfall-live.json` 清单并安装浮岛/巡天岛/五野生态/`SkyBattle`/可选强化风台；赛后返厅先疏散或传送玩家离场再全量复原至空气、强制存盘并删除日志清单；`SERVER_STOPPING` 主动清场，`SERVER_STARTED` 检测 `realmfall-live.json` 自动恢复异常强退残留；不支持的场地或空域受阻时无损回退经典对局。
+
+协议 101 同源验证结果：
+
+- `myriad:match_rooms`：67 项房间检查全部通过（默认关闭、房主开关与重准备、非房主拒绝、1v1 单挑拒绝、接管与恢复）。
+- 双图无筛选 `myriad:realmfall`（新增 `verifyLiveRoomSession` 端到端检验从房间开关开启 → 选角开战 → 3,600 刻预热 → 4,200 刻降临安装 → 返厅复原清空 `realmfall-live.json`）：云铸峡 CF-1 `cec875a92fcc`（1/1，XML 14.533s）、樱隙 CHERRY_V3 `57cd762ab3f4`（1/1，XML 8.389s）。
+- 客户端隔离检查 `dev-session.py check`：55 项检查、364,866 条断言通过（含 `RoomProtocol.Op.REALMFALL` 与默认 `realmfall=false` 编解码校验），无残留进程。

@@ -38,7 +38,7 @@ final class WaitingRoom {
     final Map<Long,Offer> offers = new LinkedHashMap<>();
     Member owner;
     Member[] seats, preview;
-    boolean cloud, versus, open=true;
+    boolean cloud, versus, open=true, realmfall;
     long revision;
     String event = "";
     Bot takeover;

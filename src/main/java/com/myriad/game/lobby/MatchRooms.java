@@ -241,6 +241,12 @@ public final class MatchRooms {
                 if (room.duel || !MatchArena.paired() || room.cloud==(r.from()==1)) return "map";
                 room.cloud=r.from()==1; room.reset(); room.changed("map");
             }
+            case REALMFALL -> {
+                if (room.duel) return "invalid";
+                boolean next = r.from() >= 0 ? r.from() == 1 : !room.realmfall;
+                if (room.realmfall == next) return "";
+                room.realmfall = next; room.reset(); room.changed("realmfall");
+            }
             case SIZE -> { return room.resize(r.from(),r.to()==1); }
             case PRESET -> { return room.preset(r.value()); }
             case AI,REMOVE,FILL,UNIFY,TAKEOVER -> { return room.ai(r); }
@@ -265,7 +271,7 @@ public final class MatchRooms {
         if (old==null || old.index(p.getUUID())<0 && !policy.organize(p)) return "denied";
         room=new WaitingRoom(p,old.duel,old.cloud,old.index(p.getUUID())<0,now);
         room.seats=new WaitingRoom.Member[old.seats.length];
-        room.takeover=old.takeover; room.open=old.open;
+        room.takeover=old.takeover; room.open=old.open; room.realmfall=!old.duel && old.realmfall;
         for (int i=0;i<old.seats.length;i++) {
             var m=old.seats[i];
             if (m==old.owner) room.seats[i]=room.owner;
@@ -314,7 +320,8 @@ public final class MatchRooms {
                         m.bot==null?null:m.bot.difficulty(),m.bot==null?AiStatAssist.NONE:m.bot.assist(),
                         m.bot==null?"":m.bot.hero()));
             }
-            boolean ok=draft.duel ? DuelLobby.startRoom(server,seats,open) : gm.startSeatedMatch(server,players,seats);
+            boolean ok=draft.duel ? DuelLobby.startRoom(server,seats,open)
+                    : gm.startSeatedMatch(server,players,seats,draft.realmfall);
             if (!ok) return "failed";
             if (!draft.duel) MatchControl.begin(server,draft.takeover,players.isEmpty() || draft.open,external?host.getUUID():null);
             if (external && (open || !draft.duel || admin(host))) {
@@ -375,7 +382,7 @@ public final class MatchRooms {
                 canCreate(p),policy.organize(p),admin(p),admin(p)&&policy.restricted,r==null || r.open || r.count(0,true)+r.count(1,true)==0,busy(),r==null?"":blocked(server),
                 r==null?"":r.event,seats,prompts,shuffle,r==null?null:r.takeover,warning,
                 r==null?0:WaitingRoom.seconds(r.owner.offline,now),GameManager.get().canPass(id),GameManager.get().passedOnce(id),
-                previous.containsKey(id),MatchControl.view(id),observed(p));
+                previous.containsKey(id),MatchControl.view(id),observed(p),r!=null && !r.duel && r.realmfall);
     }
     // Free cameras see controller changes, never the participant scoreboard, fog data or coordinates.
     private static List<Observed> observed(ServerPlayer player) {

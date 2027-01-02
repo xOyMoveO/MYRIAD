@@ -61,7 +61,8 @@ public final class SkyAwakening {
     }
 
     public boolean install(long elapsed) throws IOException {
-        if (active || !Boolean.getBoolean("myriad.combatTests") || elapsed<0
+        if (active || !(Boolean.getBoolean("myriad.combatTests") || com.myriad.game.GameManager.isLiveRealmfall())
+                || elapsed<0
                 || !RealmTerrain.supports(level,BlockPos.containing(center).below())) return false;
         for (var half : List.of(north,south)) for (var p : half)
             if (!level.isLoaded(p) || !level.isEmptyBlock(p.above()) || !level.isEmptyBlock(p.above(2))) return false;

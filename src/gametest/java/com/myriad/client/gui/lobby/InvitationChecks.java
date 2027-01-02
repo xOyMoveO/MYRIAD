@@ -21,7 +21,7 @@ public final class InvitationChecks {
                 false,false,true,false,"","",List.of(
                     new Seat(host,"Pilot",null,true,0,false,25,false),
                     new Seat(null,"AI",bot,true,0,false,26,false)),prompts,List.of(),Bot.NORMAL,
-                0,0,false,false,false,Control.NONE,List.of());
+                0,0,false,false,false,Control.NONE,List.of(),false);
     }
 
     public static void verify(ClientAssertions h) {
@@ -39,14 +39,15 @@ public final class InvitationChecks {
         h.assertTrue(RoomPlayerPicker.matches(online,view,true,"none").isEmpty(),"no unrelated completions");
         var buf=new FriendlyByteBuf(Unpooled.buffer());
         try {
-            for (var op:List.of(Op.ACCEPT,Op.DECLINE,Op.WITHDRAW,Op.INVITE_ALL)) {
+            for (var op:List.of(Op.ACCEPT,Op.DECLINE,Op.WITHDRAW,Op.INVITE_ALL,Op.REALMFALL)) {
                 var action=new RoomRequest(17,view.room(),view.revision(),op,0,1,"15");
                 RoomRequest.CODEC.encode(buf,action);
                 h.assertTrue(RoomRequest.CODEC.decode(buf).equals(action) && !buf.isReadable(),"preserve request token "+op);
             }
             var state=new RoomState(81,17,"",view);
             RoomState.CODEC.encode(buf,state);
-            h.assertTrue(state.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable(),"complete room projection");
+            h.assertTrue(state.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable() && !view.realmfall(),
+                    "complete room projection with default realmfall off");
         } finally { buf.release(); }
 
         try {

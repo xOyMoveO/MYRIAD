@@ -217,6 +217,60 @@ public final class RealmfallChecks {
         RealmSeatChecks.passage(s,cherry);
         RealmSeatChecks.gravity(s,cherry);
         RealmCrossingChecks.run(s,cherry);
+        verifyLiveRoomSession(s,cherry);
+    }
+
+    /** Verify room Realmfall toggle (default OFF, host enables ON -> live SkyLiveSession arrives at 4200t -> clean restore on lobby reset). */
+    private static void verifyLiveRoomSession(ArenaFixtureChecks.Suite s, boolean cherry) throws Exception {
+        var gm = GameManager.get();
+        var level = s.server.overworld();
+        var host = s.player(0);
+        var rival = s.player(1);
+        var altarFloor = BlockPos.containing(com.myriad.game.realm.SkyEncounter.layout(cherry).center()).below();
+        var manifest = s.world.resolve("realmfall-live.json");
+        try {
+            s.command("myriad mod on");
+            s.command("myriad arena 3v3");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.CREATE, -1, 0, "3v3");
+            check(!com.myriad.game.lobby.MatchRooms.view(host).realmfall(), "new room defaults realmfall OFF");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.SIZE, 1, 1, "");
+            MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.JOIN, -1, 0, "");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.REALMFALL, 1, -1, "");
+            check(com.myriad.game.lobby.MatchRooms.view(host).realmfall(), "host toggled realmfall ON");
+            MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.READY, 1, 0, "");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.START, 0, 0, "");
+            check(gm.getPhase() == GameManager.Phase.PICKING && gm.isRealmfallRequested(),
+                    "room start carries realmfall flag into picking");
+            for (int i = 0; i < 2; i++) {
+                var picker = s.server.getPlayerList().getPlayer(gm.queueCurrentPicker());
+                s.lobby(picker, "lock", com.myriad.character.CharacterType.playableValues()[i].getId());
+            }
+            s.clock(gm.queuePreparationDeadline());
+            gm.tick(s.server, level.getGameTime());
+            check(gm.getPhase() == GameManager.Phase.PLAYING && GameManager.isLiveRealmfall()
+                    && GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
+                    "live realmfall armed on PLAYING before arrival");
+            long start = gm.getMatchStartTime();
+            s.clock(start + 3600);
+            gm.settleCloudforge(level);
+            check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
+                    "live realmfall prepares at 3600t without early install");
+            s.clock(start + 4200);
+            gm.settleCloudforge(level);
+            check(GameManager.skyBattle() != null && GameManager.skyCamps() != null
+                    && !level.isEmptyBlock(altarFloor) && java.nio.file.Files.isRegularFile(manifest),
+                    "live realmfall installs Sky City, SkyBattle, SkyCamps and manifest at 4200t");
+            gm.resetToLobby(s.server, false);
+            check(!GameManager.isLiveRealmfall() && !gm.isRealmfallRequested()
+                    && GameManager.skyBattle() == null && GameManager.skyCamps() == null
+                    && level.isEmptyBlock(altarFloor) && java.nio.file.Files.notExists(manifest),
+                    "lobby reset cleanly restores live Sky City blocks and removes journals");
+            Myriad.LOGGER.info("[realmfall-live] room toggle -> live Sky City arrival & clean restore verified (cherry={})", cherry);
+        } finally {
+            gm.resetToLobby(s.server, false);
+            com.myriad.game.lobby.QueueLobby.reset(s.server);
+            s.removePlayers();
+        }
     }
 
     private static void cloudforge(ArenaFixtureChecks.Suite s, boolean recoveryOnly) throws Exception {
