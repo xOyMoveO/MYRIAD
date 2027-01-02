@@ -228,7 +228,7 @@ public final class RealmfallChecks {
         var manifest = s.world.resolve("realmfall-live.json");
         var journal = s.world.resolve(cherry ? "sky-garden.json" : "sky-stone.json");
         long start = SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS;
-        var live = SkyLiveSession.open(gm, s.server, level, new UUID(427, 50), tempo);
+        var live = SkyLiveSession.open(gm, s.server, level, new UUID(427, 50), tempo, "sky_strong");
         live.tick(gm, level, start);
         live.tick(gm, level, start + 1);
         check(live.building() && level.isEmptyBlock(altar), "partial build before obstruction");
@@ -252,15 +252,28 @@ public final class RealmfallChecks {
                 "replay interrupted construction after obstruction clears");
     }
 
-    /** Verify room Realmfall toggle (default OFF, host enables ON -> live SkyLiveSession arrives at 4200t -> clean restore on lobby reset). */
+    /** Verify room Realmfall world choices (random / sky_normal / sky_strong without variant RNG),
+     * live SkyLiveSession bottom-to-top arrival for Awakened Sky City, clean lobby reset, and crash recovery. */
     private static void verifyLiveRoomSession(ArenaFixtureChecks.Suite s, boolean cherry) throws Exception {
         var gm = GameManager.get();
         var level = s.server.overworld();
+        var tempo = cherry ? MatchTempo.CHERRY_V3 : MatchTempo.CLOUDFORGE_V1;
         var host = s.player(0);
         var rival = s.player(1);
         var altarFloor = BlockPos.containing(com.myriad.game.realm.SkyEncounter.layout(cherry).center()).below();
         var manifest = s.world.resolve("realmfall-live.json");
+        var awakeningJournal = s.world.resolve("sky-awakening.json");
         try {
+            // 1. Fixed variant locks must never roll variant RNG across arbitrary match UUID seeds.
+            for (int i = 0; i < 16; i++) {
+                var id = new UUID(427, 1000 + i);
+                var normal = SkyLiveSession.open(gm, s.server, level, id, tempo, "sky_normal");
+                var strong = SkyLiveSession.open(gm, s.server, level, id, tempo, "sky_strong");
+                check(normal != null && !normal.strong() && strong != null && strong.strong(),
+                        "specified sky_normal/sky_strong must deterministically lock variant seed=" + i);
+            }
+
+            // 2. Live room match with host explicitly picking "sky_strong" (Awakened Sky City)
             s.command("myriad mod on");
             s.command("myriad arena 3v3");
             MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.CREATE, -1, 0, "3v3");
@@ -268,11 +281,16 @@ public final class RealmfallChecks {
             MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.SIZE, 1, 1, "");
             MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.JOIN, -1, 0, "");
             MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.REALMFALL, 1, -1, "");
-            check(com.myriad.game.lobby.MatchRooms.view(host).realmfall(), "host toggled realmfall ON");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.REALMFALL, 2, -1, "sky_strong");
+            check(com.myriad.game.lobby.MatchRooms.view(host).realmfall()
+                    && "sky_strong".equals(com.myriad.game.lobby.MatchRooms.view(host).realmfallWorld())
+                    && "sky_strong".equals(com.myriad.game.lobby.MatchRooms.view(rival).realmfallWorld()),
+                    "host locked sky_strong visible to all members");
             MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.READY, 1, 0, "");
             MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.START, 0, 0, "");
-            check(gm.getPhase() == GameManager.Phase.PICKING && gm.isRealmfallRequested(),
-                    "room start carries realmfall flag into picking");
+            check(gm.getPhase() == GameManager.Phase.PICKING && gm.isRealmfallRequested()
+                    && "sky_strong".equals(gm.realmfallWorldRequested()),
+                    "room start carries locked sky_strong into picking");
             for (int i = 0; i < 2; i++) {
                 var picker = s.server.getPlayerList().getPlayer(gm.queueCurrentPicker());
                 s.lobby(picker, "lock", com.myriad.character.CharacterType.playableValues()[i].getId());
@@ -290,8 +308,6 @@ public final class RealmfallChecks {
                     "live realmfall prepares at 3600t without early install");
             long buildStart = start + SkyLiveSession.ARRIVE_TICKS
                     - SkyLiveSession.BUILD_LEAD_TICKS;
-            // Tick through the first 10 ticks of progressive bottom-to-top build:
-            // lower stairs rise first while the upper altar floor (Y=102) is still unplaced.
             for (int t = 0; t < 10; t++) {
                 s.clock(buildStart + t);
                 gm.settleCloudforge(level);
@@ -310,15 +326,78 @@ public final class RealmfallChecks {
                     "static terrain must finish before arrival with ferries still disabled");
             s.clock(start + SkyLiveSession.ARRIVE_TICKS);
             gm.settleCloudforge(level);
-            check(GameManager.skyBattle() != null && GameManager.skyCamps() != null
-                    && !level.isEmptyBlock(altarFloor) && java.nio.file.Files.isRegularFile(manifest),
-                    "live realmfall finishes bottom-to-top Sky City, SkyBattle, SkyCamps and manifest at 4200t");
+            var liveBattle = GameManager.skyBattle();
+            check(liveBattle != null && GameManager.skyCamps() != null
+                    && !level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.isRegularFile(manifest)
+                    && java.nio.file.Files.isRegularFile(awakeningJournal),
+                    "live sky_strong finishes Sky City + Awakening cluster, SkyBattle, SkyCamps and journals at 4200t");
+            // Advance into live battle tick so packed awakening state syncs to players.
+            s.clock(start + SkyLiveSession.ARRIVE_TICKS + 4);
+            gm.settleCloudforge(level);
+            var hostFrame = liveBattle.frame(host.getUUID());
+            check(hostFrame != null && com.myriad.game.realm.SkyAwakening.unpackEnabled(hostFrame.awakening()),
+                    "live sky_strong syncs packed awakening state to seat frame");
             gm.resetToLobby(s.server, false);
             check(!GameManager.isLiveRealmfall() && !gm.isRealmfallRequested()
                     && GameManager.skyBattle() == null && GameManager.skyCamps() == null
-                    && level.isEmptyBlock(altarFloor) && java.nio.file.Files.notExists(manifest),
-                    "lobby reset cleanly restores live Sky City blocks and removes journals");
-            Myriad.LOGGER.info("[realmfall-live] room toggle -> live Sky City arrival & clean restore verified (cherry={})", cherry);
+                    && level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.notExists(manifest)
+                    && java.nio.file.Files.notExists(awakeningJournal),
+                    "lobby reset cleanly restores live Awakened Sky City blocks and removes all journals");
+
+            // 3. Crash-orphan recovery of a fully activated live Awakened Sky City (without close())
+            check(java.nio.file.Files.notExists(manifest) && java.nio.file.Files.notExists(awakeningJournal),
+                    "clean slate before crash-orphan test");
+            // Verify sky_normal room flow locks standard variant (no sky-awakening.json created on arrival)
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.CREATE, -1, 0, "3v3");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.SIZE, 1, 1, "");
+            MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.JOIN, -1, 0, "");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.REALMFALL, 1, -1, "");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.REALMFALL, 2, -1, "sky_normal");
+            MatchRoomChecks.action(s, rival, com.myriad.network.RoomProtocol.Op.READY, 1, 0, "");
+            MatchRoomChecks.action(s, host, com.myriad.network.RoomProtocol.Op.START, 0, 0, "");
+            for (int i = 0; i < 2; i++) {
+                var picker = s.server.getPlayerList().getPlayer(gm.queueCurrentPicker());
+                s.lobby(picker, "lock", com.myriad.character.CharacterType.playableValues()[i].getId());
+            }
+            s.clock(gm.queuePreparationDeadline());
+            gm.tick(s.server, level.getGameTime());
+            // First exercise a standalone strong orphan session while PLAYING, leave it unclosed (crash), and recover it!
+            var orphan = SkyLiveSession.open(gm, s.server, level, new UUID(427, 999), tempo, "sky_strong");
+            orphan.tick(gm, level, 3600);
+            for (long t = SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS; t <= SkyLiveSession.ARRIVE_TICKS; t++) {
+                orphan.tick(gm, level, t);
+            }
+            check(orphan.installed() && !level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.isRegularFile(manifest)
+                    && java.nio.file.Files.isRegularFile(awakeningJournal),
+                    "orphan strong session installed full terrain and awakening journal before simulated crash");
+            gm.stopSkyTrial();
+            gm.stopSkyCamps();
+            SkyLiveSession.recoverOrphaned(s.server);
+            check(level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.notExists(manifest)
+                    && java.nio.file.Files.notExists(awakeningJournal),
+                    "startup crash recovery cleanly restored live Awakened Sky City and removed all journals");
+            // Now let the room's sky_normal session arrive and verify zero awakening journal is written
+            long start2 = gm.getMatchStartTime();
+            s.clock(start2 + 3600);
+            gm.settleCloudforge(level);
+            long buildStart2 = start2 + SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS;
+            for (int t = 0; t <= SkyLiveSession.BUILD_LEAD_TICKS; t++) {
+                s.clock(buildStart2 + t);
+                gm.settleCloudforge(level);
+            }
+            var normalBattle = GameManager.skyBattle();
+            check(normalBattle != null && !level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.isRegularFile(manifest)
+                    && java.nio.file.Files.notExists(awakeningJournal),
+                    "locked sky_normal arrives as standard Sky City without awakening journal");
+            gm.resetToLobby(s.server, false);
+            check(level.isEmptyBlock(altarFloor) && java.nio.file.Files.notExists(manifest),
+                    "locked sky_normal lobby reset cleans up completely");
+            Myriad.LOGGER.info("[realmfall-live] room sky_strong + crash recovery + sky_normal verified (cherry={})", cherry);
         } finally {
             gm.resetToLobby(s.server, false);
             com.myriad.game.lobby.QueueLobby.reset(s.server);

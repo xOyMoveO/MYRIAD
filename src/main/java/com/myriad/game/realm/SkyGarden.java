@@ -20,12 +20,14 @@ public final class SkyGarden {
     /** Live Cherry cross-span shuttle registry, mirroring SkyCity's ferry lifecycle. */
     public static final class FerryHost {
         private final net.minecraft.server.level.ServerLevel level;
+        private final java.util.UUID match;
         private final SkyShuttle ferry;
         private final java.util.Map<java.util.UUID,SkyShuttle.Seat> absent=new java.util.HashMap<>();
         private boolean active;
 
-        private FerryHost(net.minecraft.server.level.ServerLevel level, SkyShuttle ferry) {
+        private FerryHost(net.minecraft.server.level.ServerLevel level, java.util.UUID match, SkyShuttle ferry) {
             this.level=level;
+            this.match=match;
             this.ferry=ferry;
         }
 
@@ -68,7 +70,8 @@ public final class SkyGarden {
         public boolean cleanup() throws java.io.IOException {
             active=false;
             absent.clear();
-            ACTIVE_FERRY.remove(level,this);
+            var owner=ACTIVE_FERRY.get(level);
+            if (owner!=null && owner.match.equals(match)) ACTIVE_FERRY.remove(level);
             return ferry.cleanup()==TerrainPatch.Result.CLEAN;
         }
 
@@ -80,7 +83,7 @@ public final class SkyGarden {
 
     public static FerryHost createFerry(java.nio.file.Path root, net.minecraft.server.level.ServerLevel level,
                                         java.util.UUID match) {
-        return new FerryHost(level, SkyShuttle.gardenFerry(root, level, match));
+        return new FerryHost(level, match, SkyShuttle.gardenFerry(root, level, match));
     }
 
     public static FerryHost activeFerry(net.minecraft.server.level.ServerLevel level) {
@@ -99,14 +102,16 @@ public final class SkyGarden {
             blocks.remove(new BlockPos(-6,y,z));
             blocks.remove(new BlockPos(35,y,z));
         }
-        // The long western leg runs parallel to the Guardian tower. Shade that face only.
+        // The long western leg runs parallel to the Guardian tower. Sculpted colonnade shades that face only.
         for (int z=10;z<=44;z++) {
-            at(-10,102,z,TEAL);
-            at(-10,103,z,TRIM);
+            at(-10,102,z,z%5==0 ? COPPER_CHISEL : TEAL);
+            at(-10,103,z,z%5==0 ? BRICK : CALCITE);
             if (z%10!=0) {
-                at(-10,104,z,z%5==1?LIGHT:RIB);
-                at(-10,105,z,TEAL);
-                at(-10,106,z,INLAY);
+                at(-10,104,z,z%5==1 ? PEARL_LIGHT : z%2==0 ? RIB : CARVED);
+                at(-10,105,z,z%5==1 ? COPPER_OX : TEAL);
+                at(-10,106,z,z%5==1 ? COPPER_GOLD : BRICK);
+                if (z%5==1) at(-10,107,z,SPIRE);
+                else if (z%5==3) at(-10,107,z,QUARTZ_CAP);
             }
         }
         court();
@@ -138,13 +143,13 @@ public final class SkyGarden {
     public static boolean authorized(BlockPos pos) {
         if (SkyFortress.courtSpace(SkyEncounter.layout(true).court(),pos)) return true;
         int x=pos.getX(),y=pos.getY(),z=pos.getZ();
-        if (y<81 || y>110) return false;
+        if (y<81 || y>112) return false;
         if (y>=102) return x>=-33 && x<=40 && z>=-8 && z<=54;
-        if (y>=99 && Math.abs(x-29)<=7 && Math.abs(z-46)<=7) return true;
+        if (y>=98 && Math.abs(x-29)<=7 && Math.abs(z-46)<=7) return true;
         int side=Integer.signum(x);
         int u=x*side,v=z*side;
         return u>=13 && u<=26 && Math.abs(v-12)<=1 && y==u+68
-                || u>=27 && u<=33 && v>=9 && v<=15 && y>=91
+                || u>=26 && u<=33 && v>=9 && v<=15 && y>=90
                 || u>=29 && u<=31 && v>=1 && v<=8 && y==103-v;
     }
 
@@ -159,14 +164,32 @@ public final class SkyGarden {
         for (int a=-3;a<=3;a++) for (int b=-3;b<=3;b++) {
             int x=s*(30+a),z=s*(12+b);
             int r=Math.abs(a)+Math.abs(b);
-            at(x,94,z,r==6 ? LIGHT : r==3 ? INLAY : a*b==0 ? CARVED : TRIM);
-            if (r<=2) at(x,93,z,TEAL);
-            if (r<=1) at(x,92,z,INLAY);
-            if (r==0) at(x,91,z,LIGHT);
-            if (a==3 || b==3 && a!=-3) {
-                at(x,95,z,RIB);
-                if (r==6) at(x,96,z,LIGHT);
+            var floorTile = r==6 ? PEARL_LIGHT
+                    : (a==0 && b==0) ? COPPER_GOLD
+                    : (Math.abs(a)==3 || Math.abs(b)==3) ? (r%2==0 ? COPPER_CHISEL : TEAL)
+                    : r==3 ? CHERRY_STONE
+                    : a*b==0 ? CARVED : CALCITE;
+            at(x,94,z,floorTile);
+            if (r<=2) at(x,93,z,r==2 ? TEAL : PRISM_BRICK);
+            if (r<=1) at(x,92,z,r==0 ? AMETHYST : COPPER_OX);
+            if (r==0) {
+                at(x,91,z,PEARL_LIGHT);
+                at(x,90,z,PENDANT);
             }
+            if (a==3 || b==3 && a!=-3) {
+                at(x,95,z,r==6 ? RIB : (r%2==0 ? POST_TEAL : QUARTZ_CAP));
+                if (r==6) {
+                    at(x,96,z,PEARL_LIGHT);
+                    at(x,97,z,SPIRE);
+                }
+            }
+        }
+        // Entrance pylons cleanly flanking the top of each Cherry wing stair (outside 3-wide stairs).
+        for (int dz : new int[]{-2, 2}) {
+            at(s*26,94,s*12+dz,COPPER_CHISEL);
+            at(s*26,95,s*12+dz,RIB);
+            at(s*26,96,s*12+dz,PEARL_LIGHT);
+            at(s*26,97,s*12+dz,SPIRE);
         }
         for (int i=1;i<=8;i++) for (int d=-1;d<=1;d++)
             at(s*30+d,94+i,s*(9-i),s>0?NORTH:SOUTH);
@@ -180,20 +203,27 @@ public final class SkyGarden {
             for (int w=-1;w<=1;w++) {
                 int bx=x+w*dz,bz=z+w*dx;
                 if (Math.abs(bx)>=29 && Math.abs(bx)<=31 && bz==Integer.signum(bx)) continue;
-                at(bx,102,bz,i%8==0 ? INLAY : w==0?CARVED:MARBLE);
+                var deckTile = i%8==0 ? (w==0 ? COPPER_GOLD : COPPER_CHISEL)
+                        : i%4==0 && w==0 ? CHERRY_STONE
+                        : w==0 ? CARVED : (i%3==0 ? BRICK : CALCITE);
+                at(bx,102,bz,deckTile);
+                // Preserve exact i%8>=5 open-bay rhythm for shooting windows and Awakened cross-span bridges!
                 if (w==0 || i<3 || i>distance-3 || i%8>=5) continue;
                 int ex=x+w*dz*2,ez=z+w*dx*2;
-                // End the bridge rail at the circular court. A railing carried through the
-                // court cuts the west ring off from melee and leaves asymmetric cover.
                 if ((ex-29)*(ex-29)+(ez-46)*(ez-46)<=49) continue;
-                at(ex,102,ez,TEAL);
-                at(ex,103,ez,i%8==0?INLAY:TRIM);
-                if (i%8==0) at(ex,104,ez,LIGHT);
+                at(ex,102,ez,i%8==0 ? COPPER_CHISEL : TEAL);
+                at(ex,103,ez,i%8==0 ? RIB : i%8==2 ? POST_TEAL : CALCITE);
+                if (i%8==0) {
+                    at(ex,104,ez,PEARL_LIGHT);
+                    at(ex,105,ez,SPIRE);
+                } else if (i%8==2) {
+                    at(ex,104,ez,QUARTZ_CAP);
+                }
             }
         }
     }
 
-    /** Three mirrored 5x5 ecology terraces per wing, joined cleanly to the elevated Z=0 spans. */
+    /** Three mirrored 5x5 celestial garden ecology terraces per wing, joined cleanly to the elevated Z=0 spans. */
     private void campDecks(int side) {
         int[][] centers = {{side * 25, 5, 1}, {side * 15, 5, 1}, {side * 21, -5, -1}};
         for (int[] c : centers) {
@@ -203,13 +233,23 @@ public final class SkyGarden {
                 // Open the bridge railing at the 3-wide terrace entry so units walk across unobstructed.
                 blocks.remove(new BlockPos(cx + dx, 103, neckZ));
                 blocks.remove(new BlockPos(cx + dx, 104, neckZ));
-                at(cx + dx, 102, neckZ, dx == 0 ? CARVED : MARBLE);
+                blocks.remove(new BlockPos(cx + dx, 105, neckZ));
+                at(cx + dx, 102, neckZ, dx == 0 ? CARVED : CALCITE);
             }
             for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
                 int x = cx + dx, z = cz + dz;
                 int edge = Math.max(Math.abs(dx), Math.abs(dz));
-                at(x, 102, z, edge == 2 ? (Math.abs(dx) == 2 && Math.abs(dz) == 2 ? LIGHT : TEAL)
-                        : dx == 0 && dz == 0 ? INLAY : TRIM);
+                boolean corner = Math.abs(dx) == 2 && Math.abs(dz) == 2;
+                var tile = corner ? PEARL_LIGHT
+                        : (dx == 0 && dz == 0) ? AMETHYST
+                        : edge == 2 ? ((dx + dz) % 2 == 0 ? COPPER_CHISEL : TEAL)
+                        : (dx == 0 || dz == 0) ? CHERRY_STONE : CALCITE;
+                at(x, 102, z, tile);
+            }
+            // Delicate lantern spires on the two outer corners (leaving doorway side 100% open)
+            for (int dx : new int[]{-2, 2}) {
+                at(cx + dx, 103, cz + dir * 2, POST_TEAL);
+                at(cx + dx, 104, cz + dir * 2, SPIRE);
             }
         }
     }
@@ -218,15 +258,28 @@ public final class SkyGarden {
         for (int a=-7;a<=7;a++) for (int b=-7;b<=7;b++) {
             int x=29+a,z=46+b,r=a*a+b*b;
             if (r>49) continue;
-            at(x,102,z,r>=36 ? TEAL : r>=25 || r<=2 ? INLAY : a*b==0 ? RIB : TRIM);
-            if (r<=25) at(x,101,z,CARVED);
-            if (r<=9) at(x,100,z,TEAL);
-            if (r<=2) at(x,99,z,LIGHT);
-            if (Math.abs(b)>=5 && r>=36) at(x,103,z,MARBLE);
+            var tile = r>=36 ? ((a+b)%2==0 ? COPPER_CHISEL : TEAL)
+                    : r<=2 ? (r==0 ? PEARL_LIGHT : AMETHYST)
+                    : r>=25 ? CHERRY_STONE
+                    : a*b==0 ? CARVED : (r%3==0 ? BRICK : CALCITE);
+            at(x,102,z,tile);
+            if (r<=25) at(x,101,z,r>=16 ? TEAL : PRISM_BRICK);
+            if (r<=9) at(x,100,z,r<=2 ? AMETHYST : COPPER_OX);
+            if (r<=2) at(x,99,z,PEARL_LIGHT);
+            if (r==0) at(x,98,z,PENDANT);
+            if (Math.abs(b)>=5 && r>=36) {
+                at(x,103,z,Math.abs(a)%2==0 ? BRICK : CALCITE);
+                // Keep |a|<=2 clear above Y=103 for Awakened ceremonial causeway clearance.
+                if (Math.abs(a)>2) at(x,104,z,QUARTZ_CAP);
+            }
             if (Math.abs(a)==3 && Math.abs(b)==5) {
-                for (int y=103;y<=108;y++) at(x,y,z,y==103 || y==108 ? INLAY : RIB);
-                at(x,109,z,LIGHT);
-                for (int w=-1;w<=1;w++) at(x+w,110,z,w==0 ? CARVED : TEAL);
+                for (int y=103;y<=108;y++) at(x,y,z,y==103 ? COPPER_CHISEL : y==108 ? COPPER_GOLD : RIB);
+                at(x,109,z,PEARL_LIGHT);
+                for (int w=-1;w<=1;w++) {
+                    at(x+w,110,z,w==0 ? CARVED : (w<0 ? TEAL_CORBEL_E : TEAL_CORBEL_W));
+                    if (w!=0) at(x+w,111,z,QUARTZ_CAP);
+                }
+                at(x,111,z,SPIRE);
             }
         }
     }

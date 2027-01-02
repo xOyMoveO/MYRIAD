@@ -1,6 +1,7 @@
 package com.myriad.client.render;
 
 import com.myriad.MyriadClient;
+import com.myriad.game.realm.SkyAwakening;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGravity;
 import com.myriad.game.realm.SkyShuttle;
@@ -252,7 +253,7 @@ public final class SkyBattleView {
                     case WEST,EAST,NORTH -> map.anchors().get(f.action().ordinal()-Action.WEST.ordinal()).add(0,.94,0);
                     case WARDEN,CLAIM,RESTART -> map.center().add(0,1.15,0);
                     case COUNTER -> f.site()>=0 ? map.site(Site.values()[f.site()]).add(0,.85,0) : mc.player.position().add(0,1.0,0);
-                    case STONE,REROUTE,JAM -> mc.player.position().add(0,1.1,0);
+                    case STONE,REROUTE,JAM,STATUE -> mc.player.position().add(0,1.1,0);
                     default -> null;
                 };
                 if (rippleAt!=null) addPulse(rippleAt,level.getGameTime(),TEAL,1.45);
@@ -373,6 +374,25 @@ public final class SkyBattleView {
             danger=true;
             int left=Math.max(1,com.myriad.game.realm.SkyTowerDefense.LOCK_TICKS-f.antiAir());
             line=line.copy().append("   ").append(text("anti_air",left));
+        }
+        if (SkyAwakening.unpackEnabled(f.awakening())) {
+            var shiftPhase=SkyAwakening.unpackShiftPhase(f.awakening());
+            var statueState=SkyAwakening.unpackStatueState(f.awakening());
+            int shiftCd=Math.max(1,SkyAwakening.unpackShiftCountdown(f.awakening())-age());
+            if (shiftPhase==SkyAwakening.ShiftPhase.WARNING) {
+                danger=true;
+                line=line.copy().append("   ").append(text("awakening_shift",Math.ceilDiv(shiftCd,20)));
+            } else if (shiftPhase==SkyAwakening.ShiftPhase.EVACUATING) {
+                danger=true;
+                line=line.copy().append("   ").append(text("awakening_evac",Math.ceilDiv(shiftCd,20)));
+            } else if (statueState==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                danger=true;
+                int sLeft=Math.max(1,SkyAwakening.unpackStatueTicks(f.awakening())-age());
+                line=line.copy().append("   ").append(text("statue_warn",sLeft));
+            }
+            if (SkyAwakening.unpackShuttleHeld(f.awakening()) && shiftPhase!=SkyAwakening.ShiftPhase.EVACUATING) {
+                line=line.copy().append("   ").append(text("shuttle_hold"));
+            }
         }
         if (f.action()!=Action.NONE) {
             var caption=switch (f.action()) {
@@ -561,6 +581,87 @@ public final class SkyBattleView {
                 var marker=new SkyView.Halo(pose,buf,p.add(0,.07,0));
                 marker.band(1.2,.09,0,spin*.5,48,TEAL);
                 marker.band(1.48,.05,0,-spin*.5,48,GOLD);
+            }
+            // Awakened Sky City: dynamic island rearrangement previews, conduit beacon & Giant Statue judgement telegraphs.
+            if (SkyAwakening.unpackEnabled(f.awakening())) {
+                int packed=f.awakening();
+                boolean north=SkyAwakening.unpackNorth(packed);
+                var shiftPhase=SkyAwakening.unpackShiftPhase(packed);
+                var statueState=SkyAwakening.unpackStatueState(packed);
+                boolean calmed=SkyAwakening.unpackCalmed(packed);
+                var currentPrev=SkyAwakening.preview(f.cherry(),north);
+                // Active conduit resonance crystal & wind beacons
+                var conduitP=currentPrev.conduit().subtract(camera);
+                if (conduitP.lengthSqr()<=84*84) {
+                    boolean active=f.action()==Action.STATUE;
+                    int ringColor=active ? FLASH : calmed ? TEAL : 0xffc694ff;
+                    var halo=new SkyView.Halo(pose,buf,conduitP.add(0,.08,0));
+                    halo.band(1.55,.09,0,spin*.8,48,ringColor);
+                    halo.band(1.85,.04,0,-spin*.8,48,GOLD);
+                    var gem=new SkyView.Halo(pose,buf,conduitP.add(0,1.05+bob,0));
+                    gem.crystal(active?.34:.28,active?.62:.52,spin);
+                }
+                for (var isl : currentPrev.islands()) {
+                    var ip=isl.center().subtract(camera);
+                    if (ip.lengthSqr()>84*84) continue;
+                    if (shiftPhase!=SkyAwakening.ShiftPhase.STABLE) {
+                        // Departing island danger outline
+                        int warnColor=shiftPhase==SkyAwakening.ShiftPhase.EVACUATING ? DANGER : GOLD;
+                        var frame=new SkyView.Halo(pose,buf,ip.add(0,.12,0));
+                        frame.strip(-isl.halfX(),isl.halfX(),-isl.halfZ(),-isl.halfZ()+.22,warnColor);
+                        frame.strip(-isl.halfX(),isl.halfX(),isl.halfZ()-.22,isl.halfZ(),warnColor);
+                        frame.strip(-isl.halfX(),-isl.halfX()+.22,-isl.halfZ(),isl.halfZ(),warnColor);
+                        frame.strip(isl.halfX()-.22,isl.halfX(),-isl.halfZ(),isl.halfZ(),warnColor);
+                    } else if (isl.windPad()) {
+                        var wp=new SkyView.Halo(pose,buf,ip.add(0,.07,0));
+                        wp.band(1.15,.075,0,spin*.6,36,TEAL);
+                        wp.band(1.42,.04,0,-spin*.6,36,0xffc694ff);
+                    }
+                }
+                // Incoming target island footprints & bridge link connection preview before moving!
+                if (shiftPhase!=SkyAwakening.ShiftPhase.STABLE) {
+                    var nextPrev=SkyAwakening.preview(f.cherry(),!north);
+                    for (var isl : nextPrev.islands()) {
+                        var ip=isl.center().subtract(camera);
+                        if (ip.lengthSqr()>112*112) continue;
+                        var ghost=new SkyView.Halo(pose,buf,ip.add(0,.10,0));
+                        ghost.strip(-isl.halfX(),isl.halfX(),-isl.halfZ(),-isl.halfZ()+.20,TEAL);
+                        ghost.strip(-isl.halfX(),isl.halfX(),isl.halfZ()-.20,isl.halfZ(),TEAL);
+                        ghost.strip(-isl.halfX(),-isl.halfX()+.20,-isl.halfZ(),isl.halfZ(),TEAL);
+                        ghost.strip(isl.halfX()-.20,isl.halfX(),-isl.halfZ(),isl.halfZ(),TEAL);
+                        ghost.band(1.35,.07,0,spin,36,GOLD);
+                    }
+                    for (var link : nextPrev.links()) {
+                        var mid=link.start().lerp(link.end(),0.5).subtract(camera);
+                        if (mid.lengthSqr()>112*112) continue;
+                        for (int step=0;step<=4;step++) {
+                            var pt=link.start().lerp(link.end(),step/4.0).subtract(camera);
+                            new SkyView.Halo(pose,buf,pt.add(0,.12,0)).band(.48,.055,0,spin,20,step%2==0?TEAL:GOLD);
+                        }
+                    }
+                }
+                // Awakened Giant Statue Dorsal Aura & Judgement Sweep Telegraph Circles
+                var activeAnchor=SkyAwakening.statueAnchor(f.cherry(),north).subtract(camera);
+                if (activeAnchor.lengthSqr()<=136*136) {
+                    int auraColor=statueState==SkyAwakening.StatueState.JUDGEMENT_WARN ? DANGER
+                            : calmed ? TEAL : 0xffd6a6ff;
+                    var aura=new SkyView.Halo(pose,buf,activeAnchor.add(0,3.2,0));
+                    aura.band(4.6,.14,.20,spin*.6,48,auraColor);
+                    aura.band(3.2,.08,-.20,-spin*.8,36,GOLD);
+                }
+                if (statueState==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                    int ticksLeft=Math.max(0,SkyAwakening.unpackStatueTicks(packed)-age());
+                    double fill=reduced ? 0.65 : Math.clamp(1.0-ticksLeft/(double)SkyAwakening.STATUE_WARN,0.12,1.0);
+                    for (var zone : SkyAwakening.strikeZones(f.cherry(),north,SkyAwakening.unpackStatuePattern(packed))) {
+                        var zp=zone.subtract(camera);
+                        if (zp.lengthSqr()>96*96) continue;
+                        var dangerRing=new SkyView.Halo(pose,buf,zp.add(0,.10,0));
+                        dangerRing.band(SkyAwakening.STATUE_STRIKE_RADIUS,.11,0,0,64,DANGER);
+                        dangerRing.band(SkyAwakening.STATUE_STRIKE_RADIUS*fill,.065,0,spin,48,GOLD);
+                        for (int i=0;i<4;i++) dangerRing.diamond(SkyAwakening.STATUE_STRIKE_RADIUS*.92,
+                                spin+i*Math.PI/2,.35,.12,DANGER);
+                    }
+                }
             }
             if (f.phase()==Phase.RINGS) {
                 int[] counts={f.west(),f.east(),f.north()};

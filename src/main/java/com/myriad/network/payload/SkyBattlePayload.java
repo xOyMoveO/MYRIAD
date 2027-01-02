@@ -13,23 +13,23 @@ import net.minecraft.resources.Identifier;
 public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
         int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
         boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
-        int antiAir, int carrierId) {
+        int antiAir, int carrierId, int awakening) {
     public enum Action {
         NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD,
-        STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND, REROUTE, JAM
+        STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND, REROUTE, JAM, STATUE
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
             int health, Action action, int progress, int attack, int impact, int site, int remaining, int power) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                false,0,0,false,false,false,false,0,-1);
+                false,0,0,false,false,false,false,0,-1,0);
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
             int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
             boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                cherry,stones,lit,opened,restored,carrier,friendly,0,-1);
+                cherry,stones,lit,opened,restored,carrier,friendly,0,-1,0);
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
@@ -37,7 +37,15 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
             boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
             int antiAir) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,-1);
+                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,-1,0);
+    }
+
+    public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
+            int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
+            boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
+            int antiAir, int carrierId) {
+        this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
+                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,0);
     }
 
     public SkyBattlePayload {
@@ -46,13 +54,13 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
                 || west<0 || west>3 || east<0 || east>3 || north<0 || north>3
                 || health<0 || health>127 || power<0 || power>127 || progress<0 || progress>60
                 || remaining<0 || impact < -1 || impact>127 || (stones&~15)!=0 || (lit&~15)!=0
-                || antiAir<0 || antiAir>127 || carrierId < -1)
+                || antiAir<0 || antiAir>127 || carrierId < -1 || (awakening & ~0x01ffffff) != 0)
             throw new IllegalArgumentException("Invalid sky objective");
     }
 
     public SkyBattlePayload at(long time, int progress, int impact, int remaining) {
         return new SkyBattlePayload(session,time,phase,west,east,north,health,action,progress,attack,impact,site,
-                remaining,power,cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId);
+                remaining,power,cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,awakening);
     }
 
     public static final StreamCodec<FriendlyByteBuf,SkyBattlePayload> CODEC = StreamCodec.ofMember((s,b)->{
@@ -69,11 +77,12 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
         b.writeBoolean(s.opened).writeBoolean(s.restored).writeBoolean(s.carrier).writeBoolean(s.friendly);
         b.writeByte(s.antiAir);
         b.writeVarInt(s.carrierId);
+        b.writeVarInt(s.awakening);
     }, b -> new SkyBattlePayload(b.readUUID(),b.readVarLong(),b.readEnum(Phase.class),
             b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readEnum(Action.class),
             b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readVarInt(),b.readByte(),
             b.readBoolean(),b.readByte(),b.readByte(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),
-            b.readUnsignedByte(),b.readVarInt()));
+            b.readUnsignedByte(),b.readVarInt(),b.readVarInt()));
 
     /** The server matches the exact offer on this connection. Local AI uses the direct three-argument form. */
     public record SkyAction(UUID session, long tick, Action action, long view, long sequence) implements CustomPacketPayload {

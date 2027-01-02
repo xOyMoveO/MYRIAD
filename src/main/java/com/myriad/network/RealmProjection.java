@@ -1,6 +1,7 @@
 package com.myriad.network;
 
 import com.myriad.game.realm.SkyApproach;
+import com.myriad.game.realm.SkyAwakening;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGarden;
 import com.myriad.game.realm.SkyShuttle;
@@ -94,6 +95,26 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                     ? Mark.DANGER : Mark.OBJECTIVE;
             pins.add(new Pin(layout.site(site),Floor.GROUND,mark));
             pins.add(new Pin(layout.deck(site),Floor.SKY,mark));
+        }
+        // Awakened Sky City: project active satellite cluster, incoming rearrangement preview & statue judgement zones.
+        if (SkyAwakening.unpackEnabled(sky.awakening())) {
+            int packed=sky.awakening();
+            boolean north=SkyAwakening.unpackNorth(packed);
+            var shiftPhase=SkyAwakening.unpackShiftPhase(packed);
+            var activePrev=SkyAwakening.preview(sky.cherry(),north);
+            for (var link : activePrev.links()) spans.add(new Span(link.start(),link.end(),false));
+            pins.add(new Pin(activePrev.conduit(),Floor.SKY,
+                    shiftPhase!=SkyAwakening.ShiftPhase.STABLE ? Mark.DANGER : Mark.OBJECTIVE));
+            if (shiftPhase!=SkyAwakening.ShiftPhase.STABLE) {
+                var incoming=SkyAwakening.preview(sky.cherry(),!north);
+                for (var link : incoming.links()) spans.add(new Span(link.start(),link.end(),true));
+                for (var isl : incoming.islands()) pins.add(new Pin(isl.center(),Floor.SKY,Mark.ENTRY));
+                for (var isl : activePrev.islands()) pins.add(new Pin(isl.center(),Floor.SKY,Mark.DANGER));
+            }
+            if (SkyAwakening.unpackStatueState(packed)==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                for (var zone : SkyAwakening.strikeZones(sky.cherry(),north,SkyAwakening.unpackStatuePattern(packed)))
+                    pins.add(new Pin(zone,Floor.SKY,Mark.DANGER));
+            }
         }
         return new RealmProjection(pins,spans);
     }

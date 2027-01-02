@@ -209,6 +209,27 @@ public final class RealmWireChecks {
                 Action.JAM,0,-1,-1,0,211,8,true,7,7,true,false,false,false,18,77);
         roundTrip(SkyBattlePayload.CODEC,cherry);
         check(cherry.carrierId()==77 && cherry.at(9,0,-1,210).carrierId()==77,"carrier id survives payload round-trip");
+        int awakenPacked=1 | 2 | (com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING.ordinal()<<2) | (120<<4)
+                | (com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN.ordinal()<<12) | (45<<14)
+                | (2<<21) | (1<<23);
+        var awakened=new SkyBattlePayload(SESSION,12,SkyEncounter.Phase.WARDEN,0,0,0,8,
+                Action.STATUE,0,-1,-1,-1,0,0,false,0,0,false,false,false,false,0,-1,awakenPacked);
+        roundTrip(SkyBattlePayload.CODEC,awakened);
+        check(awakened.awakening()==awakenPacked && awakened.at(13,0,-1,0).awakening()==awakenPacked
+                && com.myriad.game.realm.SkyAwakening.unpackEnabled(awakenPacked)
+                && com.myriad.game.realm.SkyAwakening.unpackNorth(awakenPacked)
+                && com.myriad.game.realm.SkyAwakening.unpackShiftPhase(awakenPacked)==com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING
+                && com.myriad.game.realm.SkyAwakening.unpackShiftCountdown(awakenPacked)==120
+                && com.myriad.game.realm.SkyAwakening.unpackStatueState(awakenPacked)==com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN
+                && com.myriad.game.realm.SkyAwakening.unpackStatueTicks(awakenPacked)==45
+                && com.myriad.game.realm.SkyAwakening.unpackStatuePattern(awakenPacked)==2
+                && com.myriad.game.realm.SkyAwakening.unpackShuttleHeld(awakenPacked),
+                "awakening state bit-packing and round-trip");
+        var awakenedMap=RealmProjection.of(awakened,null,a.transit());
+        check(awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.ENTRY)
+                && awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.DANGER)
+                && awakenedMap.spans().size()>before.spans().size(),
+                "awakening shift preview and statue danger pins projected on tactical map");
         var cherryWithFerry=RealmProjection.of(cherry,null,new Transit(3,14.5f,0f,0,0));
         check(cherryWithFerry.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.PLATFORM
                 && Math.abs(p.point().x-14.5)<1e-4 && Math.abs(p.point().z-34.5)<1e-4),

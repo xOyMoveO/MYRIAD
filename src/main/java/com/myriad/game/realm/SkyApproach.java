@@ -31,8 +31,13 @@ public final class SkyApproach {
         floor = north ? 94 : 93;
         for (int x = 27; x <= 33; x++) {
             for (int dz = -3; dz <= 3; dz++) {
-                var tile = Math.abs(dz) == 3 && (x == 27 || x == 33) ? LIGHT
-                        : x == 30 ? INLAY : dz == 0 ? RIB : MARBLE;
+                int dx = Math.abs(x - 30), adz = Math.abs(dz);
+                var tile = (dx == 3 && adz == 3) ? GOLD_LIGHT
+                        : (dx == 0 && adz == 0) ? COPPER_GOLD
+                        : (dx == 3 || adz == 3) ? ((dx + adz) % 2 == 0 ? COPPER_CHISEL : TEAL)
+                        : dx == 0 ? CARVED
+                        : adz == 0 ? RIB_X
+                        : (dx == 1 && adz == 1) ? BRICK : CALCITE;
                 cells.add(new RealmTerrain.Cell(side*x, floor, z+dz, tile));
             }
         }

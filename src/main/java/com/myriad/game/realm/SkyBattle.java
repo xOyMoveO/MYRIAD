@@ -217,7 +217,7 @@ public final class SkyBattle {
         return true;
     }
 
-    private Action option(Snapshot state,UUID id,Actor actor,ServerPlayer player) {
+    private Action option(Snapshot state,UUID id,Actor actor,ServerPlayer player,long elapsed) {
         if (!actor.available() || ready.getOrDefault(id,0L)>tick) return Action.NONE;
         if (insideCourt(actor.feet())) return Action.EXIT;
         var flight=wind.get(id);
@@ -231,6 +231,7 @@ public final class SkyBattle {
             var ferry=activeFerryAt(state.cherry(),feet);
             if (ferry!=null && (ferry.state()==SkyShuttle.State.DOCKED || ferry.state()==SkyShuttle.State.SAILING))
                 return Action.REROUTE;
+            if (awakening!=null && awakening.canAttune(player,elapsed)) return Action.STATUE;
             if (arena!=null && towerDefense.canJam(arena,player,GameManager.get().queueFaction(id),tick))
                 return Action.JAM;
             if (stone(state,feet)>=0) return Action.STONE;
@@ -293,8 +294,11 @@ public final class SkyBattle {
         var actors=new HashMap<UUID,Actor>();
         var players=new HashMap<UUID,ServerPlayer>();
         var before=snapshot();
-        if (awakening!=null) awakening.tick(elapsed,seats.stream().map(seat->gm.participantPlayer(seat.id()))
-                .filter(CloudforgeEvents::live).toList());
+        if (awakening!=null) {
+            awakening.tick(elapsed,seats.stream().map(seat->gm.participantPlayer(seat.id()))
+                    .filter(CloudforgeEvents::live).toList());
+            if (GameManager.skyBattle()!=this) return;
+        }
         for (var seat:seats) {
             var id=seat.id();
             var p=gm.participantPlayer(id);
@@ -318,7 +322,7 @@ public final class SkyBattle {
                     || before.phase()!=Phase.CORE) claiming.remove(id);
             var flight=wind.computeIfAbsent(id,key->new SkyWind(level,key,stations));
             var request=pending.get(id);
-            if (request!=null && request.action()==option(before,id,sample,p)) {
+            if (request!=null && request.action()==option(before,id,sample,p,elapsed)) {
                 if (request.action()==Action.CLAIM) claiming.add(id);
                 if (request.action()==Action.CANCEL) claiming.remove(id);
             } else pending.remove(id);
@@ -420,6 +424,7 @@ public final class SkyBattle {
                 case DESCEND -> fortress!=null && fortress.descend(p);
                 case REROUTE -> rerouteFerry!=null && rerouteFerry.reroute(tick);
                 case JAM -> towerDefense.jam(level,p,seat.team(),tick);
+                case STATUE -> awakening!=null && awakening.attune(p,livePlayers,elapsed);
                 default -> false;
             };
             if (accepted) {
@@ -458,8 +463,9 @@ public final class SkyBattle {
                 level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx-Math.cos(angle)*.55,cy,cz-Math.sin(angle)*.55,2,.04,.05,.04,.01);
                 level.sendParticles(player,ParticleTypes.ELECTRIC_SPARK,false,false,cx,carrierPlayer.getY()+.25,cz,3,.35,.10,.35,.02);
             }
-            var action=option(state,id,actors.get(id),player);
+            var action=option(state,id,actors.get(id),player,elapsed);
             int antiAir=towerDefense.lockTicks(id);
+            int awakenPacked=awakening!=null ? awakening.packState(elapsed) : 0;
             var last=frames.get(id);
             boolean nearShip=city!=null && city.nearFerry(player.position())
                     || gardenFerry!=null && gardenFerry.nearFerry(player.position());
@@ -468,13 +474,15 @@ public final class SkyBattle {
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
                     && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD)
-                    && last.carrierId()==carrierId && !beam && (strike==null || !strike.active())) continue;
+                    && last.carrierId()==carrierId && last.awakening()==awakenPacked
+                    && !beam && (strike==null || !strike.active())) continue;
             var frame=new SkyBattlePayload(session,tick,state.phase(),state.rings().get(0),state.rings().get(1),
                     state.rings().get(2),state.health(),action,id.equals(state.channel())?state.progress():0,
                     strike==null?-1:strike.attack().ordinal(),strike==null?-1:(int)(strike.impact()-tick),
                     state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power(),
                     state.cherry(),state.stones(),state.lit(),state.opened(),state.restored(),
-                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir,carrierId);
+                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir,carrierId,
+                    awakenPacked);
             if (last==null || action!=last.action()) offeredSince.put(id,tick);
             frames.put(id,frame);
             var participant=gm.seat(id);
@@ -543,6 +551,8 @@ public final class SkyBattle {
             }
             case JAM -> emitCrystalFeedback(level,feet.add(0,1.2,0),actor,true,
                     Component.translatable("realmfall.sky.hit.jam"));
+            case STATUE -> emitCrystalFeedback(level,awakening!=null?awakening.conduitPos().add(0,1.0,0):feet.add(0,1.2,0),
+                    actor,true,Component.translatable("realmfall.sky.hit.statue"));
             case RESTART -> emitCrystalFeedback(level,map.center().add(0,1.2,0),actor,true,
                     Component.translatable("realmfall.sky.hit.restart"));
             case SPRING,FORGE,MID -> emitCrystalFeedback(level,feet.add(0,1.1,0),actor,true,

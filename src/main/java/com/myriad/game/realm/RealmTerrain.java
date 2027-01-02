@@ -13,8 +13,14 @@ import java.util.WeakHashMap;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.EndRodBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.Block;
@@ -37,7 +43,42 @@ public final class RealmTerrain {
         NORTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH)),
         SOUTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH)),
         WEST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST)),
-        EAST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
+        EAST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST)),
+        CALCITE(Blocks.CALCITE),
+        BRICK(Blocks.QUARTZ_BRICKS),
+        RIB_X(Blocks.QUARTZ_PILLAR.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.X)),
+        RIB_Z(Blocks.QUARTZ_PILLAR.defaultBlockState().setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z)),
+        PRISM_BRICK(Blocks.PRISMARINE_BRICKS),
+        COPPER_OX(Blocks.CUT_COPPER.waxed().oxidized()),
+        COPPER_CHISEL(Blocks.CHISELED_COPPER.waxed().oxidized()),
+        COPPER_GOLD(Blocks.CHISELED_COPPER.waxed().unaffected()),
+        COPPER_TRIM(Blocks.CUT_COPPER.waxed().unaffected()),
+        GOLD_LIGHT(Blocks.OCHRE_FROGLIGHT),
+        PEARL_LIGHT(Blocks.PEARLESCENT_FROGLIGHT),
+        AMETHYST(Blocks.AMETHYST_BLOCK),
+        CHERRY_STONE(Blocks.DYED_TERRACOTTA.pink()),
+        SMOOTH_SAND(Blocks.SMOOTH_SANDSTONE),
+        CARVED_SAND(Blocks.CHISELED_SANDSTONE),
+        CORBEL_N(Blocks.SMOOTH_QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP)),
+        CORBEL_S(Blocks.SMOOTH_QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.HALF, Half.TOP)),
+        CORBEL_W(Blocks.SMOOTH_QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST).setValue(StairBlock.HALF, Half.TOP)),
+        CORBEL_E(Blocks.SMOOTH_QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP)),
+        TEAL_CORBEL_N(Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH).setValue(StairBlock.HALF, Half.TOP)),
+        TEAL_CORBEL_S(Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH).setValue(StairBlock.HALF, Half.TOP)),
+        TEAL_CORBEL_W(Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST).setValue(StairBlock.HALF, Half.TOP)),
+        TEAL_CORBEL_E(Blocks.DARK_PRISMARINE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST).setValue(StairBlock.HALF, Half.TOP)),
+        QUARTZ_CAP(Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM)),
+        QUARTZ_SOFFIT(Blocks.SMOOTH_QUARTZ_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)),
+        TEAL_CAP(Blocks.DARK_PRISMARINE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM)),
+        TEAL_SOFFIT(Blocks.DARK_PRISMARINE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)),
+        GOLD_CAP(Blocks.CUT_SANDSTONE_SLAB.defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM)),
+        COPPER_CAP(Blocks.CUT_COPPER_SLAB.waxed().oxidized().defaultBlockState().setValue(SlabBlock.TYPE, SlabType.BOTTOM)),
+        COPPER_SOFFIT(Blocks.CUT_COPPER_SLAB.waxed().oxidized().defaultBlockState().setValue(SlabBlock.TYPE, SlabType.TOP)),
+        POST_TEAL(Blocks.PRISMARINE_WALL.defaultBlockState().setValue(WallBlock.UP, true)),
+        POST_GOLD(Blocks.SANDSTONE_WALL.defaultBlockState().setValue(WallBlock.UP, true)),
+        POST_WHITE(Blocks.DIORITE_WALL.defaultBlockState().setValue(WallBlock.UP, true)),
+        SPIRE(Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.UP)),
+        PENDANT(Blocks.END_ROD.defaultBlockState().setValue(EndRodBlock.FACING, Direction.DOWN));
         final BlockState state;
         Tile(Block block) { this(block.defaultBlockState()); }
         Tile(BlockState state) { this.state = state; }
@@ -84,7 +125,7 @@ public final class RealmTerrain {
                 var air = Blocks.AIR.defaultBlockState();
                 if (!read(pos).equals(entry.hidden ? air : entry.tile.state)
                         || !next.equals(entry.hidden ? entry.tile.state : air)) return;
-                if (level.setBlockAndUpdate(pos, next) && read(pos).equals(next))
+                if (place(level, pos, next) && read(pos).equals(next))
                     deck.put(pos, new Support(entry.journal, session, entry.tile, !entry.hidden));
             }
         };

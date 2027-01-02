@@ -99,6 +99,27 @@ public final class SkyPilot {
             press(hero,frame,frame.action());
             return true;
         }
+        // Awakened Sky City: step out of Giant Statue Judgement Sweep circles and attune conduits when adjacent.
+        if (SkyAwakening.unpackEnabled(frame.awakening())) {
+            if (frame.action()==Action.STATUE && !policy.easy()) {
+                press(hero,frame,Action.STATUE);
+                return true;
+            }
+            if (SkyAwakening.unpackStatueState(frame.awakening())==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                var zones=SkyAwakening.strikeZones(frame.cherry(),
+                        SkyAwakening.unpackNorth(frame.awakening()),
+                        SkyAwakening.unpackStatuePattern(frame.awakening()));
+                double r2=(SkyAwakening.STATUE_STRIKE_RADIUS+0.5)*(SkyAwakening.STATUE_STRIKE_RADIUS+0.5);
+                for (var z : zones) {
+                    var d=feet.subtract(z);
+                    if (Math.abs(d.y)<=2.2 && d.horizontalDistanceSqr()<=r2) {
+                        var away=d.horizontalDistanceSqr()>0.04 ? d.multiply(1,0,1).normalize() : new Vec3(1,0,0);
+                        SkyRouteAI.steer(hero,z.add(away.scale(SkyAwakening.STATUE_STRIKE_RADIUS+1.5)),now);
+                        return true;
+                    }
+                }
+            }
+        }
         boolean contest=switch (frame.phase()) {
             case RINGS, WARDEN, CORE -> !policy.withdraw();
             default -> false;

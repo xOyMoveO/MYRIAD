@@ -208,11 +208,20 @@ public final class RoomScreen extends PanelScreen {
         }).active=state.host() && state.paired() && !state.duel();
         if (!state.duel()) {
             boolean rfOn = state.realmfall();
-            boolean rfFixed = rfOn && "sky".equals(state.realmfallWorld());
-            String rfKey = !rfOn ? "realmfallOff" : rfFixed ? "realmfallOnSky" : "realmfallOnRandom";
+            String rfWorld = rfOn && state.realmfallWorld() != null ? state.realmfallWorld() : "";
+            String rfKey = !rfOn ? "realmfallOff" : switch (rfWorld) {
+                case "sky_normal" -> "realmfallOnSkyNormal";
+                case "sky_strong" -> "realmfallOnSkyStrong";
+                default -> "realmfallOnRandom";
+            };
+            String rfHint = !rfOn ? "realmfallOffHint" : switch (rfWorld) {
+                case "sky_normal" -> "realmfallOnSkyNormalHint";
+                case "sky_strong" -> "realmfallOnSkyStrongHint";
+                default -> "realmfallOnRandomHint";
+            };
             var rf=button(rfKey,middle,top+mapH+4,col,Kind.TAB,()->send(Op.REALMFALL,rfOn?0:1,-1,""));
             rf.active=state.host();
-            rf.setTooltip(Tooltip.create(t(!rfOn ? "realmfallOffHint" : rfFixed ? "realmfallOnSkyHint" : "realmfallOnRandomHint")));
+            rf.setTooltip(Tooltip.create(t(rfHint)));
             var bot=state.takeover();
             var b=button("takeover",middle,top+3*row-unit-3,col,Kind.TAB,()->edit(-1));
             b.setMessage(t("takeoverLevel",bot==null?t("off"):difficulty(bot.difficulty())));
@@ -344,8 +353,9 @@ public final class RoomScreen extends PanelScreen {
                 if (!state.duel()) option(state.open()?"watchOn":"watchOff",()->send(Op.WATCH)).active=
                         state.host() && state.seats().stream().anyMatch(Seat::human);
                 if (!state.duel() && state.realmfall()) {
-                    var worldIds = List.of("", "sky");
-                    var worldLabels = List.of(t("realmfallWorldRandom"), t("realmfallWorldSky"));
+                    var worldIds = List.of("", "sky_normal", "sky_strong");
+                    var worldLabels = List.of(t("realmfallWorldRandom"),
+                            t("realmfallWorldSkyNormal"), t("realmfallWorldSkyStrong"));
                     int currentIdx = Math.max(0, worldIds.indexOf(state.realmfallWorld() == null ? "" : state.realmfallWorld()));
                     int wide = Math.min(w - 32, 238);
                     var drop = place("realmfallWorld", ui.dropdown(mid - wide / 2, actionY, wide, unit,

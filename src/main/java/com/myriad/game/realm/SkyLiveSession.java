@@ -32,7 +32,7 @@ public final class SkyLiveSession {
     public static final long ARRIVE_TICKS = RealmClock.Stage.ARRIVAL.tick;
     private static final long PREPARE_LEAD_TICKS = 600L;
     public static final long BUILD_LEAD_TICKS = 120L;
-    private static final int CELLS_PER_TICK = 28;
+    private static final int MIN_CELLS_PER_TICK = 28;
     private static final String MANIFEST = "realmfall-live.json";
 
     private record LiveManifest(int version, UUID match, String dimension, boolean cherry,
@@ -56,19 +56,22 @@ public final class SkyLiveSession {
     private boolean aborted;
     private int refused;
     private int buildTicks;
+    private int cellsPerTick = MIN_CELLS_PER_TICK;
     private SkyCity city;
     private RealmTerrain garden;
     private SkyGarden.FerryHost gardenFerry;
     private SkyAwakening awakening;
 
-    private SkyLiveSession(MinecraftServer server, ServerLevel level, UUID session, boolean cherry) {
+    private SkyLiveSession(MinecraftServer server, ServerLevel level, UUID session, boolean cherry, Boolean fixedStrong) {
         this.server = server;
         this.level = level;
         this.root = server.getWorldPath(LevelResource.ROOT);
         this.session = session;
         this.cherry = cherry;
         long seed = session.getLeastSignificantBits();
-        this.strong = Math.floorMod(seed, 100) < 25;
+        // When the host specifies standard or strong explicitly, lock that variant with zero RNG.
+        // Random selection uses the normalized 70:24 standard:strong ratio from Q017.
+        this.strong = fixedStrong != null ? fixedStrong : Math.floorMod(seed, 94) < 24;
         this.northFirst = (seed & 1L) == 0L;
     }
 
@@ -84,12 +87,19 @@ public final class SkyLiveSession {
             gm.announceRealmfall(Component.translatable("realmfall.sky.live_unsupported"));
             return null;
         }
-        boolean specified = "sky".equals(requestedWorld);
+        String choice = requestedWorld == null ? "" : requestedWorld;
+        Boolean fixedStrong = switch (choice) {
+            case "sky_normal" -> Boolean.FALSE;
+            case "sky_strong" -> Boolean.TRUE;
+            default -> null;
+        };
         boolean cherry = tempo == MatchTempo.CHERRY_V3;
-        var live = new SkyLiveSession(server, level, match, cherry);
-        gm.announceRealmfall(Component.translatable(specified ? "realmfall.sky.live_locked_fixed" : "realmfall.sky.live_locked"));
-        Myriad.LOGGER.info("[realmfall-live] armed Sky City match={} cherry={} strong={} specified={} dim={}",
-                match, cherry, live.strong, specified, level.dimension().identifier());
+        var live = new SkyLiveSession(server, level, match, cherry, fixedStrong);
+        String msgKey = fixedStrong == null ? "realmfall.sky.live_locked"
+                : fixedStrong ? "realmfall.sky.live_locked_sky_strong" : "realmfall.sky.live_locked_sky_normal";
+        gm.announceRealmfall(Component.translatable(msgKey));
+        Myriad.LOGGER.info("[realmfall-live] armed Sky City match={} cherry={} strong={} choice={} dim={}",
+                match, cherry, live.strong, choice.isEmpty() ? "random" : choice, level.dimension().identifier());
         return live;
     }
 
@@ -129,12 +139,14 @@ public final class SkyLiveSession {
             garden = new RealmTerrain(root.resolve("sky-garden.json"), level, session,
                     SkyGarden.FRONTLINE, cells, SkyGarden::authorized);
             gardenFerry = SkyGarden.createFerry(root, level, session);
+            cellsPerTick = Math.max(MIN_CELLS_PER_TICK, Math.ceilDiv(cells.size(), 96));
         } else {
             city = new SkyCity(root, level, session);
             for (var c : city.cells()) level.getChunkAt(c.pos());
+            cellsPerTick = Math.max(MIN_CELLS_PER_TICK, Math.ceilDiv(city.cells().size(), 96));
         }
         if (strong) awakening = new SkyAwakening(level, root, session, cherry, northFirst);
-        gm.announceRealmfall(Component.translatable("realmfall.sky.live_omen"));
+        gm.announceRealmfall(Component.translatable(strong ? "realmfall.sky.live_omen_strong" : "realmfall.sky.live_omen"));
     }
 
     /** Begin bottom-to-top progressive Sky City manifestation over ~5-6 seconds so the map never stutters. */
@@ -171,7 +183,7 @@ public final class SkyLiveSession {
         try {
             if (!terrainReady) {
                 buildTicks++;
-                var step = cherry ? garden.stepProgressive(CELLS_PER_TICK) : city.stepProgressive(CELLS_PER_TICK);
+                var step = cherry ? garden.stepProgressive(cellsPerTick) : city.stepProgressive(cellsPerTick);
                 if (step == RealmTerrain.Step.WORKING) {
                     emitRisingFx();
                     return;
@@ -227,7 +239,7 @@ public final class SkyLiveSession {
         gm.attachLiveSky(camps, battle);
         var center = SkyEncounter.layout(cherry).center();
         level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.AMBIENT, 1.6f, 1.25f);
-        gm.announceRealmfall(Component.translatable("realmfall.sky.live_arrived"));
+        gm.announceRealmfall(Component.translatable(awakeningActive ? "realmfall.sky.live_arrived_strong" : "realmfall.sky.live_arrived"));
         Myriad.LOGGER.info("[realmfall-live] activated Sky City match={} cherry={} strong={} at={} buildTicks={}",
                 session, cherry, awakeningActive, elapsed, buildTicks);
     }

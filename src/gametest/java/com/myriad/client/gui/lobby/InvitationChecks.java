@@ -49,14 +49,16 @@ public final class InvitationChecks {
             h.assertTrue(state.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable() && !view.realmfall()
                     && view.realmfallWorld().isEmpty(),
                     "complete room projection with default realmfall off and random world");
-            var specified=new View(42,9,false,false,true,view.owner(),"Pilot",true,true,true,false,
-                    false,false,true,false,"","",view.seats(),view.prompts(),List.of(),Bot.NORMAL,
-                    0,0,false,false,false,Control.NONE,List.of(),true,"sky");
-            var specState=new RoomState(82,18,"",specified);
-            RoomState.CODEC.encode(buf,specState);
-            h.assertTrue(specState.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable()
-                    && specified.realmfall() && "sky".equals(specified.realmfallWorld()),
-                    "room projection preserves realmfall enabled and specified world");
+            for (var world : List.of("sky_normal", "sky_strong")) {
+                var specified=new View(42,9,false,false,true,view.owner(),"Pilot",true,true,true,false,
+                        false,false,true,false,"","",view.seats(),view.prompts(),List.of(),Bot.NORMAL,
+                        0,0,false,false,false,Control.NONE,List.of(),true,world);
+                var specState=new RoomState(82,18,"",specified);
+                RoomState.CODEC.encode(buf,specState);
+                h.assertTrue(specState.equals(RoomState.CODEC.decode(buf)) && !buf.isReadable()
+                        && specified.realmfall() && world.equals(specified.realmfallWorld()),
+                        "room projection preserves realmfall enabled and specified variant "+world);
+            }
         } finally { buf.release(); }
 
         try {
