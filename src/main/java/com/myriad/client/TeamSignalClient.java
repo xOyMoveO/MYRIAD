@@ -15,7 +15,10 @@ import com.myriad.network.*;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.*;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import com.myriad.client.audio.SignalAudio;
 import net.minecraft.world.phys.Vec3;
 
@@ -171,11 +174,37 @@ public final class TeamSignalClient {
             text=font.plainSubstrByWidth(text,Math.max(80,Math.min(230,w/2-12)));
             gui.fill(6,y-2,12+font.width(text),y+10,0xA8101823);gui.text(font,text,9,y,SignalChoice.get(e.kind()).color());y+=15;}
     }
+    private static final Identifier SIGNAL_PLATE = signalIcon("signal_plate");
+    private static final Identifier SIGNAL_RING = signalIcon("signal_ring");
+    private static final Identifier[] SIGNAL_ICONS = {
+            signalIcon("signal_attack"), signalIcon("signal_retreat"), signalIcon("signal_gather"),
+            signalIcon("signal_help"), signalIcon("signal_missing"), signalIcon("signal_danger"),
+            signalIcon("signal_objective"), signalIcon("signal_moving"), signalIcon("signal_defend"),
+            signalIcon("signal_vision"), signalIcon("signal_suspected_ward"), signalIcon("signal_recall")
+    };
+
+    private static Identifier signalIcon(String name) {
+        return Identifier.fromNamespaceAndPath("myriad", "minimap/" + name);
+    }
+
     public static void glyph(GuiGraphicsExtractor g,int x,int y,int color,int r){
         glyph(g,x,y,color,r,5);
     }
     public static void glyph(GuiGraphicsExtractor g,int x,int y,int color,int r,int kind){
         color = (MapPalette.intent(kind, color) & 0xFFFFFF) | (color & 0xFF000000);
+        Identifier icon = kind >= 0 && kind < SIGNAL_ICONS.length ? SIGNAL_ICONS[kind] : SIGNAL_ICONS[5];
+        var atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        if (atlas.getSprite(SIGNAL_PLATE) != atlas.missingSprite() && atlas.getSprite(icon) != atlas.missingSprite()) {
+            int size = Math.max(8, r * 2 + 2);
+            int left = x - size / 2, top = y - size / 2;
+            int alphaTint = (color & 0xFF000000) | 0xFFFFFF;
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, SIGNAL_PLATE, left, top, size, size, alphaTint);
+            if (atlas.getSprite(SIGNAL_RING) != atlas.missingSprite()) {
+                g.blitSprite(RenderPipelines.GUI_TEXTURED, SIGNAL_RING, left, top, size, size, color);
+            }
+            g.blitSprite(RenderPipelines.GUI_TEXTURED, icon, left, top, size, size, color);
+            return;
+        }
         g.fill(x-r-1,y-r-1,x+r+2,y-r+1,0xDD071019);g.fill(x-r,y-r,x+r+1,y-r+2,color);
         g.fill(x-r,y+r-1,x+r+1,y+r+1,color);g.fill(x-r,y-r,x-r+2,y+r+1,color);g.fill(x+r-1,y-r,x+r+1,y+r+1,color);
         switch(kind){

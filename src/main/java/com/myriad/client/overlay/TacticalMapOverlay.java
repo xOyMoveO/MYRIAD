@@ -181,10 +181,11 @@ public final class TacticalMapOverlay {
                 int px = Math.clamp(cx + (int) Math.round(20 * Math.cos(angle)), 8, layout.width - 8);
                 int py = Math.clamp(cy + (int) Math.round(20 * Math.sin(angle)), 8, layout.height - 8);
                 int r = cursor.selection() == i ? 6 : 4;
-                gui.fill(px - r - 1, py - r - 1, px + r + 2, py + r + 2, 0xF507121C);
-                if (cursor.menu()) gui.centeredText(font, Integer.toString(i + 1), px, py - 4,
-                        r == 6 ? LobbyTheme.GOLD : LobbyTheme.TEXT);
-                else TeamSignalClient.glyph(gui, px, py, SignalChoice.get(i).color(), r, i);
+                if (cursor.menu()) {
+                    gui.fill(px - r - 1, py - r - 1, px + r + 2, py + r + 2, 0xF507121C);
+                    gui.centeredText(font, Integer.toString(i + 1), px, py - 4,
+                            r == 6 ? LobbyTheme.GOLD : LobbyTheme.TEXT);
+                } else TeamSignalClient.glyph(gui, px, py, SignalChoice.get(i).color(), r, i);
             }
         }
         int px = cursor.x(), py = cursor.y();

@@ -14,6 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import static com.myriad.game.arena.CloudforgeEvents.*;
 
@@ -26,6 +27,11 @@ public final class CloudforgeOverlay {
     private static boolean held;
     private static final int GOLD=0xffffd483, JADE=0xff83f5e7;
     private static final String[] CARDS={"north_supply","south_supply","north_lamp","south_lamp"};
+    private static final Identifier GATE_CLOSED = Identifier.fromNamespaceAndPath("myriad", "minimap/event_gate_closed");
+    private static final Identifier GATE_OPEN = Identifier.fromNamespaceAndPath("myriad", "minimap/event_gate_open");
+    private static final Identifier SUPPLY_ICON = Identifier.fromNamespaceAndPath("myriad", "minimap/event_supply");
+    private static final Identifier LAMP_ICON = Identifier.fromNamespaceAndPath("myriad", "minimap/event_lamp");
+    private static final Identifier PRINT_ICON = Identifier.fromNamespaceAndPath("myriad", "minimap/event_sky_danger");
 
     private static CherryRiftAnimation gate, seal, supply, lantern, pod, beacon;
 
@@ -160,34 +166,42 @@ public final class CloudforgeOverlay {
         }
     }
 
-    private static void mark(GuiGraphicsExtractor g,MinimapOverlay.Area area,MapLayout layout,double x,double z,
-                             int color,boolean solid,int r) {
-        var p=area.view().project(area.projection(),x,z);
-        if (p==null) return;
-        var pixel=layout.pixel(p);
-        int u=pixel.x(), v=pixel.y();
+    private static void markSprite(GuiGraphicsExtractor g, MinimapOverlay.Area area, MapLayout layout,
+                                   double x, double z, Identifier icon, int size, int tint, int fallbackColor,
+                                   boolean solid, int r) {
+        var p = area.view().project(area.projection(), x, z);
+        if (p == null) return;
+        var pixel = layout.pixel(p);
+        int u = pixel.x(), v = pixel.y();
+        if (MinimapOverlay.sprite(g, icon, u, v, size, tint)) return;
         g.fill(u-r-1,v-r-1,u+r+2,v+r+2,0xff152532);
-        g.fill(u-r,v-r,u+r+1,v+r+1,color);
+        g.fill(u-r,v-r,u+r+1,v+r+1,fallbackColor);
         if (!solid) g.fill(u-r+1,v-r+1,u+r,v+r,0xff152532);
     }
 
     static void map(GuiGraphicsExtractor g,MinimapOverlay.Area area,MapLayout layout,boolean compact) {
         if (!active()) return;
         int r=compact?2:3;
+        int gateSize = compact ? 9 : 11;
+        int eventSize = compact ? 10 : 12;
         for (int i=0;i<4;i++) {
             var gate=CloudforgeLayout.GATES.get(i);
             boolean closed=(frame.gates()&(1<<(i/2)))==0;
-            mark(g,area,layout,gate.getX()+.5,gate.getZ()+.5,closed?GOLD:JADE,closed,r);
+            markSprite(g,area,layout,gate.getX()+.5,gate.getZ()+.5,closed?GATE_CLOSED:GATE_OPEN,
+                    gateSize,0xFFFFFFFF,closed?GOLD:JADE,closed,r);
         }
         long t=time(), age=t-start(frame.round());
         if (frame.card()>=0 && age<(frame.card()<2?WINDOW:LANTERN)) {
+            int tint = age >= 0 ? 0xFFFFFFFF : 0xB8FFFFFF;
             for (int i=0;i<2;i++) {
                 int index=(frame.card()&1)*2+i;
                 var pos=frame.card()<2?Vec3.atCenterOf(CloudforgeLayout.SUPPLY.get(index)):CloudforgeLayout.lamp(index,age);
-                mark(g,area,layout,pos.x,pos.z,frame.card()<2?GOLD:JADE,age>=0,r+1);
+                markSprite(g,area,layout,pos.x,pos.z,frame.card()<2?SUPPLY_ICON:LAMP_ICON,
+                        eventSize,tint,frame.card()<2?GOLD:JADE,age>=0,r+1);
             }
         }
-        for (var p : frame.prints()) if (t<p.until()) mark(g,area,layout,p.x(),p.z(),0xffff946b,false,r+1);
+        for (var p : frame.prints()) if (t<p.until())
+            markSprite(g,area,layout,p.x(),p.z(),PRINT_ICON,eventSize,0xFFFFFFFF,0xffff946b,false,r+1);
         if (!compact && frame.round()>=0) {
             var deck=Component.empty().append(text("deck"));
             if (frame.remaining()==0) deck.append(text("empty"));

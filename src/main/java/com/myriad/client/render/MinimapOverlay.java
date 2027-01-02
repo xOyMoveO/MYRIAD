@@ -23,6 +23,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.resources.DefaultPlayerSkin;
+import net.minecraft.data.AtlasIds;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -36,11 +37,30 @@ public final class MinimapOverlay {
     private static final int GUARDIAN = com.myriad.game.Faction.GUARDIAN.argb();
     private static final int DESTRUCTION = com.myriad.game.Faction.DESTRUCTION.argb();
     private static final Identifier MELEE_ICON = icon("melee_minion");
+    private static final Identifier MELEE_ACCENT = icon("melee_minion_accent");
     private static final Identifier RANGED_ICON = icon("ranged_minion");
+    private static final Identifier RANGED_ACCENT = icon("ranged_minion_accent");
     private static final Identifier MAGIC_ICON = icon("magic_minion");
+    private static final Identifier MAGIC_ACCENT = icon("magic_minion_accent");
     private static final Identifier SIEGE_ICON = icon("siege_minion");
+    private static final Identifier SIEGE_ACCENT = icon("siege_minion_accent");
     private static final Identifier TOWER_ICON = icon("tower");
+    private static final Identifier TOWER_ACCENT = icon("tower_accent");
     private static final Identifier CRYSTAL_ICON = icon("crystal");
+    private static final Identifier CRYSTAL_ACCENT = icon("crystal_accent");
+    private static final Identifier FOUNTAIN_ICON = icon("fountain");
+    private static final Identifier FOUNTAIN_ACCENT = icon("fountain_accent");
+    private static final Identifier CAMP_ICON = icon("camp");
+    private static final Identifier BOSS_ICON = icon("boss");
+    private static final Identifier CRAB_ICON = icon("crab");
+    private static final Identifier WARD_ICON = icon("ward");
+    private static final Identifier RESPAWN_ICON = icon("respawn");
+    private static final Identifier WAVE_MELEE_ICON = icon("wave_melee");
+    private static final Identifier WAVE_RANGED_ICON = icon("wave_ranged");
+    private static final Identifier WAVE_MAGIC_ICON = icon("wave_magic");
+    private static final Identifier WAVE_SIEGE_ICON = icon("wave_siege");
+    private static final Identifier HEADING_ICON = icon("heading");
+    private static final Identifier SELF_ARROW_ICON = icon("self_arrow");
 
     public static void render(GuiGraphicsExtractor gui, Font font) {
         NetworkSetup.MinimapSnapshotPayload data = MinimapClientState.snapshot();
@@ -227,7 +247,6 @@ public final class MinimapOverlay {
             var pos = compact ? label(gui, labels, layout.center(point), 9, color).rounded() : layout.pixel(point);
             int px = pos.x(), py = pos.y();
             if (motion && ticks < 20) color = (color & 0xFFFFFF) | (70 + ticks*9) << 24;
-            if (compact) gui.fill(px-radius-2, py-radius-2, px+radius+3, py+radius+3, 0xE3071421);
             TeamSignalClient.glyph(gui, px, py, color, radius, signal.kind());
             gui.fill(px-5, py+radius+1, px-5+Math.ceilDiv(ticks,10), py+radius+2, color);
             if (signal.acknowledgements() > 0) {
@@ -300,6 +319,13 @@ public final class MinimapOverlay {
     }
 
     private static void renderWave(GuiGraphicsExtractor gui, int kind, int color) {
+        Identifier pip = switch (kind) {
+            case 3 -> WAVE_RANGED_ICON;
+            case 6 -> WAVE_MAGIC_ICON;
+            case 7 -> WAVE_SIEGE_ICON;
+            default -> WAVE_MELEE_ICON;
+        };
+        if (sprite(gui, pip, 0, 0, kind == 7 ? 8 : 6, color)) return;
         int r = kind == 7 ? 3 : 2;
         gui.fill(-r-1, -r-1, r+1, r+1, 0xF2061320);
         gui.fill(-r, -r, r, r, color);
@@ -318,25 +344,29 @@ public final class MinimapOverlay {
                 renderHeading(gui, projection, marker, px, py, size, width, height, self ? 0xFFFFEBB3 : color, 0, marker.yaw());
             }
             case MapSystem.WARD -> {
-                gui.fill(px-3, py-2, px+4, py+3, 0xEE092238);
-                gui.fill(px-2, py-1, px+3, py+2, 0xFF8EEEDA);
-                gui.fill(px, py-1, px+1, py+2, 0xFF06131F);
-            }
-            case MapSystem.RESPAWNING -> {
-                for (int i=-2; i<=2; i++) {
-                    gui.fill(px+i, py-8+i, px+i+1, py-7+i, 0xFFE6E8EB);
-                    gui.fill(px-i, py-8+i, px-i+1, py-7+i, 0xFFE6E8EB);
+                if (!sprite(gui, WARD_ICON, px, py, 10, 0xFFFFFFFF)) {
+                    gui.fill(px-3, py-2, px+4, py+3, 0xEE092238);
+                    gui.fill(px-2, py-1, px+3, py+2, 0xFF8EEEDA);
+                    gui.fill(px, py-1, px+1, py+2, 0xFF06131F);
                 }
             }
-            case 2 -> renderIcon(gui, MELEE_ICON, px, py, 7, color);
-            case 3 -> renderIcon(gui, RANGED_ICON, px, py, 7, color);
-            case 4 -> renderIcon(gui, TOWER_ICON, px, py, 10, color);
-            case 5 -> renderIcon(gui, CRYSTAL_ICON, px, py, 12, color);
-            case 6 -> renderIcon(gui, MAGIC_ICON, px, py, 8, color);
-            case 7 -> renderIcon(gui, SIEGE_ICON, px, py, 9, color);
-            case NetworkSetup.MinimapMarker.CAMP -> renderCamp(gui, px, py, false);
-            case NetworkSetup.MinimapMarker.BOSS -> renderCamp(gui, px, py, true);
-            case NetworkSetup.MinimapMarker.FOUNTAIN -> renderFountain(gui, px, py, color);
+            case MapSystem.RESPAWNING -> {
+                if (!sprite(gui, RESPAWN_ICON, px, py - 8, 10, 0xFFFFFFFF)) {
+                    for (int i=-2; i<=2; i++) {
+                        gui.fill(px+i, py-8+i, px+i+1, py-7+i, 0xFFE6E8EB);
+                        gui.fill(px-i, py-8+i, px-i+1, py-7+i, 0xFFE6E8EB);
+                    }
+                }
+            }
+            case 2 -> renderIcon(gui, MELEE_ICON, MELEE_ACCENT, px, py, 10, color);
+            case 3 -> renderIcon(gui, RANGED_ICON, RANGED_ACCENT, px, py, 10, color);
+            case 4 -> renderIcon(gui, TOWER_ICON, TOWER_ACCENT, px, py, 12, color);
+            case 5 -> renderIcon(gui, CRYSTAL_ICON, CRYSTAL_ACCENT, px, py, 14, color);
+            case 6 -> renderIcon(gui, MAGIC_ICON, MAGIC_ACCENT, px, py, 10, color);
+            case 7 -> renderIcon(gui, SIEGE_ICON, SIEGE_ACCENT, px, py, 12, color);
+            case NetworkSetup.MinimapMarker.CAMP -> renderCamp(gui, px, py, false, 10);
+            case NetworkSetup.MinimapMarker.BOSS -> renderCamp(gui, px, py, true, 12);
+            case NetworkSetup.MinimapMarker.FOUNTAIN -> renderFountain(gui, px, py, color, 12);
             default -> { }
         }
     }
@@ -360,23 +390,28 @@ public final class MinimapOverlay {
         gui.pose().rotate((float) Math.atan2(-direction[0], direction[1]));
         int outline = 0xFF10151A;
         if (face == 0) {
-            gui.fill(-4, -4, 4, 0, outline);
-            gui.fill(-3, 0, 3, 2, outline);
-            gui.fill(-2, 2, 2, 4, outline);
-            gui.fill(-3, -3, 3, 0, color);
-            gui.fill(-2, 0, 2, 2, color);
-            gui.fill(-1, 2, 1, 4, color);
-            gui.fill(-1, -3, 1, -1, outline);
+            if (!sprite(gui, SELF_ARROW_ICON, 0, 0, 10, color)) {
+                gui.fill(-4, -4, 4, 0, outline);
+                gui.fill(-3, 0, 3, 2, outline);
+                gui.fill(-2, 2, 2, 4, outline);
+                gui.fill(-3, -3, 3, 0, color);
+                gui.fill(-2, 0, 2, 2, color);
+                gui.fill(-1, 2, 1, 4, color);
+                gui.fill(-1, -3, 1, -1, outline);
+            }
             gui.pose().popMatrix();
             return;
         }
-        int span = marker.kind() == 1 ? 3 : 2;
-        gui.fill(-span - 1, 0, span + 1, 2, outline);
-        gui.fill(-span, 2, span, 3, outline);
-        gui.fill(-1, 3, 1, 5, outline);
-        gui.fill(-span, 1, span, 2, color);
-        gui.fill(1 - span, 2, span - 1, 3, color);
-        gui.fill(-1, 3, 1, 4, color);
+        int pointerSize = marker.kind() == 1 ? 8 : 7;
+        if (!sprite(gui, HEADING_ICON, 0, 3, pointerSize, color)) {
+            int span = marker.kind() == 1 ? 3 : 2;
+            gui.fill(-span - 1, 0, span + 1, 2, outline);
+            gui.fill(-span, 2, span, 3, outline);
+            gui.fill(-1, 3, 1, 5, outline);
+            gui.fill(-span, 1, span, 2, color);
+            gui.fill(1 - span, 2, span - 1, 3, color);
+            gui.fill(-1, 3, 1, 4, color);
+        }
         gui.pose().popMatrix();
     }
 
@@ -388,12 +423,14 @@ public final class MinimapOverlay {
         int y = top + (int) Math.round(uv[1] * (height - 1));
         if (crab.status() == RiftCrabMarker.Status.ALIVE) {
             // Raised claws beside the boss marker distinguish a sighted crab from a static camp.
-            int clawX = Math.clamp(x + 5, left + 2, Math.max(left + 2, left + width - 9));
-            int clawY = Math.clamp(y - 2, top + 3, Math.max(top + 3, top + height - 5));
-            gui.fill(clawX - 1, clawY - 3, clawX + 8, clawY + 4, 0xEE101811);
-            gui.fill(clawX, clawY - 2, clawX + 2, clawY + 1, 0xFFADF09A);
-            gui.fill(clawX + 5, clawY - 2, clawX + 7, clawY + 1, 0xFFADF09A);
-            gui.fill(clawX + 1, clawY, clawX + 6, clawY + 3, 0xFFADF09A);
+            int clawX = Math.clamp(x + 8, left + 5, Math.max(left + 5, left + width - 5));
+            int clawY = Math.clamp(y - 2, top + 5, Math.max(top + 5, top + height - 5));
+            if (!sprite(gui, CRAB_ICON, clawX, clawY, 10, 0xFFFFFFFF)) {
+                gui.fill(clawX - 4, clawY - 3, clawX + 5, clawY + 4, 0xEE101811);
+                gui.fill(clawX - 3, clawY - 2, clawX - 1, clawY + 1, 0xFFADF09A);
+                gui.fill(clawX + 2, clawY - 2, clawX + 4, clawY + 1, 0xFFADF09A);
+                gui.fill(clawX - 2, clawY, clawX + 3, clawY + 3, 0xFFADF09A);
+            }
             return;
         }
         String label = "?";
@@ -412,8 +449,8 @@ public final class MinimapOverlay {
         gui.text(font, label, tx, ty, crab.status() == RiftCrabMarker.Status.WAITING ? 0xFFFFE59D : 0xFFD5DADD);
     }
 
-    /** Small code-drawn pixel symbols: no world scans, textures or extra render passes. */
-    private static void renderCamp(GuiGraphicsExtractor gui, int x, int y, boolean boss) {
+    private static void renderCamp(GuiGraphicsExtractor gui, int x, int y, boolean boss, int size) {
+        if (sprite(gui, boss ? BOSS_ICON : CAMP_ICON, x, y, size, 0xFFFFFFFF)) return;
         gui.fill(x - 4, y - 4, x + 5, y + 5, 0xDD080B0D);
         int color = boss ? 0xFFFFD36C : 0xFF84E3CF;
         if (boss) {
@@ -430,7 +467,8 @@ public final class MinimapOverlay {
         }
     }
 
-    private static void renderFountain(GuiGraphicsExtractor gui, int x, int y, int color) {
+    private static void renderFountain(GuiGraphicsExtractor gui, int x, int y, int color, int size) {
+        if (renderTeamIcon(gui, FOUNTAIN_ICON, FOUNTAIN_ACCENT, x, y, size, color)) return;
         gui.fill(x - 4, y - 4, x + 5, y + 5, 0xDD080B0D);
         gui.fill(x - 3, y + 1, x + 4, y + 3, color);
         gui.fill(x - 2, y + 3, x + 3, y + 4, color);
@@ -440,8 +478,8 @@ public final class MinimapOverlay {
 
     private static void renderLegend(GuiGraphicsExtractor gui, Font font, int x, int y) {
         for (int kind : new int[]{8, 9, 10}) {
-            if (kind == 10) renderFountain(gui, x + 4, y + 4, GUARDIAN);
-            else renderCamp(gui, x + 4, y + 4, kind == 9);
+            if (kind == 10) renderFountain(gui, x + 4, y + 4, GUARDIAN, 10);
+            else renderCamp(gui, x + 4, y + 4, kind == 9, 10);
             Component label = Component.translatable("hud.myriad.minimap_" + switch (kind) {
                 case 8 -> "camp";
                 case 9 -> "boss";
@@ -472,13 +510,27 @@ public final class MinimapOverlay {
         return DefaultPlayerSkin.get(id);
     }
 
-    private static void renderIcon(GuiGraphicsExtractor gui, Identifier icon, int centerX, int centerY,
+    static boolean sprite(GuiGraphicsExtractor gui, Identifier icon, int centerX, int centerY, int size, int color) {
+        var atlas = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.GUI);
+        if (atlas.getSprite(icon) == atlas.missingSprite()) return false;
+        gui.blitSprite(RenderPipelines.GUI_TEXTURED, icon, centerX - size / 2, centerY - size / 2, size, size, color);
+        return true;
+    }
+
+    private static boolean renderTeamIcon(GuiGraphicsExtractor gui, Identifier base, Identifier accent,
+            int centerX, int centerY, int size, int color) {
+        if (!sprite(gui, base, centerX, centerY, size, color)) return false;
+        if (accent != null) sprite(gui, accent, centerX, centerY, size, (color & 0xFF000000) | 0xFFFFFF);
+        return true;
+    }
+
+    private static void renderIcon(GuiGraphicsExtractor gui, Identifier icon, Identifier accent, int centerX, int centerY,
             int size, int color) {
+        if (renderTeamIcon(gui, icon, accent, centerX, centerY, size, color)) return;
         int x = centerX - size / 2;
         int y = centerY - size / 2;
         gui.fill(x - 1, y - 1, x + size + 1, y + size + 1, 0xDD080B0D);
         gui.fill(x, y, x + size, y + size, color);
-        gui.blitSprite(RenderPipelines.GUI_TEXTURED, icon, x, y, size, size);
     }
 
     /** 轻量战场示意底图：固定十余个矩形，不再逐像素绘制或扫描世界地形。 */

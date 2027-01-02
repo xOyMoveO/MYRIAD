@@ -19,6 +19,7 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderContext;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 /** Trial rendering follows public snapshots. The separate specimen and entrance previews stay fixture-only. */
@@ -585,6 +586,9 @@ public final class SkyView {
         if (anchor==null) return;
         var p = layout.pixel(anchor);
         int x=p.x(), y=p.y();
+        Identifier icon = Identifier.fromNamespaceAndPath("myriad",
+                sky.committed ? "minimap/event_sky_entry" : "minimap/event_sky_platform");
+        if (MinimapOverlay.sprite(gui, icon, x, y, 10, 0xFFFFFFFF)) return;
         int tint = !sky.committed ? 0xffffc569 : layer==Layer.SKY ? 0xff6aeafb : 0xfff7f4df;
         for (int row=-3; row<=3; row++) {
             int half=3-Math.abs(row);
