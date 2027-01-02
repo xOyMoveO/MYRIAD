@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -42,6 +43,7 @@ public final class SkyBattle {
     private final Map<UUID,Long> offeredSince=new HashMap<>();
     private final Set<UUID> claiming=new HashSet<>();
     private final SkyDescent descent=new SkyDescent();
+    private final SkyGravity gravity=new SkyGravity();
     private final Map<UUID,SkyWind> wind=new HashMap<>();
     private final Map<UUID,SkyPilot> pilots=new HashMap<>();
     private long tick=-1;
@@ -114,11 +116,15 @@ public final class SkyBattle {
     }
 
     public float fallDamage(ServerPlayer victim,float incoming) {
-        return victim.level()==arena ? descent.amount(victim,tick,incoming) : incoming;
+        return victim.level()==arena ? descent.amount(victim,tick,incoming,SkyGravity.fallProtected(tick)) : incoming;
     }
+
+    public SkyGravity.Tier gravityTier(ServerPlayer player) { return gravity.tier(player); }
+    public SkyGravity.Tide gravityTide() { return SkyGravity.tide(tick); }
 
     public void handoff(ServerPlayer player) {
         if (GameManager.skyBattle()!=this) return;
+        gravity.clear(player);
         interrupt(player);
         pilots.remove(player.getUUID());
         RealmWire.clear(player,session,Math.max(0,tick));
@@ -127,6 +133,7 @@ public final class SkyBattle {
     public void disconnect(ServerPlayer player) {
         var city=SkyCity.active(player.level());
         if (city!=null && player.level()==arena) city.disconnect(player);
+        gravity.clear(player);
         descent.forget(player.getUUID());
         interrupt(player);
         impacts.remove(player.getUUID());
@@ -193,6 +200,12 @@ public final class SkyBattle {
         }
         var feet=actor.feet();
         if (!actor.interrupted()) {
+            var city=state.cherry() || arena==null ? null : SkyCity.active(arena);
+            if (city!=null) {
+                var ferry=city.ferryAt(feet);
+                if (ferry!=null && (ferry.state()==SkyShuttle.State.DOCKED || ferry.state()==SkyShuttle.State.SAILING))
+                    return Action.REROUTE;
+            }
             if (stone(state,feet)>=0) return Action.STONE;
             if (state.opened() && feet.distanceToSqr(map.gate())<=1) return Action.ENTER;
             if (state.opened() && state.lit()==15 && state.health()==0 && !state.restored()
@@ -260,6 +273,7 @@ public final class SkyBattle {
                 offeredSince.remove(id);
                 wind.remove(id);
                 descent.forget(id);
+                gravity.clear(p);
                 pilots.remove(id);
                 continue;
             }
@@ -296,6 +310,7 @@ public final class SkyBattle {
                 }
             }
             descent.observe(p,tick,launched);
+            gravity.observe(level,p,tick,launched,flight.active(tick),descent.source(p,tick)!=null);
             // A live carrier retains the core through stuns and ability channels, but cannot deploy.
             var input=pending.get(id);
             boolean using=input!=null && (input.action()==Action.STONE || input.action()==Action.RESTART);
@@ -329,9 +344,14 @@ public final class SkyBattle {
                 NpcCombat.environmentHit(p,p.getMaxHealth()*.15f,DamageCalc.Kind.MAGIC);
             if (GameManager.skyBattle()!=this) return;
             var target=impacts.get(id);
-            if (target!=null && target.accepts(p) && encounter.impact(id,tick,target.node())) {
-                ready.put(id,tick+16);
-                continue;
+            if (target!=null && target.accepts(p)) {
+                boolean hit=target.node()>=6 ? city!=null && target.node()-6<city.ferries().size()
+                        && city.ferries().get(target.node()-6).damageCore(tick)
+                        : encounter.impact(id,tick,target.node());
+                if (hit) {
+                    ready.put(id,tick+16);
+                    continue;
+                }
             }
             var r=pending.get(id);
             if (r==null || !CloudforgeEvents.canAct(p)) continue;
@@ -347,6 +367,10 @@ public final class SkyBattle {
                 case RESTART -> encounter.restart(id,tick);
                 case ASCEND -> fortress!=null && encounter.snapshot().phase()==Phase.FORTRESS && fortress.ascend(p);
                 case DESCEND -> fortress!=null && fortress.descend(p);
+                case REROUTE -> {
+                    var ferry=city==null ? null : city.ferryAt(feet);
+                    yield ferry!=null && ferry.reroute(tick);
+                }
                 default -> false;
             };
             if (accepted) ready.put(id,tick+16);
@@ -358,6 +382,14 @@ public final class SkyBattle {
         if (fortress!=null && state.phase()!=Phase.FORTRESS) {
             for (var p:players.values()) if (fortress.onDeck(p)) fortress.descend(p);
             if (fortress.restore()) fortress=null;
+        }
+        if (tick%10==0) {
+            var tide=SkyGravity.tide(tick);
+            if (tide==SkyGravity.Tide.CHARGING || tide==SkyGravity.Tide.WEIGHTLESS) {
+                var particle=tide==SkyGravity.Tide.CHARGING ? ParticleTypes.END_ROD : ParticleTypes.CLOUD;
+                var center=map.center();
+                level.sendParticles(particle,center.x,center.y+.5,center.z,8,4.2,.35,4.2,.04);
+            }
         }
         strike=encounter.strike();
         for (var seat:seats) {
@@ -408,6 +440,7 @@ public final class SkyBattle {
         pilots.clear();
         wind.values().forEach(SkyWind::close);
         wind.clear();
+        gravity.clearAll();
         descent.clear();
         frames.clear();
         offeredSince.clear();

@@ -2,6 +2,8 @@ package com.myriad.client.render;
 
 import com.myriad.MyriadClient;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.SkyGravity;
+import com.myriad.game.realm.SkyShuttle;
 import com.myriad.client.gui.realm.RealmJournalClient;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.game.realm.worlds.RealmScene.Hint;
@@ -89,6 +91,8 @@ public final class SkyBattleView {
         var p=mc.player;
         if (after==null || p.isPassenger() || Math.abs(p.getY()-99)>.01 || p.getDeltaMovement().y>.08) return;
         boolean north=p.getZ()<0;
+        var shipState=SkyShuttle.unpackState(north ? after.northState() : after.southState());
+        if (shipState==SkyShuttle.State.CRASHED || shipState==SkyShuttle.State.FALLING) return;
         double z=north?-17.5:18.5;
         double x=north?before.north():before.south();
         double delta=(north?after.north():after.south())-x;
@@ -234,18 +238,55 @@ public final class SkyBattleView {
             default -> text(f.restored()?"renewed":f.opened()?"court":"stones",Integer.bitCount(f.lit()));
         };
         boolean danger=f.attack()>=0 || f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS && beam>=0;
+        var transit=stream.transit();
+        int ferryWarn=0;
+        if (transit!=null) {
+            for (int packed : new int[]{transit.northState(), transit.southState()}) {
+                if (SkyShuttle.unpackState(packed)==SkyShuttle.State.FALLING)
+                    ferryWarn=Math.max(ferryWarn,Math.max(1,SkyShuttle.unpackCountdown(packed)-age()));
+            }
+        }
+        if (ferryWarn>0) {
+            danger=true;
+            line=line.copy().append("   ").append(text("ferry_fall",Math.ceilDiv(ferryWarn,20)));
+        }
         if (f.action()!=Action.NONE) {
             var caption=switch (f.action()) {
                 case SPRING -> site(f,Site.SPRING);
                 case FORGE -> site(f,Site.FORGE);
+                case REROUTE -> {
+                    var base=label(f.action());
+                    if (transit!=null) {
+                        var mc=Minecraft.getInstance();
+                        int packed=mc.player!=null && mc.player.getZ()<0 ? transit.northState() : transit.southState();
+                        var nextStop=SkyShuttle.unpackNextStop(packed);
+                        String stopKey=switch (nextStop) {
+                            case WEST -> "stop_west";
+                            case MID -> "stop_mid";
+                            case EAST -> "stop_east";
+                        };
+                        yield base.copy().append(" · ").append(text(stopKey));
+                    }
+                    yield base;
+                }
                 default -> label(f.action());
             };
             line=line.copy().append("   ").append(key(caption));
         }
         if (!danger && !f.restored() && f.phase()!=Phase.SPENT && f.phase()!=Phase.FINISHED) {
-            long tide=Math.floorMod(f.tick()-AWAKEN,1800);
-            if (tide<340 || f.opened()) line=line.copy().append("   ").append(f.opened()
-                    ? text("court",Integer.bitCount(f.lit())) : text("tide",Integer.bitCount(f.stones()),Math.ceilDiv(340-tide,20)));
+            var tide=SkyGravity.tide(f.tick());
+            if (f.opened()) {
+                line=line.copy().append("   ").append(text("court",Integer.bitCount(f.lit())));
+            } else if (tide!=SkyGravity.Tide.CALM) {
+                int left=Math.max(1,SkyGravity.tideRemaining(f.tick())-age());
+                String key=switch (tide) {
+                    case CHARGING -> "tide_charge";
+                    case WEIGHTLESS -> "tide_weightless";
+                    case SETTLING -> "tide_settle";
+                    default -> "tide";
+                };
+                line=line.copy().append("   ").append(text(key,Integer.bitCount(f.stones()),Math.ceilDiv(left,20)));
+            }
         }
         panel(g,line,danger ? DANGER : f.friendly() ? TEAL : GOLD,f.progress());
         return true;
@@ -271,6 +312,37 @@ public final class SkyBattleView {
         if (f==null) return;
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
             var map=layout(f.cherry());
+            var transit=stream.transit();
+            if (!f.cherry() && transit!=null) {
+                for (boolean north : new boolean[]{true,false}) {
+                    double z=north ? -17.5 : 18.5;
+                    int packed=north ? transit.northState() : transit.southState();
+                    var shipState=SkyShuttle.unpackState(packed);
+                    Vec3 deck=new Vec3(north ? transit.north() : transit.south(),99,z);
+                    Vec3 drop=new Vec3(.5,81,z);
+                    if (shipState==SkyShuttle.State.FALLING) {
+                        // Q65: Show danger outlines at both the aerial shuttle and ground drop zone.
+                        for (var at : java.util.List.of(deck, drop)) {
+                            var p=at.subtract(camera);
+                            if (p.lengthSqr()>80*80) continue;
+                            var warn=new SkyView.Halo(pose,buf,p.add(0,.1,0));
+                            warn.band(2.8,.11,0,0,48,DANGER);
+                            warn.band(1.6,.06,0,0,36,GOLD);
+                        }
+                    } else if (shipState==SkyShuttle.State.CRASHED) {
+                        var p=drop.subtract(camera);
+                        if (p.lengthSqr()<=80*80)
+                            new SkyView.Halo(pose,buf,p.add(0,.1,0)).band(2.2,.08,0,0,40,GOLD);
+                    } else {
+                        var p=deck.add(0,1.4,0).subtract(camera);
+                        if (p.lengthSqr()<=64*64) {
+                            var core=new SkyView.Halo(pose,buf,p);
+                            core.crystal(.26,.48,.16);
+                            core.band(.55,.04,0,0,28,TEAL);
+                        }
+                    }
+                }
+            }
             for (var station:map.stations()) {
                 var p=station.subtract(camera);
                 if (p.lengthSqr()>48*48) continue;

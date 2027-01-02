@@ -24,10 +24,12 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
     }
     public record Scope(UUID session, UUID viewer, long view, String dimension, long version) {}
     public enum Kind { SKY, HINT, CLOCK, HIDE, CLEAR }
-    /** CF-1 north/south ferry X. Fixed Z and deck height are shared with the calibrated routes. */
-    public record Transit(int open, float north, float south) {
+    /** CF-1 north/south ferry X and 16-bit route/warning/core status. Fixed Z and deck height are shared with calibrated routes. */
+    public record Transit(int open, float north, float south, int northState, int southState) {
+        public Transit(int open, float north, float south) { this(open, north, south, 0, 0); }
         public Transit {
-            if ((open&~255)!=0 || !(Math.abs(north)<=26 && Math.abs(south)<=26))
+            if ((open&~255)!=0 || !(Math.abs(north)<=26 && Math.abs(south)<=26)
+                    || (northState&~0xffff)!=0 || (southState&~0xffff)!=0)
                 throw new IllegalArgumentException("Invalid ferry projection");
         }
     }
@@ -54,7 +56,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             throw new IllegalArgumentException("Invalid realm hint");
     }
 
-    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v6"));
+    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v7"));
     public static final StreamCodec<FriendlyByteBuf,RealmFramePayload> CODEC=
             StreamCodec.ofMember(RealmFramePayload::write,RealmFramePayload::read);
     @Override public Type<RealmFramePayload> type() { return TYPE; }
@@ -92,7 +94,8 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             b.writeByte(window.entry()).writeByte(window.exit()).writeByte(window.hops());
             b.writeByte(window.x()).writeByte(window.y()).writeByte(window.height());
         }
-        if (transit!=null) b.writeByte(transit.open).writeFloat(transit.north).writeFloat(transit.south);
+        if (transit!=null) b.writeByte(transit.open).writeFloat(transit.north).writeFloat(transit.south)
+                .writeShort(transit.northState).writeShort(transit.southState);
         if (water!=null) {
             b.writeByte((water.cherry()?1:0)|(water.strong()?2:0));
             b.writeEnum(water.phase());
@@ -118,7 +121,8 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
         }
         int layer=b.readUnsignedByte();
         if (layer>5) throw new IllegalArgumentException("Unknown realm overlay");
-        var ferry=layer==1 ? new Transit(b.readUnsignedByte(),b.readFloat(),b.readFloat()) : null;
+        var ferry=layer==1 ? new Transit(b.readUnsignedByte(),b.readFloat(),b.readFloat(),
+                b.readUnsignedShort(),b.readUnsignedShort()) : null;
         TideBasin.View water=null;
         if (layer==2) {
             int flags=b.readUnsignedByte();

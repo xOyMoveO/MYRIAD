@@ -6,9 +6,11 @@ import com.myriad.game.GameManager;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.arena.MatchAssists;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.SkyGravity;
 import com.myriad.game.realm.worlds.RealmScene;
 import com.myriad.game.realm.worlds.TrialGround;
 import java.util.UUID;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.phys.Vec3;
 
 /** Known high support, native FALL damage and regular death settlement on the imported arena.
@@ -33,14 +35,62 @@ final class SkyDropChecks {
             var p=s.players.getFirst();
             var enemy=s.opponent(p);
             var start=SkyEncounter.layout(cherry).center().add(2,0,0);
+            double baseGravity=p.getAttributeValue(Attributes.GRAVITY);
             long elapsed=4200;
             s.clock(gm.getMatchStartTime()+elapsed);
             var sky=gm.startSkyTrial(false);
+            // Q70: Standing on ground directly beneath the elevated court must remain 100% gravity.
             p.setOnGround(true);
+            p.setPos(start.x,81,start.z);
+            p.setDeltaMovement(Vec3.ZERO);
+            sky.tick(level,elapsed);
+            s.check(sky.gravityTier(p)==SkyGravity.Tier.GROUND
+                    && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity)<1e-6,
+                    "under-bridge ground gravity leaked");
+            // Standing on the authorized temple deck (Y=103) grants 70% gravity.
             p.setPos(start);
             p.setDeltaMovement(Vec3.ZERO);
             enemy.setPos(start.add(2,0,0));
+            sky.tick(level,++elapsed);
+            s.check(sky.gravityTier(p)==SkyGravity.Tier.TEMPLE
+                    && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*0.7)<1e-6,
+                    "temple 70% gravity");
+            // Q71: Verify full-stage gravity tide phases (charge -> weightless -> settle protection).
+            long tideStart=SkyEncounter.AWAKEN;
+            sky.tick(level,tideStart);
+            s.check(sky.gravityTide()==SkyGravity.Tide.CHARGING
+                    && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*0.7)<1e-6,
+                    "tide charging preserves tier gravity");
+            // Weightless phase (160..279) drops gravity to 35% and cushions free-fall velocity.
+            p.setOnGround(false);
+            p.setDeltaMovement(0,-0.3,0);
+            sky.tick(level,tideStart+SkyGravity.CHARGE_TICKS);
+            s.check(sky.gravityTide()==SkyGravity.Tide.WEIGHTLESS
+                    && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*SkyGravity.WEIGHTLESS_FACTOR)<1e-6
+                    && p.getDeltaMovement().y>-0.3,
+                    "tide weightless gravity and updraft");
+            // Settling phase (280..339) protects ordinary missteps while keeping hostile shoves lethal.
+            p.setOnGround(true);
+            p.setPos(start);
+            p.setDeltaMovement(Vec3.ZERO);
+            sky.tick(level,tideStart+SkyGravity.CHARGE_TICKS+SkyGravity.WEIGHTLESS_TICKS);
+            s.check(sky.gravityTide()==SkyGravity.Tide.SETTLING
+                    && sky.fallDamage(p,p.getMaxHealth())==0f,
+                    "tide settling protects ordinary fall");
+            KnockbackBuffer.clear(p.getUUID());
+            s.check(KnockbackBuffer.apply(enemy,p,new Vec3(1,.12,0))
+                    && sky.fallDamage(p,p.getMaxHealth())==p.getMaxHealth(),
+                    "tide settling must not excuse hostile knockback");
+            KnockbackBuffer.clear(p.getUUID());
+            // Advance past the 340-tick tide window into calm full-stage time for fall attribution tests.
+            elapsed=tideStart+SkyGravity.WINDOW+5;
+            p.setOnGround(true);
+            p.setPos(start);
+            p.setDeltaMovement(Vec3.ZERO);
             sky.tick(level,elapsed);
+            s.check(sky.gravityTide()==SkyGravity.Tide.CALM
+                    && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*0.7)<1e-6,
+                    "post-tide gravity restored to temple tier");
             var health=p.getMaxHealth();
             s.check(sky.fallDamage(p,health)<=health*.1f && sky.fallSource(p)==null,"bounded misstep");
             MatchAssists.controlled(enemy,p);
@@ -79,9 +129,11 @@ final class SkyDropChecks {
                     "credited once hp="+p.getHealth()+" kills="+gm.killsOf(enemy)+" deaths="+gm.deathsOf(p));
             p.hurtServer(level,p.damageSources().fall(),50);
             s.check(gm.killsOf(enemy)==kills+1 && gm.deathsOf(p)==deaths+1,"death duplicate");
-            Myriad.LOGGER.info("[realm-drop] cherry={} fall=50 before=8 after={} hostile push one kill, one death",cherry,remaining);
+            Myriad.LOGGER.info("[realm-drop] cherry={} gravity tiers+tide, fall=50 before=8 after={} hostile push one kill, one death",cherry,remaining);
         } finally {
             gm.stopSkyTrial();
+            s.check(s.players.getFirst().getAttribute(Attributes.GRAVITY).getModifiers().stream()
+                    .noneMatch(m->m.id().getPath().equals("sky_gravity")),"gravity modifier leaked after stop");
             gm.resetToLobby(s.server,false);
             s.removePlayers();
             if (installed) {

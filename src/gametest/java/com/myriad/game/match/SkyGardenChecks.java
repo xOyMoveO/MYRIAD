@@ -56,8 +56,10 @@ final class SkyGardenChecks {
                 checkGround(s);
                 SkySightChecks.survey(s,cells,"Cherry");
                 RealmHeroChecks.run(s, "SKY_CITY", true, 427L);
+                SkyCampChecks.run(s);
                 SkyBattleChecks.run(s);
                 SkyAwakeningChecks.run(s,true);
+                SkyHuntChecks.run(s);
                 int count=0;
                 for (var name:com.myriad.character.CharacterType.ids()) {
                     int[] arrival=new int[2],returning=new int[2];

@@ -54,7 +54,69 @@ final class SkyShuttleChecks {
                         "deck contact " + t);
             }
             s.check(max < .001, "rider error " + max);
-            Myriad.LOGGER.info("[realmfall] shuttle 700 ticks, two riders, seat rejoin, detach once, max drift={}",max);
+            // At t=700 (two full half-cycles of 160+190), shuttle has just docked at WEST.
+            s.check(shuttle.state() == SkyShuttle.State.DOCKED
+                    && shuttle.currentStop() == SkyShuttle.Stop.WEST
+                    && shuttle.nextStop() == SkyShuttle.Stop.EAST,
+                    "expected docked at WEST on t=700, got " + shuttle.state() + " " + shuttle.currentStop());
+            // Q64: Docked reroute toggles between MID and EAST (set to EAST, depart, then reroute mid-flight).
+            s.check(shuttle.reroute(700) && !shuttle.reroute(705)
+                    && shuttle.nextStop() == SkyShuttle.Stop.MID
+                    && shuttle.reroute(720) && shuttle.nextStop() == SkyShuttle.Stop.EAST,
+                    "docked reroute toggle and cooldown");
+            long now = shuttle.tick();
+            // Wait out dock and depart eastbound.
+            for (int i = 0; i < SkyShuttle.DOCK_TICKS + 20; i++) s.check(shuttle.step(++now), "depart east " + now);
+            s.check(shuttle.state() == SkyShuttle.State.SAILING && shuttle.nextStop() == SkyShuttle.Stop.EAST,
+                    "expected eastbound sailing");
+            // Q64: Mid-flight reroute never reverses current leg; queues MID for after arrival at EAST.
+            s.check(shuttle.reroute(now)
+                    && shuttle.nextStop() == SkyShuttle.Stop.EAST
+                    && shuttle.queuedStop() == SkyShuttle.Stop.MID
+                    && shuttle.publishedNextStop() == SkyShuttle.Stop.MID,
+                    "mid-flight reroute must queue MID without reversing");
+            for (int i = 0; i < 5; i++) {
+                double beforeX = shuttle.world(Vec3.ZERO).x;
+                s.check(shuttle.step(++now), "continue eastbound " + now);
+                s.check(shuttle.world(Vec3.ZERO).x > beforeX, "reversed mid-flight at " + now);
+            }
+            for (int i = 0; i < 200 && shuttle.state() != SkyShuttle.State.DOCKED; i++) {
+                s.check(shuttle.step(++now), "finish eastbound leg " + now);
+            }
+            s.check(shuttle.state() == SkyShuttle.State.DOCKED
+                    && shuttle.currentStop() == SkyShuttle.Stop.EAST
+                    && shuttle.nextStop() == SkyShuttle.Stop.MID,
+                    "queued MID became next stop upon docking at EAST");
+            for (int i = 0; i < SkyShuttle.DOCK_TICKS + 120; i++) {
+                s.check(shuttle.step(++now), "sail to mid " + now);
+                if (shuttle.state() == SkyShuttle.State.DOCKED && shuttle.currentStop() == SkyShuttle.Stop.MID) break;
+            }
+            s.check(shuttle.state() == SkyShuttle.State.DOCKED
+                    && shuttle.currentStop() == SkyShuttle.Stop.MID
+                    && Math.abs(shuttle.world(Vec3.ZERO).x - 0.5) < 1e-6,
+                    "docked at mid stop");
+            // Q65: Core damage triggers 5s warning, retracts deck, then reforms after wreck window.
+            s.check(shuttle.damageCore(now + 50) && !shuttle.damageCore(now + 55)
+                    && shuttle.damageCore(now + 70) && shuttle.damageCore(now + 90)
+                    && shuttle.state() == SkyShuttle.State.FALLING
+                    && shuttle.countdown() == SkyShuttle.FALL_WARNING_TICKS,
+                    "core destruction enters 5s fall warning");
+            double frozenX = shuttle.world(Vec3.ZERO).x;
+            for (int i = 0; i < SkyShuttle.FALL_WARNING_TICKS - 1; i++) {
+                s.check(shuttle.step(++now), "fall warning tick " + i);
+                s.check(shuttle.state() == SkyShuttle.State.FALLING
+                        && Math.abs(shuttle.world(Vec3.ZERO).x - frozenX) < 1e-6,
+                        "shuttle moved during warning");
+            }
+            s.check(shuttle.step(++now) && shuttle.state() == SkyShuttle.State.CRASHED
+                    && !shuttle.carries(shuttle.world(Vec3.ZERO)),
+                    "shuttle crashed and retracted deck");
+            for (int i = 0; i < SkyShuttle.WRECK_TICKS; i++) s.check(shuttle.step(++now), "reforming " + i);
+            s.check(shuttle.state() == SkyShuttle.State.DOCKED
+                    && shuttle.coreHealth() == SkyShuttle.MAX_CORE
+                    && shuttle.carries(shuttle.world(Vec3.ZERO)),
+                    "shuttle core reformed and relaunched");
+            Myriad.LOGGER.info("[realmfall] shuttle 700 ticks + reroute (no mid-flight reverse) + crash/relaunch verified, max drift={}", max);
         } finally {
             left.setPos(0,180,0);
             right.setPos(0,180,0);

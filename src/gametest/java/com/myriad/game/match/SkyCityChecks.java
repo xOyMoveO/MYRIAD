@@ -50,6 +50,7 @@ final class SkyCityChecks {
             RealmHeroChecks.ferry(s,city);
             SkyCampChecks.run(s);
             SkyBattleChecks.run(s);
+            shuttleCrashWreck(s, city);
             SkyAwakeningChecks.run(s,false);
             SkyHuntChecks.run(s);
             int[] travel = new int[4];
@@ -93,6 +94,72 @@ final class SkyCityChecks {
         s.check(city.cells().stream().allMatch(c->level.getBlockState(c.pos()).is(Blocks.AIR)),"CF-1 residue");
         Myriad.LOGGER.info("[realmfall-city] four island routes, temple, twin ferries, {} static blocks restored",
                 city.cells().size());
+    }
+
+    /** Q64/Q65 in imported CF-1: console reroute via SkyBattle action, real SkyCombat core strikes,
+     * 5s fall warning, authorized ground wreck at (0,81,-18) with open flanking lanes, and relaunch. */
+    private static void shuttleCrashWreck(ArenaFixtureChecks.Suite s, SkyCity city) {
+        var gm = com.myriad.game.GameManager.get();
+        var level = s.server.overworld();
+        var actor = s.players.getFirst();
+        var north = city.ferries().getFirst();
+        var battle = gm.startSkyTrial();
+        long time = gm.getMatchElapsedTicks(level.getGameTime());
+        var wreckBlock = new net.minecraft.core.BlockPos(0, 81, -18);
+        try {
+            s.check(level.getBlockState(wreckBlock).is(Blocks.AIR), "CF-1 wreck zone must begin clear");
+            actor.setPos(north.world(new Vec3(-1, 0, 0)));
+            actor.setOnGround(true);
+            actor.setDeltaMovement(Vec3.ZERO);
+            battle.tick(level, ++time);
+            var frame = battle.frame(actor.getUUID());
+            s.check(frame != null && frame.action() == com.myriad.network.payload.SkyBattlePayload.Action.REROUTE,
+                    "expected REROUTE on ferry, got " + frame);
+            var beforeStop = north.publishedNextStop();
+            com.myriad.game.realm.SkyBattle.request(actor,
+                    new com.myriad.network.payload.SkyBattlePayload.SkyAction(
+                            frame.session(), frame.tick(), com.myriad.network.payload.SkyBattlePayload.Action.REROUTE));
+            battle.tick(level, ++time);
+            s.check(north.publishedNextStop() != beforeStop, "console reroute did not update published stop");
+            // Wait past the 16-tick post-interaction window before starting combat core strikes.
+            for (int k = 0; k < 16; k++) battle.tick(level, ++time);
+            // Strike the moving north shuttle SkyCombat core 3 times via real combat damage.
+            for (int hit = 0; hit < com.myriad.game.realm.SkyShuttle.MAX_CORE; hit++) {
+                var corePos = north.world(new Vec3(0, 1.4, 0));
+                var bodies = level.getEntitiesOfClass(com.myriad.game.realm.SkyCombat.class,
+                        new net.minecraft.world.phys.AABB(corePos, corePos).inflate(1.5));
+                s.check(bodies.size() == 1, "missing shuttle core body at " + corePos + " found=" + bodies.size());
+                actor.setPos(north.world(new Vec3(-1, 0, 0)));
+                com.myriad.combat.DamageCalc.dealBasicDamage(actor, bodies.getFirst(), 50,
+                        com.myriad.combat.DamageCalc.Kind.PHYSICAL);
+                for (int k = 0; k < 17; k++) battle.tick(level, ++time);
+                s.check(north.coreHealth() == com.myriad.game.realm.SkyShuttle.MAX_CORE - 1 - hit,
+                        "core strike " + hit + " health=" + north.coreHealth());
+            }
+            s.check(north.state() == com.myriad.game.realm.SkyShuttle.State.FALLING,
+                    "shuttle did not enter FALLING after 3 core strikes: " + north.state());
+            // Vacate deck during 5s warning so the deck retracts cleanly and drops the ground wreck.
+            actor.setPos(0, 180, 0);
+            for (int k = 0; k < com.myriad.game.realm.SkyShuttle.FALL_WARNING_TICKS + 2; k++) battle.tick(level, ++time);
+            s.check(north.state() == com.myriad.game.realm.SkyShuttle.State.CRASHED
+                    && north.wreckActive()
+                    && !level.getBlockState(wreckBlock).is(Blocks.AIR)
+                    && level.getBlockState(wreckBlock.offset(-3, 0, 0)).is(Blocks.AIR)
+                    && level.getBlockState(wreckBlock.offset(3, 0, 0)).is(Blocks.AIR),
+                    "ground wreck cover missing or obstructed escape lanes");
+            // Core reforms after 300 ticks, retracting wreck back to air and restoring aerial deck.
+            for (int k = 0; k < com.myriad.game.realm.SkyShuttle.WRECK_TICKS + 2; k++) battle.tick(level, ++time);
+            s.check(north.state() == com.myriad.game.realm.SkyShuttle.State.DOCKED
+                    && !north.wreckActive()
+                    && level.getBlockState(wreckBlock).is(Blocks.AIR)
+                    && north.coreHealth() == com.myriad.game.realm.SkyShuttle.MAX_CORE,
+                    "shuttle did not retract wreck and relaunch");
+            Myriad.LOGGER.info("[realmfall-city] Q64/Q65 ferry console reroute, core strikes, 5s warning, CF-1 wreck cover and relaunch verified");
+        } finally {
+            gm.stopSkyTrial();
+            actor.setPos(0, 180, 0);
+            actor.setDeltaMovement(Vec3.ZERO);
+        }
     }
 
     static int walk(AiHeroPlayer actor, Vec3 target, int tick) {

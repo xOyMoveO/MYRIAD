@@ -60,7 +60,8 @@ public final class RealmWire {
             }
             var boats=city.ferries();
             transit=new Transit(mask,(float)boats.getFirst().world(Vec3.ZERO).x,
-                    (float)boats.getLast().world(Vec3.ZERO).x);
+                    (float)boats.getLast().world(Vec3.ZERO).x,
+                    boats.getFirst().packState(),boats.getLast().packState());
         }
         send(player,stream(player,frame.session()).update(frame.tick(),frame,null,transit));
     }

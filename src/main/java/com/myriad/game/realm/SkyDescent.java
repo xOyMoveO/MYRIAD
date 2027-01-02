@@ -69,9 +69,12 @@ public final class SkyDescent {
                 && gm.factionOf(owner)!=gm.factionOf(victim) ? owner : null;
     }
 
-    float amount(ServerPlayer player,long now,float amount) {
+    float amount(ServerPlayer player,long now,float amount,boolean tideProtected) {
+        if (!(amount>0)) return amount;
+        if (source(player,now)!=null) return amount;
+        if (tideProtected) return 0f;
         var f=tracked.get(player.getUUID());
-        if (f==null || f.body!=player || source(player,now)!=null || !(amount>0)) return amount;
+        if (f==null || f.body!=player) return amount;
         // Trial value. Keep ordinary falls nonlethal. Preserve lower vanilla or camp damage.
         return Math.min(amount,Math.min(player.getMaxHealth()*.10f,Math.max(0,player.getHealth()-1)));
     }

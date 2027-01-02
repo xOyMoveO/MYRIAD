@@ -354,8 +354,7 @@ public final class MonsterManager {
         var camps = GameManager.skyCamps();
         SkyCamps.Spawn allocation = null;
         if (camps != null && !randomBoss && MatchArena.isArenaLevel(level)
-                && GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1
-                && (point.id().startsWith("w_") || point.id().startsWith("e_"))) {
+                && camps.tracks(point.id())) {
             long elapsed = GameManager.get().getMatchElapsedTicks(level.getGameTime());
             allocation = camps.spawn(point.id(), generation, elapsed);
             if (allocation == null) return false;
@@ -476,8 +475,8 @@ public final class MonsterManager {
             }
             tickMonster(level, mob, s, now);
         }
-        // CF-1 respawns on the exact death-relative tick.
-        if (now % 20 == 0 || GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1) {
+        // CF-1 and active SkyCamps trials respawn on the exact death-relative tick.
+        if (now % 20 == 0 || GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1 || camps != null) {
             java.util.Iterator<Map.Entry<BlockPos, PendingRespawn>> it = RESPAWN.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<BlockPos, PendingRespawn> entry = it.next();

@@ -1,0 +1,152 @@
+package com.myriad.game.realm;
+
+import com.myriad.Myriad;
+import java.util.IdentityHashMap;
+import java.util.Map;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
+
+/** Q70 layered sky gravity and Q71 90-second gravity tide (8s charge, 6s weightless, 3s settle).
+ * Ground players walking beneath elevated spans stay at 100% gravity unless a full-stage tide hits.
+ */
+public final class SkyGravity {
+    public static final int CYCLE = 1800;
+    public static final int CHARGE_TICKS = 160;
+    public static final int WEIGHTLESS_TICKS = 120;
+    public static final int SETTLE_TICKS = 60;
+    public static final int WINDOW = CHARGE_TICKS + WEIGHTLESS_TICKS + SETTLE_TICKS;
+    public static final double WEIGHTLESS_FACTOR = 0.35;
+    static final Identifier MODIFIER_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "sky_gravity");
+
+    public enum Tier {
+        GROUND(1.0),
+        BRIDGE(0.9),
+        ISLAND(0.8),
+        TEMPLE(0.7);
+        public final double factor;
+        Tier(double factor) { this.factor = factor; }
+    }
+
+    public enum Tide { CALM, CHARGING, WEIGHTLESS, SETTLING }
+
+    private static final class Entry {
+        Tier tier = Tier.GROUND;
+        double applied = 0.0;
+    }
+
+    private final Map<ServerPlayer, Entry> tracked = new IdentityHashMap<>();
+
+    public static Tide tide(long battleTick) {
+        if (battleTick < SkyEncounter.AWAKEN) return Tide.CALM;
+        long phase = (battleTick - SkyEncounter.AWAKEN) % CYCLE;
+        if (phase < CHARGE_TICKS) return Tide.CHARGING;
+        if (phase < CHARGE_TICKS + WEIGHTLESS_TICKS) return Tide.WEIGHTLESS;
+        if (phase < WINDOW) return Tide.SETTLING;
+        return Tide.CALM;
+    }
+
+    /** Remaining ticks in the active tide sub-phase, or 0 during CALM. */
+    public static int tideRemaining(long battleTick) {
+        if (battleTick < SkyEncounter.AWAKEN) return 0;
+        long phase = (battleTick - SkyEncounter.AWAKEN) % CYCLE;
+        if (phase < CHARGE_TICKS) return (int) (CHARGE_TICKS - phase);
+        if (phase < CHARGE_TICKS + WEIGHTLESS_TICKS) return (int) (CHARGE_TICKS + WEIGHTLESS_TICKS - phase);
+        if (phase < WINDOW) return (int) (WINDOW - phase);
+        return 0;
+    }
+
+    public static boolean fallProtected(long battleTick) {
+        return tide(battleTick) == Tide.SETTLING;
+    }
+
+    public static double factor(long battleTick, Tier tier) {
+        var current = tide(battleTick);
+        if (current == Tide.WEIGHTLESS) return WEIGHTLESS_FACTOR;
+        if (current == Tide.SETTLING) {
+            long phase = (battleTick - SkyEncounter.AWAKEN) % CYCLE;
+            double progress = Math.clamp((phase - (CHARGE_TICKS + WEIGHTLESS_TICKS)) / (double) SETTLE_TICKS, 0.0, 1.0);
+            return WEIGHTLESS_FACTOR + (tier.factor - WEIGHTLESS_FACTOR) * progress;
+        }
+        return tier.factor;
+    }
+
+    public Tier tier(ServerPlayer player) {
+        var entry = tracked.get(player);
+        return entry == null ? Tier.GROUND : entry.tier;
+    }
+
+    /** Observe the player's server-authorized supporting surface and update the transient gravity modifier. */
+    void observe(ServerLevel level, ServerPlayer player, long battleTick,
+                 boolean launched, boolean gliding, boolean forcedFall) {
+        var entry = tracked.computeIfAbsent(player, ignored -> new Entry());
+        entry.tier = sampleTier(level, player, entry.tier, launched);
+        double targetFactor = factor(battleTick, entry.tier);
+        double targetDelta = targetFactor - 1.0;
+        applyModifier(player, entry, targetDelta);
+        if (tide(battleTick) == Tide.WEIGHTLESS && !gliding && !forcedFall
+                && !player.onGround() && !player.isShiftKeyDown()) {
+            Vec3 v = player.getDeltaMovement();
+            // Gentle updraft cushioning during the 6-second weightless window without overriding
+            // wind-wing gliding or hostile knockback trajectories.
+            if (v.y < -0.14) {
+                player.setDeltaMovement(v.x, Math.min(0.12, v.y + 0.04), v.z);
+                player.syncVelocity = true;
+            }
+        }
+    }
+
+    private static Tier sampleTier(ServerLevel level, ServerPlayer player, Tier previous, boolean launched) {
+        if (launched) {
+            double y = player.getY();
+            if (y >= 101.0) return Tier.TEMPLE;
+            if (y >= 93.0) return Tier.ISLAND;
+            return Tier.BRIDGE;
+        }
+        if (player.onGround()) {
+            BlockPos below = BlockPos.containing(player.position().add(0, -0.05, 0));
+            if (!RealmTerrain.supports(level, below)) return Tier.GROUND;
+            double y = player.getY();
+            if (y >= 101.0) return Tier.TEMPLE;
+            if (y >= 93.0) return Tier.ISLAND;
+            if (y >= 86.0) return Tier.BRIDGE;
+            return Tier.GROUND;
+        }
+        // Airborne players retain their takeoff tier until landing or dropping back to ground altitude.
+        return player.getY() < 85.0 ? Tier.GROUND : previous;
+    }
+
+    private static void applyModifier(ServerPlayer player, Entry entry, double targetDelta) {
+        var attr = player.getAttribute(Attributes.GRAVITY);
+        if (attr == null) return;
+        if (Math.abs(targetDelta) < 1e-4) {
+            if (attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+            entry.applied = 0.0;
+            return;
+        }
+        if (attr.hasModifier(MODIFIER_ID) && Math.abs(entry.applied - targetDelta) < 1e-4) return;
+        if (attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+        attr.addTransientModifier(new AttributeModifier(MODIFIER_ID, targetDelta,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        entry.applied = targetDelta;
+    }
+
+    public void clear(ServerPlayer player) {
+        if (player == null) return;
+        tracked.remove(player);
+        var attr = player.getAttribute(Attributes.GRAVITY);
+        if (attr != null && attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+    }
+
+    public void clearAll() {
+        for (var player : tracked.keySet()) {
+            var attr = player.getAttribute(Attributes.GRAVITY);
+            if (attr != null && attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+        }
+        tracked.clear();
+    }
+}

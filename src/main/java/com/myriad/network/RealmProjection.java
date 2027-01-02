@@ -3,6 +3,7 @@ package com.myriad.network;
 import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGarden;
+import com.myriad.game.realm.SkyShuttle;
 import com.myriad.game.realm.worlds.RealmScene.Hint;
 import com.myriad.network.payload.RealmFramePayload.Transit;
 import com.myriad.network.payload.SkyBattlePayload;
@@ -59,8 +60,17 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
             }
             for (boolean north:new boolean[]{true,false}) {
                 double z=north?-17.5:18.5;
-                pins.add(new Pin(new Vec3(north ? transit.north() : transit.south(),99,z),Floor.SKY,Mark.PLATFORM));
-                spans.add(new Span(new Vec3(-24.5,99,z),new Vec3(25.5,99,z),true));
+                int packed=north ? transit.northState() : transit.southState();
+                var shipState=SkyShuttle.unpackState(packed);
+                if (shipState==SkyShuttle.State.CRASHED) {
+                    pins.add(new Pin(new Vec3(.5,81,z),Floor.GROUND,Mark.DANGER));
+                } else {
+                    var mark=shipState==SkyShuttle.State.FALLING ? Mark.DANGER : Mark.PLATFORM;
+                    pins.add(new Pin(new Vec3(north ? transit.north() : transit.south(),99,z),Floor.SKY,mark));
+                    if (shipState==SkyShuttle.State.FALLING)
+                        pins.add(new Pin(new Vec3(.5,81,z),Floor.GROUND,Mark.DANGER));
+                    spans.add(new Span(new Vec3(-24.5,99,z),new Vec3(25.5,99,z),true));
+                }
             }
         }
         for (var point:layout.stations()) pins.add(new Pin(point,Floor.SKY,Mark.ENTRY));

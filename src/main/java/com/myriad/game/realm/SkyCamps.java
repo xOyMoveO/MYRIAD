@@ -49,6 +49,7 @@ public final class SkyCamps {
     private final Map<String,MonsterManager.SpawnPointInfo> sources = new HashMap<>();
     private final Map<String,Spawn> occupied = new HashMap<>();
     private final Map<String,Long> last = new HashMap<>();
+    private final MatchTempo tempo;
     private final boolean northFirst;
     private final long advance;
     private boolean closed;
@@ -64,32 +65,65 @@ public final class SkyCamps {
     private final Map<ServerPlayer, Perks> rewards = new IdentityHashMap<>();
 
     public SkyCamps(List<MonsterManager.SpawnPointInfo> points, boolean northFirst) {
-        this(points, northFirst, 0);
+        this(points, MatchTempo.CLOUDFORGE_V1, northFirst, 0);
     }
 
     /** Only the isolated capture fixture accelerates the stage clock. */
     public SkyCamps(List<MonsterManager.SpawnPointInfo> points, boolean northFirst, long advance) {
+        this(points, MatchTempo.CLOUDFORGE_V1, northFirst, advance);
+    }
+
+    public SkyCamps(List<MonsterManager.SpawnPointInfo> points, MatchTempo tempo, boolean northFirst, long advance) {
         if (advance < 0 || advance > SkyEncounter.AWAKEN) throw new IllegalArgumentException("Invalid camp clock");
+        if (tempo != MatchTempo.CLOUDFORGE_V1 && tempo != MatchTempo.CHERRY_V3)
+            throw new IllegalArgumentException("Unsupported sky camp tempo " + tempo);
+        this.tempo = tempo;
         this.advance = advance;
-        this.northFirst=northFirst;
+        this.northFirst = northFirst;
         for (var p : points) {
-            if (MonsterType.byId(p.typeId())==null || sources.putIfAbsent(p.id(),p)!=null)
-                throw new IllegalArgumentException("Invalid CF-1 camp "+p.id());
+            if (MonsterType.byId(p.typeId()) == null || sources.putIfAbsent(p.id(), p) != null)
+                throw new IllegalArgumentException("Invalid camp " + p.id());
         }
     }
 
+    public boolean tracks(String id) {
+        if (id == null) return false;
+        if (tempo == MatchTempo.CHERRY_V3) return id.startsWith("west_") || id.startsWith("east_");
+        return id.startsWith("w_") || id.startsWith("e_");
+    }
+
     private Spawn resolve(String id, long generation, long elapsed) {
-        var p=sources.get(id);
-        if (p==null || generation<0 || elapsed<0) throw new IllegalArgumentException("Invalid spawn");
-        var type=MonsterType.byId(p.typeId());
-        var tempo=MatchTempo.CLOUDFORGE_V1;
-        var value=new Value(tempo.supply().campGold(type.goldFor(tempo)),tempo.supply().campXp(type.xpFor(tempo)));
-        var field=new Spawn(id,generation,null,Vec3.atBottomCenterOf(p.pos()),value);
+        var p = sources.get(id);
+        if (p == null || generation < 0 || elapsed < 0) throw new IllegalArgumentException("Invalid spawn");
+        var type = MonsterType.byId(p.typeId());
+        var value = new Value(tempo.supply().campGold(type.goldFor(tempo)), tempo.supply().campXp(type.xpFor(tempo)));
+        var field = new Spawn(id, generation, null, Vec3.atBottomCenterOf(p.pos()), value);
         elapsed = Math.addExact(elapsed, advance);
-        if (elapsed<RealmClock.Stage.ARRIVAL.tick || !(id.startsWith("w_") || id.startsWith("e_"))) return field;
-        int side=id.startsWith("w_") ? -1 : 1;
-        boolean deep=elapsed>=RealmClock.Stage.DEEP.tick, full=elapsed>=RealmClock.Stage.FULL.tick;
-        Form form=switch (id.substring(2)) {
+        if (elapsed < RealmClock.Stage.ARRIVAL.tick || !tracks(id)) return field;
+        boolean deep = elapsed >= RealmClock.Stage.DEEP.tick, full = elapsed >= RealmClock.Stage.FULL.tick;
+        if (tempo == MatchTempo.CHERRY_V3) {
+            int side = id.startsWith("west_") ? -1 : 1;
+            Form form = switch (id) {
+                case "west_garden_hare_1", "east_garden_hare" -> Form.SPRITE;
+                case "west_gate_fox", "east_gate_fox" -> Form.FALCON;
+                case "west_garden_hare_2", "east_garden_fox" -> deep && !full ? Form.SENTINEL : null;
+                case "west_garden_jade_beast", "east_garden_jade_beast" -> full ? Form.COLOSSUS : null;
+                default -> null;
+            };
+            if (form == null) return field;
+            int slot = switch (form) {
+                case SPRITE -> 0;
+                case FALCON -> 1;
+                default -> 2;
+            };
+            if (full && generation % 2 != 0) {
+                if (form == Form.FALCON) form = Form.DRAKE;
+                else if (form == Form.SPRITE) form = Form.SENTINEL;
+            }
+            return new Spawn(id, generation, form, SkyGarden.campPad(side, slot), value);
+        }
+        int side = id.startsWith("w_") ? -1 : 1;
+        Form form = switch (id.substring(2)) {
             case "hare_front" -> Form.SPRITE;
             case "scout_in" -> Form.FALCON;
             case "hare_tower" -> deep && !full ? Form.SENTINEL : null;
@@ -97,17 +131,17 @@ public final class SkyCamps {
             case "walker" -> full ? Form.COLOSSUS : null;
             default -> null;
         };
-        if (form==null) return field;
+        if (form == null) return field;
         boolean north = id.endsWith("front") || id.endsWith("_in") ? northFirst : !northFirst;
-        Vec3 feet = new Vec3(side*30+.5,north ? 95 : 94,north ? -27.5 : 29.5);
-        if (form==Form.SPRITE || form==Form.SENTINEL) feet=feet.add(side*2,0,2);
-        else feet=feet.add(-side*2,0,-2);
+        Vec3 feet = new Vec3(side * 30 + .5, north ? 95 : 94, north ? -27.5 : 29.5);
+        if (form == Form.SPRITE || form == Form.SENTINEL) feet = feet.add(side * 2, 0, 2);
+        else feet = feet.add(-side * 2, 0, -2);
         // One of the two patrol forms alternates on successive lives, mirrored on both sides.
-        if (full && generation%2!=0) {
-            if (form==Form.FALCON) form=Form.DRAKE;
-            else if (form==Form.SPRITE) form=Form.SENTINEL;
+        if (full && generation % 2 != 0) {
+            if (form == Form.FALCON) form = Form.DRAKE;
+            else if (form == Form.SPRITE) form = Form.SENTINEL;
         }
-        return new Spawn(id,generation,form,feet,value);
+        return new Spawn(id, generation, form, feet, value);
     }
 
     public Budget budget(long elapsed) {

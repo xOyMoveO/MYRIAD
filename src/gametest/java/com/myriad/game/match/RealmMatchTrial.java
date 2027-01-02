@@ -138,7 +138,7 @@ public final class RealmMatchTrial {
             if (cherry ? garden.install()!=APPLIED : !city.install()) return false;
             installed = true;
             if (awakening!=null && !awakening.install(elapsed)) throw new IOException("Obstructed extra terrace");
-            if (!cherry) gm.startSkyCamps((seed & 1) == 0);
+            gm.startSkyCamps((seed & 1) == 0);
             var battle=gm.startSkyTrial(false);
             if (awakening!=null) battle.awaken(awakening);
         } else {

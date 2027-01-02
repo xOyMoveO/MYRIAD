@@ -220,10 +220,16 @@ public final class SkyCity {
             com.myriad.Myriad.LOGGER.error("[realmfall-city] unauthorized or missing ferry cell, route stopped");
     }
 
+    public SkyShuttle ferryAt(Vec3 feet) {
+        if (!active) return null;
+        for (var ferry : ferries) if (ferry.carries(feet)) return ferry;
+        return null;
+    }
+
     boolean nearFerry(Vec3 feet) {
         if (!active || Math.abs(feet.y-99)>2) return false;
         for (var ferry:ferries)
-            if (ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16) return true;
+            if (ferry.state()!=SkyShuttle.State.CRASHED && ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16) return true;
         return false;
     }
 
@@ -245,7 +251,8 @@ public final class SkyCity {
         // On restart use the trusted route footprints, including a ferry interrupted mid-column.
         for (int i=ferries.size()-1;i>=0;i--) {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
-            if (!Files.notExists(file)) clean &= ferries.get(i).cleanup()==CLEAN;
+            var wreck = root.resolve(i==0 ? "sky-north-wreck.json" : "sky-south-wreck.json");
+            if (!Files.notExists(file) || !Files.notExists(wreck)) clean &= ferries.get(i).cleanup()==CLEAN;
         }
         return masonry.restore()==CLEAN && clean;
     }
@@ -254,7 +261,8 @@ public final class SkyCity {
         if (active) throw new IOException("Sky city still active");
         for (int i=0;i<ferries.size();i++) {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
-            if (!Files.notExists(file)) ferries.get(i).releaseAfterSave();
+            var wreck = root.resolve(i==0 ? "sky-north-wreck.json" : "sky-south-wreck.json");
+            if (!Files.notExists(file) || !Files.notExists(wreck)) ferries.get(i).releaseAfterSave();
         }
         SkyFortress.recover(root,level,match,false,true);
         masonry.releaseAfterSave();

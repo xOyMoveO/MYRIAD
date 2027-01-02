@@ -208,6 +208,22 @@ public final class RealmWireChecks {
         var cherry=new SkyBattlePayload(SESSION,8,SkyEncounter.Phase.FORTRESS,0,0,0,0,
                 Action.COUNTER,0,-1,-1,0,211,8,true,7,7,true,false,false,false);
         roundTrip(SkyBattlePayload.CODEC,cherry);
+        // Verify Q65 FALLING and CRASHED shuttle transit state projection on both floors.
+        int falling=(com.myriad.game.realm.SkyShuttle.State.FALLING.ordinal())
+                |(com.myriad.game.realm.SkyShuttle.Stop.MID.ordinal()<<2)|(0<<4)|(80<<6);
+        int crashed=(com.myriad.game.realm.SkyShuttle.State.CRASHED.ordinal())
+                |(com.myriad.game.realm.SkyShuttle.Stop.EAST.ordinal()<<2)|(0<<4)|(240<<6);
+        check(com.myriad.game.realm.SkyShuttle.unpackState(falling)==com.myriad.game.realm.SkyShuttle.State.FALLING
+                && com.myriad.game.realm.SkyShuttle.unpackNextStop(falling)==com.myriad.game.realm.SkyShuttle.Stop.MID
+                && com.myriad.game.realm.SkyShuttle.unpackCountdown(falling)==80
+                && com.myriad.game.realm.SkyShuttle.unpackState(crashed)==com.myriad.game.realm.SkyShuttle.State.CRASHED
+                && com.myriad.game.realm.SkyShuttle.unpackCountdown(crashed)==240,"shuttle state bit-packing");
+        var emergency=RealmProjection.of(a.sky(),null,new Transit(255,-10f,10f,falling,crashed));
+        check(emergency.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.DANGER && p.point().z==-17.5)
+                && emergency.pins().stream().anyMatch(p->p.floor()==Floor.GROUND && p.mark()==Mark.DANGER && p.point().z==-17.5)
+                && emergency.pins().stream().noneMatch(p->p.floor()==Floor.SKY && p.point().z==18.5)
+                && emergency.pins().stream().anyMatch(p->p.floor()==Floor.GROUND && p.mark()==Mark.DANGER && p.point().z==18.5),
+                "shuttle falling/crashed floor markers");
         var garden=RealmProjection.of(cherry,null,null);
         var altar=SkyEncounter.layout(true);
         var site=altar.site(SkyEncounter.Site.SPRING);

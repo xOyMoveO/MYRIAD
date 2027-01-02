@@ -93,7 +93,7 @@ public class GameManager {
     private transient com.myriad.game.realm.SkyCamps skyCamps;
 
     public static com.myriad.game.realm.SkyCamps skyCamps() {
-        return cloudforgeEvents()!=null ? instance.skyCamps : null;
+        return instance != null && instance.phase == Phase.PLAYING ? instance.skyCamps : null;
     }
 
     public void startSkyCamps(boolean northFirst) {
@@ -101,9 +101,9 @@ public class GameManager {
     }
 
     public void startSkyCamps(boolean northFirst, long advance) {
-        if (!trialArena() || cloudforgeEvents() == null || skyCamps != null || trial != null)
+        if (!trialArena() || skyCamps != null || trial != null)
             throw new IllegalStateException("No free sky camp trial");
-        skyCamps = new com.myriad.game.realm.SkyCamps(MonsterManager.spawnPointInfos(), northFirst, advance);
+        skyCamps = new com.myriad.game.realm.SkyCamps(MonsterManager.spawnPointInfos(), tempo, northFirst, advance);
     }
 
     public void stopSkyCamps() {

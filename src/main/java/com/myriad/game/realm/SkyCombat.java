@@ -22,7 +22,7 @@ import static com.myriad.game.realm.SkyEncounter.*;
 public final class SkyCombat extends Pig {
     private final SkyBattle battle;
     private final int node;
-    private final Vec3 fixed;
+    private Vec3 fixed;
     private final Faction protectedTeam;
 
     private SkyCombat(SkyBattle battle,ServerLevel level,int node,Vec3 fixed,Faction team) {
@@ -72,21 +72,33 @@ public final class SkyCombat extends Pig {
     }
 
     static void sync(SkyBattle battle,ServerLevel level,Layout map,Snapshot state,Map<Integer,SkyCombat> bodies) {
-        for (int i=0;i<=5;i++) {
+        var city=state.cherry() ? null : SkyCity.active(level);
+        var ferries=city==null ? java.util.List.<SkyShuttle>of() : city.ferries();
+        for (int i=0;i<=7;i++) {
             Vec3 at=switch (i) {
                 case 0,1,2 -> state.phase()==Phase.RINGS && state.rings().get(i)>0 ? map.anchors().get(i) : null;
                 case 3 -> state.phase()==Phase.WARDEN ? map.center() : null;
                 case 4 -> state.phase()==Phase.FORTRESS ? map.site(state.site()) : null;
-                default -> state.phase()==Phase.FORTRESS ? map.deck(state.site()) : null;
+                case 5 -> state.phase()==Phase.FORTRESS ? map.deck(state.site()) : null;
+                default -> {
+                    int idx=i-6;
+                    if (idx<ferries.size()) {
+                        var ship=ferries.get(idx);
+                        if (ship.state()==SkyShuttle.State.DOCKED || ship.state()==SkyShuttle.State.SAILING)
+                            yield ship.world(new Vec3(0,1.4,0));
+                    }
+                    yield null;
+                }
             };
             var old=bodies.get(i);
             if (at==null || !level.isLoaded(BlockPos.containing(at))) {
                 if (old!=null) bodies.remove(i).discard();
             } else if (old==null || !old.isAlive()) {
-                var target=new SkyCombat(battle,level,i,at,i>=4 ? state.team() : null);
+                var target=new SkyCombat(battle,level,i,at,i==4 || i==5 ? state.team() : null);
                 if (level.addFreshEntity(ModEntityTracker.markGenerated(target))) bodies.put(i,target);
                 else target.discard();
             } else {
+                if (i>=6) old.fixed=at;
                 if (!old.position().equals(at)) old.setPos(at);
                 old.setDeltaMovement(Vec3.ZERO);
             }

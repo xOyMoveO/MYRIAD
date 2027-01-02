@@ -21,6 +21,7 @@ public final class SkyGarden {
             garden(s);
             var path=route(s);
             for (int j=3;j<path.size();j++) bridge(path.get(j-1),path.get(j));
+            campDecks(s);
         }
         // The long western leg runs parallel to the Guardian tower. Shade that face only.
         for (int z=10;z<=44;z++) {
@@ -48,12 +49,21 @@ public final class SkyGarden {
         return List.copyOf(path);
     }
 
+    public static Vec3 campPad(int side, int slot) {
+        if (Math.abs(side) != 1 || slot < 0 || slot > 2) throw new IllegalArgumentException("Unknown garden camp pad");
+        return switch (slot) {
+            case 0 -> feet(side * 25, 103, 5);
+            case 1 -> feet(side * 15, 103, 5);
+            default -> feet(side * 21, 103, -5);
+        };
+    }
+
     public List<RealmTerrain.Cell> cells() { return List.copyOf(blocks.values()); }
     public static boolean authorized(BlockPos pos) {
         if (SkyFortress.courtSpace(SkyEncounter.layout(true).court(),pos)) return true;
         int x=pos.getX(),y=pos.getY(),z=pos.getZ();
         if (y<81 || y>110) return false;
-        if (y>=102) return x>=-33 && x<=40 && z>=-3 && z<=54;
+        if (y>=102) return x>=-33 && x<=40 && z>=-8 && z<=54;
         if (y>=99 && Math.abs(x-29)<=7 && Math.abs(z-46)<=7) return true;
         int side=Integer.signum(x);
         int u=x*side,v=z*side;
@@ -103,6 +113,27 @@ public final class SkyGarden {
                 at(ex,102,ez,TEAL);
                 at(ex,103,ez,i%8==0?INLAY:TRIM);
                 if (i%8==0) at(ex,104,ez,LIGHT);
+            }
+        }
+    }
+
+    /** Three mirrored 5x5 ecology terraces per wing, joined cleanly to the elevated Z=0 spans. */
+    private void campDecks(int side) {
+        int[][] centers = {{side * 25, 5, 1}, {side * 15, 5, 1}, {side * 21, -5, -1}};
+        for (int[] c : centers) {
+            int cx = c[0], cz = c[1], dir = c[2];
+            int neckZ = dir * 2;
+            for (int dx = -1; dx <= 1; dx++) {
+                // Open the bridge railing at the 3-wide terrace entry so units walk across unobstructed.
+                blocks.remove(new BlockPos(cx + dx, 103, neckZ));
+                blocks.remove(new BlockPos(cx + dx, 104, neckZ));
+                at(cx + dx, 102, neckZ, dx == 0 ? CARVED : MARBLE);
+            }
+            for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
+                int x = cx + dx, z = cz + dz;
+                int edge = Math.max(Math.abs(dx), Math.abs(dz));
+                at(x, 102, z, edge == 2 ? (Math.abs(dx) == 2 && Math.abs(dz) == 2 ? LIGHT : TEAL)
+                        : dx == 0 && dz == 0 ? INLAY : TRIM);
             }
         }
     }

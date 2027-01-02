@@ -15,7 +15,7 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
         boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly) {
     public enum Action {
         NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD,
-        STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND
+        STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND, REROUTE
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,

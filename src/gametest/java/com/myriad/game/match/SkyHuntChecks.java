@@ -35,16 +35,17 @@ final class SkyHuntChecks {
         return found;
     }
 
-    private static void stages(ArenaFixtureChecks.Suite s) {
+    private static void stages(ArenaFixtureChecks.Suite s, boolean cherry, String spriteId, String birdId) {
         var gm = GameManager.get();
         var level = s.server.overworld();
         var rider = s.players.getFirst();
-        var old = new SkyCamps(MonsterManager.spawnPointInfos(),true);
-        var stale = old.spawn("w_hare_front",0,4200);
+        var tempo = GameManager.combatTempo();
+        var old = new SkyCamps(MonsterManager.spawnPointInfos(), tempo, true, 0);
+        var stale = old.spawn(spriteId, 0, 4200);
         old.close();
         gm.startSkyCamps(true);
         var camps = GameManager.skyCamps();
-        var current = camps.spawn("w_hare_front",0,4200);
+        var current = camps.spawn(spriteId, 0, 4200);
         s.check(stale.equals(current) && camps.finish(stale) == null && camps.owns(current), "foreign receipt");
         camps.abort(current);
         // An occupied arrival pad keeps the original ground life. Vacating it must not clone that life.
@@ -52,21 +53,21 @@ final class SkyHuntChecks {
         s.clock(gm.getMatchStartTime()+4200);
         MonsterManager.tick(level);
         var spawned = bodies(s);
-        s.check(spawned.size() == 3 && !spawned.containsKey("w_hare_front"), "occupied arrival " + spawned);
+        s.check(spawned.size() == 3 && !spawned.containsKey(spriteId), "occupied arrival " + spawned);
         rider.setPos(0,180,0);
         s.clock(gm.getMatchStartTime()+9600);
         MonsterManager.tick(level);
         s.check(spawned.equals(bodies(s)), "deep stage duplicated a live camp");
-        var bird = spawned.get("w_scout_in");
+        var bird = spawned.get(birdId);
         s.check(!bird.shouldBeSaved(), "persisted isolated sky body");
         MonsterManager.damageModHealth(bird, 1);
         float hp = MonsterManager.modHealth(bird);
         gm.stopSkyCamps();
         s.check(bodies(s).isEmpty() && bird.isAlive() && !bird.isNoGravity() && bird.skyForm() == null
-                && bird.position().equals(MonsterManager.campMarker("w_scout_in",Vec3.ZERO))
+                && bird.position().equals(MonsterManager.campMarker(birdId,Vec3.ZERO))
                 && MonsterManager.modHealth(bird) == hp, "survivor did not return to ground");
         MonsterManager.resetArenaRuntime(s.server);
-        s.check(camps.spawn("w_hare_front",1,9600) == null && GameManager.skyCamps() == null, "trial not closed");
+        s.check(camps.spawn(spriteId,1,9600) == null && GameManager.skyCamps() == null, "trial not closed");
     }
 
     private static long flight(ArenaFixtureChecks.Suite s, CherryRiftMonsterEntity bird, long now) {
@@ -91,10 +92,10 @@ final class SkyHuntChecks {
         return now;
     }
 
-    private static void glide(ArenaFixtureChecks.Suite s) {
+    private static void glide(ArenaFixtureChecks.Suite s, boolean cherry) {
         var camps = GameManager.skyCamps();
         var rider = s.players.getFirst();
-        var wind = new SkyWind(s.server.overworld(),rider.getUUID(),SkyWind.STATIONS.getFirst());
+        var wind = new SkyWind(s.server.overworld(),rider.getUUID(),SkyEncounter.layout(cherry).stations().getFirst());
         rider.setPos(0,180,0);
         rider.setOnGround(false);
         rider.setYRot(-90);
@@ -155,12 +156,17 @@ final class SkyHuntChecks {
     static void run(ArenaFixtureChecks.Suite s) {
         var level = s.server.overworld();
         var gm = GameManager.get();
+        boolean cherry = GameManager.combatTempo() == com.myriad.game.arena.MatchTempo.CHERRY_V3;
+        String spriteId = cherry ? "west_garden_hare_1" : "w_hare_front";
+        String birdId = cherry ? "west_gate_fox" : "w_scout_in";
+        String colossusId = cherry ? "west_garden_jade_beast" : "w_walker";
+        String eastSpriteId = cherry ? "east_garden_hare" : "e_hare_front";
         var rider = s.players.getFirst();
         long original = level.getGameTime();
         double fall = rider.getAttributeValue(Attributes.FALL_DAMAGE_MULTIPLIER);
         var killed = new java.util.ArrayList<CherryRiftMonsterEntity>();
         try {
-            stages(s);
+            stages(s, cherry, spriteId, birdId);
             gm.startSkyCamps(true);
             var camps = GameManager.skyCamps();
             long now = gm.getMatchStartTime()+SkyEncounter.AWAKEN;
@@ -168,10 +174,10 @@ final class SkyHuntChecks {
             MonsterManager.tick(level);
             var first = bodies(s);
             s.check(first.size() == 6, "sky camp count " + first.keySet());
-            var bird = first.get("w_scout_in");
-            var sprite = first.get("w_hare_front");
+            var bird = first.get(birdId);
+            var sprite = first.get(spriteId);
             s.check(bird.skyForm() == FALCON && sprite.skyForm() == SPRITE
-                    && first.get("w_walker").skyForm() == COLOSSUS, "first wave");
+                    && first.get(colossusId).skyForm() == COLOSSUS, "first wave");
             now = flight(s,bird,now);
             var data = PlayerDataProvider.get(rider);
             rider.setPos(sprite.position().add(-1.5,0,0));
@@ -203,23 +209,23 @@ final class SkyHuntChecks {
                 mob.discard();
                 MonsterManager.onDeath(mob,rider);
             }
-            glide(s);
+            glide(s, cherry);
             s.clock(dead+delay-1);
             MonsterManager.tick(level);
-            s.check(!bodies(s).containsKey("w_hare_front"), "early spawn");
+            s.check(!bodies(s).containsKey(spriteId), "early spawn");
             s.clock(dead+delay);
             MonsterManager.tick(level);
-            s.check(bodies(s).get("w_hare_front").skyForm() == SENTINEL, "next sentinel");
+            s.check(bodies(s).get(spriteId).skyForm() == SENTINEL, "next sentinel");
             now = dead+Math.max(delay,GameManager.combatTempo().respawnSeconds(bird.variant())*20);
             s.clock(now);
             MonsterManager.tick(level);
             var next = bodies(s);
-            var drake = next.get("w_scout_in");
+            var drake = next.get(birdId);
             s.check(next.size() == 6 && drake.skyForm() == DRAKE, "next drake");
             flight(s,drake,now);
-            var sentinel = next.get("w_hare_front");
-            var colossus = next.get("w_walker");
-            var actual = next.get("e_hare_front");
+            var sentinel = next.get(spriteId);
+            var colossus = next.get(colossusId);
+            var actual = next.get(eastSpriteId);
             killed.addAll(List.of(actual,sentinel,colossus,drake));
             int paid = kill(s,actual);
             kill(s,sentinel);
@@ -229,8 +235,8 @@ final class SkyHuntChecks {
                     == fall*.5, "temporary light fall");
             kill(s,drake);
             summon(s,drake.position());
-            Myriad.LOGGER.info("[realmfall-hunt] occupied pad, stage handoff, six bodies, two 120-tick circuits, "
-                    + "retaliation, five perks, replay protection, four real deaths (sprite +{} gold)",paid);
+            Myriad.LOGGER.info("[realmfall-hunt] cherry={} occupied pad, stage handoff, six bodies, two 120-tick circuits, "
+                    + "retaliation, five perks, replay protection, four real deaths (sprite +{} gold)",cherry,paid);
         } finally {
             rider.setPos(0,180,0);
             rider.setDeltaMovement(Vec3.ZERO);
