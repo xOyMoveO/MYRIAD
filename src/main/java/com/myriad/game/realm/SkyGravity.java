@@ -1,6 +1,12 @@
 package com.myriad.game.realm;
 
 import com.myriad.Myriad;
+import com.myriad.combat.effect.VanillaArrowTime;
+import com.myriad.game.GameManager;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ThrowableProjectile;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
@@ -52,6 +58,38 @@ public final class SkyGravity {
     }
 
     private final Map<ServerPlayer, Entry> tracked = new IdentityHashMap<>();
+
+    // Lock the launch surface. Moving the shooter after release must not steer a shot.
+    private final Map<Projectile,Tier> ballistics=new IdentityHashMap<>();
+
+    public static void launch(Entity entity,ServerLevel level) {
+        if (!(entity instanceof Projectile shot) || shot.isNoGravity()
+                || !(shot.getOwner() instanceof ServerPlayer player) || player.level()!=level) return;
+        var sky=GameManager.skyBattle();
+        if (sky==null || !sky.activeIn(level) || !GameManager.get().hasCurrentQueueSeat(player)) return;
+        if (shot.getType()==EntityTypes.ARROW || shot.getType()==EntityTypes.SPECTRAL_ARROW
+                || shot instanceof ThrowableProjectile && shot.getType().builtInRegistryHolder().key().identifier().getNamespace().equals("minecraft"))
+            sky.trackBallistic(player,shot);
+    }
+
+    void track(ServerPlayer owner,Projectile shot,long tick) {
+        var launch=sampleTier(owner.level(),owner,tier(owner),false);
+        ballistics.put(shot,launch);
+        VanillaArrowTime.gravity(shot,factor(tick,launch));
+    }
+
+    void updateShots(long tick,ServerLevel level) {
+        ballistics.entrySet().removeIf(entry->{
+            var shot=entry.getKey();
+            if (shot.isRemoved()) return true;
+            if (shot.level()!=level || shot.onGround()) {
+                VanillaArrowTime.gravity(shot,1);
+                return true;
+            }
+            VanillaArrowTime.gravity(shot,factor(tick,entry.getValue()));
+            return false;
+        });
+    }
 
     public static Tide tide(long battleTick) {
         if (battleTick < SkyEncounter.AWAKEN) return Tide.CALM;
@@ -160,5 +198,7 @@ public final class SkyGravity {
     public void clearAll() {
         tracked.keySet().forEach(SkyGravity::removeModifiers);
         tracked.clear();
+        ballistics.keySet().forEach(shot->{ if (!shot.isRemoved()) VanillaArrowTime.gravity(shot,1); });
+        ballistics.clear();
     }
 }

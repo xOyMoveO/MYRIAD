@@ -51,6 +51,15 @@ public final class RealmfallChecks {
             RealmTransitChecks.run();
             RealmRecoveryChecks.run();
             SkyEncounterChecks.run();
+            int distinct=0;
+            for (String hero:com.myriad.character.CharacterType.ids()) {
+                for (var cue:com.myriad.game.realm.SkyStory.Cue.values()) {
+                    String line=com.myriad.game.realm.SkyStory.key(hero,cue,SkyAccess.FIRST_TICK);
+                    if (line.endsWith("_"+hero)) distinct++;
+                }
+            }
+            check(distinct==5 && com.myriad.game.realm.SkyStory.key("tianxing",
+                    com.myriad.game.realm.SkyStory.Cue.ARCHIVE,36000).equals("night"),"five hero dialogues and late story");
             String run=System.getProperty("myriad.aiMapRun");
             if (run!=null) island(h,run);
             Myriad.LOGGER.info("[realmfall] plans, restore, movement math, failure paths passed. import={}",run);

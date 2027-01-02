@@ -53,8 +53,16 @@ public final class RealmJournalClient {
     }
 
     public static void sky(SkyBattlePayload next) {
-        if (next == null || next.phase() == Phase.SEALED || next.phase() == Phase.FINISHED) return;
+        if (next == null || next.phase() == Phase.FINISHED) return;
+        if (!next.session().equals(session) && next.phase()==Phase.SEALED && Minecraft.getInstance().player!=null) {
+            var journal=file().journal();
+            if (journal.recording() && journal.snapshot().entries().stream().anyMatch(e->
+                    e.world()==World.SKY && e.event()==Observation.RESTORED && !e.session().equals(next.session())))
+                Minecraft.getInstance().player.sendSystemMessage(
+                        net.minecraft.network.chat.Component.translatable("realmfall.sky.remembered"));
+        }
         observe(next.session(), next.tick(), World.SKY, Observation.ARRIVAL);
+        if (next.phase()==Phase.SEALED) return;
         if (next.action() != SkyBattlePayload.Action.NONE)
             observe(next.session(), next.tick(), World.SKY, Observation.OFFER);
         if (next.phase() == Phase.WARDEN) observe(next.session(), next.tick(), World.SKY, Observation.WARDEN);

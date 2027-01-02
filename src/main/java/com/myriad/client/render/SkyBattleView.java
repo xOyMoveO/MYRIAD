@@ -405,6 +405,8 @@ public final class SkyBattleView {
                 line=line.copy().append("   ").append(text("shuttle_hold"));
             }
         }
+        if (!danger && f.visitUntil()==0 && f.windUntil()>f.tick()+age())
+            line=line.copy().append("   ").append(text("wind_clock",Math.ceilDiv(f.windUntil()-f.tick()-age(),20)));
         if (f.visitUntil()>0 && !danger) {
             long left=Math.max(0,f.visitUntil()-f.tick()-age());
             line=text(f.seals()==15 ? "archive_done" : f.seals()==7 ? "archive_guard" : "archive_walk",

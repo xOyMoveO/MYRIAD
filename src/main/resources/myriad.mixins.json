@@ -19,6 +19,7 @@
     "common.LivingEntityControlMixin",
     "common.LivingAttackTimeMixin",
     "common.ArrowActionTimeMixin",
+    "common.SkyProjectileGravityMixin",
     "common.ServerPlayerTickMixin",
     "common.ServerDamageMixin",
     "common.PlayerNameMixin",

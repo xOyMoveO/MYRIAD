@@ -227,7 +227,21 @@ final class SkyHuntChecks {
             var next = bodies(s);
             var drake = next.get(birdId);
             s.check(next.size() == 6 && drake.skyForm() == DRAKE, "next drake");
-            flight(s,drake,now);
+            now=flight(s,drake,now);
+            var perch=drake.position();
+            rider.setPos(perch.add(0,0,cherry?-5:5));
+            s.clock(now+70);
+            MonsterManager.tick(level);
+            MonsterManager.onAttacked(drake,rider,1);
+            for (int i=71;i<=120;i++) {
+                s.clock(now+i);
+                MonsterManager.tick(level);
+                if (i==94) {
+                    s.check(drake.position().subtract(perch).horizontalDistanceSqr()>2.25,"no drake pursuit "+drake.position()+" "+perch);
+                    rider.setPos(0,180,0);
+                }
+            }
+            s.check(drake.position().equals(perch) && !drake.isNoGravity(),"drake failed to land");
             var sentinel = next.get(spriteId);
             var colossus = next.get(colossusId);
             var actual = next.get(eastSpriteId);

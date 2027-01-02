@@ -219,10 +219,10 @@ public final class SkyShuttle {
     }
 
     /** Q64: Claim the route console to change only the next stop. Never reverse mid-flight. */
-    public boolean reroute(long battleTick) {
+    public boolean reroute() {
         if (failed || tick < 0 || state == State.FALLING || state == State.CRASHED
-                || battleTick < rerouteReady) return false;
-        rerouteReady = battleTick + 20;
+                || tick < rerouteReady) return false;
+        rerouteReady = tick + 20;
         if (state == State.DOCKED) {
             nextStop = alternateStop(currentStop, nextStop);
             queuedStop = null;

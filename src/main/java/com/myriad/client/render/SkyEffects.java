@@ -99,6 +99,66 @@ final class SkyEffects {
         });
     }
 
+    // The caller has already applied the original event's visibility and distance gates.
+    static void event(LevelRenderContext context,Vec3 at,boolean lamp,long age,float partial,boolean reduced) {
+        boolean lite=reduced || com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()==0;
+        context.submitNodeCollector().submitCustomGeometry(context.poseStack(),
+                RenderTypes.entityTranslucentEmissive(ATLAS),(pose,buf)->{
+            var fx=new SkyEffects(pose,buf,age+partial,lite);
+            if (!lamp) {
+                fx.disc(Ink.DIAL,at.add(0,.06,0),1.12,fx.time*.019,.9);
+                if (!lite) fx.disc(Ink.COMETS,at.add(0,.15,0),.88,-fx.time*.04,.78);
+            } else {
+                fx.disc(Ink.SEAL,at.add(0,2.14,0),.9,-fx.time*.035,.92);
+                double t=(age%com.myriad.game.arena.CloudforgeEvents.PULSE+partial)/12.;
+                if (!lite && t<1) {
+                    fx.shaft(at,.4,2.1,1-t);
+                    fx.disc(Ink.COMETS,at.add(0,.16,0),1.5+3*t,fx.time*.04,1-t);
+                }
+            }
+        });
+    }
+
+    private void lift(Vec3 pos) {
+        if (pos.lengthSqr()>42*42) return;
+        disc(Ink.SEAL,pos.add(0,.07,0),1.32,time*.018,.85);
+        if (!lite) {
+            double t=(time%45)/45;
+            disc(Ink.COMETS,pos.add(0,.22+1.9*t,0),.85,time*.045,Math.sin(t*Math.PI));
+            shaft(pos,.78,2.4,.5);
+        }
+    }
+
+    private void transport(Vec3 camera,Layout map,SkyBattlePayload f,double age) {
+        for (var well:f.access().wells(f.cherry())) lift(well.foot().subtract(camera));
+        if (!f.cherry()) {
+            int gates=CloudforgeOverlay.openGates();
+            for (int i=0;i<4;i++) {
+                var pass=f.access().gateWell(i,gates);
+                if (pass!=null) lift(pass.foot().subtract(camera));
+            }
+        }
+        if (f.access()!=SkyAccess.TEMPLE) return;
+        for (var lever:SkyCourt.Lever.values()) {
+            boolean wind=lever==SkyCourt.Lever.WIND && f.windUntil()>f.tick()+age;
+            if (!wind && (f.permits()&lever.bit())==0) continue;
+            var at=lever.at(map).subtract(camera);
+            disc(wind?Ink.COMETS:Ink.DIAL,at.add(0,.072,0),1.09,time*.022,.92);
+            var glyph=switch (lever) { case ROUTE -> Ink.FLOW; case WIND -> Ink.WINGS; case RELIC -> Ink.SEAL; };
+            upright(glyph,at.add(0,.94,0),.64,.64,time*.015,.91);
+            if (wind && !lite) shaft(at,.72,3,.68);
+        }
+        var center=map.center().subtract(camera);
+        if (f.opened()) disc(Ink.SEAL,center.add(0,23,0),9.4,-time*.009,.83);
+        if (f.tick()>=AWAKEN && !lite) {
+            double t=((f.tick()-AWAKEN)%1800+age-160)/120;
+            if (t>=0 && t<1) {
+                disc(Ink.COMETS,center.add(0,.13,0),1+t*53,time*.009,Math.sin(t*Math.PI));
+                disc(Ink.SEAL,center.add(0,3.2,0),3+t*49,-time*.009,.45*Math.sin(t*Math.PI));
+            }
+        }
+    }
+
     private void gallery(Vec3 base,int seen) {
         if (base.lengthSqr()>16*16) return;
         // Inner wall faces are at +/-4.5, measured from the centre of the landing cell.
@@ -166,6 +226,7 @@ final class SkyEffects {
 
     private void battle(Vec3 camera,Vec3 center,Layout map,SkyBattlePayload f,double age) {
         double spin=time*.021;
+        transport(camera,map,f,age);
         if (f.phase()==Phase.SEALED) {
             int start=f.access()==SkyAccess.TEMPLE ? SkyAccess.TEMPLE_TICK :
                     f.access().outer()?SkyAccess.OUTER_TICK:SkyAccess.FIRST_TICK;
@@ -223,6 +284,19 @@ final class SkyEffects {
         var state=SkyAwakeningState.unpack(f.awakening());
         if (state.enabled()) awakened(camera,f,state,age);
         if (f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS) {
+            if (f.phase()==Phase.FORTRESS && f.remaining()>=300) {
+                var site=map.site(Site.values()[f.site()]).subtract(camera);
+                double left=f.remaining()-age;
+                for (int impact:new int[]{460,390,320}) {
+                    double delta=left-impact;
+                    if (delta>34 || delta< -10) continue;
+                    disc(Ink.DISC,site.add(0,.084,0),6.55,0,lite?.46:.32+.45*(1-Math.abs(delta)/34));
+                    if (!lite && delta<=0) {
+                        shaft(site,1.9,12,1+delta/10);
+                        disc(Ink.BURST,site.add(0,.19,0),1-delta*.6,spin,1+delta/10);
+                    }
+                }
+            }
             for (var point:java.util.List.of(map.site(Site.values()[f.site()]),map.deck(Site.values()[f.site()]))) {
                 var at=point.subtract(camera);
                 disc(Ink.DIAL,at.add(0,.065,0),6.55,-spin*.45,.84);

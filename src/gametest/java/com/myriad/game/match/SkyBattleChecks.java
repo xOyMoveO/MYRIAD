@@ -6,6 +6,11 @@ import com.myriad.character.SkillSystem;
 import com.myriad.character.ability.AbilityRuntime;
 import com.myriad.game.balance.DamageGrowthChecks;
 import com.myriad.game.realm.SkyCombat;
+import com.myriad.game.realm.SkyAccess;
+import com.myriad.game.realm.SkyCity;
+import com.myriad.game.realm.SkyCourt;
+import com.myriad.game.realm.SkyShuttle;
+import com.myriad.game.realm.SkyGarden;
 import com.myriad.player.PlayerDataProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
@@ -165,6 +170,82 @@ final class SkyBattleChecks {
         advance(16);
     }
 
+    private void archives(ServerPlayer a,ServerPlayer b) {
+        var level=suite.server.overworld();
+        boolean cherry=battle.snapshot().cherry();
+        var ship=cherry?SkyGarden.activeFerry(level).ferry():SkyCity.active(level).ferries().getFirst();
+        var id=a.getUUID();
+        suite.check(battle.frame(id).permits()==7 && battle.frame(b.getUUID()).permits()==0,
+                "archive grants per seat only on completion");
+        a.setOnGround(true);
+        a.setPos(SkyCourt.Lever.ROUTE.at(map));
+        advance(20);
+        ship.setShiftHold(true);
+        use(a,Action.CHART);
+        suite.check(battle.frame(id).permits()==7,"failed operation did not consume grant");
+        ship.setShiftHold(false);
+        var previous=ship.publishedNextStop();
+        advance(1);
+        if (battle.clockTick()%4==0) advance(1);
+        var offered=command(a,Action.CHART);
+        advance(1);
+        SkyBattle.request(a,offered);
+        advance(1);
+        suite.check(ship.publishedNextStop()!=previous && battle.frame(id).permits()==6,"redirect once");
+        advance(20);
+        command(a,Action.NONE);
+        a.setPos(SkyCourt.Lever.WIND.at(map));
+        advance(2);
+        use(a,Action.UPWIND);
+        long until=battle.clockTick()+240;
+        suite.check(battle.frame(id).permits()==4 && battle.frame(b.getUUID()).windUntil()==until,"shared vent");
+        b.setPos(SkyCourt.Lever.WIND.at(map));
+        b.setOnGround(true);
+        advance(2);
+        use(b,Action.RISE);
+        suite.check(b.getDeltaMovement().y>1 && !b.onGround(),"opponent can launch");
+        b.setDeltaMovement(Vec3.ZERO);
+        b.setPos(0,180,0);
+        a.setPos(SkyCourt.Lever.RELIC.at(map));
+        advance(20);
+        use(a,Action.RELIC);
+        suite.check(battle.frame(id).permits()==0 && map.stations().stream().anyMatch(v->v.distanceToSqr(a.position())<5),
+                "return corridor to island");
+        a.setPos(map.gate());
+        advance(20);
+        use(a,Action.ENTER);
+        for (var seal:SkyCourt.Seal.values()) {
+            a.setPos(map.court().add(seal.x,0,seal.z));
+            advance(2);
+        }
+        suite.check(battle.frame(id).permits()==0 && battle.frame(id).seals()==15,"no refill on revisiting");
+        use(a,Action.EXIT);
+        advance((int)(until-battle.clockTick()));
+        suite.check(battle.frame(id).windUntil()==0,"public wind expires on time");
+        for (var well:SkyAccess.TEMPLE.wells(cherry)) {
+            a.setPos(well.foot());
+            a.setOnGround(true);
+            advance(18);
+            use(a,Action.WELL);
+            suite.check(a.position().distanceToSqr(well.landing())<5,"well safe landing "+well);
+        }
+        ship.setMidStopEnabled(true);
+        try {
+            advance(18);
+            for (int i=0;i<1100 && (ship.state()!=SkyShuttle.State.DOCKED
+                    || ship.currentStop()!=SkyShuttle.Stop.MID);i++) advance(1);
+            a.setPos(ship.world(Vec3.ZERO));
+            a.setOnGround(true);
+            advance(1);
+            use(a,Action.DOCK_LIFT);
+            suite.check(a.position().distanceToSqr(map.center())<=20,"midpoint to temple");
+        } finally {
+            ship.setMidStopEnabled(false);
+        }
+        advance(18);
+        Myriad.LOGGER.info("[sky-archive] cherry={} route, blocked retry, opposing wind, expiry, relic, revisit, wells and midpoint passed",cherry);
+    }
+
     private void verify(ServerPlayer a,ServerPlayer b) {
         Vec3 center=map.center();
         var anchors=map.anchors();
@@ -200,6 +281,7 @@ final class SkyBattleChecks {
         a.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         a.setOnGround(true);
         ritual(a,b);
+        archives(a,b);
         a.setPos(anchors.getFirst());
         advance(1);
         var pilot=new com.myriad.game.realm.SkyPilot();
@@ -275,6 +357,7 @@ final class SkyBattleChecks {
             suite.check(battle.snapshot().health()==7-i,"shell cooldown");
         }
         b.setPos(center);
+        b.setOnGround(true);
         advance(16);
         use(a,Action.CLAIM);
         advance(49);

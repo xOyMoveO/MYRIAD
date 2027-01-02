@@ -164,6 +164,7 @@ public final class MonsterManager {
         transient Mob entity;
         transient SkyCamps.Spawn sky;
         transient long skyBirth;
+        transient Vec3 pursuit=Vec3.ZERO;
         transient boolean paid;
         final transient NpcNavigation.Route navigation = new NpcNavigation.Route();
         long nextTargetScan;
@@ -768,6 +769,26 @@ public final class MonsterManager {
             double angle=(now-state.skyBirth)*Math.TAU/120;
             double radius=motion.lift()*.22;
             Vec3 next=home.add(Math.sin(angle)*radius,motion.lift(),Math.cos(angle)*radius);
+            if (sky.form()==SkyCamps.Form.DRAKE) {
+                // Pursue only an attacker in sight on this level. Break away before the
+                // dive and return to the original melee pad, never lock onto a lane below.
+                long phase=Math.floorMod(now-state.skyBirth,120);
+                var target=mob.getTarget();
+                var goal=Vec3.ZERO;
+                if (phase<95 && target!=null && state.damageTable.containsKey(target.getUUID())
+                        && NpcCombat.canTarget(target) && Math.abs(target.getY()-home.y)<=3
+                        && target.position().distanceToSqr(home)<=144 && mob.hasLineOfSight(target)) {
+                    var delta=target.position().subtract(home).multiply(1,0,1);
+                    goal=delta.lengthSqr()>25 ? delta.normalize().scale(5) : delta;
+                }
+                var step=goal.subtract(state.pursuit);
+                if (step.lengthSqr()>.24*.24) step=step.normalize().scale(.24);
+                var candidate=state.pursuit.add(step);
+                var proposed=next.add(candidate);
+                if (mob.level().noCollision(mob,mob.getBoundingBox().expandTowards(proposed.subtract(mob.position()))))
+                    state.pursuit=candidate;
+                next=next.add(state.pursuit);
+            }
             mob.setNoGravity(true);
             mob.setDeltaMovement(Vec3.ZERO);
             mob.setPos(next);
@@ -775,6 +796,7 @@ public final class MonsterManager {
             return true;
         }
         if (mob.isNoGravity()) {
+            state.pursuit=Vec3.ZERO;
             mob.setNoGravity(false);
             mob.setPos(home);
         }
@@ -847,7 +869,7 @@ public final class MonsterManager {
             target=best;s.target=target==null?null:target.getUUID();
         }
         if(target==null||mob.position().distanceToSqr(home)>400||target.position().distanceToSqr(home)>400
-                || s.sky!=null && (Math.abs(target.getY()-home.y)>3 || target.position().distanceToSqr(home)>36)){
+                || s.sky!=null && (Math.abs(target.getY()-home.y)>3 || target.position().distanceToSqr(home)>(s.sky.form()==SkyCamps.Form.DRAKE ? 144 : 36))){
             s.returning=true;s.target=null;s.damageTable.clear();mob.setTarget(null);return;
         }
         mob.setTarget(target);

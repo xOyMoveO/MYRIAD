@@ -181,7 +181,7 @@ public final class RealmWireChecks {
         for (var access:SkyAccess.values()) for (boolean cherry:new boolean[]{true,false}) {
             if (!access.outer() && (access==SkyAccess.GARDENS)!=cherry) continue;
             var f=new SkyBattlePayload(SESSION,6200,SkyEncounter.Phase.SEALED,3,3,3,24,Action.NONE,
-                    0,-1,-1,-1,0,12,cherry,0,0,false,false,false,false,0,-1,0,access,0,0,0);
+                    0,-1,-1,-1,0,12,cherry,0,0,false,false,false,false,0,-1,0,access,0,0,0,0,0);
             roundTrip(SkyBattlePayload.CODEC,f);
             var view=RealmProjection.of(f,null,access.outer()?a.transit():null);
             var center=SkyEncounter.layout(cherry).center();
@@ -193,9 +193,10 @@ public final class RealmWireChecks {
                     .allMatch(span->access.bank(span.end().z<0)), "both entrances only on first bank");
         }
         var visit=new SkyBattlePayload(SESSION,49000,SkyEncounter.Phase.SPENT,0,0,0,0,Action.EXIT,
-                0,-1,-1,-1,0,0,true,0,15,true,true,false,false,0,-1,0,SkyAccess.TEMPLE,28000,7,49200);
+                0,-1,-1,-1,0,0,true,0,15,true,true,false,false,0,-1,0,SkyAccess.TEMPLE,28000,7,49200,5,49100);
         roundTrip(SkyBattlePayload.CODEC,visit);
-        check(visit.at(49004,0,-1,0).restoredAt()==28000 && visit.at(49004,0,-1,0).visitUntil()==49200,
+        check(visit.at(49004,0,-1,0).permits()==5 && visit.at(49004,0,-1,0).windUntil()==49100
+                && visit.at(49004,0,-1,0).restoredAt()==28000 && visit.at(49004,0,-1,0).visitUntil()==49200,
                 "clock updates cannot replay the wonder or extend a visit");
         // CF-1 contract corners centred exactly as in the actual minimap snapshot.
         var map=MinimapProjection.of(-139.5,-69.5,140.5,-69.5,140.5,54.5,-139.5,54.5);
@@ -233,7 +234,7 @@ public final class RealmWireChecks {
                 | (com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN.ordinal()<<12) | (45<<14)
                 | (2<<21) | (1<<23);
         var awakened=new SkyBattlePayload(SESSION,12,SkyEncounter.Phase.WARDEN,0,0,0,8,
-                Action.STATUE,0,-1,-1,-1,0,0,false,0,0,false,false,false,false,0,-1,awakenPacked,SkyAccess.TEMPLE,0,0,0);
+                Action.STATUE,0,-1,-1,-1,0,0,false,0,0,false,false,false,false,0,-1,awakenPacked,SkyAccess.TEMPLE,0,0,0,0,0);
         roundTrip(SkyBattlePayload.CODEC,awakened);
         check(awakened.awakening()==awakenPacked && awakened.at(13,0,-1,0).awakening()==awakenPacked
                 && com.myriad.game.realm.SkyAwakening.unpackEnabled(awakenPacked)

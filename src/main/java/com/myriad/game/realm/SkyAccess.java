@@ -1,5 +1,8 @@
 package com.myriad.game.realm;
 
+import java.util.List;
+import net.minecraft.world.phys.Vec3;
+
 /** Published only after the matching physical routes have committed. */
 public enum SkyAccess {
     NORTH, SOUTH, GARDENS, OUTER, TEMPLE;
@@ -13,6 +16,36 @@ public enum SkyAccess {
 
     public boolean outer() { return this == OUTER || this == TEMPLE; }
     public boolean bank(boolean north) { return outer() || this == (north ? NORTH : SOUTH); }
+
+    public record Well(Vec3 foot, Vec3 landing) {}
+    private static final class Wells {
+        static final List<Well> CLOUD=java.util.stream.IntStream.range(0,4).mapToObj(i->{
+            var ramp=new SkyApproach(i<2,i%2==0);
+            return new Well(ramp.ground(SkyApproach.Entry.INNER),ramp.landing());
+        }).toList();
+        static final List<Well> CHERRY=java.util.stream.IntStream.of(-1,1).mapToObj(side->{
+            var path=SkyGarden.route(side);
+            return new Well(path.getFirst(),path.get(1));
+        }).toList();
+    }
+
+    private static final class Passes {
+        static final List<Well> CLOUD=java.util.stream.IntStream.range(0,4).mapToObj(i->new Well(
+                Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.GATES.get(i)),
+                Wells.CLOUD.get(i).landing())).toList();
+    }
+
+    /** Only a committed open pass can connect to its own bank's stair landing. */
+    public Well gateWell(int index,int gates) {
+        if (index<0 || index>=4 || (gates & (1<<(index/2)))==0 || !bank(index<2)) return null;
+        return Passes.CLOUD.get(index);
+    }
+
+    public List<Well> wells(boolean cherry) {
+        if (cherry) return Wells.CHERRY;
+        if (outer()) return Wells.CLOUD;
+        return this==NORTH ? Wells.CLOUD.subList(0,2) : Wells.CLOUD.subList(2,4);
+    }
 
     /** Keep the whole camp footprint and both teams' approaches in the same batch.
      * Cherry's east approach comes from the south, so a Z half-plane would cut it off. */

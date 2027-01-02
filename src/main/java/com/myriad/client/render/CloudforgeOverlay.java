@@ -27,12 +27,14 @@ public final class CloudforgeOverlay {
     private static final int GOLD=0xffffd483, JADE=0xff83f5e7;
     private static final String[] CARDS={"north_supply","south_supply","north_lamp","south_lamp"};
 
-    private static CherryRiftAnimation gate, seal, supply, lantern;
+    private static CherryRiftAnimation gate, seal, supply, lantern, pod, beacon;
 
     static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
         SkyView.reload(resources);
         gate=CherryRiftAnimation.load(resources,"cloudforge_gate");
         seal=CherryRiftAnimation.load(resources,"cloudforge_seal");
+        pod=CherryRiftAnimation.load(resources,"cloudforge_sky_pod");
+        beacon=CherryRiftAnimation.load(resources,"cloudforge_sky_beacon");
         supply=CherryRiftAnimation.load(resources,"cloudforge_supply");
         lantern=CherryRiftAnimation.load(resources,"cloudforge_lamp");
     }
@@ -48,6 +50,12 @@ public final class CloudforgeOverlay {
         try {
             pose.translate(relative.x,relative.y,relative.z);
             pose.scale(scale,scale,scale);
+            // The CF-1 approach is east/west. Keep both wings and the split cargo lid
+            // visible along the road while the moving scanner noses from side to side.
+            if (model==pod || model==beacon) {
+                float sweep=model==beacon ? .23f*(float)Math.sin(clock*.038f) : 0;
+                pose.rotate(Axis.YP,1.19f+sweep);
+            }
             if (reverse) pose.rotate(Axis.YP,(float)Math.PI);
             model.submit(action<0?model.move:model.attack,action<0?clock%model.move.duration():action,
                     parts,pose,context.submitNodeCollector(),0x00f000f0,OverlayTexture.NO_OVERLAY,0);
@@ -97,6 +105,18 @@ public final class CloudforgeOverlay {
     private static Component text(String key,Object... args) { return Component.translatable("cloudforge."+key,args); }
     private static String seconds(long ticks) { return Math.max(0,Math.ceilDiv(ticks,20))+"s"; }
 
+    static boolean skyActive() {
+        var sky=SkyBattleView.current();
+        return sky!=null && !sky.cherry() && sky.tick()>=com.myriad.game.realm.SkyAccess.FIRST_TICK
+                && sky.phase()!=com.myriad.game.realm.SkyEncounter.Phase.FINISHED;
+    }
+
+    static int openGates() { return active()?frame.gates():0; }
+
+    private static Component card(int index) {
+        return text((skyActive() ? "sky_" : "")+CARDS[index]);
+    }
+
     private static Component notice(long t) {
         if (frame.scanned()) return text("scanned");
         if (frame.near()>=0) {
@@ -113,11 +133,11 @@ public final class CloudforgeOverlay {
         long age=t-start(frame.round());
         if (frame.card()>=0 && age<(frame.card()<2?WINDOW:LANTERN)) {
             long left=age<0?-age:(frame.card()<2?WINDOW:LANTERN)-age;
-            return text(age<0?"soon":"live",text(CARDS[frame.card()]),seconds(left));
+            return text(age<0?"soon":"live",card(frame.card()),seconds(left));
         }
         for (int i=0;i<5;i++) {
             int left=(frame.objectives()>>(5*i))&31;
-            if (left>0) return text("objective"+i,left);
+            if (left>0) return text((skyActive() && i<2 ? "sky_" : "")+"objective"+i,left);
         }
         return frame.forged()==0?null:text("wave"+frame.forged());
     }
@@ -171,7 +191,7 @@ public final class CloudforgeOverlay {
         if (!compact && frame.round()>=0) {
             var deck=Component.empty().append(text("deck"));
             if (frame.remaining()==0) deck.append(text("empty"));
-            for (int i=0;i<4;i++) if ((frame.remaining()&(1<<i))!=0) deck.append("  ").append(text(CARDS[i]));
+            for (int i=0;i<4;i++) if ((frame.remaining()&(1<<i))!=0) deck.append("  ").append(card(i));
             g.centeredText(Minecraft.getInstance().font,deck,g.guiWidth()/2,area.view().bottom()-12,GOLD);
         }
     }
@@ -228,7 +248,14 @@ public final class CloudforgeOverlay {
             if (age<0) continue;
             float action=lamp ? (age%PULSE<12 ? age%PULSE+partial : -1)
                     : i==frame.near() && frame.progress()>=88 ? Math.min(11,frame.progress()-88+partial) : -1;
-            submit(context,lamp?lantern:supply,c.add(0,lamp?2.6:.525,0),1.25f,false,action,t+partial);
+            // Keep the original card, fog bit, pickup radius, scan path and clock.
+            boolean sky=skyActive();
+            var model=sky ? (lamp?beacon:pod) : (lamp?lantern:supply);
+            boolean reduced=sky && (com.myriad.client.LobbyClient.reducedMotion()
+                    || com.myriad.client.state.ClientPreferences.Option.FLASH_LIMIT.on());
+            submit(context,model,c.add(0,lamp?2.6:.525,0),sky?1.52f:1.25f,false,
+                    reduced?-1:action,reduced?0:t+partial);
+            if (sky) SkyEffects.event(context,c.subtract(camera),lamp,age,partial,reduced);
         }
     }
 }

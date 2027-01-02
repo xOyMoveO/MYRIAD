@@ -265,6 +265,12 @@ public final class SkyLiveSession {
             if (awakeningActive) battle.awaken(awakening);
             else Myriad.LOGGER.warn("[realmfall-live] SkyAwakening terrace obstructed; continuing standard Sky City");
         }
+        // The ordinary timetable adds the temple interchange only once the landing exists.
+        // In the awakened variant the current island layout controls the stops instead.
+        if (batch==SkyAccess.TEMPLE && !awakeningActive) {
+            if (cherry) gardenFerry.ferry().setMidStopEnabled(true);
+            else city.ferries().forEach(ship->ship.setMidStopEnabled(true));
+        }
         battle.access(batch);
         com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
         var center = SkyEncounter.layout(cherry).center();

@@ -105,6 +105,9 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
         for (int i=0;i<layout.stones().size();i++) if ((sky.lit()&1<<i)==0)
             pins.add(new Pin(layout.stones().get(i),Floor.SKY,Mark.OBJECTIVE));
         pins.add(new Pin(layout.center(),Floor.SKY,sky.attack()>=0?Mark.DANGER:Mark.OBJECTIVE));
+        for (var lever:com.myriad.game.realm.SkyCourt.Lever.values())
+            if ((sky.permits()&lever.bit())!=0 || lever==com.myriad.game.realm.SkyCourt.Lever.WIND
+                    && sky.windUntil()>sky.tick()) pins.add(new Pin(lever.at(layout),Floor.SKY,Mark.ENTRY));
         if (sky.opened()) pins.add(new Pin(layout.gate(),Floor.SKY,Mark.ENTRY));
         if (sky.phase()==SkyEncounter.Phase.HELD && sky.carrier())
             for (var site:SkyEncounter.Site.values()) pins.add(new Pin(layout.site(site),Floor.GROUND,Mark.OBJECTIVE));

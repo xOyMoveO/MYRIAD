@@ -99,12 +99,20 @@ public final class SkyView {
         var mc=Minecraft.getInstance();
         var battle=SkyBattleView.current();
         var position=(battle==null ? new Vec3(.5,112,.5) : top.add(0,9,0)).subtract(camera);
+        boolean projection=battle!=null && battle.phase()==SkyEncounter.Phase.FORTRESS && battle.remaining()>=300;
+        if (projection) position=SkyEncounter.layout(battle.cherry()).deck(SkyEncounter.Site.values()[battle.site()])
+                .add(0,5,0).subtract(camera);
         if (position.lengthSqr()>96*96) return;
         float time=level.getGameTime()-wardenStart+context.levelState().worldPartialTicks;
         if (battle!=null) {
             float partial=reduced ? 0 : context.levelState().worldPartialTicks;
             time=battle.attack()<0 ? reduced ? 0 : (battle.tick()%40+partial)%40
                     : reduced ? 40 : 100-Math.max(0,battle.impact()-SkyBattleView.age()-partial);
+        }
+        if (projection) {
+            int left=battle.remaining()-SkyBattleView.age();
+            int impact=left>=460 ? 460 : left>=390 ? 390 : 320;
+            time=reduced ? 0 : 100-Math.max(0,left-impact);
         }
         boolean attacking=time>=40 && time<40+warden.attack.duration();
         var clip=attacking ? warden.attack : warden.idle;
@@ -113,7 +121,8 @@ public final class SkyView {
         try {
             pose.translate(position.x,position.y,position.z);
             pose.rotate(com.mojang.math.Axis.YP,(float)(-Math.PI/2));
-            pose.scale(12,12,12);
+            float size=projection?5.2f:12;
+            pose.scale(size,size,size);
             parts=warden.prepare(mc.getItemModelResolver(),mc.player,parts);
             warden.submit(clip,attacking ? time-40 : time%clip.duration(),parts,pose,context.submitNodeCollector(),
                     0x00f000f0,OverlayTexture.NO_OVERLAY,0);
@@ -304,7 +313,8 @@ public final class SkyView {
                     || live.quality!=quality || live.reduced!=reduced)
                 live=new SkyView(level,center,quality,reduced);
             SkyBattleView.collect(context,camera,battle,reduced);
-            if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN)
+            if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN
+                    || battle.phase()==SkyEncounter.Phase.FORTRESS && battle.remaining()>=300)
                 live.submitWarden(context,camera);
             if (SkyAwakening.unpackEnabled(battle.awakening()))
                 live.submitStatues(context,camera,battle);
