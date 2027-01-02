@@ -10,6 +10,7 @@ import com.myriad.game.realm.IslandRoute;
 import com.myriad.game.realm.RealmClock;
 import com.myriad.game.realm.RealmPlan;
 import com.myriad.game.realm.SkyGlide;
+import com.myriad.game.realm.SkyLiveSession;
 import com.myriad.game.realm.TerrainPatch;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -220,6 +221,37 @@ public final class RealmfallChecks {
         verifyLiveRoomSession(s,cherry);
     }
 
+    private static void interruptedArrival(ArenaFixtureChecks.Suite s, boolean cherry, BlockPos altar) throws Exception {
+        var gm = GameManager.get();
+        var level = s.server.overworld();
+        var tempo = cherry ? MatchTempo.CHERRY_V3 : MatchTempo.CLOUDFORGE_V1;
+        var manifest = s.world.resolve("realmfall-live.json");
+        var journal = s.world.resolve(cherry ? "sky-garden.json" : "sky-stone.json");
+        long start = SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS;
+        var live = SkyLiveSession.open(gm, s.server, level, new UUID(427, 50), tempo);
+        live.tick(gm, level, start);
+        live.tick(gm, level, start + 1);
+        check(live.building() && level.isEmptyBlock(altar), "partial build before obstruction");
+        level.setBlockAndUpdate(altar, Blocks.STONE.defaultBlockState());
+        try {
+            for (long tick = start + 2; tick <= SkyLiveSession.ARRIVE_TICKS && live.building(); tick++)
+                live.tick(gm, level, tick);
+            check(!live.building() && !live.installed(), "reject a foreign change during construction");
+            live.close(s.server);
+            var next = SkyLiveSession.open(gm, s.server, level, new UUID(427, 51), tempo);
+            next.tick(gm, level, start);
+            next.close(s.server);
+            check(level.getBlockState(altar).is(Blocks.STONE) && java.nio.file.Files.isRegularFile(journal)
+                    && java.nio.file.Files.readString(manifest).contains(live.session().toString()),
+                    "preserve foreign block and original recovery owner across a second room");
+        } finally {
+            level.setBlockAndUpdate(altar, Blocks.AIR.defaultBlockState());
+        }
+        SkyLiveSession.recoverOrphaned(s.server);
+        check(java.nio.file.Files.notExists(manifest) && java.nio.file.Files.notExists(journal),
+                "replay interrupted construction after obstruction clears");
+    }
+
     /** Verify room Realmfall toggle (default OFF, host enables ON -> live SkyLiveSession arrives at 4200t -> clean restore on lobby reset). */
     private static void verifyLiveRoomSession(ArenaFixtureChecks.Suite s, boolean cherry) throws Exception {
         var gm = GameManager.get();
@@ -250,13 +282,14 @@ public final class RealmfallChecks {
             check(gm.getPhase() == GameManager.Phase.PLAYING && GameManager.isLiveRealmfall()
                     && GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
                     "live realmfall armed on PLAYING before arrival");
+            interruptedArrival(s, cherry, altarFloor);
             long start = gm.getMatchStartTime();
             s.clock(start + 3600);
             gm.settleCloudforge(level);
             check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
                     "live realmfall prepares at 3600t without early install");
-            long buildStart = start + com.myriad.game.realm.SkyLiveSession.ARRIVE_TICKS
-                    - com.myriad.game.realm.SkyLiveSession.BUILD_LEAD_TICKS;
+            long buildStart = start + SkyLiveSession.ARRIVE_TICKS
+                    - SkyLiveSession.BUILD_LEAD_TICKS;
             // Tick through the first 10 ticks of progressive bottom-to-top build:
             // lower stairs rise first while the upper altar floor (Y=102) is still unplaced.
             for (int t = 0; t < 10; t++) {
@@ -266,14 +299,20 @@ public final class RealmfallChecks {
             check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor)
                     && java.nio.file.Files.isRegularFile(manifest),
                     "bottom-to-top progressive build stages lower blocks before upper altar floor");
-            for (int t = 10; t <= com.myriad.game.realm.SkyLiveSession.BUILD_LEAD_TICKS + 20
-                    && GameManager.skyBattle() == null; t++) {
+            for (int t = 10; t < SkyLiveSession.BUILD_LEAD_TICKS; t++) {
                 s.clock(buildStart + t);
                 gm.settleCloudforge(level);
+                check(GameManager.skyBattle() == null && GameManager.skyCamps() == null,
+                        "Sky City activated before 4200t at " + (level.getGameTime() - start));
             }
+            check(!level.isEmptyBlock(altarFloor) && com.myriad.game.realm.SkyCity.active(level) == null
+                    && com.myriad.game.realm.SkyGarden.activeFerry(level) == null,
+                    "static terrain must finish before arrival with ferries still disabled");
+            s.clock(start + SkyLiveSession.ARRIVE_TICKS);
+            gm.settleCloudforge(level);
             check(GameManager.skyBattle() != null && GameManager.skyCamps() != null
                     && !level.isEmptyBlock(altarFloor) && java.nio.file.Files.isRegularFile(manifest),
-                    "live realmfall finishes bottom-to-top Sky City, SkyBattle, SkyCamps and manifest by 4200t");
+                    "live realmfall finishes bottom-to-top Sky City, SkyBattle, SkyCamps and manifest at 4200t");
             gm.resetToLobby(s.server, false);
             check(!GameManager.isLiveRealmfall() && !gm.isRealmfallRequested()
                     && GameManager.skyBattle() == null && GameManager.skyCamps() == null

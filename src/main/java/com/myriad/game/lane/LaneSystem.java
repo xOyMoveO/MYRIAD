@@ -144,6 +144,7 @@ public final class LaneSystem {
             state.skyWinged = false;
             state.skyEscort = null;
             state.skyEscortIndex = 0;
+            state.skyEscortActive = false;
             if (state.entity instanceof LaneMinionEntity m) {
                 m.setSkyWinged(false);
                 m.setAirborne(false);
@@ -1235,9 +1236,13 @@ public final class LaneSystem {
             if (state.offLaneLastPos == null || minion.position().distanceToSqr(state.offLaneLastPos) > 0.25) {
                 state.offLaneLastPos = minion.position();
                 state.offLaneStallTicks = 0;
-            } else if (++state.offLaneStallTicks >= 60) {
+            } else if (++state.offLaneStallTicks >= 60
+                    && FlatLaneNavigation.walkable(level, minion, laneReturn.subtract(minion.position()))) {
                 // Rescue any minion physically wedged behind jungle terrain back onto the clear mid-lane return point.
-                minion.teleportTo(laneReturn.x, laneReturn.y + 0.1, laneReturn.z);
+                Vec3 offset = laneReturn.subtract(minion.position());
+                Vec3 safe = minion.position().add(FlatLaneNavigation.supported(level, minion, offset));
+                minion.teleportTo(safe.x, safe.y, safe.z);
+                minion.resetFallDistance();
                 minion.setDeltaMovement(Vec3.ZERO);
                 state.navigation.clear();
                 state.offLaneStallTicks = 0;

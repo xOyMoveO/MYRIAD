@@ -2,6 +2,7 @@ package com.myriad.mixin.client;
 
 import com.myriad.client.input.LeapMotionClient;
 import com.myriad.client.input.ScriptedView;
+import com.myriad.game.realm.SkyGravity;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -35,14 +36,12 @@ abstract class LocalLeapTravelMixin {
         if (!((Object) this instanceof LocalPlayer player)) return;
         if (player.onGround() || player.isInWater() || player.isFallFlying() || player.isPassenger()) return;
         var frame = com.myriad.client.render.SkyBattleView.current();
-        if (frame == null) return;
-        double grav = player.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.GRAVITY);
-        if (grav >= 0.079) return;
+        if (frame == null || !SkyGravity.freeTravel(player) || player.getAbilities().flying) return;
         Vec3 v = player.getDeltaMovement();
         double vy = v.y;
-        if (com.myriad.game.realm.SkyGravity.tide(frame.tick()) == com.myriad.game.realm.SkyGravity.Tide.WEIGHTLESS
+        if (SkyGravity.tide(frame.tick()) == SkyGravity.Tide.WEIGHTLESS
                 && frame.action() != com.myriad.network.payload.SkyBattlePayload.Action.FOLD) {
-            vy = Math.min(0.18, vy + 0.045);
+            vy = SkyGravity.updraft(vy);
         }
         double vx = v.x, vz = v.z;
         double inLen2 = input.x * input.x + input.z * input.z;
@@ -54,7 +53,7 @@ abstract class LocalLeapTravelMixin {
             double dirX = ix * cos - iz * sin;
             double dirZ = iz * cos + ix * sin;
             // Match normal ground cruise speed (~2.15 * movementSpeed, capped so low-G never becomes a speed exploit).
-            double targetSpeed = player.getSpeed() * 2.15;
+            double targetSpeed = player.getSpeed() * 2.15 * Math.min(1.0, norm);
             double curHoriz = Math.hypot(vx, vz);
             if (curHoriz < targetSpeed) {
                 double blended = Math.min(targetSpeed, curHoriz + (targetSpeed - curHoriz) * 0.35);

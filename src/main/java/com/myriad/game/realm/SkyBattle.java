@@ -1,6 +1,7 @@
 package com.myriad.game.realm;
 
 import com.myriad.combat.DamageCalc;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.combat.NpcCombat;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.CloudforgeEvents;
@@ -443,24 +444,20 @@ public final class SkyBattle {
             }
         }
         var carrierPlayer=state.phase()==Phase.HELD && state.owner()!=null ? players.get(state.owner()) : null;
-        int carrierId=carrierPlayer!=null ? carrierPlayer.getId() : -1;
-        if (carrierPlayer!=null && tick%4==0) {
-            double angle=(tick*.28)%Math.TAU;
-            double cx=carrierPlayer.getX(), cy=carrierPlayer.getY()+carrierPlayer.getBbHeight()+.85, cz=carrierPlayer.getZ();
-            for (var viewer : players.values()) {
-                if (viewer instanceof com.myriad.game.ai.AiHeroPlayer) continue;
-                if (viewer!=carrierPlayer && gm.queueFaction(viewer.getUUID())!=state.team()
-                        && !com.myriad.game.lane.VisionSystem.canSee(viewer,carrierPlayer)) continue;
-                level.sendParticles(viewer,ParticleTypes.END_ROD,false,false,cx+Math.cos(angle)*.55,cy,cz+Math.sin(angle)*.55,2,.04,.05,.04,.01);
-                level.sendParticles(viewer,ParticleTypes.END_ROD,false,false,cx-Math.cos(angle)*.55,cy,cz-Math.sin(angle)*.55,2,.04,.05,.04,.01);
-                level.sendParticles(viewer,ParticleTypes.ELECTRIC_SPARK,false,false,cx,carrierPlayer.getY()+.25,cz,3,.35,.10,.35,.02);
-            }
-        }
         strike=encounter.strike();
         for (var seat:seats) {
             var id=seat.id();
             var player=players.get(id);
             if (player==null) continue;
+            // Re-evaluate before frame throttling so the first hidden tick revokes the entity id.
+            int carrierId=carrierPlayer!=null && VisionSystem.canSee(player,carrierPlayer) ? carrierPlayer.getId() : -1;
+            if (carrierId>=0 && tick%4==0 && !(player instanceof com.myriad.game.ai.AiHeroPlayer)) {
+                double angle=(tick*.28)%Math.TAU;
+                double cx=carrierPlayer.getX(), cy=carrierPlayer.getY()+carrierPlayer.getBbHeight()+.85, cz=carrierPlayer.getZ();
+                level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx+Math.cos(angle)*.55,cy,cz+Math.sin(angle)*.55,2,.04,.05,.04,.01);
+                level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx-Math.cos(angle)*.55,cy,cz-Math.sin(angle)*.55,2,.04,.05,.04,.01);
+                level.sendParticles(player,ParticleTypes.ELECTRIC_SPARK,false,false,cx,carrierPlayer.getY()+.25,cz,3,.35,.10,.35,.02);
+            }
             var action=option(state,id,actors.get(id),player);
             int antiAir=towerDefense.lockTicks(id);
             var last=frames.get(id);

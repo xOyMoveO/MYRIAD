@@ -508,7 +508,7 @@ public final class SkyShuttle {
         if (wreckTerrain != null && !Files.notExists(wreckJournal)) wreckTerrain.releaseAfterSave();
         wreckReserved = false;
         wreckActive = false;
-        terrain.releaseAfterSave();
+        terrain.forDeckRecovery().releaseAfterSave();
     }
 
     public TerrainPatch.Result cleanup() throws IOException {
@@ -523,7 +523,7 @@ public final class SkyShuttle {
         }
         wreckActive = false;
         wreckReserved = false;
-        var deckResult = terrain.restore();
+        var deckResult = terrain.forDeckRecovery().restore();
         return wreckClean ? deckResult : TerrainPatch.Result.QUARANTINED;
     }
 }

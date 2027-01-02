@@ -74,6 +74,10 @@ final class SkyHuntChecks {
         var stand = bird.position();
         var rider = s.players.getFirst();
         rider.setPos(stand.add(-1.6,0,0));
+        var observations = MonsterManager.campSnapshotsFor(s.server.overworld(), GameManager.get().factionOf(rider));
+        var seen = observations.stream().filter(c -> bird.getUUID().equals(c.entityId())).findFirst().orElseThrow();
+        s.check(seen.marker().equals(stand) && rider.position().distanceToSqr(seen.marker()) < 17 * 17,
+                "sky camp leash must use its platform, not the original ground marker");
         int landings = 0;
         for (int i=1; i<=120; i++) {
             s.clock(++now);

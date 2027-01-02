@@ -102,7 +102,7 @@ public final class AiPerceptionBuilder {
             camps.add(new AiObservation.CampView(
                     c.entityId(), c.spawnPointId(), c.typeId(), c.riftCrab(),
                     c.pos(), c.alive(), c.health(), c.maxHealth(), c.respawnAtTick(),
-                    MonsterManager.campMarker(c.spawnPointId(), c.pos()), progress));
+                    c.marker(), progress));
         }
 
         List<AiObservation.ObjectiveView> objectives = duel ? List.of() : objectives(level, self, myFaction);

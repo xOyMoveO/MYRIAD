@@ -179,6 +179,15 @@ public final class SkyRouteAI {
     /** Return false on the ground if ordinary tactics should resume. Never take a direct line
      * from under a bridge to a point above it or steer over an uncommitted column. */
     public boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now) {
+        return travel(hero,view,cherry,up,slot,now,false);
+    }
+
+    boolean climbToCamp(ServerPlayer hero, AiObservation view, boolean cherry, int pad, long now) {
+        return travel(hero,view,cherry,true,pad,now,!cherry);
+    }
+
+    private boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now,
+                           boolean requireWing) {
         var feet=hero.position();
         var paths=trialPaths!=null ? trialPaths : cherry ? GARDEN : CITY;
         int side=view.self().faction()==Faction.GUARDIAN ? -1 : 1;
@@ -192,9 +201,9 @@ public final class SkyRouteAI {
                 path=null;
                 return false;
             }
-            if (path==null || now%16==index(hero)
+            if (path==null || requireWing && path.north!=(slot==0) || now%16==index(hero)
                     && !path.clear(hero.level(),0,path.steps.size()-1)) {
-                path=entrance(hero,view,paths,side,slot);
+                path=entrance(hero,view,paths,side,slot,requireWing);
                 if (path==null) {
                     retryAt=now+20;
                     return false;
@@ -266,12 +275,12 @@ public final class SkyRouteAI {
         return true;
     }
 
-    private static Path entrance(ServerPlayer hero,AiObservation view,List<Path> paths,int side,int slot) {
+    private static Path entrance(ServerPlayer hero,AiObservation view,List<Path> paths,int side,int slot,boolean requireWing) {
         var grid=AiArenaNavGrid.active();
         Path best=null;
         double cost=Double.MAX_VALUE;
         for (var option:paths) {
-            if (option.side!=side || !option.clear(hero.level(),0,option.steps.size()-1)) continue;
+            if (option.side!=side || requireWing && option.north!=(slot==0) || !option.clear(hero.level(),0,option.steps.size()-1)) continue;
             var foot=option.steps.getFirst();
             double d=grid==null ? hero.position().distanceTo(foot) : grid.estimateWalkDistance(hero.position(),foot,view);
             if (option.north!=(slot==0)) d+=15;

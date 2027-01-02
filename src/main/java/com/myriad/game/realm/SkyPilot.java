@@ -147,13 +147,9 @@ public final class SkyPilot {
         }
         if (frame.phase()!=Phase.CORE || !inside) contested=0;
         if (!contest && frame.action()==Action.CANCEL) press(hero,frame,Action.CANCEL);
+        if (frame.cherry() && exitCherryTerrace(hero,now)) return true;
         if (route.travel(hero,view,frame.cherry(),contest,policy.slot(),now)) return true;
         if (contest) return false;
-        // Never leave a non-contesting hero stranded up on an elevated sky deck/altar edge.
-        if (feet.y>=88.0) {
-            if (frame.cherry() && exitCherryTerrace(hero,now)) return true;
-            if (route.travel(hero,view,frame.cherry(),false,policy.slot(),now)) return true;
-        }
         if (frame.carrier() && frame.phase()==Phase.HELD) {
             switch (frame.action()) {
                 case SPRING,FORGE,MID -> {
@@ -215,7 +211,7 @@ public final class SkyPilot {
 
     private static Vec3 skyCampPad(boolean cherry, int side, int slot) {
         if (cherry) return SkyGarden.campPad(side, Math.clamp(slot, 0, 2));
-        return slot == 0 ? new Vec3(side * 30.5, 95.0, -27.5) : new Vec3(side * 30.5, 94.0, 29.5);
+        return new Vec3(side * 30 + .5, slot == 0 ? 95 : 94, slot == 0 ? -27.5 : 29.5);
     }
 
     /** Opportunistically climb to and farm public friendly-wing sky camp pads during SEALED/SPENT
@@ -228,8 +224,7 @@ public final class SkyPilot {
                 && o.faction() == view.self().faction() && o.hpRatio() < 0.35f)
                 || view.visibleEnemies().stream().anyMatch(e -> e.pos().distanceToSqr(feet) <= 13 * 13);
         boolean healthy = !policy.withdraw() && hero.getHealth() >= hero.getMaxHealth() * (activePad >= 0 ? 0.38f : 0.60f);
-        boolean eligible = policy.slot() == 0 && !policy.easy()
-                && view.self().role() != com.myriad.game.ai.AiHeroPool.Role.SUPPORT
+        boolean eligible = policy.campLeader() && !policy.easy()
                 && frame.tick() >= RealmClock.Stage.ARRIVAL.tick + 200
                 && healthy && !baseDanger;
 
@@ -268,9 +263,13 @@ public final class SkyPilot {
         }
 
         Vec3 pad = skyCampPad(frame.cherry(), side, activePad);
+        // The two Cloudforge camps are separated by open air. Re-enter from the correct stairs.
+        if (!frame.cherry() && feet.y >= 86 && Math.abs(feet.z - pad.z) > 8) {
+            return descendFromSky(hero, frame, view, now);
+        }
         // Climb up from ground using surveyed SkyRouteAI stairs/bridges.
         if (feet.y < (frame.cherry() ? 101.0 : 92.5)) {
-            return route.travel(hero, view, frame.cherry(), true, frame.cherry() ? 0 : activePad, now);
+            return route.climbToCamp(hero, view, frame.cherry(), activePad, now);
         }
 
         // Elevated on the sky floor: check if a real team-visible alive sky camp is right here.

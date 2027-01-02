@@ -219,7 +219,7 @@ public final class SkyView {
             if (live==null || live.level!=level || !live.top.equals(center)
                     || live.quality!=quality || live.reduced!=reduced)
                 live=new SkyView(level,center,quality,reduced);
-            SkyBattleView.collect(context,camera,battle);
+            SkyBattleView.collect(context,camera,battle,reduced);
             if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN)
                 live.submitWarden(context,camera);
             live.skyline(context,camera,battle);

@@ -47,6 +47,9 @@ public final class SkyLiveSession {
     private final boolean northFirst;
     private boolean prepared;
     private boolean building;
+    private boolean terrainReady;
+    private boolean ownsManifest;
+    private long lastStep = Long.MIN_VALUE;
     private boolean installed;
     private boolean awakeningActive;
     private boolean closed;
@@ -96,27 +99,26 @@ public final class SkyLiveSession {
     public UUID session() { return session; }
 
     public void tick(GameManager gm, ServerLevel activeLevel, long elapsed) {
-        if (closed || aborted || activeLevel != level || gm.getPhase() != GameManager.Phase.PLAYING) return;
+        if (closed || aborted || installed || activeLevel != level || elapsed <= lastStep
+                || gm.getPhase() != GameManager.Phase.PLAYING) return;
+        lastStep = elapsed;
         if (elapsed >= ARRIVE_TICKS - PREPARE_LEAD_TICKS && !prepared) {
             prepare(gm);
         }
-        if (installed) return;
         long buildStart = ARRIVE_TICKS - BUILD_LEAD_TICKS;
         if (elapsed < buildStart) return;
         if (building) {
             stepMaterializing(gm, elapsed);
             return;
         }
-        if (elapsed == buildStart || elapsed == ARRIVE_TICKS || elapsed % 20 == 0) {
-            if (!beginMaterializing(gm)) {
-                if (++refused > 10) {
-                    aborted = true;
-                    cleanupPartial();
-                    gm.announceRealmfall(Component.translatable("realmfall.sky.live_obstructed"));
-                    Myriad.LOGGER.warn("[realmfall-live] Sky City arrival obstructed after retries; continuing classic match");
-                }
-            }
-        }
+        if (elapsed % 20 == 0 && !beginMaterializing(gm) && !aborted && ++refused > 10) abort(gm);
+    }
+
+    private void abort(GameManager gm) {
+        aborted = true;
+        if (ownsManifest) restoreOwned(server);
+        gm.announceRealmfall(Component.translatable("realmfall.sky.live_obstructed"));
+        Myriad.LOGGER.warn("[realmfall-live] Sky City arrival aborted; continuing classic match");
     }
 
     private void prepare(GameManager gm) {
@@ -137,14 +139,17 @@ public final class SkyLiveSession {
 
     /** Begin bottom-to-top progressive Sky City manifestation over ~5-6 seconds so the map never stutters. */
     private boolean beginMaterializing(GameManager gm) {
-        if (!prepared) prepare(gm);
+        // A previous failed restore must remain recoverable even if another room starts.
+        if (!Files.notExists(root.resolve(MANIFEST))) return false;
         try {
             var manifest = new LiveManifest(1, session, level.dimension().identifier().toString(),
                     cherry, strong, northFirst);
             RealmFile.write(root.resolve(MANIFEST), manifest);
+            ownsManifest = true;
             boolean started = cherry ? garden.beginProgressive() : city.beginProgressive();
             if (!started) {
                 Files.deleteIfExists(root.resolve(MANIFEST));
+                ownsManifest = false;
                 return false;
             }
             building = true;
@@ -157,36 +162,37 @@ public final class SkyLiveSession {
             return true;
         } catch (IOException | RuntimeException e) {
             Myriad.LOGGER.error("[realmfall-live] failed to start Sky City materialization", e);
-            cleanupPartial();
+            abort(gm);
             return false;
         }
     }
 
     private void stepMaterializing(GameManager gm, long elapsed) {
         try {
-            buildTicks++;
-            var step = cherry ? garden.stepProgressive(CELLS_PER_TICK) : city.stepProgressive(CELLS_PER_TICK);
-            if (step == RealmTerrain.Step.WORKING) {
-                emitRisingFx();
-                return;
-            }
-            if (step == RealmTerrain.Step.FAILED) {
-                building = false;
-                cleanupPartial();
-                if (++refused > 10) {
-                    aborted = true;
-                    gm.announceRealmfall(Component.translatable("realmfall.sky.live_obstructed"));
-                    Myriad.LOGGER.warn("[realmfall-live] Sky City materialization obstructed; continuing classic match");
+            if (!terrainReady) {
+                buildTicks++;
+                var step = cherry ? garden.stepProgressive(CELLS_PER_TICK) : city.stepProgressive(CELLS_PER_TICK);
+                if (step == RealmTerrain.Step.WORKING) {
+                    emitRisingFx();
+                    return;
                 }
+                if (step == RealmTerrain.Step.FAILED) {
+                    abort(gm);
+                    return;
+                }
+                terrainReady = true;
+            }
+            if (elapsed < ARRIVE_TICKS) return;
+            if (!(cherry ? gardenFerry.begin() : city.activate())) {
+                abort(gm);
                 return;
             }
+            finishActivation(gm, elapsed);
             building = false;
             installed = true;
-            finishActivation(gm, elapsed);
         } catch (IOException | RuntimeException e) {
             Myriad.LOGGER.error("[realmfall-live] failed during Sky City materialization", e);
-            building = false;
-            cleanupPartial();
+            abort(gm);
         }
     }
 
@@ -208,11 +214,6 @@ public final class SkyLiveSession {
 
     private void finishActivation(GameManager gm, long elapsed) throws IOException {
         if (cherry) com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
-        if (cherry && gardenFerry != null && !gardenFerry.begin()) {
-            Myriad.LOGGER.warn("[realmfall-live] Cherry cross-span ferry obstructed; rolling back Sky City arrival");
-            cleanupPartial();
-            return;
-        }
         if (awakening != null) {
             awakeningActive = awakening.install(elapsed);
             if (!awakeningActive) {
@@ -229,37 +230,6 @@ public final class SkyLiveSession {
         gm.announceRealmfall(Component.translatable("realmfall.sky.live_arrived"));
         Myriad.LOGGER.info("[realmfall-live] activated Sky City match={} cherry={} strong={} at={} buildTicks={}",
                 session, cherry, awakeningActive, elapsed, buildTicks);
-    }
-
-    private void cleanupPartial() {
-        try {
-            if (awakeningActive && awakening != null) {
-                awakening.restore();
-                awakeningActive = false;
-            }
-            if (gardenFerry != null) gardenFerry.cleanup();
-            if (city != null) city.cleanup();
-            if (garden != null) {
-                SkyFortress.recover(root, level, session, true, false);
-                garden.restore();
-            }
-            if (installed || building) {
-                server.saveEverything(true, true, true);
-                if (awakening != null && Files.isRegularFile(root.resolve("sky-awakening.json"))) awakening.releaseAfterSave();
-                if (gardenFerry != null) gardenFerry.releaseAfterSave();
-                if (city != null) city.releaseAfterSave();
-                if (garden != null) {
-                    SkyFortress.recover(root, level, session, true, true);
-                    garden.releaseAfterSave();
-                }
-            }
-            Files.deleteIfExists(root.resolve(MANIFEST));
-        } catch (IOException ex) {
-            Myriad.LOGGER.error("[realmfall-live] partial cleanup retained journals for startup recovery", ex);
-        } finally {
-            building = false;
-            installed = false;
-        }
     }
 
     /** Evacuate any remaining live participants from elevated sky terrain before restoring blocks. */
@@ -281,10 +251,11 @@ public final class SkyLiveSession {
     public void close(MinecraftServer activeServer) {
         if (closed) return;
         closed = true;
-        if (!installed && !building) {
-            try { Files.deleteIfExists(root.resolve(MANIFEST)); } catch (IOException ignored) {}
-            return;
-        }
+        if (ownsManifest) restoreOwned(activeServer);
+    }
+
+    /** Share the same save barrier and quarantine rules for partial builds and completed matches. */
+    private void restoreOwned(MinecraftServer activeServer) {
         evacuateElevatedPlayers();
         boolean allClean = true;
         try {
@@ -293,7 +264,8 @@ public final class SkyLiveSession {
                 awakeningActive = false;
             }
             if (city != null) allClean &= city.cleanup();
-            if (gardenFerry != null) allClean &= gardenFerry.cleanup();
+            boolean hasFerry = gardenFerry != null && Files.isRegularFile(root.resolve("garden-ferry.json"));
+            if (hasFerry) allClean &= gardenFerry.cleanup();
             if (garden != null) {
                 allClean &= SkyFortress.recover(root, level, session, true, false);
                 allClean &= garden.restore() == CLEAN;
@@ -304,12 +276,13 @@ public final class SkyLiveSession {
                 if (saved) {
                     if (awakening != null && Files.isRegularFile(root.resolve("sky-awakening.json"))) awakening.releaseAfterSave();
                     if (city != null) city.releaseAfterSave();
-                    if (gardenFerry != null) gardenFerry.releaseAfterSave();
+                    if (hasFerry) gardenFerry.releaseAfterSave();
                     if (garden != null) {
                         SkyFortress.recover(root, level, session, true, true);
                         garden.releaseAfterSave();
                     }
                     Files.deleteIfExists(root.resolve(MANIFEST));
+                    ownsManifest = false;
                     Myriad.LOGGER.info("[realmfall-live] cleanly restored and released Sky City match={}", session);
                 } else {
                     Myriad.LOGGER.error("[realmfall-live] world save returned false; keeping journals for recovery");
@@ -317,7 +290,7 @@ public final class SkyLiveSession {
             } else {
                 Myriad.LOGGER.error("[realmfall-live] Sky City restoration incomplete; keeping journals for recovery");
             }
-        } catch (IOException e) {
+        } catch (IOException | RuntimeException e) {
             Myriad.LOGGER.error("[realmfall-live] Sky City cleanup failed; keeping journals for recovery", e);
         } finally {
             building = false;

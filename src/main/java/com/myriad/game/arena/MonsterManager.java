@@ -242,7 +242,7 @@ public final class MonsterManager {
             boolean alive,
             float health,
             float maxHealth,
-            long respawnAtTick) {}
+            long respawnAtTick, Vec3 marker) {}
 
     /** Optional macro-only feed. No combat body, attack flag, damage, claimant or live position.
      * Zero means occupied, positive values are availability ticks rounded up to a second. */
@@ -289,7 +289,8 @@ public final class MonsterManager {
             Vec3 pos = s.entity.position();
             boolean crab = s.type == MonsterType.CHERRY_RIFT_CRAB;
             out.add(new CampSnapshot(entry.getKey(), s.spawnPointId, s.type.getId(), crab,
-                    pos, true, s.modHealth, s.modMaxHealth, -1L));
+                    pos, true, s.modHealth, s.modMaxHealth, -1L,
+                    s.sky == null ? campMarker(s.spawnPointId, pos) : s.sky.feet()));
         }
         for (var entry : RESPAWN.entrySet()) {
             PendingRespawn p = entry.getValue();
@@ -301,7 +302,7 @@ public final class MonsterManager {
             if (visibleTimer) {
                 if (p.pointId != null) reportedPointIds.add(p.pointId);
                 out.add(new CampSnapshot(null, p.pointId, p.type.getId(), crab,
-                        Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at));
+                        Vec3.atCenterOf(entry.getKey()), false, 0f, 0f, p.at, Vec3.atBottomCenterOf(entry.getKey())));
             }
         }
         long matchStart = activeMatchStart;
@@ -325,7 +326,7 @@ public final class MonsterManager {
                 Vec3 sitePos = skyCamps != null ? skyCamps.publicSitePos(point.id, elapsed) : null;
                 if (sitePos == null) sitePos = Vec3.atBottomCenterOf(point.pos);
                 out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
-                        sitePos, false, 0f, 0f, spawnAt));
+                        sitePos, false, 0f, 0f, spawnAt, sitePos));
             }
         }
         return List.copyOf(out);

@@ -433,11 +433,11 @@ public final class SkyBattleView {
         });
     }
 
-    static void collect(LevelRenderContext context, Vec3 camera, SkyBattlePayload f) {
+    static void collect(LevelRenderContext context, Vec3 camera, SkyBattlePayload f, boolean reduced) {
         if (f==null) return;
         float partial=context.levelState().worldPartialTicks;
         long now=level!=null ? level.getGameTime() : f.tick();
-        double spin=((now%3600)+partial)*.08;
+        double spin=reduced ? 0 : ((now%3600)+partial)*.08;
         double bob=Math.sin(spin*1.5)*.08;
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
             var map=layout(f.cherry());
@@ -625,11 +625,15 @@ public final class SkyBattleView {
             for (var pulse : PULSES) {
                 double age=(now-pulse.startTick())+partial;
                 if (age<0 || age>12) continue;
-                double t=age/12.0;
+                double t=reduced ? .55 : age/12.0;
                 var pp=pulse.pos().subtract(camera);
                 if (pp.lengthSqr()>96*96) continue;
                 double rad=.42+t*(pulse.maxRadius()-.42);
                 double w=Math.max(.025,.16*(1-t));
+                if (reduced) {
+                    new SkyView.Halo(pose,buf,pp).band(rad,.08,0,0,36,pulse.color());
+                    continue;
+                }
                 int ringColor=t<.28 ? FLASH : pulse.color();
                 var wave=new SkyView.Halo(pose,buf,pp);
                 wave.band(rad,w,0,spin*1.5,36,ringColor);

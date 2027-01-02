@@ -77,7 +77,7 @@ public final class MapSight {
         for (var info : MonsterManager.campSnapshotsFor(level, team)) {
             var site = sites.get(info.spawnPointId());
             if (site == null || site.largeRandom() || !info.alive() && info.respawnAtTick() <= level.getGameTime()) continue;
-            float x = site.pos().getX() + .5f, z = site.pos().getZ() + .5f;
+            float x = (float) info.marker().x, z = (float) info.marker().z;
             if (!inside(projection, x, z)) continue;
             // Ordinary sites only reveal an observed monster or a visible respawn stand, never a first-spawn schedule.
             if (!site.boss() && !info.alive() && !MonsterManager.observedTimer(level, team, site.id())) continue;

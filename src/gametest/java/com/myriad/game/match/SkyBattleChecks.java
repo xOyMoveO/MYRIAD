@@ -270,7 +270,18 @@ final class SkyBattleChecks {
         suite.check(a.getUUID().equals(battle.snapshot().owner()),"unique award");
         suite.check(battle.frame(a.getUUID())!=null && battle.frame(a.getUUID()).carrierId()==a.getId()
                 && battle.frame(b.getUUID())!=null && battle.frame(b.getUUID()).carrierId()==a.getId(),
-                "carrier entity id broadcast to both teams during HELD");
+                "carrier entity id visible at close range during HELD");
+        a.setInvisible(true);
+        try {
+            advance(1);
+            suite.check(!com.myriad.game.lane.VisionSystem.canSee(b,a)
+                    && battle.frame(b.getUUID()).carrierId()==-1 && battle.frame(a.getUUID()).carrierId()==a.getId(),
+                    "revoke hidden carrier immediately for opponent only");
+        } finally {
+            a.setInvisible(false);
+        }
+        advance(1);
+        suite.check(battle.frame(b.getUUID()).carrierId()==a.getId(), "reveal carrier on regaining sight");
         use(a,Action.RESTART);
         suite.check(battle.snapshot().restored(),"restarted city");
         advance(16);

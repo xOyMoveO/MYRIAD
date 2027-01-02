@@ -15,6 +15,7 @@ public final class SkyPolicy {
     private long defendUntil;
     private int slot;
     private boolean withdraw;
+    private boolean campLeader;
 
     public AiObservation observe(ServerPlayer hero,long now) {
         var seat=MatchControl.decisionSeat(hero.getUUID());
@@ -26,6 +27,7 @@ public final class SkyPolicy {
         if (delayed==null) return null;
         var view=delayed.withSelf(raw.self());
         int rank=0, bots=1, humansAbove=0;
+        campLeader = view.self().role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT;
         for (var ally:view.allies()) {
             if (!ally.alive()) continue;
             var other=MatchControl.decisionSeat(ally.id());
@@ -36,7 +38,10 @@ public final class SkyPolicy {
             bots++;
             // Prefer a capable leader. Easy seats follow the rotation instead of leading a hard seat.
             if (other.difficulty().ordinal()>seat.difficulty().ordinal()
-                    || other.difficulty()==seat.difficulty() && other.seatIndex()<seat.seatIndex()) rank++;
+                    || other.difficulty()==seat.difficulty() && other.seatIndex()<seat.seatIndex()) {
+                rank++;
+                if (ally.role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT) campLeader=false;
+            }
         }
         slot=rank;
         int available=bots==1 ? 1 : bots-1;
@@ -71,5 +76,6 @@ public final class SkyPolicy {
     public boolean easy() { return reaction.difficulty()==AiDifficulty.EASY; }
     public boolean hard() { return reaction.difficulty()==AiDifficulty.HARD; }
     public boolean withdraw() { return withdraw; }
+    boolean campLeader() { return campLeader; }
     public int slot() { return slot; }
 }

@@ -204,7 +204,7 @@ public final class RealmTerrain {
 
     /** Reserve all cells and prepare bottom-to-top progressive installation to avoid single-tick map stutter. */
     public boolean beginProgressive() throws IOException {
-        if (staging || !reserve()) return false;
+        if (staging || !reserveMoving()) return false;
         staged = expected.cells.stream()
                 .sorted(java.util.Comparator.comparingInt(Cell::y)
                         .thenComparingInt(c -> c.x() * c.x() + c.z() * c.z()))
@@ -232,25 +232,11 @@ public final class RealmTerrain {
         int limit = Math.max(1, budget);
         var deck = ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
         int doneThisTick = 0;
-        int deferredToCheck = deferred.size();
-        for (int i = 0; i < deferredToCheck && doneThisTick < limit; i++) {
-            Cell cell = deferred.pollFirst();
-            if (cell == null) break;
-            if (!writable(cell.pos()) || !original(cell)) {
-                return abortProgressive();
-            }
-            if (!level.getEntitiesOfClass(Entity.class, new AABB(cell.pos()).expandTowards(0, .1, 0)).isEmpty()) {
-                deferred.addLast(cell);
-                continue;
-            }
-            if (!place(level, cell.pos(), cell.tile.state) || !placed(cell)) return abortProgressive();
-            deck.put(cell.pos(), new Support(path, expected.match, cell.tile, false));
-            lastPlaced = cell.pos();
-            placedCount++;
-            doneThisTick++;
-        }
-        while (cursor < staged.size() && doneThisTick < limit) {
-            Cell cell = staged.get(cursor++);
+        int retries = deferred.size();
+        // Bound checks as well as writes, even if an entire row is occupied.
+        for (int i = 0; i < limit && (retries > 0 || cursor < staged.size()); i++) {
+            Cell cell = retries > 0 ? deferred.removeFirst() : staged.get(cursor++);
+            if (retries > 0) retries--;
             if (!writable(cell.pos()) || !original(cell)) {
                 return abortProgressive();
             }
@@ -282,7 +268,7 @@ public final class RealmTerrain {
         staging = false;
         staged = null;
         deferred.clear();
-        try { restore(); } catch (IOException ignored) {}
+        // The session owns rollback, verification and the save barrier.
         return Step.FAILED;
     }
 
@@ -305,6 +291,17 @@ public final class RealmTerrain {
             }
             throw failure;
         }
+    }
+
+    /** Protocol 101 used quartz for this exact shuttle footprint. Rebuild both templates from
+     * trusted geometry. Restore/release still require full intent equality, including owner and map. */
+    RealmTerrain forDeckRecovery() throws IOException {
+        if (Files.notExists(path) || !expected.cells.stream().allMatch(c -> c.tile == Tile.DECK)) return this;
+        var saved = RealmFile.read(path, Intent.class);
+        if (expected.equals(saved)) return this;
+        var quartz = expected.cells.stream().map(c -> new Cell(c.x, c.y, c.z, Tile.MARBLE)).toList();
+        var previous = new RealmTerrain(path, level, expected.match, expected.map, quartz, authorized);
+        return previous.expected.equals(saved) ? previous : this;
     }
 
     /** Idempotent even when chunk writes reached disk in a different order from the intent. */

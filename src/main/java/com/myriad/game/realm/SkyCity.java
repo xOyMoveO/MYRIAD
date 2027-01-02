@@ -194,27 +194,8 @@ public final class SkyCity {
     public float buildProgress() { return masonry.progress(); }
     public BlockPos lastPlacedPos() { return masonry.lastPlacedPos(); }
 
-    public RealmTerrain.Step stepProgressive(int budget) throws IOException {
-        var step = masonry.stepProgressive(budget);
-        if (step == RealmTerrain.Step.WORKING) return step;
-        if (step == RealmTerrain.Step.FAILED) {
-            cleanup();
-            return RealmTerrain.Step.FAILED;
-        }
-        boolean complete = false;
-        try {
-            for (var ferry : ferries) {
-                if (!ferry.begin()) return RealmTerrain.Step.FAILED;
-            }
-            refresh();
-            ACTIVE.put(level, this);
-            active = true;
-            complete = true;
-            com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
-            return RealmTerrain.Step.DONE;
-        } finally {
-            if (!complete) cleanup();
-        }
+    public RealmTerrain.Step stepProgressive(int budget) {
+        return masonry.stepProgressive(budget);
     }
 
     public boolean install() throws IOException {
@@ -222,6 +203,12 @@ public final class SkyCity {
             return false;
         if (masonry.install()!=APPLIED) return false;
         owned = true;
+        return activate();
+    }
+
+    /** Only publish the ferries and navigation once both terrain and the arrival clock are ready. */
+    boolean activate() throws IOException {
+        if (!owned || active) return false;
         boolean complete = false;
         try {
             for (var ferry : ferries) {
