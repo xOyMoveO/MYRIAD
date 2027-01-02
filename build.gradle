@@ -113,6 +113,8 @@ loom {
                     throw new GradleException('Use -PmyriadClientChecksOnly with -PmyriadGameTests and no world test flags')
                 }
                 vmArg '-Dmyriad.clientChecksOnly=true'
+                if (providers.gradleProperty('myriadResourceAuditFull').isPresent()) vmArg '-Dmyriad.resourceAuditFull=true'
+                if (providers.gradleProperty('myriadResourceAuditOut').isPresent()) vmArg "-Dmyriad.resourceAuditOut=${providers.gradleProperty('myriadResourceAuditOut').get()}"
             }
             if (worldChecks) {
                 vmArg '-Dfabric.client.gametest'

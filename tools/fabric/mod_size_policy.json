@@ -69,7 +69,7 @@
       },
       {
         "name": "skill_icons",
-        "patterns": ["gui/sprites/skill_icons/**/*.png"],
+        "patterns": ["gui/skill_icons/**/*.png"],
         "mode": "png8",
         "dither": 0.5,
         "min_psnr": 30.5,
@@ -78,7 +78,7 @@
       },
       {
         "name": "hero_portraits",
-        "patterns": ["gui/sprites/portraits/*.png"],
+        "patterns": ["gui/portraits/*.png"],
         "mode": "png8",
         "dither": 0.5,
         "min_psnr": 36.0,
@@ -87,7 +87,10 @@
       },
       {
         "name": "skill_choice_tooltips",
-        "patterns": ["gui/sprites/skill_choice/**/*.png"],
+        "patterns": [
+          "gui/sprites/skill_choice/**/*.png",
+          "gui/skill_choice/tooltip/scene/*.png"
+        ],
         "mode": "png8",
         "dither": 0.5,
         "min_psnr": 35.0,
@@ -118,7 +121,7 @@
         "name": "gui_backgrounds_and_tutorials",
         "patterns": [
           "gui/tutorial/*.png",
-          "gui/sprites/xianxia/pick_background.png",
+          "gui/xianxia/pick_background.png",
           "gui/lobby/background.png",
           "gui/draft/background.png",
           "gui/lobby/map_*.png"
@@ -131,7 +134,7 @@
       },
       {
         "name": "large_vfx_atlases",
-        "patterns": ["particle/vfx/*.png"],
+        "patterns": ["particle/vfx/*.png", "vfx/*.png"],
         "mode": "png8",
         "dither": 0.5,
         "min_psnr": 36.0,

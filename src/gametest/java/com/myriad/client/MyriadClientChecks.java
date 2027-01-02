@@ -12,11 +12,13 @@ public final class MyriadClientChecks implements ClientModInitializer {
     @Override public void onInitializeClient() {
         ClientLifecycleEvents.CLIENT_STARTED.register(client -> {
             run();
-            if (Boolean.getBoolean("myriad.clientChecksOnly") && !InterfaceCapture.start()) client.stop();
+            if (Boolean.getBoolean("myriad.clientChecksOnly") && !InterfaceCapture.start()
+                    && !ResourceAuditChecks.startFull(client)) client.stop();
         });
     }
     private static void run() {
         var checks = new LinkedHashMap<String, java.util.function.Consumer<ClientAssertions>>();
+        checks.put("resource_audit", ResourceAuditChecks::verify);
         checks.put("ui_review", com.myriad.client.gui.UiReviewChecks::verify);
         checks.put("kill_feed", KillFeedClientChecks::verify);
         checks.put("flame_pipeline", FlamePipelineClientChecks::verify);

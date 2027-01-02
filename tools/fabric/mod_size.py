@@ -587,9 +587,9 @@ def audit_source_assets(policy: dict) -> dict:
             ):
                 if im.getchannel("A").getextrema()[0] == 255:
                     opaque_rgba.append({"path": rel, "bytes": len(raw), "size": list(im.size)})
-            if rel.startswith("gui/sprites/skill_icons/") and len(raw) > int(budgets["max_skill_icon_bytes"]):
+            if rel.startswith("gui/skill_icons/") and len(raw) > int(budgets["max_skill_icon_bytes"]):
                 oversized_icons.append({"path": rel, "bytes": len(raw)})
-            if rel.startswith("gui/sprites/portraits/") and len(raw) > int(budgets["max_portrait_bytes"]):
+            if rel.startswith("gui/portraits/") and len(raw) > int(budgets["max_portrait_bytes"]):
                 oversized_portraits.append({"path": rel, "bytes": len(raw)})
             if fnmatch(rel, "gui/lobby/mode_*.png") and max(im.size) > int(budgets["max_mode_card_edge"]):
                 oversized_modes.append({"path": rel, "size": list(im.size), "bytes": len(raw)})

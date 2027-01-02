@@ -22,7 +22,7 @@ class ModSizePolicyTests(unittest.TestCase):
         self.assertEqual(mod_size.select_png_rule("gui/lobby/mode_3v3.png", self.policy)["name"], "lobby_mode_cards")
         self.assertEqual(mod_size.select_png_rule("gui/astral/title.png", self.policy)["name"], "astral_scenes")
         self.assertEqual(
-            mod_size.select_png_rule("gui/sprites/skill_icons/generated/shuo/foo.png", self.policy)["name"],
+            mod_size.select_png_rule("gui/skill_icons/generated/shuo/foo.png", self.policy)["name"],
             "skill_icons",
         )
         self.assertEqual(mod_size.select_png_rule("environment/sky_helios.png", self.policy)["mode"], "lossless")

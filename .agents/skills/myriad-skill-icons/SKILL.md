@@ -26,7 +26,7 @@ Use this skill when the user asks to create, regenerate, or apply character skil
 ## Integration
 
 - Save the final files to:
-  `src/main/resources/assets/myriad/textures/gui/sprites/skill_icons/generated/<character-id>/`
+  `src/main/resources/assets/myriad/textures/gui/skill_icons/generated/<character-id>/`
 - Match filenames to the current `SkillIcon` mapping and lowercase skill IDs; use `passive.png` only where that existing mapping requires it. Keep distinct branch IDs mapped to the correct files.
 - Add or verify the matching `SkillIcon.GENERATED_ICON_PATHS` entries for every requested skill ID. Buff displays reuse the same mapping, so do not create separate Buff-only art.
 - Inspect the finished grid before cropping. Do not assume the generator produced mathematically equal-width cells: use the visible dark separator bands and each cell's complete outer metal border to measure the exact left/right bounds of all panels.

@@ -74,7 +74,7 @@
 
 1. 把「通用提示词」原文、一个参考段落、以及新角色的「Subject」依次拼成同一条提示词。角色段只写脸型/年龄、发型、衣装轮廓、主题色及一个配件或特效；镜头、光线和裁切不要每个角色自己改。
 2. 有旧头像时将它作为 Image 1 的身份参考，不让它决定新构图。首次设计角色时用「无旧头像」段；需要进一步对齐画风时，可另附本批任意成品作为风格参考，追加：`Use the additional MYRIAD portrait as a style reference only for face scale, block density, key lighting and backdrop quietness. Do not borrow that character’s face, hair, clothing or colors.`
-3. 验收方图、主体单一、无文字和内嵌边框。检查 40px 下的眼睛和头部轮廓；保持原色并导出不透明 sRGB 256×256 PNG，文件名用角色内部 ID，放到 `src/main/resources/assets/myriad/textures/gui/sprites/portraits/<id>.png`。UI 通过 `portraits/<id>` 自动加载。保留在 24px 和 40px 下仍能辨认的发型/轮廓，避免只靠背景颜色区分。
+3. 验收方图、主体单一、无文字和内嵌边框。检查 40px 下的眼睛和头部轮廓；保持原色并导出不透明 sRGB 256×256 PNG，文件名用角色内部 ID，放到 `src/main/resources/assets/myriad/textures/gui/portraits/<id>.png`。UI 通过 `textures/gui/portraits/<id>.png` 独立按需加载（不进入全局 GUI 图集）。保留在 24px 和 40px 下仍能辨认的发型/轮廓，避免只靠背景颜色区分。
 
 ## 通用提示词
 

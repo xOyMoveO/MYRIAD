@@ -55,7 +55,7 @@
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
 | `client/render/` | 异化补给与巡灯见 `CloudforgeOverlay` 和[舱灯模型生成器](../../tools/assets/models/build_sky_events.py)，天都预警与分层标记 `SkyView`、天庭与复苏演出 `SkyMemoryView`、天都分层特效 `SkyEffects` 与[图集生成器](../../tools/assets/vfx/generate_sky_vfx.py)，鲸落海潮位和个人压力 `TideView`，万门驿的定向视窗 `GateWindow`，天地倾覆的支撑面镜头 `InversionView`，苍夔逐件裁剪 `WorldbearerRender`，巡天岛插值、可见持核者标识、守望者交互和预警 `SkyBattleView` 与 `RealmFramePayload`，`RealmWire` 和 `RealmReceiver` 复核提示顺序，`RealmMapLayer` 做分层投影，云铸峡闸门、事件和留影 `CloudforgeOverlay`，常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
-| `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
+| `client/particle/` | 通用网格粒子、轨迹、材质与动画；`VfxSheetLayers` 负责大型角色专属翻书与复用物品贴图的独立懒加载层。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
 | `client/firstperson/` | [第一人称公共运动学](../adr/0009-first-person-weapon-kinematics.md)、握点与镜像。地面步幅与第三人称持械分派见 `WeaponBodyPose`。听虚·界查 `JieView`，殷蛰查 `QianyaView` |
 | `client/firstperson/blade/` | 刀剑动作。凌渊查 `JadeSwordView`；居合·朔一三人称带鞘/出鞘运动学、实时三轴镜头反馈、双态机制检视、12 px 腰枢轴骨骼绑定、腰焊佩鞘与拳心持刀查 `ShuoBladeCamera`、`ShuoBladePoseTracker`、`ShuoMotion`、`ShuoRig`、`ShuoView`、`ShuoHeldView`、`ShuoHeldLight`（`ShuoBladeMotionChecks`，`ShuoSheathedGripChecks` / `ShuoScabbardChecks` / `ShuoBladeFollowChecks` 保留兼容）；天刑一三人称共享姿态与持握查 `ThunderBladePoseTracker`、`ThunderBladeKinematics`、`ThunderBladeView`、`ThunderBladeHeldView`（`ThunderBladeMotionChecks`，旧原型 `TianxingSwordPrototype` 保留兼容）；赤霄一三人称重刀运动学、世界镜头反馈与 12 px 骨骼持刀查 `WarBladeCamera`、`WarBladePoseTracker`、`WarBladeKinematics`、`WarBladeHeldView`、`WarBladeView`（`WarBladeMotionChecks`，旧入口 `WarSpiritHandView` 保留兼容路由） |
@@ -113,7 +113,7 @@
 | `balance/replay/` | [角色 AI 对照实验](../../tools/balance/replay/EXPERIMENTS.md) `experiments.py`，受控交锋见 `CandidateChecks`，共用构筑与实际投入见 `Experiment`。单挑与双图对照见 `arena_experiments.py`，归档复核用 `check_experiments.py`。[六席同角色对照](../../tools/balance/replay/AI_MATCHES.md#六席同角色对照) `run_mirror.py`、[六席 AI 对局](../../tools/balance/replay/AI_MATCHES.md)、[区域与实伤对照](../../tools/balance/replay/AI_MATCHES.md#区域与实伤对照) `ai_regions.py`、[策略与战场交叉对照](../../tools/balance/replay/AI_MATCHES.md#翡翠兽的三因素对照)、[匿名真人样本](../../tools/balance/replay/HUMAN_REFERENCE.md)、阵容与受压复测 |
 | `balance/scenarios/` | 平衡测试场景与连招定义（含 `combos/`） |
 | `arena-check/` | [云铸峡](../../maps/cloudforge/README.md)建图、测距、合包与底图 `cloudforge.py`。[星穹斗场双地图](../../maps/duel-arena/README.md)建图 `duel_terrain.py`、合包与复核 `package_duel.py`。[樱隙前线](../verification/cherry-frontline.md)、大厅与训练场。樱隙建图 `build_cherry_frontline.py`、底图 `frontline_minimap.py`、打包 `package_cherry_scaled.py`、两翼步行距离 `test_package_cherry_scaled.py` 和[实图准备](../../tools/balance/replay/AI_MATCHES.md#使用指定地图) |
-| `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`build_classic_monsters.py` 与各角色 `build_*.py` |
+| `assets/models/` | 角色、小兵、特效资产。查 `render_bbmodel.py`、`atlas_pack.py`（MaxRects 二次幂图集打包）、`build_classic_monsters.py` 与各角色 `build_*.py` |
 | `assets/weapons/` | 武器与弹体模型生成、材质烘焙和 GUI 物品定义。查 `finish_weapons.py` |
 | `model-check/` | 模型朝向与缩放校验、原生模型和战斗网格的共面检查 `check_coplanar.py`、[导出后分离重叠面与剔除隐藏面](character-touchpoints.md#模型导出与遮挡检查) `separate_surfaces.py` |
 | `firstperson/` | 第一人称离线预览。按角色查 `heroes/` 和 `shuo/` |
