@@ -201,7 +201,13 @@ final class SkillEffects {
                     case 3 -> values.put("range",new int[]{4,7});
                     case 4 -> values.put("distance",new int[]{5,7,3});
                     case 5 -> values.put("shield_ticks",50);
-                    case 6 -> values.put("missing_health",new double[]{.08,.10,.12});
+                    case 6 -> {
+                        values.put("missing_health",new double[]{.08,.10,.12});
+                        add(effects, skill, "detonation_delay", "timing",
+                                com.myriad.character.skills.yinzhe.YinzheRework.DEVOUR_DELAY_TICKS,
+                                "ticks", "release", "锁定时消耗毒层，受控、净化或脱离视野和范围不取消引爆",
+                                "after_cast_commit", ACTION);
+                    }
                     case 7 -> values.put("radius",new int[]{7,8,9});
                 }
                 effects.add(RosterSnapshot.effect(skill,"venom","branch_mechanic",

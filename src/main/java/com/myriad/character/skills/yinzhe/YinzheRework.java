@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 public final class YinzheRework {
     private YinzheRework() {}
+    public static final int DEVOUR_DELAY_TICKS = 9;
     private static final AbilityDamageFormula SWEEP=AbilityDamageFormula.physicalAttack(Kind.PHYSICAL,20,12,.55f)
             .segment("skill.myriad.damage.yinzhe_sweep",1);
     private static final AbilityDamageFormula THRUST=AbilityDamageFormula.physicalAttack(Kind.PHYSICAL,25,15,.70f)
@@ -373,41 +374,45 @@ public final class YinzheRework {
 
     private static final class Devour extends Art {
         Devour(Definition d) { super(d); }
-        @Override public int commitWindupTicks() { return 9; }
-        private static LivingEntity lockedTarget(Cast c) {
-            if (c.accepted() && c.memory().target != null) {
-                var e = c.player.level().getEntity(c.memory().target);
-                if (e instanceof LivingEntity t && GuState.alive(t) && c.hero(t) && c.enemy(t)
-                        && t.distanceToSqr(c.player) <= 25
-                        && com.myriad.game.lane.VisionSystem.canLock(c.player, t)) {
-                    return t;
-                }
-                return null;
-            }
-            return GuState.target(c, 5);
-        }
-        @Override public void preparing(Cast c) {
-            var host = GuState.target(c, 5);
-            if (host == null) return;
-            c.memory().target = host.getUUID();
-            GuVisuals.sound(c, "devour_lock", .66f, 1f);
-            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY, 9);
-            AbilityVisuals.warning(c, host.position(), 1.35, 9);
-        }
+
         @Override public boolean canRelease(Cast c) {
-            var t = lockedTarget(c);
-            return t != null && c.hero(t) && GuState.of(c.player).layers(t) >= 5;
+            var t = GuState.target(c, 5);
+            if (!GuState.alive(t) || !c.hero(t) || t.distanceToSqr(c.player) > 25
+                    || GuState.of(c.player).layers(t) < 5) return false;
+            if (c.accepted()) c.memory().target = t.getUUID();
+            return true;
         }
+
+        @Override public void present(Cast c) {
+            GuVisuals.sound(c, "devour_lock", .66f, 1f);
+            GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.LINE_READY, DEVOUR_DELAY_TICKS);
+        }
+
         @Override public void release(Cast c) {
-            var x = GuState.of(c.player);
-            var t = lockedTarget(c);
-            if (t == null) return;
+            var id = c.memory().target;
+            if (id == null || !(c.player.level().getEntity(id) instanceof LivingEntity host)) return;
+            var venom = GuState.of(c.player).hosts.get(host);
+            if (venom == null) return;
+            int layers = venom.layers;
+            venom.layers = 0;
             c.offensiveAction();
+            GuVisuals.mark(c, host, 0);
+            AbilityVisuals.warning(c, host.position(), 1.35, DEVOUR_DELAY_TICKS);
+            // Control can end the casting pose, but the venom is already committed to this host.
+            c.windup(DEVOUR_DELAY_TICKS, 0, () -> {});
+            c.actionLater(DEVOUR_DELAY_TICKS, () -> {
+                if (c.player.level().getEntity(id) instanceof LivingEntity t && GuState.alive(t)
+                        && c.hero(t) && com.myriad.combat.SkillTargets.enemy(c.player, t)) {
+                    detonate(c, t, layers);
+                }
+            });
+        }
+
+        private static void detonate(Cast c, LivingEntity t, int n) {
+            var x = GuState.of(c.player);
             boolean enterTransform = x.consumeReadyTransform(true);
             x.line("burst");
-            int n = x.layers(t);
-            x.hosts.get(t).layers = 0;
-            GuVisuals.mark(c, t, 0);
+            GuVisuals.cast(c);
             float damage = HEART.value(c) + n * (3 + 2 * c.rank);
             if (n == 15) damage += (.06f + .02f * c.rank) * (Venom.hp(t, true) - Venom.hp(t, false));
             c.trail(c.player.getEyePosition(), t.getEyePosition());

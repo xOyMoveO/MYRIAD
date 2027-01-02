@@ -255,6 +255,54 @@ public final class GuChecks {
                             "outer sweep applies 3: layers=" + GuState.of(p).layers(dummy)
                                     + " cd=" + data.getCooldown("yinzhe_shisui"));
                     h.assertTrue(data.getCooldown("yinzhe_shisui") > 0, "paid cast enters cooldown");
+
+                    // 15. Devour pays only for a valid lock. Control, cleanse and losing sight cannot undo it.
+                    AbilityRuntime.clear(p);
+                    data.setSkillLevel("yinzhe_chaozong", 0);
+                    data.setSkillLevel("yinzhe_shixin", 3);
+                    data.setMana(700);
+                    t2.setPos(pos.add(0, 0, 2));
+                    t2.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+                    PlayerDataProvider.get(t2).setModMaxHealth(1000);
+                    PlayerDataProvider.get(t2).setModHealthInitialized(true);
+                    t2.setHealth(1000);
+                    h.getLevel().addNewPlayer(t2);
+                    var gu = GuState.of(p);
+                    gu.apply(gu.cast(2), t2, 4, false);
+                    SkillSystem.cast(p, 3);
+                    h.assertTrue(data.getMana() == 700 && data.getCooldown("yinzhe_shixin") == 0
+                            && gu.layers(t2) == 4, "four stacks cannot start Devour");
+                    gu.apply(gu.cast(2), t2, 1, false);
+                    var devour = gu.cast(6);
+                    h.assertTrue(devour.skill.canRelease(devour), "five stacks enable Devour");
+                    t2.setInvisible(true);
+                    h.assertTrue(!devour.skill.canRelease(devour), "hidden targets cannot be locked");
+                    t2.setInvisible(false);
+                    gu.apply(gu.cast(2), t2, 10, true);
+                    h.assertTrue(gu.layers(t2) == 15, "Devour starts with a mature mother");
+                    SkillSystem.cast(p, 3);
+                    h.assertTrue(data.getMana() == 610 && data.getCooldown("yinzhe_shixin") == 1100
+                            && gu.layers(t2) == 0, "Devour commits mana, full cooldown and venom at lock");
+                    GuState.cleanse(t2);
+                    t2.setPos(pos.add(0, 0, 9));
+                    t2.setInvisible(true);
+                    data.setBuff("g1_stun", 20);
+                } catch (Throwable failure) {
+                    cleanup.run();
+                    throw failure;
+                }
+            });
+            for (int i = 11; i <= 18; i++) h.runAfterDelay(i, () -> AbilityRuntime.tick(p));
+            h.runAfterDelay(19, () -> {
+                try {
+                    h.assertTrue(t2.getHealth() == 1000, "Devour respects the 9-tick delay");
+                    t2.setInvisible(true);
+                    AbilityRuntime.tick(p);
+                    h.assertTrue(t2.isAlive() && t2.getHealth() < 1000 && data.getMana() == 610,
+                            "Devour hits the original hidden host beyond range despite stun and cleanse, hp=" + t2.getHealth());
+                    h.assertTrue(p.level().getEntitiesOfClass(net.minecraft.world.entity.animal.bee.Bee.class,
+                            t2.getBoundingBox().inflate(2), bug -> GuBeetle.allied(p, bug)).size() == 1,
+                            "locked mother hatches exactly one beetle");
                     h.succeed();
                 } finally {
                     cleanup.run();
