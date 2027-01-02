@@ -79,6 +79,7 @@ public final class DuelLobbyChecks {
                     emptyWatch(c);
                     privateRoom(a, b, c);
                     publicMirror(a, b, c);
+                    constrainedRematches(a,b,c);
                     aiWatch(a, c);
                     exhibition(a, c);
                 } finally {
@@ -254,11 +255,23 @@ public final class DuelLobbyChecks {
         act(b, "arm");
         act(b, "surrender");
         suite.check(!Duels.active(), "post-round surrender completes one series");
-        MatchRoomChecks.action(suite,a,Op.REMATCH,-1,0,"");
-        suite.check(MatchRooms.view(b).prompts().size()==1 && !MatchRooms.view(b).member(),"fresh invitation without reservation");
-        MatchRoomChecks.action(suite,b,Op.JOIN,-1,0,"");
-        MatchRoomChecks.action(suite,b,Op.READY,1,0,"");
+        vote(c,completed); vote(a,UUID.randomUUID());
+        suite.check(!MatchRooms.waiting(),"outsiders and stale reports cannot start a rematch");
+        vote(b,completed); // the old opponent, not the old host, clicks first
+        var opened=MatchRooms.view(b); var invited=MatchRooms.view(a).prompts().getFirst();
+        suite.check(opened.host() && invited.kind().equals("DUEL_JOIN") && invited.inviter().equals(b.getUUID())
+                && !MatchRooms.view(a).member(),"first eligible click owns one room and invites just the other seat");
+        vote(b,completed);
+        suite.check(MatchRooms.view(a).prompts().getFirst().token()==invited.token(),"duplicate does not resend an invitation");
+        vote(a,completed); // both requests used room=0, as on near-simultaneous clients
+        readyRoom(b,a);
+        suite.check(MatchRooms.view(b).room()==opened.room(),"the simultaneous second vote uses the same room");
+        MatchRoomChecks.action(suite,a,Op.READY,0,0,""); vote(a,completed);
+        suite.check(!MatchRooms.view(a).self(a.getUUID()).ready(),"duplicate doesn't re-ready after opt-out");
+        MatchRoomChecks.action(suite,a,Op.READY,1,0,"");
         MatchRoomChecks.action(suite,a,Op.START,-1,0,"");
+        suite.check(!Duels.active(),"both votes aren't START and the guest can't launch");
+        MatchRoomChecks.action(suite,b,Op.START,-1,0,"");
         suite.check(Duels.active() && !Duels.open(), "rematch cannot inherit spectator consent");
         VisionSystem.revealCombatant(a, 3);
         VisionSystem.revealCombatant(c, 3);
@@ -272,6 +285,87 @@ public final class DuelLobbyChecks {
                 "only duel bodies retain combat reveal while paused");
         Duels.abort(server);
         DuelLobby.clear();
+    }
+
+    private void vote(ServerPlayer player,UUID id) { MatchRoomChecks.resultVote(suite,player,id,true); }
+    private void readyRoom(ServerPlayer host,ServerPlayer guest) {
+        var h=MatchRooms.view(host); var g=MatchRooms.view(guest);
+        suite.check(h.room()!=0 && h.room()==g.room() && h.duel() && h.host() && !g.host() && g.member()
+                && h.seats().stream().allMatch(seat->seat.human() && seat.ready() && !seat.watch())
+                && h.blocked().isEmpty() && !Duels.active(),"both consented seats ready, private, awaiting manual start");
+    }
+    private UUID finishPair(ServerPlayer a, ServerPlayer b) {
+        MatchRoomChecks.duel(suite,a,b,"",false);
+        UUID id=Duels.matchId();
+        for (var p:java.util.List.of(a,b)) { act(p,"pick:chixiao"); act(p,"lock"); }
+        Duels.tick(server);
+        act(a,"ready"); act(b,"ready");
+        for (int i=0;i<61;i++) Duels.tick(server);
+        DuelCombat.died(b,a); Duels.tick(server);
+        for (int i=0;i<60;i++) Duels.tick(server);
+        act(b,"arm"); act(b,"surrender");
+        suite.check(!Duels.active(),"series completed through player input");
+        DuelReport.ack(a,id.toString()); DuelReport.ack(b,id.toString());
+        return id;
+    }
+    private void constrainedRematches(ServerPlayer a,ServerPlayer b,ServerPlayer c) {
+        UUID id=finishPair(a,b);
+        String allow="allow "+a.getUUID(), deny="deny "+a.getUUID();
+        MatchRooms.manage(server,"fixture","restrict");
+        try {
+            vote(b,id); vote(a,id);
+            suite.check(!MatchRooms.waiting() && MatchRooms.view(a).prompts().isEmpty()
+                    && MatchRooms.view(b).prompts().isEmpty(),"no unauthorized creator when neither can host");
+            MatchRooms.manage(server,"fixture",allow);
+            vote(b,id);
+            var invite=MatchRooms.view(a).prompts().getFirst();
+            suite.check(!MatchRooms.waiting() && invite.kind().equals("DUEL_HOST") && invite.inviter().equals(b.getUUID())
+                    && invite.seconds()==30 && MatchRooms.view(c).prompts().isEmpty(),"restricted vote sends one scoped host invitation");
+            MatchRoomChecks.action(suite,c,Op.ACCEPT,0,0,""+invite.token());
+            suite.check(!MatchRooms.waiting(),"third party cannot accept the invitation");
+            vote(b,id);
+            suite.check(MatchRooms.view(a).prompts().getFirst().token()==invite.token(),"duplicate restricted vote keeps original window");
+            MatchRoomChecks.action(suite,a,Op.DECLINE,0,0,""+invite.token());
+            suite.check(MatchRooms.view(b).duelRematch()==null,"decline clears consent");
+            vote(b,id);
+            var withdrawn=MatchRooms.view(a).prompts().getFirst();
+            MatchRoomChecks.resultVote(suite,b,id,false);
+            MatchRoomChecks.action(suite,a,Op.ACCEPT,0,0,""+withdrawn.token());
+            suite.check(!MatchRooms.waiting() && MatchRooms.view(a).prompts().isEmpty(),"withdrawn invite cannot create a room");
+            vote(b,id);
+            var expired=MatchRooms.view(a).prompts().getFirst();
+            long t=server.overworld().getGameTime();
+            suite.clock(t+599); vote(b,id);
+            suite.check(MatchRooms.view(a).prompts().getFirst().seconds()==1,"duplicate does not extend 30s");
+            suite.clock(t+600); MatchRoomChecks.action(suite,a,Op.ACCEPT,0,0,""+expired.token());
+            suite.check(!MatchRooms.waiting() && MatchRooms.view(b).duelRematch()==null,"600-tick expiry is authoritative");
+            vote(a,id); // new vote by old host can create but cannot count b's expired vote
+            suite.check(MatchRooms.view(a).host() && !MatchRooms.view(b).member(),"expired vote doesn't seat the opponent");
+            var renewed=MatchRooms.view(b).prompts().getFirst();
+            MatchRoomChecks.action(suite,b,Op.ACCEPT,0,0,""+renewed.token());
+            readyRoom(a,b);
+            MatchRoomChecks.action(suite,a,Op.LEAVE,0,0,"");
+            vote(b,id); vote(a,id);
+            suite.check(!MatchRooms.waiting(),"closed room cannot be revived by its old report");
+            UUID second=finishPair(a,b);
+            vote(b,second);
+            MatchRoomChecks.action(suite,a,Op.CREATE,-1,-1,"3v3");
+            vote(b,second);
+            suite.check(!MatchRooms.view(b).member() && !MatchRooms.view(a).duel(),"never joins or mutates an unrelated waiting room");
+            MatchRoomChecks.action(suite,a,Op.LEAVE,0,0,"");
+            vote(b,second);
+            long token=MatchRooms.view(a).prompts().getFirst().token();
+            MatchRoomChecks.action(suite,a,Op.ACCEPT,0,0,""+token);
+            readyRoom(a,b);
+            MatchRoomChecks.action(suite,a,Op.LEAVE,0,0,"");
+            UUID third=finishPair(a,b);
+            vote(b,third); vote(a,third);
+            readyRoom(a,b); // result button instead of the pending host invite
+            MatchRoomChecks.action(suite,a,Op.LEAVE,0,0,"");
+        } finally {
+            MatchRooms.manage(server,"fixture","open");
+            MatchRooms.manage(server,"fixture",deny);
+        }
     }
 
     private void aiWatch(ServerPlayer a, ServerPlayer c) {

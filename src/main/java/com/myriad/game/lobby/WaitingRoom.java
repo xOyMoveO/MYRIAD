@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 /** One server-thread aggregate. Never owns a live arena, hero entity, or active match clock. */
 final class WaitingRoom {
+    static final int INVITE_TICKS = 600;
     static final class Member {
         final UUID id;
         final String name;
@@ -255,7 +256,7 @@ final class WaitingRoom {
         var existing=invitations.get(id);
         if (existing!=null && existing.deadline>now && (!direct || !existing.ignored)) return "alreadyInvited";
         if (direct) excluded.remove(id);
-        invitations.put(id,new Invitation(MatchRooms.next(),now+600,false));
+        invitations.put(id,new Invitation(MatchRooms.next(),now+INVITE_TICKS,false));
         return "";
     }
     String inviteAll(MinecraftServer server,long now) {

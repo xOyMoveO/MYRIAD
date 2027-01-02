@@ -19,6 +19,7 @@ public final class MatchRooms {
     private static long serial=System.currentTimeMillis();
     private static WaitingRoom room;
     private static RoomPolicy policy;
+    private static DuelRematch duelRematch;
     private static MinecraftServer world;
     private static boolean unreadable;
     private static final Map<UUID,Long> requests=new HashMap<>();
@@ -26,7 +27,7 @@ public final class MatchRooms {
     private static final Map<UUID,WaitingRoom> previous=new HashMap<>();
     static long next() { return ++serial; }
     public static void clear() {
-        room=null; world=null; policy=null; requests.clear(); sent.clear(); previous.clear();
+        room=null; world=null; policy=null; duelRematch=null; requests.clear(); sent.clear(); previous.clear();
     }
     private static void load(MinecraftServer server) {
         if (world==server) return;
@@ -130,6 +131,7 @@ public final class MatchRooms {
     }
     static void disconnect(ServerPlayer p) {
         UUID id=p.getUUID(); requests.remove(id); sent.remove(id);
+        if (duelRematch!=null) duelRematch.withdraw(id);
         if (room==null) return;
         var m=room.members.get(id);
         if (m==null) return;
@@ -193,7 +195,21 @@ public final class MatchRooms {
         UUID id=p.getUUID();
         if (r.op()==Op.REFRESH) return "";
         if (r.op()==Op.ADMIN && (r.value().length()>64 || !r.value().matches("[a-z]+( [a-zA-Z0-9_-]{1,36})?"))) return "invalid";
+        // Live PvP result buttons from two connections may both have seen no room. Match by
+        // the completed series, not the global room revision, without touching a different room.
+        if (r.op()==Op.DUEL_REMATCH) return duelReplay(server,p,r,now);
         if (r.room()!=(room==null?0:room.id)) return "changed";
+        // A restricted sender can request, but cannot create a room in the recipient's name.
+        // The invitation token is scoped to the other seat, including when no room exists yet.
+        if ((r.op()==Op.ACCEPT || r.op()==Op.DECLINE) && duelRematch!=null) {
+            long token=duelRematch.inviteFor(id,now);
+            if (token!=0 && Long.toString(token).equals(r.value())) {
+                if (!eligible(p)) return "unavailable";
+                if (r.op()==Op.DECLINE) { duelRematch.withdraw(duelRematch.opponent(id)); return ""; }
+                if (!policy.create(p) || !eligible(server.getPlayerList().getPlayer(duelRematch.opponent(id)))) return "unavailable";
+                return duelReplay(server,p,new RoomRequest(r.id(),0,0,Op.DUEL_REMATCH,1,-1,duelRematch.result.toString()),now);
+            }
+        }
         if (r.op()==Op.ADMIN) {
             if (!admin(p) || room!=null && room.revision!=r.revision() || r.value().equals("status")
                     || r.value().equals("end")) return "denied";
@@ -211,6 +227,7 @@ public final class MatchRooms {
                 String result=draft.join(server,id,true,-1,now);
                 if (!result.isEmpty()) return result;
             }
+            if (duelRematch!=null) duelRematch.roomTaken();
             room=draft; return "";
         }
         var self=room.members.get(id);
@@ -218,6 +235,13 @@ public final class MatchRooms {
             if (self==null || room.host(id) || self.offline!=0 || r.revision()!=self.consent) return "changed";
             self.ready=r.from()==1; self.away=false; self.consent=next(); room.revision=next(); room.event="ready";
             return "";
+        }
+        if (r.op()==Op.ACCEPT && duelRematch!=null) {
+            var invite=room.invitations.get(id);
+            if (invite!=null && duelRematch.seatInvite(room.id,id,invite.token()) && Long.toString(invite.token()).equals(r.value())) {
+                if (invite.ignored() || invite.deadline()<=now) return "expired";
+                return duelReplay(server,p,new RoomRequest(r.id(),0,0,Op.DUEL_REMATCH,1,-1,duelRematch.result.toString()),now);
+            }
         }
         if (r.op()==Op.ACCEPT || r.op()==Op.DECLINE || r.op()==Op.WITHDRAW) return room.answer(p,r,now);
         if (r.revision()!=room.revision) return "changed";
@@ -280,6 +304,7 @@ public final class MatchRooms {
     private static String replay(MinecraftServer server,ServerPlayer p,long now) {
         var old=previous.get(p.getUUID());
         if (old==null || old.index(p.getUUID())<0 && !policy.organize(p)) return "denied";
+        if (duelRematch!=null) duelRematch.roomTaken();
         room=new WaitingRoom(p,old.duel,old.cloud,old.index(p.getUUID())<0,now);
         room.seats=new WaitingRoom.Member[old.seats.length];
         room.takeover=old.takeover; room.open=old.open;
@@ -291,6 +316,67 @@ public final class MatchRooms {
             else if (m.bot!=null) room.seats[i]=new WaitingRoom.Member(m.bot);
             else room.offer(p,new RoomRequest(0,0,0,Op.INVITE,0,0,m.id.toString()),now);
         }
+        return "";
+    }
+    public static void duelFinished(UUID id) {
+        if (duelRematch!=null) duelRematch.finish(id);
+    }
+    private static String duelReplay(MinecraftServer server,ServerPlayer p,RoomRequest request,long now) {
+        var ticket=duelRematch;
+        UUID id=p.getUUID();
+        if (ticket==null || !ticket.allows(id,request.value()) || !eligible(p)) return "expired";
+        if (request.from()==0) {
+            ticket.withdraw(id);
+            // A cancel sent just after the vote can cross the other player's confirmation.
+            if (room!=null && ticket.owns(room.id) && room.members.containsKey(id)) exit(id);
+            return "";
+        }
+        if (request.from()!=1) return "invalid";
+        var peer=server.getPlayerList().getPlayer(ticket.opponent(id));
+        if (room!=null) {
+            if (!ticket.owns(room.id)) return "changed";
+            if (room.members.containsKey(id)) {
+                if (room.host(id) && !room.full() && policy.create(p) && eligible(peer)
+                        && ticket.waiting(peer.getUUID(),now)) {
+                    ticket.withdraw(peer.getUUID());
+                    return joinReady(server,peer.getUUID(),now);
+                }
+                return ""; // duplicate clicks must not override a subsequent manual unready
+            }
+            if (peer==null || !room.host(peer.getUUID()) || !eligible(peer) || !policy.create(peer)
+                    || room.owner.offline!=0) return "unavailable";
+            var invite=room.invitations.get(id);
+            if (invite==null || invite.ignored() || invite.deadline()<=now) {
+                if (room.full() || room.excluded.getOrDefault(id,0L)>now) return "unavailable";
+                // The old invitation is not consent. A fresh click asks the owner to confirm again.
+                ticket.waitForHost(id,now,WaitingRoom.INVITE_TICKS,next());
+                return "";
+            }
+            return joinReady(server,id,now);
+        }
+        if (ticket.bound()) return "expired"; // cancelled/disbanded room; never resurrect it
+        if (!policy.create(p)) {
+            if (!canCreate(peer)) return "denied";
+            ticket.waitForHost(id,now,WaitingRoom.INVITE_TICKS,next());
+            return "";
+        }
+        // Server receipt order selects the first *permitted* creator. Never make a non-voter a member.
+        boolean peerVoted=peer!=null && eligible(peer) && ticket.waiting(peer.getUUID(),now);
+        room=new WaitingRoom(p,true,false,false,now);
+        ticket.bind(room.id);
+        if (peerVoted) return joinReady(server,peer.getUUID(),now);
+        if (eligible(peer) && room.offer(p,new RoomRequest(0,0,0,Op.INVITE,0,0,peer.getUUID().toString()),now).isEmpty())
+            ticket.seatInvite(room.invitations.get(peer.getUUID()).token());
+        return "";
+    }
+    private static String joinReady(MinecraftServer server,UUID id,long now) {
+        String error=room.join(server,id,false,-1,now);
+        if (!error.isEmpty()) return error;
+        duelRematch.withdraw(id);
+        var member=room.members.get(id);
+        member.ready=true;
+        member.consent=next();
+        room.changed("ready");
         return "";
     }
     private static String blocked(MinecraftServer server) {
@@ -344,6 +430,8 @@ public final class MatchRooms {
             }
             started=true;
             if (!draft.duel && !unreadable) { policy.cloud=draft.cloud; policy.save(server); }
+            duelRematch=draft.duel && players.size()==2
+                    ? new DuelRematch(Duels.matchId(),players.get(0).getUUID(),players.get(1).getUUID()) : null;
             previous.put(host.getUUID(),draft);
             room=null;
             QueueLobby.notifyLobbyChanged();
@@ -375,8 +463,8 @@ public final class MatchRooms {
                 for (var s:r.preview) shuffle.add(s==null?"—":s.name);
             var invitation=r.invitations.get(id);
             if (invitation!=null && !invitation.ignored() && invitation.deadline()>now && server.getPlayerList().getPlayer(r.owner.id)!=null)
-                prompts.add(new Prompt(invitation.token(),Op.INVITE.name(),r.owner.name,0,0,
-                        WaitingRoom.seconds(invitation.deadline(),now)));
+                prompts.add(new Prompt(invitation.token(),duelRematch!=null && duelRematch.seatInvite(r.id,id,invitation.token())
+                        ? "DUEL_JOIN" : Op.INVITE.name(),r.owner.name,0,0,WaitingRoom.seconds(invitation.deadline(),now),r.owner.id));
             for (var o:r.offers.values()) if (o.pending().contains(id) && o.deadline()>now) {
                 var from=server.getPlayerList().getPlayer(o.sender());
                 if (from!=null) prompts.add(new Prompt(o.token(),o.kind().name(),from.getGameProfile().name(),
@@ -390,13 +478,23 @@ public final class MatchRooms {
             }
             if (m!=null && !m.away && now-m.last>=1800) warning=WaitingRoom.seconds(m.last+2400,now);
         } else r=null;
+        if (duelRematch!=null && canCreate(p) && (room==null || duelRematch.owns(room.id) && room.host(id) && !room.full())) {
+            long token=duelRematch.inviteFor(id,now);
+            if (token!=0) {
+                var sender=server.getPlayerList().getPlayer(duelRematch.opponent(id));
+                if (eligible(sender)) prompts.add(new Prompt(token,room==null?"DUEL_HOST":"DUEL_CONFIRM",sender.getGameProfile().name(),
+                        0,0,duelRematch.seconds(now),sender.getUUID()));
+            }
+        }
         return new View(r==null?0:r.id,r==null?0:r.revision,r!=null && r.duel,r!=null && r.cloud,MatchArena.paired(),
                 r==null?null:r.owner.id,r==null?"":r.owner.name,r!=null && r.host(id),m!=null,
                 canCreate(p),policy.organize(p),admin(p),admin(p)&&policy.restricted,r==null || r.open || r.count(0,true)+r.count(1,true)==0,busy(),r==null?"":blocked(server),
                 r==null?"":r.event,seats,prompts,shuffle,r==null?null:r.takeover,warning,
                 r==null?0:WaitingRoom.seconds(r.owner.offline,now),GameManager.get().canPass(id),GameManager.get().passedOnce(id),
                 previous.containsKey(id),MatchControl.view(id),observed(p),
-                r!=null && !r.duel && r.realmfall, r!=null && !r.duel && r.realmfall ? r.realmfallWorld : "");
+                r!=null && !r.duel && r.realmfall, r!=null && !r.duel && r.realmfall ? r.realmfallWorld : "",
+                duelRematch!=null && (duelRematch.waiting(id,now) || prompts.stream().anyMatch(Prompt::duelInvitation) || r!=null && m!=null && duelRematch.owns(r.id)
+                        && duelRematch.opponent(id)!=null) ? duelRematch.result : null);
     }
     // Free cameras see controller changes, never the participant scoreboard, fog data or coordinates.
     private static List<Observed> observed(ServerPlayer player) {

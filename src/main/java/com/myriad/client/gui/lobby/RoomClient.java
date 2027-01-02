@@ -47,7 +47,7 @@ public final class RoomClient {
         if (input.getAction()!=com.mojang.blaze3d.platform.InputConstants.PRESS || view==null
                 || Minecraft.getInstance().gui.screen()!=null || pending!=0) return false;
         var prompt=prompt();
-        if (prompt==null || !prompt.kind().equals("INVITE")) return false;
+        if (prompt==null || !prompt.invitation()) return false;
         if (input.matches(MyriadClient.KEY_AI_JOIN)) submit(Op.ACCEPT,0,0,""+prompt.token());
         else if (input.matches(MyriadClient.KEY_AI_IGNORE)) submit(Op.DECLINE,0,0,""+prompt.token());
         else if (input.matches(MyriadClient.KEY_AI_DETAIL) || input.matches(MyriadClient.KEY_AI_FOCUS)) show();
@@ -66,12 +66,13 @@ public final class RoomClient {
     static Component main() {
         if (pending!=0) return t("pending");
         if (view==null) return t("refresh");
+        if (view.room()==0 && prompt()!=null) return t("requests");
         if (view.room()==0) return view.create()?t("create").copy().append(" · "+mode):t("locked");
         return t(view.member()?"return":view.full()?"view":"join");
     }
     static void open() {
         if (view==null) { LobbyClient.send("refresh",""); return; }
-        if (view.room()!=0) show();
+        if (view.room()!=0 || prompt()!=null) show();
         else if (view.create()) {
             if (view.organize() || !LobbyClient.party().members().isEmpty()) show();
             else submit(Op.CREATE,-1,-1,mode);
@@ -81,6 +82,12 @@ public final class RoomClient {
         LobbyClient.openLobby();
         if (view!=null && view.room()==0 && view.create() && view.rematch()) submit(Op.REMATCH,-1,-1,"");
         else if (view!=null && view.room()!=0) show();
+    }
+    /** Both clicks carry the report UUID, even before the first room broadcast reaches the other client. */
+    public static void voteDuel(UUID match, boolean accept) {
+        started=MenuMotion.nowMs();
+        error=""; operation=Op.DUEL_REMATCH; pending=++sequence;
+        Packets.sendToServer(new RoomRequest(pending,0,0,operation,accept?1:0,-1,match.toString()));
     }
     static void show() { Minecraft.getInstance().gui.setScreen(new RoomScreen()); }
     static void submit(Op op,int from,int to,String value) {
@@ -119,6 +126,7 @@ public final class RoomClient {
             LobbyNotices.record(LobbyNotices.Level.INVITATION,"room"+notified,promptText(offer));
             PanelAudio.play(PanelAudio.Cue.PARTY_INVITE,"room"+notified);
         }
+        boolean voteReply=s.reply()!=0 && s.reply()==pending && (operation==Op.DUEL_REMATCH || operation==Op.ACCEPT);
         if (s.reply()!=0 && s.reply()==pending) {
             pending=0; error=s.error();
             if (!error.isEmpty()) PanelAudio.play(PanelAudio.Cue.ERROR);
@@ -129,17 +137,19 @@ public final class RoomClient {
                 else show();
             } else if (view.member() && (mc.gui.screen() instanceof LobbyScreen || operation==Op.ACCEPT && mc.gui.screen()==null) && operation!=Op.REFRESH) show();
         }
+        if (mc.gui.screen() instanceof com.myriad.client.duel.DuelResults result
+                && result.rematchState(view.duelRematch(),view.member(),voteReply?s.error():null)) show();
     }
     static Prompt prompt() {
         if (view==null) return null;
         for (var p:view.prompts()) {
-            if (p.kind().equals("INVITE")) {
+            if (p.invitation()) {
                 if (invite!=p.token()) {
                     invite=p.token();
                     var archive=MatchResultsStore.archive(Minecraft.getInstance());
                     var c=archive==null?null:new PlayerContacts(archive);
-                    if (!Option.AI_INVITES.on() || c==null || c.readOnly() || c.blocked(view.owner()) || Option.PARTY_PRIVACY.value()==2
-                            || Option.PARTY_PRIVACY.value()==1 && !c.favorite(view.owner())) hidden=invite;
+                    if (!Option.AI_INVITES.on() || c==null || c.readOnly() || c.blocked(p.inviter()) || Option.PARTY_PRIVACY.value()==2
+                            || Option.PARTY_PRIVACY.value()==1 && !c.favorite(p.inviter())) hidden=invite;
                 }
                 if (hidden==invite) continue;
             }
@@ -147,7 +157,19 @@ public final class RoomClient {
         }
         return null;
     }
-    static Component promptText(Prompt p) {
+    public static Prompt duelInvite(UUID match) {
+        if (view==null || !match.equals(view.duelRematch())) return null;
+        var p=prompt();
+        return p!=null && p.duelInvitation()?p:null;
+    }
+    public static boolean replyDuel(UUID match,long token,boolean accept) {
+        var p=duelInvite(match);
+        if (p==null || p.token()!=token) return false;
+        started=MenuMotion.nowMs(); error=""; operation=accept?Op.ACCEPT:Op.DECLINE; pending=++sequence;
+        Packets.sendToServer(new RoomRequest(pending,view.room(),view.revision(),operation,0,0,Long.toString(token)));
+        return true;
+    }
+    public static Component promptText(Prompt p) {
         return t("request."+p.kind(),p.name(),p.seconds(),seatLabel(p.from()),seatLabel(p.to()));
     }
     static Component seatLabel(int i) {
@@ -236,7 +258,7 @@ public final class RoomClient {
             int w=Math.min(250,g.guiWidth()-14);
             g.nextStratum();
             PolishDraw.notice(g,g.guiWidth()-w-6,50,w,45,p==null?summary():promptText(p),
-                    p!=null && p.kind().equals("INVITE") && !MyriadClient.KEY_AI_JOIN.isUnbound() && !MyriadClient.KEY_AI_IGNORE.isUnbound()
+                    p!=null && p.invitation() && !MyriadClient.KEY_AI_JOIN.isUnbound() && !MyriadClient.KEY_AI_IGNORE.isUnbound()
                             ? t("inviteKeys",MyriadClient.KEY_AI_JOIN.getTranslatedKeyMessage(),MyriadClient.KEY_AI_IGNORE.getTranslatedKeyMessage())
                             : t("hotkey",MyriadClient.KEY_LOBBY.getTranslatedKeyMessage(),map(view)),p==null?1:p.seconds()/30.0,Astral.GOLD);
         }

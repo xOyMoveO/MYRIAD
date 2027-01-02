@@ -332,6 +332,7 @@ public final class RoomScreen extends PanelScreen {
         button("cancel",mid-60,bar,120,Kind.SECONDARY,this::onClose); primary("cancel");
         if (page==Page.SEATS) {
             heading=t(RoomClient.mode); detail=t("chooseSeat");
+            if (RoomClient.prompt()!=null) option("requests",()->go(Page.REQUEST));
             var play=option("create",()->send(Op.CREATE,-1,-1,RoomClient.mode));
             play.setMessage(t("participate")); play.active=state.create();
             if (!LobbyClient.party().members().isEmpty()) option("createTeam",()->send(Op.CREATE_TEAM,-1,-1,RoomClient.mode));

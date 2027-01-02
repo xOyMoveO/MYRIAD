@@ -208,6 +208,10 @@ public final class MatchRoomChecks {
         action(s,host,START,0,0,"");
         s.check(GameManager.get().getPhase()==Phase.PICKING,"room starts through registered receiver");
     }
+    /** A result button identifies the completed series even with two stale no-room client snapshots. */
+    public static void resultVote(ArenaFixtureChecks.Suite s,ServerPlayer p,java.util.UUID match,boolean accept) {
+        s.receive(p,new RoomRequest(++serial,0,0,DUEL_REMATCH,accept?1:0,-1,match.toString()));
+    }
     public static void action(ArenaFixtureChecks.Suite s,ServerPlayer p,Op op,int from,int to,String value) {
         var v=MatchRooms.view(p);
         long rev=op==READY?v.self(p.getUUID()).consent():v.revision();

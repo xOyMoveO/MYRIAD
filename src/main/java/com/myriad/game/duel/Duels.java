@@ -300,6 +300,7 @@ public final class Duels {
                     diff, ai == null ? 100 : ai.damage(), ai == null ? 100 : ai.durability()));
         }
         new DuelReport(id, System.currentTimeMillis(), clock.duration, rows,clock.result,clock.reason,bouts).freeze(server);
+        com.myriad.game.lobby.MatchRooms.duelFinished(id);
         published = true;
     }
 
