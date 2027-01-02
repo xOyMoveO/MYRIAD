@@ -103,7 +103,7 @@
 
 | 子目录 | 职责 |
 | --- | --- |
-| `fabric/` | [快检与代码导航](mc26-3-gotchas.md)、测试发现 `hero_index.py`、执行 `run-ci-gametests.py`、证据 `evidence.py` 与[任务同步](../agents/issue-tracker.md) |
+| `fabric/` | [快检与代码导航](mc26-3-gotchas.md)、测试发现 `hero_index.py`、执行 `run-ci-gametests.py`、证据 `evidence.py`、[体积审计与优化](../notes/mod-size-optimization.md) `mod_size.py`（策略 `mod_size_policy.json`）与[任务同步](../agents/issue-tracker.md) |
 | `balance/` | `evaluate.py` 读取快照与可选的受压记录、AI 对局摘要，生成本地评估首页、来源清单与分项报告 |
 | `balance/java/` | 平衡快照导出 Java 源码（Gradle `balanceSnapshot` sourceSet） |
 | `balance/archived/` | 历史快照比对基线（`zh_cn.json`） |
@@ -126,6 +126,7 @@
 
 - 术语和文档同步提示用 [doc_scope.py](../../tools/fabric/doc_scope.py)，阶段证据用 [phase_checks.py](../../tools/fabric/phase_checks.py)，PR 写前核对用 [pr_guard.py](../../tools/fabric/pr_guard.py)。
 - 按改动选择实机场景用 [journeys.py](../../tools/fabric/journeys.py)。
+- 审计和优化新增贴图/音频体积及包体预算用 [mod_size.py](../../tools/fabric/mod_size.py)（说明见[体积优化指南](../notes/mod-size-optimization.md)）。
 - 核对[堆叠 PR](../agents/issue-tracker.md#堆叠-pr-合入核对)用 `pr_stack.py`。
 - 回收工作树用 [task_tree.py](../../tools/fabric/task_tree.py)，保全交付文件用 [delivery.py](../../tools/fabric/delivery.py)。
 

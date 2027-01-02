@@ -44,9 +44,10 @@ def verify_set(images):
         raise ValueError(f"Portrait coverage mismatch, expected {sorted(current_roster())}: {sorted(images)}")
     hashes = set()
     for role, png in images.items():
-        if png.size != (256, 256) or png.mode != "RGB" or png.format not in ("PNG", None):
-            raise ValueError(f"{role}: expected an opaque 256×256 RGB PNG")
-        digest = hashlib.sha256(png.tobytes()).digest()
+        opaque = png.mode == "RGB" or (png.mode == "P" and png.convert("RGBA").getchannel("A").getextrema() == (255, 255))
+        if png.size != (256, 256) or not opaque or png.format not in ("PNG", None):
+            raise ValueError(f"{role}: expected an opaque 256×256 PNG")
+        digest = hashlib.sha256(png.convert("RGB").tobytes()).digest()
         if digest in hashes:
             raise ValueError(f"{role}: bitmap duplicated by another role")
         hashes.add(digest)

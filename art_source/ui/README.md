@@ -25,7 +25,7 @@
 
 ## 复现
 
-仓库根目录执行。SVG 导出使用 librsvg 的 `rsvg-convert`，基于 2.63.4 生成。渲染库或编码版本不同可能改变 PNG 字节。可用 `--art <设计分支的 art_source/interface/art>` 从交接文件核对并还原底画，未指定时核对当前资源的固定摘要。
+仓库根目录执行。SVG 导出使用 librsvg 的 `rsvg-convert`，基于 2.63.4 生成。渲染库或编码版本不同可能改变 PNG 字节。可用 `--art <art_source/interface/art>` 从无损交接母版重新核对并导出底画（脚本会自动调用 `uv run tools/fabric/mod_size.py optimize-png` 生成运行版 PNG8），未指定时核对当前运行资源的固定摘要。
 
 ```sh
 python tools/ui/export_astral.py

@@ -22,7 +22,7 @@
 | # | 触点 | 权威路径 | 关键约束 |
 | --- | --- | --- | --- |
 | 9 | 角色枚举与选角入口 | `src/main/java/com/myriad/character/CharacterType.java`、`CharacterActions.java` | 注册唯一内部 ID、显示名、成长配置与技能槽绑定；确认选角、训练场、图鉴、界枢均可见且离场清理完整 |
-| 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py` |
+| 10 | 模型、贴图、图标与音效 | `src/main/resources/assets/myriad/`（`models/`、`items/`、`textures/`、`sounds.json`） | 参考 `.agents/skills/myriad-character/SKILL.md` 及建模、图标、音效、纯无手第一人称专项技能；交付前过 `audit-resources.py`，并对新增贴图/音频按[体积优化指南](../notes/mod-size-optimization.md)运行 `uv run tools/fabric/mod_size.py optimize-png` / `optimize-ogg` 与 `check` |
 | 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
 | 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`RosterRetirementChecks.java` | 同步现役名单、简要特性和独立的保留角色测试样本。运行 `validate_docs.py` 和 `python tools/fabric/check_retired_roster.py`，同时检查发行包时追加 `--jar <jar>` |
 
