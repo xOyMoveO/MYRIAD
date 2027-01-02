@@ -118,10 +118,10 @@ public final class SkillTextFormatter {
         if (segment.contains("二段") || segment.contains("Recast") || segment.contains("下次炮击") || segment.contains("Next shot")) {
             return TAG_GOLD;
         }
-        if (segment.contains("蓝耗") || segment.contains("Mana")) {
+        if (segment.contains("蓝耗") || segment.contains("法力") || segment.contains("Mana") || segment.contains("mana")) {
             return MANA;
         }
-        if (segment.contains("冷却") || segment.contains("CD") || segment.contains("Cooldown") || segment.contains("剩余") || segment.contains("left")) {
+        if (segment.contains("冷却") || segment.contains("CD") || segment.contains("Cooldown") || segment.contains("cooldown") || segment.contains("剩余") || segment.contains("left")) {
             return COOLDOWN;
         }
         return STAT_ACCENT;

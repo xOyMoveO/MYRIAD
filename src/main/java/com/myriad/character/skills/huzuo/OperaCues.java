@@ -14,6 +14,8 @@ final class OperaCues {
     static final int MARK_RED=11, MARK_JADE=12, DUET=13, FINALE=14, PULL=15;
     static final int PAPER=16, VEIL=17, SWAP_RED=18, SWAP_JADE=19, SHATTER=20, HUNT=21;
     static final int CUT=22, DART=23;
+    static final int THREAD_LOCK=24, TRIP=25, SILENCE=26, STUN=27, BIND=28, CLOSE=29, PIERCE=30;
+    static final int TRIP_LINE=31, LAND=32, HUSH=33, STAGE=34, ARRIVE=35;
 
     private OperaCues() {}
 
@@ -34,6 +36,11 @@ final class OperaCues {
         var packet = new AbilityVfxPayload(s.p.getId(),-1,AbilityVfxPayload.HUZUO_THEME,0,BURST,
                 at,at.add(c.forward(1)),.68f,signal,signal==FINALE ? 15 : 11,c.wallTime(),false);
         AbilityVisuals.broadcast(s.p,packet,v -> VisionSystem.canSee(v,target));
+    }
+
+    // Brief contact accents follow the visible victim. Lasting CC duration belongs to ControlStatusSystem.
+    static void accent(TwinState s, LivingEntity target, int cue, int ticks) {
+        AbilityVisuals.following(s.context(0),BURST,target,.7,cue,ticks);
     }
 
     static void pull(TwinState s, Cast c, LivingEntity target) {

@@ -46,8 +46,8 @@ public final class DelayedBoundarySkill extends KehengSkill {
             }
             if(age+1e-6<times[index[0]])return true;
             int i=index[0]++;
-            EngravedEchoSkill.hit(c,t,(i==5?LAST:CUT).value(c),scale);
-            KehengVisuals.cut(c,at,at.subtract(from),i,!body);
+            if(EngravedEchoSkill.hit(c,t,(i==5?LAST:CUT).value(c),scale))
+                KehengVisuals.cut(c,t,from,i,!body);
             if(i==5&&body)state.cutting=false;
             return i<5;
         };

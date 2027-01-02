@@ -15,6 +15,24 @@ public record DraftSkillPreviewLayout(Box panel, Box header, Box body, Box foote
         return Math.min(300, Math.max(1, screenWidth - 2 * PAD));
     }
 
+    /** Prefer the side of a branch button. On narrow screens use the larger gap above or below. */
+    static DraftSkillPreviewLayout duel(Box area, Box anchor,
+            int headerHeight, int bodyHeight, int footerHeight) {
+        int width = panelWidth(area.w());
+        int left = anchor.x() - area.x(), right = area.right() - anchor.right();
+        int above = anchor.y() - area.y(), below = area.bottom() - anchor.bottom();
+        boolean beside = Math.max(left, right) >= width + 2 * PAD;
+        int room = (beside ? area.h() : Math.max(above, below)) - 2 * PAD;
+        int footer = headerHeight + bodyHeight <= room ? 0 : footerHeight;
+        int visible = Math.min(bodyHeight, Math.max(1, room - headerHeight - footer));
+        int height = headerHeight + visible + footer;
+        int x = beside ? (left > right ? anchor.x() - width - PAD : anchor.right() + PAD)
+                : Math.clamp(anchor.x() + (anchor.w() - width) / 2, area.x() + PAD, area.right() - width - PAD);
+        int y = beside ? Math.clamp(anchor.y() + (anchor.h() - height) / 2, area.y() + PAD, area.bottom() - height - PAD)
+                : above >= below ? anchor.y() - height - PAD : anchor.bottom() + PAD;
+        return boxes(x, y, width, headerHeight, visible, footer, bodyHeight);
+    }
+
     public static DraftSkillPreviewLayout create(int screenWidth, int bar, Box anchor,
             int headerHeight, int bodyHeight, int footerHeight) {
         int w = panelWidth(screenWidth);
@@ -27,7 +45,11 @@ public record DraftSkillPreviewLayout(Box panel, Box header, Box body, Box foote
         int h = headerH + viewH + footerH;
         int x = Math.clamp(anchor.x() + anchor.w() / 2 - w / 2, PAD, Math.max(PAD, screenWidth - w - PAD));
         int y = Math.max(PAD, bar - PAD - h);
-        Box panel = new Box(x, y, w, h);
+        return boxes(x, y, w, headerH, viewH, footerH, bodyHeight);
+    }
+
+    private static DraftSkillPreviewLayout boxes(int x, int y, int w, int headerH, int viewH, int footerH, int bodyHeight) {
+        Box panel = new Box(x, y, w, headerH + viewH + footerH);
         Box header = new Box(x + PAD, y, w - 2 * PAD, headerH);
         Box body = new Box(x + PAD, header.bottom(), w - 2 * PAD, viewH);
         Box footer = new Box(x + PAD, body.bottom(), w - 2 * PAD, footerH);

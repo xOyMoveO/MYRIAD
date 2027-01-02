@@ -90,6 +90,8 @@ public final class OperaView {
                 cameraPitchTarget = switch (act) {
                     case BASIC_3, R1_FINALE, Q_CAST -> -0.28f;
                     case Q_RECAST -> 0.28f;
+                    case W_LAND -> -0.34f;
+                    case R1_PHASE_1 -> -0.23f;
                     default -> 0f;
                 };
             }

@@ -7,6 +7,8 @@ import com.myriad.network.RoomProtocol.Op;
 import com.myriad.Myriad;
 import com.myriad.character.skills.huzuo.TwinChecks;
 import com.myriad.character.skills.huzuo.TwinControls;
+import com.myriad.character.skills.huzuo.TwinState;
+import com.myriad.combat.DamageCalc;
 import com.myriad.game.ai.AiDifficulty;
 import com.myriad.network.RoomProtocol.Op;
 import com.myriad.combat.CombatImpactFeedback;
@@ -83,6 +85,14 @@ public final class DuelPursuitChecks {
                     exercise.beacon();
                     Duels.abort(server);
                     exercise.brush();
+                    Duels.abort(server);
+                    exercise.soloHunt();
+                    Duels.abort(server);
+                    exercise.coverPartner();
+                    Duels.abort(server);
+                    exercise.twinPressure(false);
+                    Duels.abort(server);
+                    exercise.twinPressure(true);
                     Duels.abort(server);
                     exercise.relay();
                 } finally {
@@ -218,6 +228,72 @@ public final class DuelPursuitChecks {
         suite.check(Duels.fighting() && AiMatchRuntime.seat(ai.getUUID()).difficulty() == AiDifficulty.HARD
                         && view.rival().hero().equals(hero), hero + " reaches combat on hard");
         return ai;
+    }
+
+    /** Only a real solo takeover can turn Opening into a hunt. */
+    private void soloHunt() {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        human.setPos(center.add(5, 0, 0));
+        TwinState.actors(ai).getFirst().setPos(center.add(0, 0, 1));
+        var t = TwinControls.read(ai);
+        var data = PlayerDataProvider.get(ai);
+        String ult = com.myriad.character.FirstGroupSkills.node("huzuo", 6).getId();
+        suite.check(data.getCooldown(ult) == 0 && com.myriad.character.skills.huzuo.Solo.intercept(ai, human),
+                "Hu Zuo goes down with the ultimate available");
+        TwinState.finishDuelTick(ai);
+        suite.check(t.wei() && t.solo(), "Hu Wei takes over");
+        for (int i = 0; i < 20 && data.getCooldown(ult) == 0; i++) step(ai);
+        suite.check(data.getCooldown(ult) > 0, "Hu Wei hunts his visible opponent before the solo deadline");
+    }
+
+    /** Disable the opener so a dart and a hit on the other body are the only new cues. */
+    private void coverPartner() {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        ai.setYRot(-90);
+        human.setPos(center.add(3.5, 0, 0));
+        var t = TwinControls.read(ai);
+        var partner = TwinState.actors(ai).getFirst();
+        partner.setPos(center.add(0, 0, 2));
+        var data = PlayerDataProvider.get(ai);
+        data.getSkillLevels().keySet().forEach(k -> data.setCooldown(k, 200));
+        for (int i = 0; i < 20 && t.canAttack(); i++) step(ai);
+        suite.check(!t.canAttack() && !t.wei() && t.canSwap(), "Hu Zuo opens without swapping on a healthy partner");
+        var hp = t.partnerHealth();
+        DamageCalc.dealSkillDamage(human, partner, 300, DamageCalc.Kind.PHYSICAL, 0);
+        suite.check(t.partnerHealth() < hp && t.reserve() > .6, "Visible rival wounds the reserve");
+        for (int i = 0; i < 14 && !t.wei(); i++) step(ai);
+        suite.check(t.wei(), "Take over the threatened reserve while the dart is cooling down");
+    }
+
+    /** The same wound should lead to a safe handoff or a withdrawal, depending on the reserve. */
+    private void twinPressure(boolean bothLow) {
+        var ai = challenge("huzuo", "shuo");
+        var center = DuelArena.center();
+        ai.setPos(center);
+        ai.setYRot(-90);
+        human.setPos(center.add(3.5, 0, 0));
+        var t = TwinControls.read(ai);
+        var partner = TwinState.actors(ai).getFirst();
+        partner.setPos(center.add(0, 0, 2));
+        ai.setHealth(ai.getMaxHealth() * .28f);
+        if (bothLow) t.loseHealth(ai.getMaxHealth() * .80f);
+        var brain = (AiTacticalBrain) AiMatchRuntime.controller(ai.getUUID());
+        var memory = brain.reactionBuffer();
+        memory.resetForNewLife();
+        boolean withdraw = false;
+        for (int tick = 0; tick < 24 && !t.wei(); tick++) {
+            step(ai);
+            var plan = brain.lastMicroDecision();
+            if (plan != null && human.getUUID().equals(plan.focusEnemyId())
+                    && plan.stance() == AiMicroEngine.Stance.RETREAT) withdraw = true;
+        }
+        suite.check(bothLow ? withdraw && !t.wei() : !withdraw && t.wei(),
+                "Twin pressure: bothLow=" + bothLow + " withdrew=" + withdraw + " wei=" + t.wei()
+                        + " partner=" + t.partner() + " decision=" + brain.lastMicroDecision());
     }
 
     /** No forced focus, positions, damage or aim. The stationary rival can still be pulled. */

@@ -80,15 +80,30 @@ final class Invitation extends HuzuoRework.Art {
         WeaponPosePayload.play(s.p, Move.NEEDLE, 12);
         if (!s.wei) {
             s.cue("dart",s.p.position(),.56f,.96f);
-            c.actionProjectile(11,1.2,.22,false,false,(t,b)->{
-                if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
-                var from=s.body(false);
-                if (from==null) return;
-                s.chain.contact(s,t,false,true,true,false);
-                s.rope=t;
-                s.ropeUntil=s.now()+TwinRules.ROPE_WINDOW_TICKS;
-                AbilityVisuals.beam(c,from.getEyePosition(),t.getBoundingBox().getCenter(),.08);
-            });
+            // Damage is per contact, the mark and the recast belong to one target per flight.
+            // Wait for the last segment before committing a non-hero so a wave cannot eat the pull.
+            class Rope {
+                LivingEntity first;
+                boolean linked;
+                void attach(LivingEntity t) {
+                    if (linked || t==null || !t.isAlive() || s.body(false)==null) return;
+                    linked=true;
+                    s.chain.contact(s,t,false,true,true,false);
+                    s.rope=t;
+                    s.ropeUntil=s.now()+TwinRules.ROPE_WINDOW_TICKS;
+                    OperaCues.accent(s,t,OperaCues.THREAD_LOCK,4);
+                }
+                void hit(LivingEntity t,boolean back) {
+                    if (!c.damage(t,(float)TwinRules.q(false,c.rank,s.ad(false)),DamageCalc.Kind.PHYSICAL)) return;
+                    OperaCues.contact(s,t,OperaCues.PIERCE);
+                    if (linked || !t.isAlive()) return;
+                    if (c.hero(t) || TwinState.isPartner(t)) attach(t);
+                    else if (first==null) first=t;
+                }
+            }
+            var rope=new Rope();
+            c.actionProjectile(11,TwinRules.ROPE_SPEED,TwinRules.ROPE_PADDING,true,false,
+                    rope::hit,()->rope.attach(rope.first));
         } else {
             s.cue("blade",s.p.position(),.58f,.98f);
             c.actionDashFirst(s.forward().scale(TwinRules.WEI_Q_DASH_RANGE),6,.5,t->{

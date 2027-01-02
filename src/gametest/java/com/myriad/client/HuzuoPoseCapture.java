@@ -317,6 +317,43 @@ final class HuzuoPoseCapture {
             setThirdPersonView(client, HOME.add(1.05, 1.34, 2.35), HOME.add(0, 1.02, 0));
             recordInspect(client, out, "tp-wei-inspect", 44, completed, total);
 
+            // Keep the original misses for comparison. Add a target well inside the two pulses.
+            resetPose(client, server, false, true, false, 2.7);
+            setThirdPersonView(client, HOME.add(4.05, 2.25, 2.3), HOME.add(0, 1.02, 1.35));
+            recordE2(client, server, out, "tp-hush-hit", completed, total);
+
+            resetPose(client, server, false, false, true, 3.1);
+            setThirdPersonView(client, HOME.add(5.2, 3.4, 3.8), HOME.add(0, .70, 1.05));
+            recordR2(client, server, out, "tp-stage-hit", completed, total);
+
+            resetPose(client, server, false, false, false, 6.0);
+            setThirdPersonView(client, HOME.add(5.5, 2.4, 3.0), HOME.add(0, .9, 3.0));
+            server.runOnServer(s -> {
+                var p = s.getPlayerList().getPlayers().getFirst();
+                TwinControls.press(p, 2);
+            });
+            recordTicks(client, out, "tp-trip-hit", 0, 22, completed, total);
+
+            // Put the reserve on a supported point in the synthetic arena before a real long handoff.
+            resetPose(client, server, false, false, false, 0);
+            var landing=server.computeOnServer(s -> {
+                var p=s.getPlayerList().getPlayers().getFirst();
+                for (int distance=42;distance<=50;distance++) {
+                    for (int i=0;i<16;i++) {
+                        var at=HOME.add(Math.cos(i*Math.PI/8)*distance,0,Math.sin(i*Math.PI/8)*distance);
+                        if (com.myriad.character.ability.AbilityTargeting.canStand(p,at)) {
+                            positionReserve(p,at);
+                            if (!TwinControls.press(p,4)) throw new AssertionError("Start remote transfer");
+                            return at;
+                        }
+                    }
+                }
+                throw new AssertionError("No supported remote landing");
+            });
+            setThirdPersonView(client,landing.add(3.2,1.55,2.75),landing.add(0,1.05,0));
+            recordTicks(client,out,"tp-transfer",0,40,completed,total);
+            client.waitFor(mc -> TwinClient.view()!=null && TwinClient.view().body()==1,40);
+
             int expected = total[0];
             client.waitFor(mc -> completed.get() == expected, 240);
             System.out.println("[MYRIAD-HUZUO-CAPTURE] wrote " + expected + " frames to " + out.toAbsolutePath());
@@ -558,7 +595,8 @@ final class HuzuoPoseCapture {
                                  net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext server,
                                  Path out, String prefix, AtomicInteger completed, int[] total) {
         server.runOnServer(s -> TwinControls.press(s.getPlayerList().getPlayers().getFirst(), 3));
-        recordTicks(client, out, prefix, 0, 20, completed, total);
+        // Include the second beat after 7 ticks of windup and the 20-tick escape window.
+        recordTicks(client, out, prefix, 0, 34, completed, total);
     }
 
     private static void recordSwap(ClientGameTestContext client,

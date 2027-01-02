@@ -49,7 +49,7 @@ python tools/mcpfabric/dev-session.py down
 - 在 macOS 或 Linux 运行 `MYRIAD_CHIXIAO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 可额外采集赤霄训练场的 49、50、99、100 势第一及第三人称定帧、断岳斩预警和横刀镇岳期间的消费反馈。截图位于 `run-fabric-client-render-smoke/screenshots/`。该场景由测试服设置技能与势值，仅检查本机渲染和状态同步，双端体验仍需单独验收。
 - 默认在创建 SDL 窗口时即隐藏，禁用置顶和系统鼠标抓取，仍可从游戏帧缓冲截图。`up --visible` 显示窗口并保留自由鼠标，`up --grab-mouse` 显示窗口并恢复手动视角控制。调整现有窗口模式时加 `--restart`。
 - 赤霄的动态取景用 `MYRIAD_CHIXIAO_VFX=1 python tools/mcpfabric/dev-session.py smoke`。在合成训练场依次采集普攻、半势与满势 Q、W、E-A、E-B、R-A 和 R-B，服务端设置构筑、假人和势值。每刻渲染两个子帧，按 40 fps 播放，输出到 `build/chixiao-film/`。例如 `ffmpeg -framerate 40 -i build/chixiao-film/q-full-%03d.png -pix_fmt yuv420p build/q-full.mp4`。这一组使用测试相机和服务端触发，不含音轨，原生输入和双端同步另用下方场景核对。
-- 听虚·界的一三人称全姿态与全技能采帧用 `MYRIAD_JIE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_JIE_CAPTURE_DIR` 指定输出目录，默认 `build/jie-film/`），在合成训练场依次采集右/左主手第一人称与第三人称静帧、疾跑、三段普攻、破界强化斩、Q/W/E1/E2/R1/R2 及武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
+- 听虚·界的一三人称全姿态与全技能采帧用 `MYRIAD_JIE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_JIE_CAPTURE_DIR` 指定输出目录，默认 `build/jie-film/`），在合成训练场依次采集右/左主手第一人称与第三人称静帧、疾跑、三段普攻、破界强化斩、Q/W/E1/E2/R1/R2 及武器检视。另有 `tp-hush-hit`、`tp-stage-hit`、`tp-trip-hit` 和 `tp-transfer` 用于检查沉默、二拍定身、触线与超远换身。仅用于渲染与姿态对比，不代签主观手感验收。
 - 殷蛰的一三人称全姿态与全技能采帧用 `MYRIAD_YINZHE_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_YINZHE_CAPTURE_DIR` 指定输出目录，默认 `build/yinzhe-film/`），在合成训练场依次采集右/左主手第一人称与第三人称待机、冲刺、四段普攻、Q 蚀髓横扫/突刺、W 驭蛊长按拉回/抽取、E1 蛊行、E2 蜕壳、R1 万蛊噬心、R2 万蛊朝宗蛊化及四拍武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
 - 天穹武装·奇诺的一三人称全姿态与全动作采帧用 `MYRIAD_QINUO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_QINUO_CAPTURE_DIR` 指定输出目录，默认 `build/qinuo-film/`），在合成训练场依次采集右/左主手第一人称与第三人称静帧、疾跑、四枪形态、射击后坐、换弹、武器检视、Q/W/E1 技能及 R1 天穹武装变身/待机/普攻/Q/W/R 全套序列，仅用于渲染与姿态对比，不代签主观手感验收。
 - 诡戏双生（胡作、胡为）的双形态一三人称全姿态与全技能采帧用 `MYRIAD_HUZUO_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke`（可选 `MYRIAD_HUZUO_CAPTURE_DIR` 指定输出目录，默认 `build/huzuo-film/`），在合成训练场依次采集胡作（红线绳镖）与胡为（长短双刃）右/左主手第一人称、第三人称、双生同台、疾跑、换身、三段普攻、Q/W/E1/E2/R1/R2 及武器检视，仅用于渲染与姿态对比，不代签主观手感验收。
@@ -133,7 +133,7 @@ python tools/mcpfabric/dev-session.py capture-scene --file case.json
 | 预设 | 可用场景 | 距离（格） |
 | --- | --- | --- |
 | `keheng-q` | `hit` 扇面命中、`miss` 侧向挥空 | 2–7 |
-| `keheng-time` | `burst` 独立时间内接时间剥离和千瞬，检查结算前后目标生命及两端公共事件 | 3–5 |
+| `keheng-time` | `burst` 独立时间内接时间剥离和千瞬，检查结算前后目标生命及双端本体六击、回响六击的阶段与时刻 | 3–5 |
 | `chixiao-q` | `hit` 命中、`miss` 朝侧面挥空 | 2–5 |
 | `chixiao-wave` | `hit` 刀罡直击、`blocked` 同坐标素岚风墙拦截 | 6–12 |
 | `chixiao-locked` | `locked` 一级按 R，检查没有施放、扣蓝、冷却或伤害 | 2–5 |

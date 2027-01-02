@@ -37,7 +37,7 @@ public final class Solo {
         if (current?playerDown:partnerDown) return;
         if (current) playerDown=true; else partnerDown=true;
         last=attacker;
-        s.transition=null;
+        s.interruptTransfer();
         if (s.show!=null) s.show.finish();
         s.pressed=-1;
         s.buffer=false;

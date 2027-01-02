@@ -104,6 +104,11 @@ final class PlanEditor extends PanelScreen {
         box.setResponder(value -> { armed = null; message = ""; update.accept(value); });
         return box;
     }
+    private String skillName(int slot) {
+        var node = com.myriad.character.FirstGroupSkills.node(hero, draft().index(slot));
+        return com.myriad.client.hud.SkillTooltipDescriptions.abilityName(node);
+    }
+
     private void buildAdvanced(int left, int top, int span) {
         advanced = advanced.withChoice(first, special);
         int quarter = span / 4;
@@ -136,7 +141,7 @@ final class PlanEditor extends PanelScreen {
                 boolean add = index == steps.length();
                 var labels = new java.util.ArrayList<Component>();
                 for (int n = 0; n < (tab == 0 ? 4 : 6); n++) {
-                    String value = tab == 0 ? BuildOrder.SLOTS.substring(n, n + 1) : attr(n).getString();
+                    String value = tab == 0 ? skillName(n) : attr(n).getString();
                     labels.add(Component.literal((index + 1) + " · " + value));
                 }
                 int current = add ? 6 : tab == 0 ? BuildOrder.SLOTS.indexOf(steps.charAt(index)) : steps.charAt(index) - '0';
@@ -226,8 +231,8 @@ final class PlanEditor extends PanelScreen {
                 .mapToObj(i->spec(first,i)).toList(),special,i->{special=i;if(advanced!=null)advanced=advanced.withChoice(first,special);change();})).active=first!=5;
         place("item",ui.dropdown(c,top+3*row,b,row-3,IntStream.range(0,5).mapToObj(HeroPlans::supply).toList(),
                 item,i->{item=i;change();}));
-        var orderButton=place("order",ui.dropdown(a,top+4*row,b,row-3,ORDERS.stream().map(s->t("order",s.replace('0','Q')
-                .replace('1','W').replace('2','E'))).toList(),order,i->{order=i;change();}));
+        var orderButton=place("order",ui.dropdown(a,top+4*row,b,row-3,ORDERS.stream().map(s -> t("order",
+                s.chars().mapToObj(ch -> skillName(ch - '0')).collect(java.util.stream.Collectors.joining(" → ")))).toList(),order,i->{order=i;change();}));
         orderButton.active = advanced == null;
         place("advanced",ui.button(x+w-108,y+3,98,19,t(advanced == null ? "advanced" : "advanced_on"),
                 Kind.SECONDARY,()->advancedPage(0)));

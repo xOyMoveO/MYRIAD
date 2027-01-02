@@ -65,6 +65,10 @@ record HeroCatalog(String aliases, String emphasis, String sources) {
         return types.isEmpty()?t("utility"):Component.literal(String.join(" · ",types));
     }
     int band(int i) { return emphasis.charAt(i)-'0'; }
+    List<Integer> highlights() {
+        return java.util.stream.IntStream.range(0, AXES.size()).boxed()
+                .sorted(java.util.Comparator.comparingInt(this::band).reversed()).limit(2).toList();
+    }
     int source(int i) { return sources.charAt(i)-'0'; }
     Component evidence(CharacterType hero,int i) {
         var skill=FirstGroupSkills.node(hero.getId(),source(i));

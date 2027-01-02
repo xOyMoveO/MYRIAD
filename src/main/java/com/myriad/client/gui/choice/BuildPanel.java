@@ -1,5 +1,6 @@
 package com.myriad.client.gui.choice;
 
+import static com.myriad.client.hud.CombatHudOverlay.skillCap;
 import com.myriad.character.FirstGroupSkills;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.LobbyClient;
@@ -122,8 +123,8 @@ final class BuildPanel extends PanelScreen {
         int left = x + 10, span = w - 20;
         text(g, title, left, y + 10, span / 2, GOLD);
         text(g, t("balance", d.skillPoints(), d.gold()), x + w / 2, y + 10, span / 2, JADE);
-        String order = selected.route().stream().skip(1).map(id -> String.valueOf(
-                "QWER".charAt(FirstGroupSkills.byId(id).slot()))).collect(Collectors.joining());
+        String order = selected.route().stream().skip(1).map(id -> skillCap(FirstGroupSkills.byId(id).slot()))
+                .collect(Collectors.joining(" "));
         var branches = selected.route().stream().distinct().filter(id -> FirstGroupSkills.opposite(
                 FirstGroupSkills.byId(id).index()) >= 0).map(id -> HubOrder.name(id).getString()).collect(Collectors.joining(" · "));
         text(g, Component.literal(branches), left, y + 55, span, TEXT);

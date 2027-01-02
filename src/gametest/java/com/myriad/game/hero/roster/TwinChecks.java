@@ -2,6 +2,8 @@ package com.myriad.character.skills.huzuo;
 
 import com.myriad.character.*;
 import com.myriad.character.ability.AbilityRuntime;
+import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.ability.AbilityVfxMaterials;
 import com.myriad.game.GameTestArena;
 import com.myriad.game.ModState;
 import com.myriad.game.hero.shuo.ShuoChecks;
@@ -205,6 +207,76 @@ public final class TwinChecks {
             }
         });
     }
+    private static double dartLength(AbilityVfxPayload flight, boolean low) {
+        var z = AbilityVfxGeometry.build(flight,.5f,low).stream()
+                .filter(face -> face.material()==AbilityVfxMaterials.OPERA_STEEL)
+                .flatMap(face -> java.util.stream.Stream.of(face.a(),face.b(),face.c(),face.d()))
+                .mapToDouble(pos -> pos.z).summaryStatistics();
+        return z.getMax()-z.getMin();
+    }
+    private static void controlVisuals(GameTestHelper h) {
+        var origin=Vec3.ZERO;
+        var axis=new Vec3(0,0,1);
+        var paper=new AbilityVfxPayload(1,-1,19,3,AbilityVfxGeometry.SEAL,origin,axis,3,OperaCues.LAND,10,0,false);
+        var hush=new AbilityVfxPayload(1,-1,19,5,AbilityVfxGeometry.SEAL,origin,axis,3.5f,OperaCues.HUSH,8,0,false);
+        var stage=new AbilityVfxPayload(1,-1,19,7,AbilityVfxGeometry.SEAL,origin,axis,4,OperaCues.STAGE,20,0,false);
+        var line=new AbilityVfxPayload(1,-1,19,4,AbilityVfxGeometry.BEAM,origin,axis.scale(7),.065f,OperaCues.TRIP_LINE,3,0,false);
+        for (boolean low:new boolean[]{false,true}) {
+            for (var packet:List.of(paper,hush,stage)) {
+                for (float age:new float[]{0,packet.life()/2f,packet.life()-.25f}) {
+                    var quads=AbilityVfxGeometry.build(packet,age,low);
+                    h.assertTrue(quads.size()<=(low?96:212) && quads.stream().anyMatch(q -> q.material()==0
+                            && Math.abs(q.c().horizontalDistance()-packet.radius())<.001),
+                            "Stationary outer edge in both detail modes "+packet.angle());
+                    if (packet!=stage) h.assertTrue(quads.stream().noneMatch(q ->
+                            q.material()==AbilityVfxMaterials.OPERA_FACES || q.material()==AbilityVfxMaterials.OPERA_STAGE),
+                            "Short pulses cannot masquerade as a persistent stage");
+                }
+                h.assertTrue(AbilityVfxGeometry.build(packet,packet.life(),low).isEmpty(),"No expired rim");
+            }
+            var thread=AbilityVfxGeometry.build(line,1,low);
+            h.assertTrue(thread.stream().anyMatch(q -> Math.abs(Math.abs(q.a().x)-TwinRules.LINE_WIDTH)<.02),
+                    "Show the horizontal trip margin");
+            var signatures=new HashSet<>();
+            for (var signal:new int[]{OperaCues.THREAD_LOCK,OperaCues.PIERCE,OperaCues.TRIP,OperaCues.SILENCE,
+                    OperaCues.STUN,OperaCues.BIND,OperaCues.CLOSE,OperaCues.ARRIVE}) {
+                var hit=new AbilityVfxPayload(1,3,19,0,AbilityVfxGeometry.BURST,origin,axis,.7f,signal,8,0,false);
+                var mesh=AbilityVfxGeometry.build(hit,3,low);
+                h.assertTrue(!mesh.isEmpty() && mesh.size()<=96 && signatures.add(mesh),
+                        "Unique control cue "+signal+" reduced="+low);
+                if (signal==OperaCues.SILENCE) {
+                    var view=OperaGeometry.forView(hit,3,low,new Vec3(4,1.6,0));
+                    h.assertTrue(OperaGeometry.needsView(hit) && view.stream().anyMatch(q ->
+                            q.material()==AbilityVfxMaterials.OPERA_FACES && Math.abs(q.a().z)>.35
+                            && Math.abs(q.c().z)>.35),"Side camera sees the mask outside the victim silhouette");
+                }
+            }
+        }
+        var camera=new Vec3(2.68,1.45,2.68);
+        var near=OperaGeometry.forView(stage,6,false,camera);
+        var far=OperaGeometry.forView(stage,6,false,null);
+        h.assertTrue(near.size()<far.size() && near.stream().noneMatch(q ->
+                        q.material()==AbilityVfxMaterials.OPERA_FACES && q.a().distanceTo(camera)<1.5),
+                "Hide nearby ornaments but preserve the stage outline");
+    }
+
+    private static void dartVisuals(GameTestHelper h) {
+        var tip = new Vec3(0,0,2.34);
+        var basic = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,Vec3.ZERO,tip,.12f,0,4,20,false);
+        var shot = new AbilityVfxPayload(1,-1,19,2,AbilityVfxGeometry.FLIGHT,Vec3.ZERO,tip,.22f,0,3,20,false,7);
+        var rope = OperaGeometry.ropeTrail(shot,null,false);
+        h.assertTrue(OperaGeometry.ropeTrail(basic,null,false)==null && rope!=null && rope.instance()==0
+                && rope.valid() && rope.from().equals(shot.from()) && rope.to().equals(shot.to()),
+                "Only Q leaves an independent, clipped rope segment");
+        for (boolean low : new boolean[]{false,true}) {
+            double length = dartLength(basic,low);
+            h.assertTrue(length>0 && Math.abs(dartLength(shot,low)-2*length)<1e-6,"Double only Q's dart model");
+            var mesh = AbilityVfxGeometry.build(rope,5,low);
+            h.assertTrue(!mesh.isEmpty() && mesh.size()<=32 && mesh.stream().allMatch(face ->
+                    face.a().z>=0 && face.a().z<=tip.z) && AbilityVfxGeometry.build(rope,rope.life(),low).isEmpty(),
+                    "Rope persists behind the clipped dart then expires, low="+low);
+        }
+    }
     private static void sprint(GameTestHelper h) {
         run(h, s -> {
             var arena = GameTestArena.open(h, "twin_sprint");
@@ -280,6 +352,8 @@ public final class TwinChecks {
     }
 
     public static void relay(GameTestHelper h) {
+        dartVisuals(h);
+        controlVisuals(h);
         follow(h);
         sprint(h);
         run(h, s -> {
@@ -328,7 +402,7 @@ public final class TwinChecks {
                     "Hu Zuo still throws a dart without a selected target");
         });
         double[] distances={10,10.001,25,25.001,40,40.001};
-        int[] ticks={3,5,5,16,16,50},cd={40,80,80,140,140,240};
+        int[] ticks={3,5,5,10,10,30},cd={40,80,80,100,100,160};
         for (int i=0;i<ticks.length;i++) {
             var tier=TwinRules.tier(distances[i],0,false);
             h.assertTrue(tier.ticks()==ticks[i] && tier.cooldown()==cd[i] && tier.close()==(i<3)
@@ -364,7 +438,9 @@ public final class TwinChecks {
                 s.launch--;
                 for (int tick=0;tick<3;tick++) s.update();
                 h.assertTrue(s.wei==(i%2==0) && s.snapshot().swap()==40 && s.snapshot().duration()==40,"Cooldown "+i);
-                h.assertTrue(s.ad(false)==400 && s.ad(true)==406
+                h.assertTrue(p.getMaxHealth()==1710 && TwinState.max(s.actor)==1710
+                        && s.ad(false)==412 && s.ad(true)==418
+                        && s.bonusAd(false)==342 && s.bonusAd(true)==342
                         && p.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?139:137)
                         && s.actor.getAttributeValue(ModAttributes.PHYSICAL_DEFENSE)==(s.wei?137:139)
                         && p.getAttributeValue(ModAttributes.MAGIC_RESISTANCE)==104

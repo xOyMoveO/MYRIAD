@@ -22,7 +22,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.FormattedCharSequence;
 
-/** A baseline (not live-character) view of each candidate in the formal draft. */
+/** Shared card frame for the formal draft and the shorter, rank-aware duel preview. */
 final class DraftSkillPreview {
     private static final String[] CATEGORIES = {"passive_a", "passive_b", "regular_a", "regular_b",
             "main_a", "main_b", "ultimate_a", "ultimate_b"};
@@ -36,21 +36,39 @@ final class DraftSkillPreview {
     private final int headerHeight, footerHeight;
 
     DraftSkillPreview(Font font, AbilitySkill skill, int width) {
+        this(font, skill, width, -1);
+    }
+
+    DraftSkillPreview(Font font, AbilitySkill skill, int width, int allocatedRank) {
         this.font = font;
         this.skill = skill;
         this.width = width;
         this.language = Language.getInstance();
         int inner = width - 12;
-        int rank = skill.baseAvailable() ? 0 : 1;
+        boolean duel = allocatedRank >= 0;
+        int rank = Math.max(allocatedRank, skill.baseAvailable() ? 0 : 1);
         String name = SkillTooltipDescriptions.abilityName(skill);
-        heading = font.split(Component.literal(name).withStyle(Style.EMPTY.withColor(Astral.GOLD).withBold(true)),
-                Math.max(16, inner - ICON - 5));
+        var title = Component.literal(name).withStyle(Style.EMPTY.withColor(Astral.GOLD).withBold(true));
+        if (duel) title.append("   ").append(HeroArchiveScreen.label("rank", rank).copy()
+                .withStyle(style -> style.withColor(Astral.JADE).withBold(false)));
+        heading = font.split(title, Math.max(16, inner - ICON - 5));
         headerHeight = Math.max(ICON, heading.size() * (font.lineHeight + 1)) + 6;
-        footer = font.split(Component.translatable("lobby.myriad.draft.skill_scroll")
+        footer = font.split(Component.translatable(duel ? "duel.myriad.build.scroll" : "lobby.myriad.draft.skill_scroll")
                 .withStyle(Style.EMPTY.withColor(SkillTextFormatter.MUTED)), Math.max(16, inner));
         footerHeight = footer.size() * (font.lineHeight + 1) + 4;
 
-        // Reuse the exact level-one data, language and resource presentation from the hero archive.
+        body = new StructuredDetailView(font, Math.max(48, inner - 4));
+        if (duel) {
+            body.formattedParagraph(SkillTooltipDescriptions.previewSummary(skill), SkillTextFormatter.BASE_TEXT, true);
+            for (var cost : HeroArchiveScreen.costs(skill, rank)) {
+                body.banner(SkillTextFormatter.formatCostLine(cost.text().getString()), SkillTextFormatter.MANA, 0xAD0D222E);
+            }
+            body.cautionBox(Component.translatable("screen.myriad.hover.limit_header").getString(),
+                    SkillTooltipDescriptions.previewLimit(skill, rank));
+            return;
+        }
+
+        // Only the formal draft shows level-one damage estimates and full mechanics.
         String group = Component.translatable("screen.myriad.choose." + CATEGORIES[skill.index()]).getString();
         String summary = SkillTooltipDescriptions.previewSummary(skill);
         String costs = skill.isPassive()
@@ -70,7 +88,6 @@ final class DraftSkillPreview {
         var detail = new SkillHoverDetails(name, group, rank + "/" + skill.maxRank(), false, summary, costs, "",
                 entries.stream().map(SkillTooltipDescriptions.MetricLine::plainText).toList(), List.copyOf(entries),
                 !skill.damageFormulas().isEmpty(), limit, "");
-        body = new StructuredDetailView(font, Math.max(48, inner - 4));
         body.formattedParagraph(HeroArchiveScreen.label("basis").getString(), SkillTextFormatter.MUTED, false);
         body.formattedParagraph(HeroArchiveScreen.label(FirstGroupSkills.opposite(skill.index()) < 0
                 ? "both" : "exclusive").getString(), Astral.JADE, false);
@@ -92,6 +109,10 @@ final class DraftSkillPreview {
 
     DraftSkillPreviewLayout layout(int screenWidth, int bar, Box anchor) {
         return DraftSkillPreviewLayout.create(screenWidth, bar, anchor, headerHeight, body.totalHeight(), footerHeight);
+    }
+
+    DraftSkillPreviewLayout duelLayout(Box area, Box anchor) {
+        return DraftSkillPreviewLayout.duel(area, anchor, headerHeight, body.totalHeight(), footerHeight);
     }
 
     void draw(GuiGraphicsExtractor g, DraftSkillPreviewLayout layout, int scroll) {
@@ -116,6 +137,7 @@ final class DraftSkillPreview {
         g.fill(header.x(), header.bottom() - 2, header.right(), header.bottom() - 1, 0x667EB7B5);
         body.render(g, view.x(), view.y(), view.w(), view.h(), scroll);
 
+        if (foot.h() == 0) return;
         g.fill(foot.x(), foot.y(), foot.right(), foot.y() + 1, 0x667EB7B5);
         g.enableScissor(foot.x(), foot.y(), foot.right(), foot.bottom());
         y = foot.y() + 2;

@@ -13,6 +13,9 @@ public final class KehengVfx {
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
     public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
             HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214,NEEDLE_TIP=215,SHATTER_SPLASH=216;
+    // One BURST per contact carries both the blade and its impact. Six consecutive stages per sequence.
+    public static final int CUT=220,ECHO_CUT=226,RIFT_HIT=232,RIFT_ECHO=233,PEEL_HIT=234;
+    private static final double[] CUT_ANGLES={-42,218,9,114,164,-78};
     // Packet classification and wake checks are shared across heroes. Only geometry needs the mesh.
     private static final class Mesh {
         static final RosterProjectileModels MODELS = RosterProjectileModels.load("keheng_projectiles_mesh.json");
@@ -33,9 +36,10 @@ public final class KehengVfx {
     public static boolean usesProjectileModel(AbilityVfxPayload p){return p.theme()==THEME&&(p.kind()==FLIGHT||p.kind()==BEAM&&p.angle()!=BASIC||p.kind()==CHARGE&&p.angle()==NEEDLE_TIP);}
     public static int modelFaces(boolean low){return Mesh.MODELS.faces(low?"needle_lod":"needle");}
     public static int modelParts(boolean low){return Mesh.MODELS.parts(low?"needle_lod":"needle");}
-    /** A caster standing still shares the echo's head position. Fade the body in camera space
-     * without suppressing the sector, cuts, ground warning or the illusion on another camera. */
-    public static float silhouetteOpacity(AbilityVfxPayload p, Vec3 eye) {
+    /** Fade the echo at its own eyes and soften close impacts without suppressing warnings. */
+    public static float cameraOpacity(AbilityVfxPayload p, Vec3 eye) {
+        if(p.theme()==THEME && p.kind()==BURST && p.angle()>=CUT && p.angle()<=PEEL_HIT)
+            return (float)Math.clamp((eye.distanceTo(p.from())-.35)/1.05,.16,1);
         if (p.theme() != THEME || p.kind() != TRAIL || p.angle() < 85 || p.angle() > 90) return 1;
         var offset = eye.subtract(p.from());
         double height = Math.clamp(offset.y, 0, 2);
@@ -45,6 +49,7 @@ public final class KehengVfx {
 
     public static AABB bounds(AbilityVfxPayload p){
         double extent=p.kind()==FLIGHT?1.02*RosterVfxTuning.PROJECTILE_SCALE:p.radius()+.6;
+        if(p.kind()==BURST&&p.angle()>=CUT&&p.angle()<=PEEL_HIT)extent=1.9;
         // Frustum bounds include the full rotating sprite canvas, including its transparent corners.
         // Visible field alpha has its own exact-radius contract and is not enlarged here.
         if(p.kind()==SEAL)extent=Math.max(extent,p.radius()*1.45);
@@ -157,6 +162,55 @@ public final class KehengVfx {
             flat(g,at.add(0,.028,0),r*.79,-elapsed*.027,KEHENG_HD_ARC,.66*deploy);
         }
     }
+    /** The contact normal comes from the actual attack, including echoes from a prior position.
+     * The blade crosses the incoming face, the curved wake turns away around the body.
+     * Only the sixth confirmed hit opens the watch dial. */
+    private static void strike(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 at,Vec3 d,Vec3 s,Vec3 up){
+        int stage=(int)p.angle();
+        boolean rift=stage==RIFT_HIT||stage==RIFT_ECHO;
+        boolean echo=stage>=ECHO_CUT&&stage<RIFT_HIT||stage==RIFT_ECHO;
+        int stroke=rift?0:stage-(echo?ECHO_CUT:CUT);
+        boolean last=stroke==5;
+        double angle=Math.toRadians(rift?90:CUT_ANGLES[stroke]);
+        var blade=s.scale(Math.cos(angle)*(echo?-1:1)).add(up.scale(Math.sin(angle)));
+        var across=blade.cross(d).normalize();
+        double t=g.progress,open=1-Math.pow(1-Math.min(1,g.age/2),3);
+        double reach=(rift?.78:last?1.38:1.04)*(.73+.27*open);
+        double power=echo?.37:.96;
+        double tail=Math.max(0,(t-.35)/.65);
+        var root=at.subtract(blade.scale(reach*(1-1.25*tail)));
+        var tip=at.add(blade.scale(reach));
+        int tint=echo?0xACA1FF:0xFFFFFF;
+        g.plane(root.lerp(tip,.5),blade,across,root.distanceTo(tip)*.5,(last?.53:.36)*(1-.6*t),
+                KEHENG_HD_STREAM,tint,power*(1-t*t));
+        double flash=(last?.57:.36)*(.65+.35*open);
+        g.plane(at.subtract(d.scale(.035)),blade,across,flash,flash,KEHENG_HD_IMPACT,tint,
+                power*Math.max(0,1-g.age/(last?4:2.6)));
+        g.plane(at.subtract(d.scale(.11)),d,up,flash*1.24,flash*.82,KEHENG_HD_SPARK,tint,
+                power*Math.max(0,1-g.age/3));
+        // Crossing the depth axis keeps the strike visible to side observers, also in low detail.
+        var tilt=across.scale(.46).add(d.scale(.888));
+        double sweep=last?2.28:1.86;
+        slicedArc(g,at.add(tilt.scale(.56)),blade,tilt,.73,-Math.PI/2-sweep*.5+(g.reduced?0:t*.55),
+                sweep,last?.48:.34,power*(1-t));
+        if(last){
+            var dial=at.subtract(d.scale(.08));
+            double turn=g.reduced?0:open*.5+t*.35;
+            var hand=s.scale(Math.cos(turn)).add(up.scale(Math.sin(turn)));
+            double size=g.reduced?.77:.49+.41*open;
+            g.plane(dial,hand,hand.cross(d),size,size,KEHENG_HD_RING,tint,power*(1-t));
+        }
+        if(g.reduced)return;
+        double travel=Math.min(1,g.age/2.3);
+        var glint=at.lerp(tip,travel).subtract(d.scale(.055));
+        stamp(g,glint,across,blade,.13,.25,KEHENG_HD_SPARK,power*(1-t));
+        if(g.age>.5){
+            var back=at.add(d.scale(.1)).add(across.scale(.09));
+            g.plane(back,blade,d,reach*.87,.38,KEHENG_HD_VEIL,tint,power*.5*(1-t));
+            motes(g,at.subtract(d.scale(.14)),blade,across,(last?1.13:.83)*(.46+.54*open),
+                    g.age,power*.67*(1-t));
+        }
+    }
     private static void contact(AbilityMeshBuilder g,AbilityVfxPayload p,Vec3 at,Vec3 d,Vec3 s,Vec3 up){
         double t=g.progress,small=p.angle()==BASIC?.22:.38;
         double open=1-Math.pow(1-t,3),turn=open*1.7;
@@ -188,22 +242,22 @@ public final class KehengVfx {
                 }
                 if(p.angle()==83||p.angle()==84){
                     boolean active=p.angle()==84;
-                    strip(g,at,end,UP,1.2,KEHENG_HD_VEIL,active?.89:.34);
+                    double t=g.progress;
+                    strip(g,at,end,UP,1.2,KEHENG_HD_VEIL,active?.89*(1-t):.16+.24*t);
                     for(double sign:new double[]{-1,1}){
-                        var offset=s.scale(.58*sign);
-                        g.line(at.add(offset),end.add(offset),UP,.045,GOLD,.92);
+                        double rail=.045;
+                        var offset=s.scale((r-rail*.5)*sign);
+                        g.line(at.add(offset),end.add(offset),UP,rail,GOLD,.92);
+                        if(!active&&!reduced){
+                            var marker=at.lerp(end,.5+sign*.45*(1-t)).add(0,.04,0);
+                            flat(g,marker,.15,0,KEHENG_HD_SPARK,.9);
+                        }
                     }
                     if(active){
                         strip(g,at,end,UP,.7,KEHENG_HD_STREAM,.98);
-                        strip(g,at.add(0,.5,0),end.add(0,.5,0),s,1,KEHENG_HD_ARC,.84);
+                        double height=reduced?.72:.48+.62*Math.sin(Math.PI*t);
+                        strip(g,at.add(0,height*.5,0),end.add(0,height*.5,0),s,height,KEHENG_HD_ARC,.84*(1-t));
                     }
-                    break;
-                }
-                if(p.angle()==81||p.angle()==82){
-                    double opacity=p.angle()==82?.54:.96;
-                    strip(g,at,end,s,.38,KEHENG_HD_STREAM,opacity);
-                    strip(g,at,end,up,.25,KEHENG_HD_ARC,opacity);
-                    stamp(g,at.lerp(end,g.progress),s,up,.42,.42,KEHENG_HD_SPARK,opacity);
                     break;
                 }
                 if(at.distanceToSqr(end)<1E-6)break;double alpha=1-g.progress;
@@ -419,6 +473,10 @@ public final class KehengVfx {
                 if(!reduced)motes(g,at.add(0,.15,0),X,Z,r*.68,time,.40*(1-t));
             }
             case BURST -> {
+                if(p.angle()>=CUT&&p.angle()<=RIFT_ECHO){
+                    strike(g,p,at,d,s,up);
+                    break;
+                }
                 if(p.angle()==SHIELD_EXPIRE)break;
                 double t=g.progress;
                 if(p.angle()==SHIELD_BREAK){

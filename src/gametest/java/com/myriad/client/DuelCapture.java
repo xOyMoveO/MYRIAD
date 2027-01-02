@@ -25,6 +25,7 @@ import com.myriad.game.lobby.LobbyMap;
 import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.lobby.QueueLobby;
 import com.myriad.game.match.ArenaFixtureChecks;
+import com.myriad.game.match.MatchRoomChecks;
 import com.myriad.player.PlayerDataProvider;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -74,6 +75,10 @@ final class DuelCapture {
             server.runOnServer(DuelCapture::setup);
             var fixture=server.computeOnServer(ArenaFixtureChecks.Suite::new);
             try {
+                if ("tips".equals(System.getenv("MYRIAD_DUEL_CAPTURE"))) {
+                    hoverCards(c, server, fixture);
+                    return;
+                }
                 server.runOnServer(s->{
                     var host=s.getPlayerList().getPlayers().getFirst();
                     var peer=fixture.player(51);
@@ -191,6 +196,30 @@ final class DuelCapture {
                 server.runOnServer(s->{ Duels.abort(s); fixture.removePlayers(); });
             }
         }
+    }
+
+    private static void hoverCards(ClientGameTestContext c, TestServerContext server, ArenaFixtureChecks.Suite fixture) {
+        c.waitFor(mc -> mc.level != null && mc.level.dimension().equals(LobbyMap.KEY) && ClientDataHolder.modEnabled(), 400);
+        c.runOnClient(mc -> mc.setScreenAndShow(null));
+        server.runOnServer(s -> MatchRoomChecks.duel(fixture, s.getPlayerList().getPlayers().getFirst(), null, "hanze", false));
+        String role = "character.myriad.lingyuan";
+        c.waitFor(mc -> DuelClient.phase("PICK") && find(mc.gui.screen(), role) != null, 180);
+        String before = c.computeOnClient(mc -> DuelClient.view().self().hero());
+        hover(c, role);
+        shot(c, "role-hover");
+        if (!c.computeOnClient(mc -> before.equals(DuelClient.view().self().hero()) && DuelClient.view().rival().hero().isEmpty()))
+            throw new AssertionError("Hover changed blind pick");
+        click(c, role);
+        c.waitFor(mc -> DuelClient.view().self().hero().equals("lingyuan"), 100);
+        click(c, UI + "lock");
+        c.waitForScreen(DuelBuildScreen.class);
+        String build = c.computeOnClient(mc -> DuelClient.view().build());
+        String skill = c.computeOnClient(mc -> DuelBuildScreen.skill(DuelBuild.decode(build), 1).getString());
+        hover(c, skill);
+        shot(c, "skill-hover");
+        if (!c.computeOnClient(mc -> build.equals(DuelClient.view().build()) && !DuelClient.view().self().ready()))
+            throw new AssertionError("Hover changed the draft");
+        System.out.println("[MYRIAD-DUEL] PASS blind pick and skill hover without selection or edits");
     }
 
     private static void opponent(ClientGameTestContext c,TestServerContext server,ArenaFixtureChecks.Suite fixture,String... actions) {
@@ -311,12 +340,18 @@ final class DuelCapture {
     private static AbstractWidget find(Screen page,String key) {
         if (page!=null) for(var child:page.children())
             if(child instanceof AbstractWidget w && w.active && w.visible
-                    && w.getMessage().getContents() instanceof TranslatableContents t && key.equals(t.getKey())) return w;
+                    && (w.getMessage().getContents() instanceof TranslatableContents t ? key.equals(t.getKey())
+                    : key.equals(w.getMessage().getString()))) return w;
         return null;
     }
 
     private static void click(ClientGameTestContext c,String key) {
         System.out.println("[MYRIAD-DUEL] click "+key);
+        hover(c,key);
+        c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+    }
+
+    private static void hover(ClientGameTestContext c,String key) {
         c.waitFor(mc->find(mc.gui.screen(),key)!=null,100);
         var point=c.computeOnClient(mc->{
             var page=mc.gui.screen();
@@ -327,7 +362,6 @@ final class DuelCapture {
         });
         c.getInput().setCursorPos(point[0],point[1]);
         c.waitFor(mc->{ var w=find(mc.gui.screen(),key); return w!=null && w.isHovered(); },40);
-        c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
     }
 
     private static void shot(ClientGameTestContext c,String id) {

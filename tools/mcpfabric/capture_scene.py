@@ -247,6 +247,22 @@ def collect(folder, clients, config, case, report, performance):
         export(folder, report, config)
     if burst:
         opened = report["anchor"]["pilot"]["started"]
+        # Stationary pair, no opposing control or time dilation on the caster.
+        # Each cut is one BURST. Verify both timelines even while damage is deferred.
+        for role, events in report["events"].items():
+            contacts = [(e["angle"], e["started"]) for e in events
+                        if e["type"] == "ability_vfx" and e["owner"] == report["anchor"]["pilot"]["owner"]
+                        and e["variant"] == 4 and e["kind"] == 3]
+            report.setdefault("cutsByView", {})[role] = contacts
+        first = next((tick for stage, tick in report["cutsByView"]["pilot"] if stage == 220), None)
+        if first is None:
+            raise RuntimeError("Missing first Thousand Instants contact")
+        expected_cuts = sorted((stage + i, first + offset + tick)
+                               for stage, offset in ((220, 0), (226, 12))
+                               for i, tick in enumerate((0, 2, 4, 6, 8, 15)))
+        for role, contacts in report["cutsByView"].items():
+            if sorted(contacts) != expected_cuts:
+                raise RuntimeError(f"{role}: unexpected Thousand Instants contacts {contacts}")
         samples = report["pendingSamples"]
         early = [hp for tick, hp in samples if 24 <= tick-opened <= 43]
         end = [hp for tick, hp in samples if tick-opened >= 55]

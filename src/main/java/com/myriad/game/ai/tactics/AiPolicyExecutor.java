@@ -111,15 +111,16 @@ final class AiPolicyExecutor {
         if (selection.active() && type == 0) clearHold();
         var ready = new Readiness(player, data, obs, now,
                 AiCombatTiming.spellGap(memory.difficulty(), obs, focus, retreat));
+        String wingSite = directive == AiMacroPlanner.Directive.CLEAR_WING_CAMP && !securing ? raidSite : null;
         var c = new Context(player, obs, micro, now, memory.difficulty(),
-                progression.build(), focus, null, retreat, commit, ready);
+                progression.build(), focus, null, retreat, commit, ready, wingSite);
         if(hero==CharacterType.KEHENG&&type==0&&held==null&&!securing){
             focus=AiKehengPolicy.choose(memory,focus,c);
-            c=new Context(player,obs,micro,now,memory.difficulty(),progression.build(),focus,null,retreat,commit,ready);
+            c=new Context(player,obs,micro,now,memory.difficulty(),progression.build(),focus,null,retreat,commit,ready, wingSite);
         }
         AiFarmTarget farm = chooseFarm(c, directive, raidSite, securing);
         if (farm != null) c = new Context(player, obs, micro, now, c.difficulty(),
-                c.build(), focus, farm, retreat, false, ready);
+                c.build(), focus, farm, retreat, false, ready, wingSite);
         current = c;
         if (type != 0) {
             plan = held == null ? AiHeroPolicy.idle() : held;

@@ -211,6 +211,7 @@ public final class AiFullMatchChecks {
             return com.myriad.game.ai.tactics.RaidOpponent.create(paired, seed,
                     builds != null && builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
         }
+        if (TeamExperiment.active()) return TeamExperiment.create(paired);
         return builds == null ? AiBrainFactory.create(paired)
                 : AiBrainFactory.createWithBuild(paired, builds.charAt(order.indexOf(seat.lockedCharacterId())) == 'B');
     }
@@ -281,6 +282,7 @@ public final class AiFullMatchChecks {
         String scenario = System.getProperty("myriad.aiScenario", "mirrored-mid-v1");
         String mapRun = System.getProperty("myriad.aiMapRun");
         try {
+            TeamExperiment.begin(buildOrder,mapRun,builds,seed,swap);
             if (mapRun == null) suite.install();
             suite.command("myriad mod on");
             suite.command("myriad arena 3v3");
@@ -350,6 +352,7 @@ public final class AiFullMatchChecks {
                     var players = AiMatchRuntime.aiPlayers();
                     if (players.size() != mixed.aiCount()) throw new IllegalStateException("Lost active match seat at " + elapsed);
                     for (var ai : players) {
+                        if (TeamExperiment.active()) TeamExperiment.sample(ai,elapsed);
                         if (twins != null) twins.sample(ai);
                         long deadline = com.myriad.game.HeroRespawnSystem.deadline(ai.getUUID());
                         if (!AiMatchRuntime.isAuthoritativeInstance(server, ai)
@@ -426,6 +429,7 @@ public final class AiFullMatchChecks {
                                 && seat.get("level").getAsInt() > 1 && seat.get("distanceTraveled").getAsDouble() > 40
                                 && seat.get("basicAccepted").getAsInt() > 0, "participation of seat " + index);
                     }
+                    TeamExperiment.finish(report);
                     Myriad.LOGGER.info("[ai-full] winner={} crystal={} report={}", report.get("winner"),
                             report.get("crystalTick"), file);
                     helper.succeed();
@@ -489,6 +493,7 @@ public final class AiFullMatchChecks {
     }
 
     private static void cleanup(ArenaFixtureChecks.Suite suite) {
+        TeamExperiment.clear();
         AiMirrorFixture.clear();
         AiMatchRuntime.setDefaultControllerFactory(null);
         com.myriad.game.ai.JungleLedger.stop();

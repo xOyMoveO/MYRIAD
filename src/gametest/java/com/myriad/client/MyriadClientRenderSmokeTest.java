@@ -44,7 +44,8 @@ public final class MyriadClientRenderSmokeTest implements FabricClientGameTest {
             com.myriad.client.gui.astral.AiEncounterCapture.record(context);
             return;
         }
-        if ("1".equals(System.getenv("MYRIAD_DUEL_CAPTURE")) || "1".equals(System.getenv("MYRIAD_DUEL_PHASES"))) {
+        if ("1".equals(System.getenv("MYRIAD_DUEL_CAPTURE")) || "1".equals(System.getenv("MYRIAD_DUEL_PHASES"))
+                || "tips".equals(System.getenv("MYRIAD_DUEL_CAPTURE"))) {
             DuelCapture.record(context);
             return;
         }

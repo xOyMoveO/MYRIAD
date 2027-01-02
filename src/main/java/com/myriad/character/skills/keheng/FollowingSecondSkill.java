@@ -28,11 +28,12 @@ public final class FollowingSecondSkill extends KehengSkill {
         var dir=c.forward(1);
         var side=new Vec3(-dir.z,0,dir.x);
         WeaponPosePayload.play(c.player,Move.CLOSE_FIELD,8);
-        place(c,center,side,1);
+        var eye=c.player.getEyePosition();
+        place(c,center,side,eye,1);
         EngravedEchoSkill.repeat(c,c.player.position(),SLIT.value(c),
-                (id,pos)->center.distanceToSqr(pos)<.81,m->place(c,center,side,m));
+                (id,pos)->center.distanceToSqr(pos)<.81,m->place(c,center,side,eye,m));
     }
-    private static void place(Cast c,Vec3 center,Vec3 side,float scale){
+    private static void place(Cast c,Vec3 center,Vec3 side,Vec3 eye,float scale){
         int delay=8;
         for(double angle:new double[]{0,Math.PI/4,-Math.PI/4}){
             var line=side.yRot((float)angle).scale(RADIUS);
@@ -44,7 +45,8 @@ public final class FollowingSecondSkill extends KehengSkill {
                 for(var t:c.player.level().getEntitiesOfClass(LivingEntity.class,new AABB(start,end).inflate(1,2,1),
                         t->SkillTargets.enemy(c.player,t)&&t.getBoundingBox().inflate(.6,1,.6).clip(start,end).isPresent()
                                 &&KehengTimeFields.clear(c.player,center,t.getBoundingBox().getCenter())))
-                    EngravedEchoSkill.hit(c,t,SLIT.value(c),scale);
+                    if(EngravedEchoSkill.hit(c,t,SLIT.value(c),scale))
+                        KehengVisuals.contact(c,t,eye,scale<1?KehengVfx.RIFT_ECHO:KehengVfx.RIFT_HIT,5);
             });
             delay+=4;
         }

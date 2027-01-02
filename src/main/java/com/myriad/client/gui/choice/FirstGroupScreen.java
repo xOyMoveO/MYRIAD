@@ -736,7 +736,7 @@ public final class FirstGroupScreen extends Screen {
                 text("screen.myriad.g1.hero_stat_ad_ap", Math.round(ad), Math.round(ap)),
                 text("screen.myriad.g1.hero_stat_def_mr", Math.round(armor), Math.round(mr)),
                 text("screen.myriad.g1.hero_stat_as", String.format(java.util.Locale.ROOT, "%.2f", as)),
-                text("screen.myriad.g1.hero_showcase_hint")), mx, my, null);
+                text("screen.myriad.g1.hero_showcase_hint", com.myriad.client.overlay.KeyHintOverlay.keyName(minecraft.options.keyInventory))), mx, my, null);
     }
 
     private static double attrOrZero(String key) {

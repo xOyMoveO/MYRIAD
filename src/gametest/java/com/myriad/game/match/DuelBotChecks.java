@@ -33,21 +33,37 @@ final class DuelBotChecks {
             brushDecisions(suite, tier);
             var first = new AiDuelTactics(tier, null);
             if (tier != AiDifficulty.EASY) {
-                var relay = DuelBots.loadout(CharacterType.HUZUO, CharacterType.CHIXIAO, first);
+                var front = DuelBots.loadout(CharacterType.HUZUO, CharacterType.CHIXIAO, first);
                 var trick = DuelBots.loadout(CharacterType.HUZUO, CharacterType.YINGXIAO, first);
                 var chase = DuelBots.loadout(CharacterType.HUZUO, CharacterType.LUOXIA, first);
-                suite.check(relay.rank(0) == 5 && relay.rank(0) > trick.rank(0) && (relay.branches() & 1) == 0
-                                && trick.branches() == 7 && (chase.branches() & 2) == 0,
-                        tier + " prioritizes Q for relay, decoys against divers and a bridge against range");
-                if (tier == AiDifficulty.HARD) {
-                    var support = DuelBots.loadout(CharacterType.HUZUO, CharacterType.QINGLUO, first);
-                    suite.check(relay.encode().equals(support.encode()) && relay.branches() == 0
+                suite.check(trick.branches() == 7 && (chase.branches() & 2) == 0,
+                        tier + " brings decoys against stealth and a bridge against range");
+                if (tier == AiDifficulty.NORMAL) {
+                    suite.check(front.rank(0) == 5 && (front.branches() & 1) == 0,
+                            "Normal uses the original Q route against frontliners");
+                } else {
+                    var relay = DuelBots.loadout(CharacterType.HUZUO, CharacterType.QINGLUO, first);
+                    var melee = DuelBots.loadout(CharacterType.HUZUO, CharacterType.SHUO, first);
+                    suite.check(melee.branches() == 1 && melee.attribute(3) >= 4
+                                    && melee.specialization(3) == Option.STEELBONE.choice
+                                    && melee.specialization(4) == Option.COMBO.choice
+                                    && melee.rank(3) == 3 && melee.pointsLeft() == 0 && melee.spent() <= DuelBuild.BUDGET,
+                            "Hard twins retain bridge, opening and physical protection against a melee duel");
+                    suite.check(chase.branches() == 0 && chase.rank(0) == 5 && chase.attribute(2) == 4
+                                    && chase.specialization(2) == Option.LIGHTFOOT.choice
+                                    && chase.pointsLeft() == 0 && chase.spent() <= DuelBuild.BUDGET,
+                            "Hard twins chase a ranged carry with the full relay and attack speed");
+                    suite.check(front.branches() == 7 && front.attribute(3) == 4
+                                    && front.specialization(3) == Option.STEELBONE.choice && front.rank(0) < relay.rank(0)
+                                    && front.pointsLeft() == 0 && front.spent() <= DuelBuild.BUDGET,
+                            "Hard avoids exposing both bodies during Opening against a vanguard");
+                    suite.check(relay.branches() == 0 && relay.rank(0) == 5
                                     && relay.rank(1) == 5 && relay.rank(2) == 2 && relay.rank(3) == 3
                                     && relay.attribute(0) == 6 && relay.attribute(2) == 3
                                     && relay.attribute(3) == 1 && relay.attribute(4) == 2
                                     && relay.specialization(0) == Option.ARMOR_PIERCE.choice
                                     && chase.attribute(3) >= 4 && trick.attribute(3) >= 4,
-                            "budgeted hard relay against tanks/supports, keep armor against carries and divers");
+                            "budgeted hard relay against supports, keep armor against carries and divers");
                 }
                 var jie = DuelBots.loadout(CharacterType.JIE, CharacterType.CHIXIAO, first);
                 suite.check(jie.branches() == 7 && jie.attribute(2) >= 4

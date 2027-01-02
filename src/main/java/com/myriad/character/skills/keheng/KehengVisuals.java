@@ -3,6 +3,8 @@ package com.myriad.character.skills.keheng;
 import com.myriad.character.ability.*;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.network.payload.AbilityVfxPayload;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import com.myriad.network.Packets;
 import static com.myriad.character.ability.AbilityVfxGeometry.*;
@@ -21,13 +23,21 @@ public final class KehengVisuals {
         }
         pulse(c,player.position(),1.1);
     }
-    public static void cut(AbilityRuntime.Cast c,Vec3 at,Vec3 facing,int i,boolean echo){
-        Vec3 side=facing.cross(new Vec3(0,1,0)).normalize();
-        double angle=Math.toRadians(new int[]{-45,225,0,90,180,-90}[i]);
-        Vec3 delta=side.scale((echo?-1:1)*Math.cos(angle)).add(0,Math.sin(angle),0).scale(i==5?1.5:1);
-        send(c,recipe(c,TRAIL,at.subtract(delta),at.add(delta),.25,echo?82:81,4,-1,0));
-        impact(c,at);
-        KehengAudio.playAt(c.player.level(),at,i==5?"pierce":"hit",echo?.12f:.26f,i==5?.85f:1.1f+i*.09f);
+    /** Freeze a short imprint on the incoming face. Never track a target after it leaves sight. */
+    public static Vec3 surface(AABB box,Vec3 from){
+        Vec3 center=box.getCenter();
+        return box.inflate(.065).clip(from,center).orElseGet(()->center.lerp(from,.8));
+    }
+    static void contact(AbilityRuntime.Cast c,LivingEntity target,Vec3 from,int stage,int life){
+        var box=target.getBoundingBox();
+        Vec3 at=surface(box,from);
+        Vec3 heading=AbilityMeshBuilder.direction(from,box.getCenter());
+        var packet=recipe(c,BURST,at,at.add(heading),1,stage,life,-1,0);
+        AbilityVisuals.broadcast(c.player,packet,viewer->VisionSystem.canSee(viewer,target));
+    }
+    static void cut(AbilityRuntime.Cast c,LivingEntity target,Vec3 from,int i,boolean echo){
+        contact(c,target,from,(echo?ECHO_CUT:CUT)+i,i==5?8:5);
+        KehengAudio.playAt(c.player.level(),target.getBoundingBox().getCenter(),i==5?"pierce":"hit",echo?.12f:.26f,i==5?.85f:1.1f+i*.09f);
     }
     public static void rift(AbilityRuntime.Cast c,Vec3 a,Vec3 b,int life,boolean active){
         send(c,recipe(c,TRAIL,a,b,.6,active?84:83,life,-1,0));

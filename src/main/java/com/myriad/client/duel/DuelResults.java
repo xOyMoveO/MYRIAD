@@ -269,7 +269,7 @@ public final class DuelResults extends PanelScreen {
         int stride = Math.min(22, (bottom - y) / count);
         for (int i = 0; i < count; i++) {
             Component line;
-            if (detail == 1) line = Component.literal("PQWER".charAt(i) + " " + b.rank(i - 1) + "  ")
+            if (detail == 1) line = Component.literal(b.rank(i - 1) + "  ")
                     .append(DuelBuildScreen.skill(b, i - 1));
             else if (detail == 2) {
                 var name = DuelBuildScreen.attribute(i).copy().append(" " + b.attribute(i));

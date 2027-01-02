@@ -46,9 +46,9 @@ public final class DelayedNeedleSkill extends KehengSkill {
         AbilityVisuals.emit(c,AbilityVfxGeometry.ARC,eye,eye.add(dir),RANGE,100,6,false);
         for (var t:c.player.level().getEntitiesOfClass(LivingEntity.class,new AABB(eye,eye).inflate(7,3,7),
                 t->SkillTargets.enemy(c.player,t)&&inside(c,eye,dir,t.getBoundingBox().getCenter()))) {
-            EngravedEchoSkill.hit(c,t,DAMAGE.value(c),scale);
+            boolean hit=EngravedEchoSkill.hit(c,t,DAMAGE.value(c),scale);
             if(scale==1) KehengTimeFields.needle(c,t,actionRate(c.rank));
-            KehengVisuals.impact(c,t.getBoundingBox().getCenter());
+            if(hit) KehengVisuals.contact(c,t,eye,KehengVfx.PEEL_HIT,5);
         }
         if(scale<1)return;
         for(var flight:AbilityRuntime.trackedProjectiles(c.player.level())) {
