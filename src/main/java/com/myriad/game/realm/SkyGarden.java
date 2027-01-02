@@ -97,8 +97,9 @@ public final class SkyGarden {
             for (int j=3;j<path.size();j++) bridge(path.get(j-1),path.get(j));
             campDecks(s);
         }
-        // Open both Z=32..36 ferry dock entries (west span X=-6, east span X=35) for the Cherry shuttle.
-        for (int z=32;z<=36;z++) for (int y=102;y<=104;y++) {
+        // Open both Z=32..36 ferry dock entries (west span X=-6, east span X=35) for the Cherry shuttle,
+        // including Y=105 balustrade end-rod finials so no floating spires remain over the cleared docks.
+        for (int z=32;z<=36;z++) for (int y=102;y<=105;y++) {
             blocks.remove(new BlockPos(-6,y,z));
             blocks.remove(new BlockPos(35,y,z));
         }

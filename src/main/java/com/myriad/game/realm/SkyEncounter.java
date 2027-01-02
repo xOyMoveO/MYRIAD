@@ -57,10 +57,13 @@ public final class SkyEncounter {
     private static Layout garden() {
         var west=SkyGarden.route(-1);
         var east=SkyGarden.route(1);
+        // Keep the West/East garden fortress sites clear of the stair-foot ascent wells so
+        // deploying or countering a fortress never collides with the ascent well interaction.
         return new Layout(SkyGarden.ALTAR,
                 ANCHORS.stream().map(a->SkyGarden.ALTAR.add(a.subtract(CENTER))).toList(),
                 List.of(west.get(1).add(2,0,0),east.get(1).add(-2,0,0),west.get(3),east.get(3)),
-                List.of(west.get(1),east.get(1)),List.of(west.getFirst(),east.getFirst(),Site.MID.center));
+                List.of(west.get(1),east.get(1)),
+                List.of(new Vec3(-17.5,81,-18.5),new Vec3(18.5,81,19.5),Site.MID.center));
     }
     public static Layout layout(boolean cherry) { return cherry ? GARDEN : CLOUD; }
     private final Layout map;

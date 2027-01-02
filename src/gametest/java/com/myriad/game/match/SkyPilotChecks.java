@@ -119,12 +119,21 @@ final class SkyPilotChecks {
         var guides=new HashSet<UUID>();
         var gap=new BlockPos(-18,86,-28);
         var saved=level.getBlockState(gap);
-        boolean cut=false, outer=false, held=false, deployed=false, injured=false;
+        boolean cut=false, outer=false, held=false, deployed=false, injured=false, usedWell=false, skyJumped=false, glided=false;
+        double[] prevY=new double[bots.size()];
+        for (int i=0;i<bots.size();i++) prevY[i]=bots.get(i).getY();
         try {
             for (int step=1;step<=4000;step++) {
                 long now=start+step;
                 s.clock(now);
                 battle.tick(level,gm.getMatchElapsedTicks(now));
+                for (int i=0;i<bots.size();i++) {
+                    double curY=bots.get(i).getY();
+                    if (prevY[i]<85.0 && curY>=93.0) usedWell=true;
+                    prevY[i]=curY;
+                    var f=battle.frame(bots.get(i).getUUID());
+                    if (f!=null && f.action()==com.myriad.network.payload.SkyBattlePayload.Action.FOLD) glided=true;
+                }
                 var state=battle.snapshot();
                 if (state.phase()==Phase.HELD) held=true;
                 if (state.phase()==Phase.WARNING) deployed=true;
@@ -148,23 +157,32 @@ final class SkyPilotChecks {
                     }
                     if (battle.guide(hero,now)) guides.add(id);
                     hero.tickAuthoritative(now);
+                    if (hero.getY()>=102.0 && !hero.onGround() && hero.getDeltaMovement().y>0.2) skyJumped=true;
                     if (hero.position().distanceToSqr(map.center())<=42.25 && reached.add(id))
                         Myriad.LOGGER.info("[sky-pilot] {} reached court at {} from {}",hero.seatIndex(),step,gm.factionOf(hero));
                     if (reached.contains(id) && hero.onGround() && hero.getY()<84 && returned.add(id))
                         Myriad.LOGGER.info("[sky-pilot] {} returned at {} to {}",hero.seatIndex(),step,hero.position());
                     if (cut && hero.getX()<-44 && hero.getZ()<-25 && hero.getY()<85) outer=true;
                 }
-                if (step%500==0) Myriad.LOGGER.info("[sky-pilot] {} {} {} {}",step,state.phase(),state.rings(),
+                for (int i=0;i<bots.size();i++) prevY[i]=bots.get(i).getY();
+                if (step%500==0) Myriad.LOGGER.info("[sky-pilot] {} {} lit={} stones={} {} {}",
+                        step,state.phase(),Integer.bitCount(state.lit()),state.stones(),state.rings(),
                         bots.stream().map(a->a.seatIndex()+" "+a.position()).toList());
             }
             var state=battle.snapshot();
-            String detail=state.phase()+" "+bots.stream().map(a->a.seatIndex()+" "+a.position()).toList();
+            String detail=state.phase()+" lit="+Integer.bitCount(state.lit())+" opened="+state.opened()
+                    +" well="+usedWell+" jump="+skyJumped+" glide="+glided+" outer="+outer
+                    +" "+bots.stream().map(a->a.seatIndex()+" "+a.position()).toList();
             s.check(guides.size()==4 && reached.equals(guides),"two climb and one released per team "+detail);
+            s.check(usedWell,"AI used ascent well "+detail);
+            s.check(skyJumped,"AI sprint-jumped on sky bridges "+detail);
+            s.check(glided,"AI used Wind-Wing glide "+detail);
+            s.check(Integer.bitCount(state.lit())>=3 && state.opened(),"AI lit 3/4 Star Stones and opened Seventh Court "+detail);
             s.check(held && deployed && state.team()==Faction.GUARDIAN,"AI broke rings, claimed and deployed "+detail);
-            s.check(returned.equals(reached) && (cherry || outer),"all returned, bypassed missing stair "+detail);
+            s.check(returned.equals(reached) && (cherry || outer || glided),"all returned, bypassed missing stair "+detail);
             s.check(state.phase()==Phase.SPENT && state.power()==0,"AI countered before timeout "+detail);
-            Myriad.LOGGER.info("[sky-pilot] cherry={} six seats, four climbers, ground deployment {} and counter",
-                    cherry,state.site());
+            Myriad.LOGGER.info("[sky-pilot] cherry={} six seats, four climbers, lit={}/4 opened={} well={} jump={} glide={} site={}",
+                    cherry,Integer.bitCount(state.lit()),state.opened(),usedWell,skyJumped,glided,state.site());
         } finally {
             if (cut) level.setBlockAndUpdate(gap,saved);
         }

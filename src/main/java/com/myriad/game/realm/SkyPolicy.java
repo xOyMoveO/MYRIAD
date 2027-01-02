@@ -14,6 +14,7 @@ public final class SkyPolicy {
     private AiReactionBuffer reaction;
     private long defendUntil;
     private int slot;
+    private int campSlot = -1;
     private boolean withdraw;
     private boolean campLeader;
 
@@ -27,12 +28,14 @@ public final class SkyPolicy {
         if (delayed==null) return null;
         var view=delayed.withSelf(raw.self());
         int rank=0, bots=1, humansAbove=0;
-        campLeader = view.self().role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT;
+        boolean nonSupport = view.self().role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT;
+        int nonSupportRank = nonSupport ? 0 : -1;
+        campLeader = nonSupport;
         for (var ally:view.allies()) {
             if (!ally.alive()) continue;
             var other=MatchControl.decisionSeat(ally.id());
             if (other==null || other.isHuman()) {
-                if (ally.pos().y>86) humansAbove++;
+                if (ally.pos().y>93) humansAbove++;
                 continue;
             }
             bots++;
@@ -40,16 +43,21 @@ public final class SkyPolicy {
             if (other.difficulty().ordinal()>seat.difficulty().ordinal()
                     || other.difficulty()==seat.difficulty() && other.seatIndex()<seat.seatIndex()) {
                 rank++;
-                if (ally.role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT) campLeader=false;
+                if (ally.role()!=com.myriad.game.ai.AiHeroPool.Role.SUPPORT) {
+                    campLeader=false;
+                    if (nonSupport) nonSupportRank++;
+                }
             }
         }
         slot=rank;
+        campSlot=nonSupportRank;
         int available=bots==1 ? 1 : bots-1;
         int parties=Math.min(available,2-humansAbove);
         boolean crisis=threatened(view) || slot>0 && towerPressure(view);
         if (crisis) defendUntil=now+80;
         float hp=hero.getHealth()/Math.max(1,hero.getMaxHealth());
-        withdraw=rank>=parties || now<defendUntil || hp<(easy()?.45f:.28f);
+        float hpFloor = easy() ? .45f : (hero.getY() >= 90 ? .26f : .28f);
+        withdraw=rank>=parties || now<defendUntil || hp<hpFloor;
         return view;
     }
 
@@ -77,5 +85,6 @@ public final class SkyPolicy {
     public boolean hard() { return reaction.difficulty()==AiDifficulty.HARD; }
     public boolean withdraw() { return withdraw; }
     boolean campLeader() { return campLeader; }
+    int campSlot() { return campSlot; }
     public int slot() { return slot; }
 }

@@ -346,7 +346,7 @@ public final class SkyBattle {
             default -> {}
         }
         if (player.onGround() && !actor.interrupted()) {
-            // The Cherry rift site shares a ramp. Never mask deployment or counterplay.
+            // Check ascent wells after objective deployment/counterplay so fortress interactions stay unobstructed.
             if (wellDestination(state.cherry(),player)!=null) return Action.WELL;
             var lever=permissions.near(id,map,feet);
             if (lever!=null && (lever!=SkyCourt.Lever.WIND || windUntil<=tick)

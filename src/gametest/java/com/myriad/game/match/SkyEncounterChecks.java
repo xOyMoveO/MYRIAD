@@ -3,6 +3,7 @@ package com.myriad.game.match;
 import com.myriad.Myriad;
 import com.myriad.game.Faction;
 import com.myriad.game.arena.MatchProgress;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.realm.SkyEncounter;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,9 +20,17 @@ final class SkyEncounterChecks {
     }
 
     static void run() {
-        for (var cherry:new boolean[]{false,true})
+        for (var cherry:new boolean[]{false,true}) {
+            var map = layout(cherry);
+            for (var site : Site.values()) {
+                for (var well : SkyAccess.TEMPLE.wells(cherry)) {
+                    check(map.site(site).distanceToSqr(well.foot()) >= 36.0,
+                            "fortress site overlaps ascent well cherry=" + cherry + " site=" + site);
+                }
+            }
             for (int size=1;size<=3;size++) for (var side:Faction.values())
                 for (var site:Site.values()) run(size,side,cherry,site);
+        }
         Myriad.LOGGER.info("[realmfall-city] 36 map/seat/side/site scenarios: anchors, Warden, contested core, "
                 +"transfer, warning, three beams, counter, seventh court and restoration");
     }

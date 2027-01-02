@@ -79,6 +79,18 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
             }
         }
         boolean dedicated = directive == Directive.CONTEST_CRAB || directive == Directive.CLEAR_WING_CAMP;
+        if (from.y >= 90.0) {
+            double sameFloorEnemy = Double.POSITIVE_INFINITY;
+            for (var e : obs.visibleEnemies()) {
+                if (Math.abs(e.pos().y - from.y) <= 5.0) {
+                    sameFloorEnemy = Math.min(sameFloorEnemy, from.distanceTo(e.pos()));
+                }
+            }
+            if (sameFloorEnemy > 7.5) {
+                var skyCamp = chooseCamp(obs, basicRange, clearRange, Directive.CLEAR_WING_CAMP, clearSight, null);
+                if (skyCamp != null) return skyCamp;
+            }
+        }
         if (dedicated && heroDistance > 7) {
             var camp = chooseCamp(obs, basicRange, clearRange, directive, clearSight, raidSite);
             if (camp != null && (camp.kind == Kind.CRAB || heroDistance > 12)) return camp;
@@ -259,6 +271,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
         double bestScore = Double.POSITIVE_INFINITY;
         for (var camp : obs.camps()) {
             if (!camp.alive() || (directive == Directive.CONTEST_CRAB) != camp.riftCrab()) continue;
+            if (obs.self().pos().y >= 90.0 && Math.abs(camp.pos().y - obs.self().pos().y) > 4.5) continue;
             if (raidSite != null && !raidSite.equals(camp.spawnPointId())) continue;
             // A long-range cast from outside the leash only starts a return and heal.
             // Leave room for a strafe and reaction latency before the first shot.

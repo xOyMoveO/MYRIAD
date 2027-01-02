@@ -203,13 +203,13 @@ public final class SkyCity {
         for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
             int radius=Math.max(Math.max(Math.abs(x),Math.abs(z)),(Math.abs(x)+Math.abs(z)+4)/2);
             if (radius>9) continue;
-            var tile = switch (radius) {
+            int r2=x*x+z*z;
+            var tile = r2==0 ? GOLD_LIGHT : switch (radius) {
                 case 9 -> (Math.abs(x)+Math.abs(z))%2==0 ? COPPER_CHISEL : TEAL;
                 case 8 -> Math.abs(x)==Math.abs(z) ? GOLD_LIGHT : COPPER_OX;
                 case 4 -> PRISM_BRICK;
                 case 3 -> x==0 || z==0 ? COPPER_GOLD : CARVED_SAND;
                 case 2 -> AMETHYST;
-                case 0 -> GOLD_LIGHT;
                 default -> x==0 || z==0 ? (Math.abs(x+z)%2==0 ? CARVED : BRICK) : CALCITE;
             };
             b.at(x,102,z,tile);
@@ -220,10 +220,10 @@ public final class SkyCity {
                 if (Math.abs(x)>2 && Math.abs(x)%4==0) b.at(x,105,z,SPIRE);
                 else if (Math.abs(x)>2 && Math.abs(x)%2==0) b.at(x,105,z,QUARTZ_CAP);
             }
-            if (radius<=7 && radius>=6) b.at(x,101,z,radius==7 ? TEAL : PRISM_BRICK);
-            if (radius<=5 && radius>=4) b.at(x,100,z,radius==5 ? COPPER_OX : SMOOTH_SAND);
-            if (radius<=3 && radius>=2) b.at(x,99,z,radius==3 ? TEAL : AMETHYST);
-            if (radius<=1) b.at(x,98,z,radius==0 ? GOLD_LIGHT : COPPER_CHISEL);
+            if (r2<=49) b.at(x,101,z,r2>=36 ? TEAL : PRISM_BRICK);
+            if (r2<=25) b.at(x,100,z,r2>=16 ? COPPER_OX : SMOOTH_SAND);
+            if (r2<=9) b.at(x,99,z,r2>=4 ? TEAL : AMETHYST);
+            if (r2<=2) b.at(x,98,z,r2==0 ? GOLD_LIGHT : COPPER_CHISEL);
         }
         b.at(0,97,0,PENDANT);
         for (int side : new int[]{-1,1}) for (int bank : new int[]{-1,1}) {
