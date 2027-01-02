@@ -18,6 +18,7 @@
 - [协作开发与内部命名.md](协作开发与内部命名.md)：Fabric ID、资源命名空间与联机协议来源（校验脚本同步核对 README 与源码）、工具链、源码入口、20 名现役角色显示名与内部 ID 对照及协作边界。
 
 - [临时工作树与交付文件](notes/task-worktrees.md)说明创建、借用、导出和回收。堆叠提交见[合入核对](agents/issue-tracker.md#堆叠-pr-合入核对)。
+- [Mod 体积审计与资源优化指南](notes/mod-size-optimization.md)提供发行 JAR 与贴图/音频的体积预算、幂等优化工具和质量护栏，供新增内容复用。
 - [按改动复测玩家操作](verification/journeys.md)涵盖界面、连续动作、AI 行为和发行地图入口。
 
 ## 操作与战斗体验

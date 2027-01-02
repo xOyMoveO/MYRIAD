@@ -173,10 +173,12 @@ def audit(jar, baseline=None, size=256):
     with ZipFile(jar) as z:
         for path,skill in expected.items():
             with Image.open(BytesIO(z.read(path))) as icon:
-                if icon.format!="PNG" or icon.mode!="RGB" or icon.size!=(size,size):
+                opaque_rgb = icon.mode == "RGB" or (icon.mode == "P" and icon.convert("RGBA").getchannel("A").getextrema() == (255, 255))
+                if icon.format!="PNG" or not opaque_rgb or icon.size!=(size,size):
                     raise ValueError(f"{skill}: expected an opaque {size}px PNG")
-                digest=sha256(icon.tobytes()).digest()
-                if digest in digests or greens(icon, strict=True).getbbox() is not None:
+                rgb = icon.convert("RGB")
+                digest=sha256(rgb.tobytes()).digest()
+                if digest in digests or greens(rgb, strict=True).getbbox() is not None:
                     raise ValueError(f"{skill}: repeated artwork or matte")
                 digests.add(digest)
         if baseline:

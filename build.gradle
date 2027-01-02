@@ -205,7 +205,7 @@ java {
 }
 sourceSets.main.resources {
     srcDir 'src/generated/resources'
-    exclude '**/*.bbmodel', '**/.cache/**', 'META-INF/neoforge.mods.toml'
+    exclude '**/*.bbmodel', '**/*.spec.json', '**/blockbench/**', '**/.cache/**', 'META-INF/neoforge.mods.toml'
 }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
@@ -230,6 +230,43 @@ tasks.named('processResources') {
         def release = new groovy.json.JsonSlurper().parse(manifest, 'UTF-8')
         def digest = java.security.MessageDigest.getInstance('SHA-256').digest(world.bytes).encodeHex().toString()
         if (digest != release.zipSha256) throw new GradleException("World archive does not match ${manifest}")
+    }
+    doLast {
+        // Strip insignificant whitespace from packaged asset/data JSON without altering numbers,
+        // key order, UTF-8 text, or source files in Git. Leave bundled world manifests untouched.
+        ['assets', 'data'].each { rootName ->
+            def rootDir = new File(destinationDir, rootName)
+            if (!rootDir.isDirectory()) return
+            rootDir.eachFileRecurse(groovy.io.FileType.FILES) { File f ->
+                if (!f.name.endsWith('.json')) return
+                String src = f.getText('UTF-8')
+                if (src.startsWith('\uFEFF')) src = src.substring(1)
+                StringBuilder sb = new StringBuilder(src.length())
+                boolean inStr = false
+                boolean escaped = false
+                for (int i = 0; i < src.length(); i++) {
+                    char c = src.charAt(i)
+                    if (inStr) {
+                        sb.append(c)
+                        if (escaped) {
+                            escaped = false
+                        } else if (c == '\\') {
+                            escaped = true
+                        } else if (c == '"') {
+                            inStr = false
+                        }
+                    } else if (c == '"') {
+                        inStr = true
+                        sb.append(c)
+                    } else if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+                        sb.append(c)
+                    }
+                }
+                if (sb.length() < src.length()) {
+                    f.setText(sb.toString(), 'UTF-8')
+                }
+            }
+        }
     }
 }
 tasks.named('sourcesJar') { from('LICENSE') }

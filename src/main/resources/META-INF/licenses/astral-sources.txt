@@ -17,15 +17,10 @@ Fonts and lettering
             mashanzheng/MaShanZheng-Regular.ttf and cinzel/Cinzel[wght].ttf
             astral-mashanzheng.txt and astral-cinzel.txt
 
-  assets/myriad/font/astral_heading.ttf   Astral UI Heading
-            subset of notoserifsc/NotoSerifSC[wght].ttf at weight 700
-            astral-notoserifsc.txt
-  assets/myriad/font/astral_body.ttf      Astral UI Body
-            subset of notosanssc/NotoSansSC[wght].ttf at weight 500
-            astral-notosanssc.txt
-  assets/myriad/font/astral_digits.ttf    Astral UI Digits
-            subset of rajdhani/Rajdhani-SemiBold.ttf
-            astral-rajdhani.txt
+  Optional UI font subsets (not bundled in the default JAR; the UI inherits
+  Minecraft's active font; buildable via tools/ui/prepare_astral_fonts.py):
+            notoserifsc/NotoSerifSC[wght].ttf (astral-notoserifsc.txt)
+            notosanssc/NotoSansSC[wght].ttf   (astral-notosanssc.txt)
+            rajdhani/Rajdhani-SemiBold.ttf    (astral-rajdhani.txt)
 
-  Subsets are renamed and generated with tools/ui/prepare_astral_fonts.py.
   The original fonts are available directly from the upstream project.

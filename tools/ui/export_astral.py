@@ -11,12 +11,20 @@ SRC = ROOT / "art_source/ui"
 OUT = ROOT / "src/main/resources/assets/myriad/textures/gui/astral"
 ET.register_namespace("", "http://www.w3.org/2000/svg")
 ET.register_namespace("xlink", "http://www.w3.org/1999/xlink")
-SCENES = {
+# Lossless design handoff masters (art_source/interface/art/) and optimized runtime PNG8 outputs.
+MASTER_SCENES = {
     "title": "03184451bca74f4368602879ffc32bf6f259ceff7e98e0de51cc3ce40c32357c",
     "lobby": "e83e688137fc3fd8bafd6bd6874137ef4700881b002022bc0abe223a4ace1be9",
     "thunder": "cfe08384d7f096537eaef69ad682f6542a6c22c12fdbf13cf45ee3176dec2dae",
     "lane": "fe16871ca88e25ae60db61e78be50cfd7c3775501a6b0a25ddd060a8baea31a3",
     "starfield": "23f32903a6f5c20a1afd42511880572166089cab82b28f5768b3a697f10440a6",
+}
+SCENES = {
+    "title": "cb1c176d00c795cbf24c8f3f73cee20eeb62862780fe710d6e2532968f245203",
+    "lobby": "b16d82195eaff3c95479de8f6be6767a60c17faf2b5e181a64d3776cc1fd1211",
+    "thunder": "9494df7f0c1ce1407c534cf477d180ec86fb8f97b21599df7c2d56c416b462a9",
+    "lane": "8d77bcf84549a55beff930c3bcdc532738f0d411687c549019415baba14db375",
+    "starfield": "c7dc6c6ebfebb8eea59f72b8398795d69f73a5a33a9f411fca35737141802eea",
 }
 RASTER_STATS = {
     "stats/strength": "15315a222b278431677c43dbb4c350a8ed7e1e7f1c523165647ed47140663df4",
@@ -94,13 +102,14 @@ def main():
     parser.add_argument("--check", action="store_true", help="verify all outputs without writing")
     parser.add_argument("--art", type=Path, help="optional design handoff art_source/interface/art directory")
     args = parser.parse_args()
-    for scene, digest in SCENES.items():
+    for scene, digest in (MASTER_SCENES if args.art else SCENES).items():
         source = (args.art or OUT) / (scene + ".png")
         data = source.read_bytes()
         if sha256(data).hexdigest() != digest:
             raise SystemExit(f"Unexpected handoff art: {source}")
-        if args.art:
-            export(scene, data, args.check)
+        if args.art and not args.check:
+            export(scene, data, False)
+            subprocess.run(["uv", "run", str(ROOT / "tools/fabric/mod_size.py"), "optimize-png", str(OUT / (scene + ".png"))], check=True)
     for stat, digest in RASTER_STATS.items():
         source = OUT / (stat + ".png")
         data = source.read_bytes()

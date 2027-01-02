@@ -1,0 +1,191 @@
+{
+  "schema_version": 1,
+  "description": "Declarative MYRIAD mod size optimization and audit policy. Rules match top-to-bottom by POSIX glob relative to textures/ or sounds/.",
+  "budgets": {
+    "max_jar_mib": 75.0,
+    "max_opaque_rgba_bytes": 16384,
+    "max_png_metadata_bytes": 4096,
+    "max_bgm_kbps": 115.0,
+    "max_skill_icon_bytes": 81920,
+    "max_portrait_bytes": 81920,
+    "max_mode_card_edge": 768
+  },
+  "png": {
+    "oxipng_level": 4,
+    "min_lossless_saving_bytes": 64,
+    "min_lossy_saving_pct": 0.15,
+    "alpha_bleed_edge_p95_threshold": 16.0,
+    "rules": [
+      {
+        "name": "lobby_mode_cards",
+        "patterns": ["gui/lobby/mode_*.png"],
+        "mode": "png8",
+        "max_edge": 768,
+        "dither": 0.65,
+        "min_psnr": 32.0,
+        "min_ssim": 0.93,
+        "note": "Rendered at <=230x230 logical px in LobbyScreen.Modes; 768px stays >3.3x oversampled."
+      },
+      {
+        "name": "astral_svg_exports_pinned",
+        "patterns": [
+          "gui/astral/logo.png",
+          "gui/astral/sigil.png",
+          "gui/astral/mark.png",
+          "gui/astral/panel.png",
+          "gui/astral/button_*.png",
+          "gui/astral/icons/*.png",
+          "gui/astral/inventory/*.png",
+          "gui/astral/stats/*.png",
+          "gui/sprites/tooltip/astral/*.png"
+        ],
+        "mode": "skip",
+        "note": "Small (~350 KiB total) SVG/raster exports byte-verified by plain-Python `tools/ui/export_astral.py --check`."
+      },
+      {
+        "name": "astral_scenes",
+        "patterns": [
+          "gui/astral/lobby.png",
+          "gui/astral/title.png",
+          "gui/astral/thunder.png",
+          "gui/astral/lane.png",
+          "gui/astral/starfield.png"
+        ],
+        "mode": "png8",
+        "dither": 0.75,
+        "min_psnr": 31.0,
+        "min_ssim": 0.91,
+        "note": "Full native resolution preserved; lossless masters live in art_source/interface/art/ and art_source/ui/raster/."
+      },
+      {
+        "name": "astral_loading_crystal",
+        "patterns": ["gui/astral/loading_crystal.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 38.0,
+        "min_ssim": 0.985,
+        "min_alpha_ssim": 0.98,
+        "note": "Preserves native 1408x1408 RGBA canvas."
+      },
+      {
+        "name": "skill_icons",
+        "patterns": ["gui/sprites/skill_icons/**/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 30.5,
+        "min_ssim": 0.945,
+        "note": "Preserves 256x256 opaque contract checked by check_skill_icons.py and ShuoChecks; covers high-chroma icons like Yike."
+      },
+      {
+        "name": "hero_portraits",
+        "patterns": ["gui/sprites/portraits/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 36.0,
+        "min_ssim": 0.98,
+        "note": "Preserves 256x256 opaque contract."
+      },
+      {
+        "name": "skill_choice_tooltips",
+        "patterns": ["gui/sprites/skill_choice/**/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 35.0,
+        "min_ssim": 0.98,
+        "min_size_bytes": 16384
+      },
+      {
+        "name": "minimap_maps",
+        "patterns": ["gui/minimap/maps/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 38.0,
+        "min_ssim": 0.985,
+        "min_size_bytes": 131072,
+        "note": "Preserves full cartographic resolution; frontline_minimap.py exports matching PNG8."
+      },
+      {
+        "name": "polish_buttons",
+        "patterns": ["gui/polish/buttons.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 38.0,
+        "min_ssim": 0.98,
+        "min_alpha_ssim": 0.98,
+        "note": "Preserves 2000x1344 RGBA atlas verified by PolishControlChecks."
+      },
+      {
+        "name": "gui_backgrounds_and_tutorials",
+        "patterns": [
+          "gui/tutorial/*.png",
+          "gui/sprites/xianxia/pick_background.png",
+          "gui/lobby/background.png",
+          "gui/draft/background.png",
+          "gui/lobby/map_*.png"
+        ],
+        "mode": "png8",
+        "dither": 0.6,
+        "min_psnr": 34.0,
+        "min_ssim": 0.96,
+        "min_size_bytes": 32768
+      },
+      {
+        "name": "large_vfx_atlases",
+        "patterns": ["particle/vfx/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 36.0,
+        "min_ssim": 0.98,
+        "min_alpha_ssim": 0.985,
+        "protect_alpha_bleed": true,
+        "preserve_alpha_channel": true,
+        "min_size_bytes": 32768,
+        "note": "Skips PNG8 automatically if alpha=0 edge pixels hold intentional RGB bleed (e.g. yike_hd_*, jie_*), and preserves PNG alpha channel on opaque particle/vfx/*_model sprites checked by ElementVfxChecks."
+      },
+      {
+        "name": "large_item_atlases",
+        "patterns": ["item/**/*.png"],
+        "mode": "png8",
+        "dither": 0.5,
+        "min_psnr": 38.0,
+        "min_ssim": 0.985,
+        "min_alpha_ssim": 0.985,
+        "protect_alpha_bleed": true,
+        "min_size_bytes": 32768,
+        "note": "Preserves exact dimensions and color channels for all weapon/garb/monster textures."
+      },
+      {
+        "name": "environment_textures",
+        "patterns": ["environment/*.png"],
+        "mode": "lossless",
+        "note": "sky_helios.png uses full-canvas alpha=0 RGB bleed; keep environment textures strictly lossless."
+      },
+      {
+        "name": "default_lossless",
+        "patterns": ["**"],
+        "mode": "lossless"
+      }
+    ]
+  },
+  "ogg": {
+    "interface_music_compression_level": 0.7,
+    "interface_voice_compression_level": 0.8,
+    "interface_sfx_compression_level": 0.65,
+    "standalone_bgm": {
+      "patterns": ["bgm/*.ogg"],
+      "compression_level": 0.7,
+      "skip_if_kbps_le": 115.0,
+      "min_saving_pct": 0.15,
+      "min_saving_bytes": 8192
+    },
+    "standalone_sfx": {
+      "compression_level": 0.7,
+      "min_duration_s": 0.35,
+      "min_size_bytes": 12288,
+      "header_overhead_bytes": 3600,
+      "skip_if_payload_kbps_le": 110.0,
+      "min_saving_pct": 0.15,
+      "min_saving_bytes": 2048
+    }
+  }
+}

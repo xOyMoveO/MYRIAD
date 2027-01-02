@@ -27,4 +27,5 @@
 - **次元之界与维度契约**：涉及维度注册（`myriad:lobby` / `myriad:arena_3v3` / `myriad:training_ground`）、大厅 `SavedData` 键（保持 `minecraft:myriad`）、存档兼容或交付 `6_myriad.jar` 前，先读 `docs/notes/zero-realm-integration.md`。
 - **Java 导航**优先用 `python -B tools/fabric/code-nav.py`，依赖诊断用 `doctor`。角色用 `hero`，长文件先 `outline` 再 `symbol`，跨类用 `batch`，原版用 `mc`。缓存受限用 `python -B tools/fabric/code-nav.py locate` 或 `text`，见[用法](docs/fabric/mc26-3-gotchas.md)。
 - **文档治理**：新增、移动、重命名或清理 `docs/` 文档时，使用 `myriad-docs` 技能（总索引见 `docs/README.md`）。
+- **Mod 体积与资源优化**：新增贴图、特效、头像、图标、界面或音频前/后，按[体积优化指南](docs/notes/mod-size-optimization.md)用 `uv run tools/fabric/mod_size.py` 审计、优化并过 `check` 预算。
 - **代码审查标准**：代码审查（`/code-review`）时读取根目录 `CODING_STANDARDS.md`。

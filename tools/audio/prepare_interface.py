@@ -19,6 +19,10 @@ SOURCE = ROOT / "art_source/interface-audio"
 ASSETS = ROOT / "src/main/resources/assets/myriad"
 DEST = ASSETS / "sounds/interface"
 RATE = 48_000
+MUSIC_COMPRESSION = 0.7
+VOICE_COMPRESSION = 0.8
+SFX_COMPRESSION = 0.65
+CHUNK_FRAMES = 65_536
 
 
 def decode(path: Path, channels: int, filters: str = "anull") -> array.array:
@@ -41,7 +45,14 @@ def match_dialogue(samples: array.array, takes: list[dict]) -> None:
         turn *= max(1, floor / level)
 
 
-def export(source: str, cuts: list[float], path: Path, channels: int, takes: list[dict] | None = None) -> None:
+def export(
+    source: str,
+    cuts: list[float],
+    path: Path,
+    channels: int,
+    takes: list[dict] | None = None,
+    compression_level: float = SFX_COMPRESSION,
+) -> None:
     start, end, attack, release = cuts
     filters = (f"atrim={start}:{end},asetpts=PTS-STARTPTS,afade=t=in:d={attack},"
                f"afade=t=out:st={end - start - release:.6f}:d={release}")
@@ -54,8 +65,11 @@ def export(source: str, cuts: list[float], path: Path, channels: int, takes: lis
     gain = min(0.72 / peak, 10 ** (target / 20) / rms)
     import numpy as np
     import soundfile as sf
-    audio = np.frombuffer(samples, dtype="f4").reshape(-1, channels) * gain
-    sf.write(path, audio, RATE, format="OGG", subtype="VORBIS", compression_level=0.5)
+    audio = np.ascontiguousarray(np.frombuffer(samples, dtype="f4").reshape(-1, channels) * gain, dtype="f4")
+    with sf.SoundFile(str(path), mode="w", samplerate=RATE, channels=channels,
+                      format="OGG", subtype="VORBIS", compression_level=compression_level) as stream:
+        for offset in range(0, len(audio), CHUNK_FRAMES):
+            stream.write(audio[offset:offset + CHUNK_FRAMES])
 
 
 def verify(path: Path, channels: int, duration: float) -> None:
@@ -220,23 +234,27 @@ def main() -> None:
     if not args.check:
         DEST.mkdir(parents=True, exist_ok=True)
     files = set()
-    reels = [("music", "bgm_astral_", 2), ("sfx", "ui_astral_", 1), ("heart", "ui_astral_", 1)]
+    reels = [
+        ("music", "bgm_astral_", 2, MUSIC_COMPRESSION),
+        ("sfx", "ui_astral_", 1, SFX_COMPRESSION),
+        ("heart", "ui_astral_", 1, SFX_COMPRESSION),
+    ]
     voices = [*voice_edits(definitions), *duel_voice_edits(definitions), *announcer_edits(definitions)]
     for source, clip, path in voices:
         cuts = clip["cuts"]
         if not args.check:
             path.parent.mkdir(parents=True, exist_ok=True)
-            export(source, cuts, path, 1, clip["takes"])
+            export(source, cuts, path, 1, clip["takes"], VOICE_COMPRESSION)
         verify(path, 1, cuts[1] - cuts[0])
         files.add(path)
-    for source, prefix, channels in reels:
+    for source, prefix, channels, compression_level in reels:
         edits = json.loads((SOURCE / (source + ".json")).read_text(encoding="utf-8"))["clips"]
         for name, cuts in edits.items():
             event = prefix + name
             path = DEST / (event + ".ogg")
             files.add(path)
             if not args.check and not args.voices_only:
-                export(source, cuts, path, channels)
+                export(source, cuts, path, channels, compression_level=compression_level)
             verify(path, channels, cuts[1] - cuts[0])
             sound = definitions[event]["sounds"][0]
             assert sound["name"] == "myriad:interface/" + event and sound.get("stream", False) == (channels == 2)

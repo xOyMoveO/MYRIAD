@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["nbtlib==2.0.4", "numpy>=2", "pillow==13.0.0"]
+# dependencies = ["imagequant>=1.0.5", "nbtlib==2.0.4", "numpy>=2", "pillow==13.0.0", "pyoxipng>=9.0"]
 # ///
 """Cartographic relief of the playable Cherry Frontline. Reads only blocks and public layout files."""
 
@@ -377,18 +377,30 @@ def main():
             parser.error("Release fingerprint or backdrop differs from this world")
         print(f"Map: {identity['mapSha256']}")
     image = build(args.world)
+    import io
+    import sys
+
+    sys.path.insert(0, str(ROOT / "tools/fabric"))
+    import mod_size
+
+    buf = io.BytesIO()
+    image.save(buf, format="PNG", optimize=True)
+    policy = mod_size.load_policy()
+    rule = mod_size.select_png_rule(f"gui/minimap/maps/{NAME}.png", policy)
+    expected_bytes, _ = mod_size.optimize_png_bytes(buf.getvalue(), rule, policy)
     if args.check:
-        with Image.open(args.output) as actual:
+        with Image.open(args.output) as actual, Image.open(io.BytesIO(expected_bytes)) as expected:
+            opaque = actual.mode == "RGB" or (actual.mode == "P" and actual.convert("RGBA").getchannel("A").getextrema() == (255, 255))
             if (
                 actual.format != "PNG"
-                or actual.mode != "RGB"
-                or actual.size != image.size
-                or ImageChops.difference(actual, image).getbbox()
+                or not opaque
+                or actual.size != expected.size
+                or ImageChops.difference(actual.convert("RGB"), expected.convert("RGB")).getbbox()
             ):
                 parser.error(f"Outdated or invalid minimap: {args.output}")
     else:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        image.save(args.output, format="PNG", optimize=True)
+        args.output.write_bytes(expected_bytes)
     print(f"{'Checked' if args.check else 'Generated'} {args.output} {image.size}")
 
 
