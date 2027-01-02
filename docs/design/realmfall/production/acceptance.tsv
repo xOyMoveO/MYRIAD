@@ -1,11 +1,15 @@
 阶段	行为	决策	变体	地图	类别	触发	观察结果
-P1	open	Q083	常规,强化	cherry,cloudforge	技术	进入施工并记录首个开放刻	不早于4200刻
+P1	open	Q066	常规,强化	cherry,cloudforge	技术	进入施工并记录首个开放刻	不早于6000刻
 P1	visibility	Q069	常规,强化	cherry,cloudforge	技术	取得核心并切换观察者	仅授权范围可见
 P1	restore	Q083	常规,强化	cherry,cloudforge	技术	施工中断后重进并返厅	旧甲板与地表复原
 P1	route	Q064	常规	cherry,cloudforge	技术	在停靠点改站	只改变下一站
 P1	glide	Q062	常规	cherry,cloudforge	技术	滑翔中攻击	滑翔终止
 P1	court	Q079	常规	cherry,cloudforge	技术	同潮汐激活三碑	天庭向双方开放
 P1	revive	Q087	常规	cherry,cloudforge	技术	达成四岛、天庭、首领及神环条件	天城翻正点灯且无战力奖励
+P1	permits	Q080	常规,强化	cherry,cloudforge	技术	解封后使用三个机关并重访	各成功一次，风场共享，到期收回，重访不补发
+P1	story	Q081	常规,强化	cherry,cloudforge	技术	初见、近首领、失足、入庭与解封	五人专属分支，其余反应仅本人可见
+P1	law	Q082	常规,强化	cherry,cloudforge	技术	切换语言、重访与延后解封	天律按身份和时机回应且不覆盖战斗提示
+P1	cards	Q084	常规,强化	cloudforge	技术	首批完工后检查开山口、泉炉与舱灯	换形保留原权限和奖励，复原后仍用原模型
 P1	core	Q069	常规,强化	cherry,cloudforge	技术	夺核落堡并摧毁动力核心	可反制且不直接伤害水晶
 P1	restart	Q083	常规,强化	cherry,cloudforge	技术	六席回防结算再开	上一局状态不残留
 P1	ramps	Q330	强化	cherry,cloudforge	技术	风台换岸	两座风台改接

@@ -65,7 +65,7 @@ server_case("results", ("match_assists",), "Finish each map, read history, retur
 server_case("room", ("match_rooms", "match_spectators"),
             "Host vs spectator: first input, reconnect, seat takeover, vote/cancel and restart. Reject legacy queue requests.")
 server_case("realm", ("realmfall",),
-            "Both maps: open >=4200 ticks, carrier visibility, interrupted construction and deck recovery.")
+            "Both maps: open >=6000 ticks, carrier visibility, interrupted construction and deck recovery.")
 server_case("combat", ("combat_regression", "combat_feedback"), "Check missed attacks, cooldowns and half steps.")
 server_case("terrain", ("cloudforge", "cherry_minion_route"), "Check gates and minion routes on the imported maps.")
 AVAILABLE = hero_index.instances()
