@@ -67,7 +67,7 @@ public final class AiArenaNavGrid {
     private static final float[] FINE_BASE_COST = {1.0f, 1.0f, 1.0f, 1.0f, 1.414f, 1.414f, 1.414f, 1.414f};
     private static final float[] COARSE_BASE_COST = {4.0f, 4.0f, 4.0f, 4.0f, 5.657f, 5.657f, 5.657f, 5.657f};
 
-    private static final long PREPARE_BUDGET_NS = 1_200_000L;
+    private static final long PREPARE_BUDGET_NS = 3_000_000L;
     private static final long PLAY_BUDGET_NS = 350_000L;
     private static final int[] Y_ORDER = {0, -1, 1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, 8, 9, 10};
 
@@ -239,6 +239,27 @@ public final class AiArenaNavGrid {
         else active.gatesChanged = true;
     }
 
+    /** Sky City stairs occupy ground X/Z footprints after ARRIVAL. Refresh the active ground graph
+     * without clearing it so ground AIs immediately route around stair steps instead of climbing them. */
+    public static void skyTerrainChanged(ServerLevel level) {
+        if (level == null) return;
+        if (pending != null && pending.dimension.equals(level.dimension())) pending = null;
+        if (active != null && active.dimension.equals(level.dimension())) active.gatesChanged = true;
+    }
+
+    /** Spend a bounded one-shot slice at PLAYING start so AIs leave fountain immediately on tick 1. */
+    public static void finishWarmup(ServerLevel level, long now) {
+        if (level == null) return;
+        if (active != null && active.dimension.equals(level.dimension()) && !active.gatesChanged) return;
+        if (!level.dimension().equals(warmingDimension)) {
+            clear();
+            warmingDimension = level.dimension();
+            worker().prestartCoreThread();
+        }
+        lastSlice = Long.MIN_VALUE;
+        advance(level, null, now, 25_000_000L);
+    }
+
     /** Called during spawn preparation. No world access leaves the server thread. */
     public static void prewarm(ServerLevel level, long now) {
         if (level == null) return;
@@ -265,7 +286,7 @@ public final class AiArenaNavGrid {
     /** One shared slice across all seats. An incomplete graph is never used for movement. */
     static AiArenaNavGrid forNavigation(ServerLevel level, AiObservation obs, long now, boolean allowReplan) {
         if (level.dimension().equals(warmingDimension)) {
-            if (allowReplan) advance(level, obs, now, PLAY_BUDGET_NS);
+            if (allowReplan || active == null) advance(level, obs, now, active == null ? PREPARE_BUDGET_NS : PLAY_BUDGET_NS);
         } else if (allowReplan) {
             return ensureReady(level, obs, now);
         }
@@ -854,11 +875,20 @@ public final class AiArenaNavGrid {
         return standableSurface16(level, level, null, pos, x, feetY, z);
     }
 
+    private static boolean isSkyRealmBlock(ServerLevel level, BlockPos pos) {
+        return pos.getY() <= 93
+                && (com.myriad.game.realm.SkyCity.active(level) != null
+                    || com.myriad.game.realm.SkyGarden.activeFerry(level) != null
+                    || com.myriad.game.GameManager.skyBattle() != null)
+                && com.myriad.game.realm.RealmTerrain.supports(level, pos);
+    }
+
     private static short standableSurface16(ServerLevel level, BlockGetter column, Map<BlockState, Boolean> barriers,
                                             BlockPos.MutableBlockPos pos, int x, int feetY, int z) {
         BlockState atFeet = column.getBlockState(pos.set(x, feetY, z));
         if (atFeet.is(Blocks.BARRIER) || !atFeet.getFluidState().isEmpty()
-                || tall(atFeet, barriers) || atFeet.is(BlockTags.LEAVES)) {
+                || tall(atFeet, barriers) || atFeet.is(BlockTags.LEAVES)
+                || isSkyRealmBlock(level, pos)) {
             return UNWALKABLE;
         }
         BlockState atHead = column.getBlockState(pos.set(x, feetY + 1, z));
@@ -870,7 +900,8 @@ public final class AiArenaNavGrid {
         if (feetShape.isEmpty()) {
             BlockState below = column.getBlockState(pos.set(x, feetY - 1, z));
             if (below.is(Blocks.BARRIER) || !below.getFluidState().isEmpty()
-                    || below.is(BlockTags.LEAVES) || tall(below, barriers)) {
+                    || below.is(BlockTags.LEAVES) || tall(below, barriers)
+                    || isSkyRealmBlock(level, pos)) {
                 return UNWALKABLE;
             }
             var belowShape = below.getCollisionShape(level, pos);

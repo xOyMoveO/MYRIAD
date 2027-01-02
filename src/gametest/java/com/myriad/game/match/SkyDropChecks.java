@@ -62,6 +62,8 @@ final class SkyDropChecks {
                     && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*0.7)<1e-6,
                     "tide charging preserves tier gravity");
             // Weightless phase (160..279) drops gravity to 35% and cushions free-fall velocity.
+            // A clock jump discards prior flight ownership. Sample the last grounded tick first.
+            sky.tick(level,tideStart+SkyGravity.CHARGE_TICKS-1);
             p.setOnGround(false);
             p.setDeltaMovement(0,-0.3,0);
             sky.tick(level,tideStart+SkyGravity.CHARGE_TICKS);
@@ -69,6 +71,15 @@ final class SkyDropChecks {
                     && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*SkyGravity.WEIGHTLESS_FACTOR)<1e-6
                     && p.getDeltaMovement().y>-0.3,
                     "tide weightless gravity and updraft");
+            s.check(SkyGravity.freeTravel(p) && SkyGravity.updraft(.42)==.42,
+                    "free flight must not cap a stronger launch");
+            KnockbackBuffer.clear(p.getUUID());
+            s.check(KnockbackBuffer.apply(enemy,p,new Vec3(1,.12,0)) && sky.fallSource(p)==enemy, "hostile tide push");
+            p.setDeltaMovement(.4,-.3,0);
+            sky.tick(level,tideStart+SkyGravity.CHARGE_TICKS+1);
+            s.check(!SkyGravity.freeTravel(p) && p.getDeltaMovement().equals(new Vec3(.4,-.3,0)),
+                    "no travel compensation during hostile knockback");
+            KnockbackBuffer.clear(p.getUUID());
             // Settling phase (280..339) protects ordinary missteps while keeping hostile shoves lethal.
             p.setOnGround(true);
             p.setPos(start);
@@ -133,7 +144,7 @@ final class SkyDropChecks {
         } finally {
             gm.stopSkyTrial();
             s.check(s.players.getFirst().getAttribute(Attributes.GRAVITY).getModifiers().stream()
-                    .noneMatch(m->m.id().getPath().equals("sky_gravity")),"gravity modifier leaked after stop");
+                    .noneMatch(m->m.id().getPath().startsWith("sky_gravity")),"gravity modifier leaked after stop");
             gm.resetToLobby(s.server,false);
             s.removePlayers();
             if (installed) {

@@ -154,7 +154,7 @@ public final class SkyShuttle {
         var cells = new ArrayList<RealmTerrain.Cell>();
         for (int x = west - 2; x <= east + 2; x++)
             for (int z = centerZ - 2; z <= centerZ + 2; z++)
-                cells.add(new RealmTerrain.Cell(x, y, z, RealmTerrain.Tile.MARBLE));
+                cells.add(new RealmTerrain.Cell(x, y, z, RealmTerrain.Tile.DECK));
         terrain = new RealmTerrain(journal, level, match, mapHash, cells,
                 p -> p.getY() == y && Math.abs(p.getZ() - centerZ) <= 2 && p.getX() >= west - 2 && p.getX() <= east + 2);
         if (wreckJournal != null && wreckOrigin != null) {
@@ -261,8 +261,8 @@ public final class SkyShuttle {
     }
 
     private boolean column(int x, boolean put) {
-        var before = (put ? Blocks.AIR : Blocks.QUARTZ_BLOCK).defaultBlockState();
-        var after = (put ? Blocks.QUARTZ_BLOCK : Blocks.AIR).defaultBlockState();
+        var before = (put ? Blocks.AIR : Blocks.BARRIER).defaultBlockState();
+        var after = (put ? Blocks.BARRIER : Blocks.AIR).defaultBlockState();
         var surface = RealmTerrain.retractable(level, match);
         if (!openColumn(x)) return false;
         for (int z = centerZ - 2; z <= centerZ + 2; z++) {
@@ -508,7 +508,7 @@ public final class SkyShuttle {
         if (wreckTerrain != null && !Files.notExists(wreckJournal)) wreckTerrain.releaseAfterSave();
         wreckReserved = false;
         wreckActive = false;
-        terrain.releaseAfterSave();
+        terrain.forDeckRecovery().releaseAfterSave();
     }
 
     public TerrainPatch.Result cleanup() throws IOException {
@@ -523,7 +523,7 @@ public final class SkyShuttle {
         }
         wreckActive = false;
         wreckReserved = false;
-        var deckResult = terrain.restore();
+        var deckResult = terrain.forDeckRecovery().restore();
         return wreckClean ? deckResult : TerrainPatch.Result.QUARANTINED;
     }
 }

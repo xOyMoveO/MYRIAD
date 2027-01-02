@@ -23,6 +23,18 @@ public final class SkyGravity {
     public static final double WEIGHTLESS_FACTOR = 0.35;
     static final Identifier MODIFIER_ID = Identifier.fromNamespaceAndPath(Myriad.MODID, "sky_gravity");
 
+    // The synced attribute distinguishes free travel from server-controlled glide and knockback.
+    private static final Identifier CONTROLLED = Identifier.fromNamespaceAndPath(Myriad.MODID, "sky_gravity_controlled");
+
+    public static boolean freeTravel(net.minecraft.world.entity.player.Player player) {
+        var attr = player.getAttribute(Attributes.GRAVITY);
+        return attr != null && attr.hasModifier(MODIFIER_ID);
+    }
+
+    public static double updraft(double vertical) {
+        return vertical >= 0.18 ? vertical : Math.min(0.18, vertical + 0.045);
+    }
+
     public enum Tier {
         GROUND(1.0),
         BRIDGE(0.9),
@@ -87,15 +99,16 @@ public final class SkyGravity {
         entry.tier = sampleTier(level, player, entry.tier, launched);
         double targetFactor = factor(battleTick, entry.tier);
         double targetDelta = targetFactor - 1.0;
-        applyModifier(player, entry, targetDelta);
-        if (tide(battleTick) == Tide.WEIGHTLESS && !gliding && !forcedFall
-                && !player.onGround() && !player.isShiftKeyDown()) {
+        applyModifier(player, entry, targetDelta, gliding || forcedFall);
+        // Q71: Gentle updraft cushioning during weightless tide. Never set syncVelocity=true on human
+        // ServerPlayers (whose server-side horizontal deltaMovement is 0), which would wipe client X/Z speed;
+        // human clients apply the identical vertical cushion locally in LocalLeapTravelMixin.
+        if (tide(battleTick) == Tide.WEIGHTLESS && !player.onGround() && !gliding && !forcedFall) {
             Vec3 v = player.getDeltaMovement();
-            // Gentle updraft cushioning during the 6-second weightless window without overriding
-            // wind-wing gliding or hostile knockback trajectories.
-            if (v.y < -0.14) {
-                player.setDeltaMovement(v.x, Math.min(0.12, v.y + 0.04), v.z);
-                player.syncVelocity = true;
+            double nextY = updraft(v.y);
+            if (nextY > v.y + 1e-4) {
+                player.setDeltaMovement(v.x, nextY, v.z);
+                if (player instanceof com.myriad.game.ai.AiHeroPlayer) player.syncVelocity = true;
             }
         }
     }
@@ -120,33 +133,32 @@ public final class SkyGravity {
         return player.getY() < 85.0 ? Tier.GROUND : previous;
     }
 
-    private static void applyModifier(ServerPlayer player, Entry entry, double targetDelta) {
+    private static void applyModifier(ServerPlayer player, Entry entry, double targetDelta, boolean controlled) {
         var attr = player.getAttribute(Attributes.GRAVITY);
         if (attr == null) return;
-        if (Math.abs(targetDelta) < 1e-4) {
-            if (attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
-            entry.applied = 0.0;
-            return;
-        }
-        if (attr.hasModifier(MODIFIER_ID) && Math.abs(entry.applied - targetDelta) < 1e-4) return;
-        if (attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
-        attr.addTransientModifier(new AttributeModifier(MODIFIER_ID, targetDelta,
-                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        var id = controlled ? CONTROLLED : MODIFIER_ID;
+        if (attr.hasModifier(id) && Math.abs(entry.applied - targetDelta) < 1e-4) return;
+        removeModifiers(player);
+        if (Math.abs(targetDelta) >= 1e-4)
+            attr.addTransientModifier(new AttributeModifier(id, targetDelta, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
         entry.applied = targetDelta;
+    }
+
+    private static void removeModifiers(ServerPlayer player) {
+        var attr = player.getAttribute(Attributes.GRAVITY);
+        if (attr == null) return;
+        if (attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+        if (attr.hasModifier(CONTROLLED)) attr.removeModifier(CONTROLLED);
     }
 
     public void clear(ServerPlayer player) {
         if (player == null) return;
         tracked.remove(player);
-        var attr = player.getAttribute(Attributes.GRAVITY);
-        if (attr != null && attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
+        removeModifiers(player);
     }
 
     public void clearAll() {
-        for (var player : tracked.keySet()) {
-            var attr = player.getAttribute(Attributes.GRAVITY);
-            if (attr != null && attr.hasModifier(MODIFIER_ID)) attr.removeModifier(MODIFIER_ID);
-        }
+        tracked.keySet().forEach(SkyGravity::removeModifiers);
         tracked.clear();
     }
 }

@@ -39,6 +39,7 @@ final class WaitingRoom {
     Member owner;
     Member[] seats, preview;
     boolean cloud, versus, open=true, realmfall;
+    String realmfallWorld = "";
     long revision;
     String event = "";
     Bot takeover;

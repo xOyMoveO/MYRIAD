@@ -219,7 +219,7 @@ public final class SkyView {
             if (live==null || live.level!=level || !live.top.equals(center)
                     || live.quality!=quality || live.reduced!=reduced)
                 live=new SkyView(level,center,quality,reduced);
-            SkyBattleView.collect(context,camera,battle);
+            SkyBattleView.collect(context,camera,battle,reduced);
             if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN)
                 live.submitWarden(context,camera);
             live.skyline(context,camera,battle);
@@ -365,6 +365,67 @@ public final class SkyView {
             buf.addVertex(pose,x+tx,y,z+tz).setColor(color);
             buf.addVertex(pose,x,y-(float)height,z).setColor(color);
             buf.addVertex(pose,x-tx,y,z-tz).setColor(color);
+        }
+        void box(double x1,double x2,double y1,double y2,double z1,double z2,
+                 int top,int sideX,int sideZ,int bottom) {
+            float ax=(float)(center.x+x1), bx=(float)(center.x+x2);
+            float ay=(float)(center.y+y1), by=(float)(center.y+y2);
+            float az=(float)(center.z+z1), bz=(float)(center.z+z2);
+            // Top (+Y)
+            buf.addVertex(pose,ax,by,az).setColor(top);
+            buf.addVertex(pose,ax,by,bz).setColor(top);
+            buf.addVertex(pose,bx,by,bz).setColor(top);
+            buf.addVertex(pose,bx,by,az).setColor(top);
+            // Bottom (-Y)
+            buf.addVertex(pose,ax,ay,az).setColor(bottom);
+            buf.addVertex(pose,bx,ay,az).setColor(bottom);
+            buf.addVertex(pose,bx,ay,bz).setColor(bottom);
+            buf.addVertex(pose,ax,ay,bz).setColor(bottom);
+            // North (-Z) & South (+Z)
+            buf.addVertex(pose,ax,ay,az).setColor(sideZ);
+            buf.addVertex(pose,ax,by,az).setColor(sideZ);
+            buf.addVertex(pose,bx,by,az).setColor(sideZ);
+            buf.addVertex(pose,bx,ay,az).setColor(sideZ);
+            buf.addVertex(pose,ax,ay,bz).setColor(sideZ);
+            buf.addVertex(pose,bx,ay,bz).setColor(sideZ);
+            buf.addVertex(pose,bx,by,bz).setColor(sideZ);
+            buf.addVertex(pose,ax,by,bz).setColor(sideZ);
+            // West (-X) & East (+X)
+            buf.addVertex(pose,ax,ay,az).setColor(sideX);
+            buf.addVertex(pose,ax,ay,bz).setColor(sideX);
+            buf.addVertex(pose,ax,by,bz).setColor(sideX);
+            buf.addVertex(pose,ax,by,az).setColor(sideX);
+            buf.addVertex(pose,bx,ay,az).setColor(sideX);
+            buf.addVertex(pose,bx,by,az).setColor(sideX);
+            buf.addVertex(pose,bx,by,bz).setColor(sideX);
+            buf.addVertex(pose,bx,ay,bz).setColor(sideX);
+        }
+        /** Smoothly-interpolated 5x5 celestial shuttle deck (marble slab, gold rim, teal core & thruster ring). */
+        void deck(double halfX,double halfZ,double spin,boolean falling) {
+            int top=falling ? 0xfff7c3ad : 0xfff0eadc;
+            int sideZ=falling ? 0xffd87c62 : 0xffd5cfc1;
+            int sideX=falling ? 0xffc0644d : 0xffbfb9aa;
+            int keel=falling ? 0xff7f2d22 : 0xff19586d;
+            int trim=falling ? 0xffff7450 : 0xffeec15a;
+            int accent=falling ? 0xffff9675 : 0xff62e8df;
+            // Upper gold-trimmed slab + lower prismarine keel
+            box(-halfX,halfX,-.52,-.012,-halfZ,halfZ,top,sideX,sideZ,keel);
+            box(-halfX+.12,halfX-.12,-.74,-.52,-halfZ+.12,halfZ-.12,keel,keel,keel,0xff103b4a);
+            // Gold top perimeter inlays & glowing teal center medallion (slight lift above top to avoid z-fighting)
+            var rim=new Halo(pose,buf,center.add(0,-.006,0));
+            rim.strip(-halfX+.06,halfX-.06,-halfZ+.06,-halfZ+.22,trim);
+            rim.strip(-halfX+.06,halfX-.06,halfZ-.22,halfZ-.06,trim);
+            rim.strip(-halfX+.06,-halfX+.22,-halfZ+.22,halfZ-.22,trim);
+            rim.strip(halfX-.22,halfX-.06,-halfZ+.22,halfZ-.22,trim);
+            rim.strip(-1.05,1.05,-1.05,1.05,accent);
+            var inner=new Halo(pose,buf,center.add(0,-.002,0));
+            inner.strip(-.68,.68,-.68,.68,top);
+            // Underside levitation halo & 4 corner crystal beacons
+            var beneath=new Halo(pose,buf,center.add(0,-.82,0));
+            beneath.band(1.85,.12,0,spin,36,accent);
+            beneath.band(1.15,.07,0,-spin,28,trim);
+            var corners=new Halo(pose,buf,center.add(0,.28,0));
+            for (int i=0;i<4;i++) corners.diamond(2.95,Math.PI/4+i*Math.PI/2,.24,.10,trim);
         }
     }
 

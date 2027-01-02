@@ -1,6 +1,7 @@
 package com.myriad.game.realm;
 
 import com.myriad.combat.DamageCalc;
+import com.myriad.game.lane.VisionSystem;
 import com.myriad.combat.NpcCombat;
 import com.myriad.game.GameManager;
 import com.myriad.game.arena.CloudforgeEvents;
@@ -15,8 +16,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.game.realm.SkyEncounter.*;
@@ -377,14 +381,21 @@ public final class SkyBattle {
             if (GameManager.skyBattle()!=this) return;
             var target=impacts.get(id);
             if (target!=null && target.accepts(p)) {
+                var prevSnap=snapshot();
                 boolean hit;
                 if (target.node()>=6) {
                     int idx=target.node()-6;
                     var ship=!before.cherry() && city!=null && idx<city.ferries().size() ? city.ferries().get(idx)
                             : before.cherry() && gardenFerry!=null && idx==0 ? gardenFerry.ferry() : null;
                     hit=ship!=null && ship.damageCore(tick);
+                    if (hit) {
+                        int left=ship.coreHealth();
+                        emitCrystalFeedback(level,ship.world(new Vec3(0,1.4,0)),p,left==0,
+                                Component.translatable(left==0?"realmfall.sky.hit.shuttle_break":"realmfall.sky.hit.shuttle",left));
+                    }
                 } else {
                     hit=encounter.impact(id,tick,target.node());
+                    if (hit) emitNodeImpactFeedback(level,target.node(),prevSnap,snapshot(),p);
                 }
                 if (hit) {
                     ready.put(id,tick+16);
@@ -394,25 +405,27 @@ public final class SkyBattle {
             var r=pending.get(id);
             if (r==null || !CloudforgeEvents.canAct(p)) continue;
             var action=r.action();
+            int stoneIdx=action==Action.STONE ? stone(before,feet) : -1;
+            var rerouteFerry=action==Action.REROUTE ? activeFerryAt(before.cherry(),feet) : null;
             boolean accepted=switch (action) {
                 case WEST,EAST,NORTH,WARDEN -> encounter.hit(id,tick,action.ordinal()-Action.WEST.ordinal());
                 case SPRING,FORGE,MID -> encounter.deploy(id,tick,Site.values()[action.ordinal()-Action.SPRING.ordinal()]);
                 case COUNTER -> encounter.counter(id,tick);
                 case TRANSFER -> encounter.transfer(id,tick,recipient(before,p));
-                case STONE -> encounter.activate(id,tick,stone(before,feet));
+                case STONE -> encounter.activate(id,tick,stoneIdx);
                 case ENTER -> passage(id,p,true);
                 case EXIT -> passage(id,p,false);
                 case RESTART -> encounter.restart(id,tick);
                 case ASCEND -> fortress!=null && encounter.snapshot().phase()==Phase.FORTRESS && fortress.ascend(p);
                 case DESCEND -> fortress!=null && fortress.descend(p);
-                case REROUTE -> {
-                    var ferry=activeFerryAt(before.cherry(),feet);
-                    yield ferry!=null && ferry.reroute(tick);
-                }
+                case REROUTE -> rerouteFerry!=null && rerouteFerry.reroute(tick);
                 case JAM -> towerDefense.jam(level,p,seat.team(),tick);
                 default -> false;
             };
-            if (accepted) ready.put(id,tick+16);
+            if (accepted) {
+                ready.put(id,tick+16);
+                emitActionFeedback(level,action,before,snapshot(),p,feet,stoneIdx,rerouteFerry);
+            }
         }
         pending.clear();
         impacts.clear();
@@ -430,11 +443,21 @@ public final class SkyBattle {
                 level.sendParticles(particle,center.x,center.y+.5,center.z,8,4.2,.35,4.2,.04);
             }
         }
+        var carrierPlayer=state.phase()==Phase.HELD && state.owner()!=null ? players.get(state.owner()) : null;
         strike=encounter.strike();
         for (var seat:seats) {
             var id=seat.id();
             var player=players.get(id);
             if (player==null) continue;
+            // Re-evaluate before frame throttling so the first hidden tick revokes the entity id.
+            int carrierId=carrierPlayer!=null && VisionSystem.canSee(player,carrierPlayer) ? carrierPlayer.getId() : -1;
+            if (carrierId>=0 && tick%4==0 && !(player instanceof com.myriad.game.ai.AiHeroPlayer)) {
+                double angle=(tick*.28)%Math.TAU;
+                double cx=carrierPlayer.getX(), cy=carrierPlayer.getY()+carrierPlayer.getBbHeight()+.85, cz=carrierPlayer.getZ();
+                level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx+Math.cos(angle)*.55,cy,cz+Math.sin(angle)*.55,2,.04,.05,.04,.01);
+                level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx-Math.cos(angle)*.55,cy,cz-Math.sin(angle)*.55,2,.04,.05,.04,.01);
+                level.sendParticles(player,ParticleTypes.ELECTRIC_SPARK,false,false,cx,carrierPlayer.getY()+.25,cz,3,.35,.10,.35,.02);
+            }
             var action=option(state,id,actors.get(id),player);
             int antiAir=towerDefense.lockTicks(id);
             var last=frames.get(id);
@@ -444,18 +467,105 @@ public final class SkyBattle {
                     && last!=null && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
-                    && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD) && !beam && (strike==null || !strike.active())) continue;
+                    && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD)
+                    && last.carrierId()==carrierId && !beam && (strike==null || !strike.active())) continue;
             var frame=new SkyBattlePayload(session,tick,state.phase(),state.rings().get(0),state.rings().get(1),
                     state.rings().get(2),state.health(),action,id.equals(state.channel())?state.progress():0,
                     strike==null?-1:strike.attack().ordinal(),strike==null?-1:(int)(strike.impact()-tick),
                     state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power(),
                     state.cherry(),state.stones(),state.lit(),state.opened(),state.restored(),
-                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir);
+                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir,carrierId);
             if (last==null || action!=last.action()) offeredSince.put(id,tick);
             frames.put(id,frame);
             var participant=gm.seat(id);
             if (participant==null || participant.isHuman()) RealmWire.publish(player,frame,city,gardenFerry);
         }
+    }
+
+    private void emitNodeImpactFeedback(ServerLevel level,int node,Snapshot before,Snapshot after,ServerPlayer actor) {
+        switch (node) {
+            case 0,1,2 -> {
+                int left=after.rings().get(node);
+                emitCrystalFeedback(level,map.anchors().get(node).add(0,.94,0),actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.ring_break":"realmfall.sky.hit.ring",left));
+            }
+            case 3 -> {
+                int left=after.health();
+                emitCrystalFeedback(level,map.center().add(0,1.18,0),actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.warden_break":"realmfall.sky.hit.warden",left));
+            }
+            case 4,5 -> {
+                if (before.site()==null) return;
+                int left=after.power();
+                Vec3 at=(node==5 ? map.deck(before.site()) : map.site(before.site())).add(0,.85,0);
+                emitCrystalFeedback(level,at,actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.fortress_break":"realmfall.sky.hit.fortress",left));
+            }
+            default -> {}
+        }
+    }
+
+    private void emitActionFeedback(ServerLevel level,Action action,Snapshot before,Snapshot after,
+                                    ServerPlayer actor,Vec3 feet,int stoneIdx,SkyShuttle rerouteFerry) {
+        switch (action) {
+            case WEST,EAST,NORTH -> {
+                int idx=action.ordinal()-Action.WEST.ordinal();
+                int left=after.rings().get(idx);
+                emitCrystalFeedback(level,map.anchors().get(idx).add(0,.94,0),actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.ring_break":"realmfall.sky.hit.ring",left));
+            }
+            case WARDEN -> {
+                int left=after.health();
+                emitCrystalFeedback(level,map.center().add(0,1.18,0),actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.warden_break":"realmfall.sky.hit.warden",left));
+            }
+            case COUNTER -> {
+                if (before.site()==null) return;
+                int left=after.power();
+                Vec3 at=(fortress!=null && fortress.onDeck(actor) ? map.deck(before.site()) : map.site(before.site())).add(0,.85,0);
+                emitCrystalFeedback(level,at,actor,left==0,
+                        Component.translatable(left==0?"realmfall.sky.hit.fortress_break":"realmfall.sky.hit.fortress",left));
+            }
+            case STONE -> {
+                Vec3 at=stoneIdx>=0 && stoneIdx<map.stones().size() ? map.stones().get(stoneIdx).add(0,.70,0) : feet.add(0,.9,0);
+                emitCrystalFeedback(level,at,actor,true,
+                        Component.translatable("realmfall.sky.hit.stone",Integer.bitCount(after.lit())));
+            }
+            case REROUTE -> {
+                if (rerouteFerry==null) return;
+                String stopKey=switch (rerouteFerry.publishedNextStop()) {
+                    case WEST -> "realmfall.sky.stop_west";
+                    case MID -> "realmfall.sky.stop_mid";
+                    case EAST -> "realmfall.sky.stop_east";
+                };
+                emitCrystalFeedback(level,rerouteFerry.world(new Vec3(0,1.4,0)),actor,false,
+                        Component.translatable("realmfall.sky.hit.reroute",Component.translatable(stopKey)));
+            }
+            case JAM -> emitCrystalFeedback(level,feet.add(0,1.2,0),actor,true,
+                    Component.translatable("realmfall.sky.hit.jam"));
+            case RESTART -> emitCrystalFeedback(level,map.center().add(0,1.2,0),actor,true,
+                    Component.translatable("realmfall.sky.hit.restart"));
+            case SPRING,FORGE,MID -> emitCrystalFeedback(level,feet.add(0,1.1,0),actor,true,
+                    Component.translatable("realmfall.sky.hit.deploy"));
+            case TRANSFER -> emitCrystalFeedback(level,feet.add(0,1.1,0),actor,false,
+                    Component.translatable("realmfall.sky.hit.transfer"));
+            default -> {}
+        }
+    }
+
+    private static void emitCrystalFeedback(ServerLevel level,Vec3 at,ServerPlayer actor,boolean major,Component actionBar) {
+        level.sendParticles(ParticleTypes.END_ROD,at.x,at.y,at.z,major?26:14,major?.55:.32,major?.55:.32,major?.55:.32,major?.10:.06);
+        level.sendParticles(ParticleTypes.ELECTRIC_SPARK,at.x,at.y,at.z,major?20:10,major?.50:.28,major?.45:.25,major?.50:.28,major?.12:.07);
+        level.sendParticles(ParticleTypes.CRIT,at.x,at.y,at.z,major?12:6,.35,.35,.35,.08);
+        if (major) {
+            level.playSound(null,at.x,at.y,at.z,SoundEvents.AMETHYST_CLUSTER_BREAK,SoundSource.PLAYERS,1.25f,.98f);
+            level.playSound(null,at.x,at.y,at.z,SoundEvents.BEACON_ACTIVATE,SoundSource.PLAYERS,.85f,1.32f);
+        } else {
+            level.playSound(null,at.x,at.y,at.z,SoundEvents.AMETHYST_BLOCK_HIT,SoundSource.PLAYERS,1.15f,1.12f);
+            level.playSound(null,at.x,at.y,at.z,SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1.05f,1.28f);
+        }
+        if (actor!=null && !(actor instanceof com.myriad.game.ai.AiHeroPlayer) && actionBar!=null)
+            actor.sendSystemMessage(actionBar,true);
     }
 
     private SkyShuttle activeFerryAt(boolean cherry,Vec3 feet) {

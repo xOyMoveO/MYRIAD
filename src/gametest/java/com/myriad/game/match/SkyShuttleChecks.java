@@ -11,6 +11,21 @@ final class SkyShuttleChecks {
 
     static void run(ArenaFixtureChecks.Suite s) throws Exception {
         var level = s.server.overworld();
+        // Protocol 101 stored the same footprint as quartz. Only that exact prior template may replay.
+        var oldJournal = s.world.resolve("old-ferry.json");
+        var id = new UUID(427, 91);
+        var cells = new java.util.ArrayList<com.myriad.game.realm.RealmTerrain.Cell>();
+        for (int x = -21; x <= 21; x++) for (int z = -42; z <= -38; z++)
+            cells.add(new com.myriad.game.realm.RealmTerrain.Cell(x, 96, z,
+                    com.myriad.game.realm.RealmTerrain.Tile.MARBLE));
+        var old = new com.myriad.game.realm.RealmTerrain(oldJournal, level, id,
+                com.myriad.game.realm.SkyApproach.CF1, cells, pos -> true);
+        s.check(old.install()==TerrainPatch.Result.APPLIED, "legacy quartz deck");
+        var recovered = new SkyShuttle(oldJournal, level, id);
+        s.check(recovered.cleanup()==TerrainPatch.Result.CLEAN && s.server.saveEverything(true,true,true),
+                "legacy deck recovery");
+        recovered.releaseAfterSave();
+        s.check(java.nio.file.Files.notExists(oldJournal), "legacy deck save barrier");
         var shuttle = new SkyShuttle(s.world.resolve("shuttle.json"), level, new UUID(427, 3));
         var left = s.players.getFirst();
         var right = s.players.getLast();
