@@ -11,8 +11,8 @@ parser.add_argument("--detailed-icons", action="store_true", help="Use the measu
 parser.add_argument("--preview", type=Path)
 args = parser.parse_args()
 asset = Path(__file__).resolve().parents[3] / "src/main/resources/assets/myriad/textures"
-portraits = asset / "gui/sprites/portraits"
-icons = asset / "gui/sprites/skill_icons/generated/luoxia"
+portraits = asset / "gui/portraits"
+icons = asset / "gui/skill_icons/generated/luoxia"
 icons.mkdir(exist_ok=True, parents=True)
 portrait = Image.open(args.portrait).convert("RGB")
 assert portrait.width == portrait.height

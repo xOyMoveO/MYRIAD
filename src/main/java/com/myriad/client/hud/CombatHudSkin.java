@@ -9,7 +9,8 @@ final class CombatHudSkin {
     static final String MEDALLION_PATH = "textures/gui/combat_hud_medallion.png";
     private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("myriad", PATH);
     private static final Identifier MEDALLION_TEXTURE = Identifier.fromNamespaceAndPath("myriad", MEDALLION_PATH);
-    private static final int TEXTURE_SIZE = 1024;
+    private static final int TEXTURE_WIDTH = 768;
+    private static final int TEXTURE_HEIGHT = 320;
     private static final int MEDALLION_SIZE = 128;
     static final Slice PANEL = new Slice(16, 16, 128, 64);
     static final Slice LOW_HEALTH = new Slice(160, 16, 128, 64);
@@ -98,7 +99,7 @@ final class CombatHudSkin {
     private static void blit(GuiGraphicsExtractor gui, int x, int y, int w, int h,
                              int u, int v, int srcW, int srcH) {
         gui.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, x, y, u, v, w, h,
-                srcW, srcH, TEXTURE_SIZE, TEXTURE_SIZE, 0xFFFFFFFF);
+                srcW, srcH, TEXTURE_WIDTH, TEXTURE_HEIGHT, 0xFFFFFFFF);
     }
 
     private CombatHudSkin() {}

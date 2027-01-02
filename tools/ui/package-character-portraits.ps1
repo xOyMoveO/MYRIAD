@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$SourceDirectory,
     [Parameter(Mandatory=$true)][string]$OutputDirectory,
     [string]$ProjectDirectory=(Split-Path $PSScriptRoot -Parent)
@@ -8,7 +8,7 @@ Add-Type -AssemblyName System.Drawing
 $roleSource=Get-Content -LiteralPath (Join-Path $ProjectDirectory 'src/main/java/com/myriad/character/CharacterType.java') -Raw
 $ids=@([regex]::Matches($roleSource,'(?m)^    [A-Z]+\("([a-z]+)"') | ForEach-Object {$_.Groups[1].Value})
 $lang=Get-Content -LiteralPath (Join-Path $ProjectDirectory 'src/main/resources/assets/myriad/lang/zh_cn.json') -Raw | ConvertFrom-Json -AsHashtable
-$textures=Join-Path $ProjectDirectory 'src/main/resources/assets/myriad/textures/gui/sprites/portraits'
+$textures=Join-Path $ProjectDirectory 'src/main/resources/assets/myriad/textures/gui/portraits'
 New-Item -ItemType Directory -Path $OutputDirectory,$textures -Force | Out-Null
 $sheet=[System.Drawing.Bitmap]::new(1280,[int]([Math]::Ceiling($ids.Count/5.0)*286+52))
 $canvas=[System.Drawing.Graphics]::FromImage($sheet)

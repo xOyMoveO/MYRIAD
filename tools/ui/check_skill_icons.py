@@ -5,7 +5,7 @@ import re
 import struct
 
 ROOT = Path(__file__).resolve().parents[2] / "src/main"
-ICONS = ROOT / "resources/assets/myriad/textures/gui/sprites/skill_icons/generated"
+ICONS = ROOT / "resources/assets/myriad/textures/gui/skill_icons/generated"
 
 
 def main():

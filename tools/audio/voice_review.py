@@ -21,7 +21,7 @@ def main() -> None:
         hero = sheet.stem
         doc = json.loads(sheet.read_text(encoding="utf-8"))
         title = html.escape(names["character.myriad." + hero])
-        portrait = embed(ASSETS / f"textures/gui/sprites/portraits/{hero}.png", "image/png")
+        portrait = embed(ASSETS / f"textures/gui/portraits/{hero}.png", "image/png")
         rows = []
         for event in doc["clips"]["zh_cn"]:
             buttons = []

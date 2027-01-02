@@ -1,4 +1,4 @@
-"""Rebuild the 1024px MYRIAD combat HUD & team card atlas with Pillow.
+"""Rebuild the 768x320 MYRIAD combat HUD & team card atlas with Pillow.
 
 Faithfully realizes art_source/combat_hud/concept.png at crisp native pixel resolution:
 - Matte blue-green basalt stone plate with subtle ordered grain
@@ -383,7 +383,7 @@ def glyph16(rows, palette_hex):
 
 
 def build_atlas():
-    atlas = Image.new("RGBA", (1024, 1024), TRANSPARENT)
+    atlas = Image.new("RGBA", (768, 320), TRANSPARENT)
 
     # Panels (existing coords)
     atlas.paste(panel(low_health=False), (16, 16))

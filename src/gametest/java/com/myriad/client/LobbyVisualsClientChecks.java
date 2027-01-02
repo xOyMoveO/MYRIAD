@@ -143,7 +143,7 @@ public final class LobbyVisualsClientChecks {
         verifyPng(h, resources, "textures/gui/lobby/map_5v5.png", 480, 160);
 
         // 3. Upgraded Xianxia UI & combat chat skins
-        verifyPng(h, resources, "textures/gui/sprites/xianxia/pick_background.png", 960, 540);
+        verifyPng(h, resources, "textures/gui/xianxia/pick_background.png", 960, 540);
         verifyPng(h, resources, "textures/gui/sprites/xianxia/tab_panel.png", 512, 256);
         verifyPng(h, resources, "textures/gui/combat_chat.png", 192, 72);
     }

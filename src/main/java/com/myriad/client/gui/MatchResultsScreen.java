@@ -770,7 +770,7 @@ public final class MatchResultsScreen extends ResultView {
         if(page==Page.HONORS){honorScene(g);return;}
         int best=page==Page.PHOTO?mvp:starSeat();
         if(page==Page.MVP&&!PageArt.lightweight()){
-            var scene=net.minecraft.resources.Identifier.parse("myriad:textures/gui/sprites/skill_choice/tooltip/scene/"
+            var scene=net.minecraft.resources.Identifier.parse("myriad:textures/gui/skill_choice/tooltip/scene/"
                     +entries.get(best).character()+".png");
             if(minecraft.getResourceManager().getResource(scene).isPresent()){
                 int edge=Math.max(width,height);

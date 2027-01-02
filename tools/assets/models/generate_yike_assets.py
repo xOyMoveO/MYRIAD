@@ -14,7 +14,7 @@ ASSET = ROOT / 'src/main/resources/assets/myriad'
 SOURCE = ROOT / 'art_source/yike'
 SOURCE.mkdir(parents=True, exist_ok=True)
 generate()
-# Skill icons are maintained separately under textures/gui/sprites/skill_icons/generated/yike/.
+# Skill icons are maintained separately under textures/gui/skill_icons/generated/yike/.
 # Authored synthesis, not sampled game/library audio. Quiet tails and three short shot variations.
 (ASSET/'sounds/yike').mkdir(parents=True,exist_ok=True)
 cues={'basic':(.13,480),'shot_0':(.24,135),'shot_1':(.235,144),'shot_2':(.25,126),'impact':(.27,680),'warning':(.25,480),'mark':(.25,920),'barrier':(.36,350),'deploy':(.45,190),'close':(.20,170),'heavy_charge':(.60,90),'heavy_flight':(.50,240),'heavy_impact':(.70,70),'beam_charge':(.60,150),'beam_loop':(.40,100),'beam_tick':(.10,510),'beam_end':(.18,180)}

@@ -190,7 +190,7 @@ public final class LobbyScreen extends PanelScreen {
         primary("room");
         context.clear();
         var name=minecraft.player==null?label("solo"):Component.literal(minecraft.player.getGameProfile().name());
-        place("profile",ui.card(left,y,rail,32,name,label("profile"),rail<85 ? null : Identifier.parse("myriad:textures/gui/sprites/portraits/"
+        place("profile",ui.card(left,y,rail,32,name,label("profile"),rail<85 ? null : Identifier.parse("myriad:textures/gui/portraits/"
                 +journal.showcase().getId()+".png"),()->minecraft.gui.setScreen(new ProfileScreen(this,0))));
         train=addContext(training?"training_controls":"train",this::training).emblem(Mark.PRACTICE);
         addContext(watching?"stop_spectating":"spectate",()->{

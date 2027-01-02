@@ -106,7 +106,7 @@ def draw_hex_badge(img: Image.Image, cx: int, cy: int, radius: int, icon: Image.
 
 
 def draw_portrait_card(img: Image.Image, cx: int, cy: int, size: int, portrait_name: str, accent: tuple[int, int, int], border: int = 3) -> None:
-    p = load_rgba(f"sprites/portraits/{portrait_name}.png")
+    p = load_rgba(f"portraits/{portrait_name}.png")
     p = cover_crop(p, size, size)
     # Circular-bevel diamond-cut mask
     mask = Image.new("L", (size, size), 0)

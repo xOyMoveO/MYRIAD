@@ -26,9 +26,8 @@ final class HudSamples {
         for (int i = 0; i < nodes.length; i++) {
             var ability = FirstGroupSkills.node(hero.getId(), nodes[i]);
             if (ability == null) continue;
-            var sprite = Identifier.fromNamespaceAndPath("myriad", "skill_icons/generated/" + hero.getId() + "/" + ability.getId());
-            if (Minecraft.getInstance().getResourceManager().getResource(sprite.withPath(
-                    "textures/gui/sprites/" + sprite.getPath() + ".png")).isPresent()) icons[i] = sprite;
+            var texture = Identifier.fromNamespaceAndPath("myriad", "textures/gui/skill_icons/generated/" + hero.getId() + "/" + ability.getId() + ".png");
+            if (Minecraft.getInstance().getResourceManager().getResource(texture).isPresent()) icons[i] = texture;
         }
     }
 
@@ -54,7 +53,7 @@ final class HudSamples {
                 for (int i = 0; i < 5; i++) {
                     int size = Math.min(step - 2, 29), x = start + step * i + (step - size) / 2;
                     if (icons[i] == null) g.centeredText(f, skillCap(i - 1), x + size / 2, y + 7, GOLD);
-                    else g.blitSprite(RenderPipelines.GUI_TEXTURED, icons[i], x, y, size, size);
+                    else g.blit(RenderPipelines.GUI_TEXTURED, icons[i], x, y, 0, 0, size, size, size, size);
                     g.outline(x, y, size, size, i == 4 ? GOLD : EDGE);
                     if ((scene == Scene.COOLDOWN || fight) && i % 2 == 1) {
                         g.fill(x, y, x + size, y + size, 0xb8081423);

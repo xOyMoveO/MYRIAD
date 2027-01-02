@@ -100,7 +100,7 @@ final class ShowcaseDrawer extends PanelScreen {
         for(int n=page.first();n<page.end();n++) {
             var role=roles.get(n);
             int index=n-page.first();
-            var portrait=Identifier.parse("myriad:textures/gui/sprites/portraits/"+role.getId()+".png");
+            var portrait=Identifier.parse("myriad:textures/gui/portraits/"+role.getId()+".png");
             place(role.getId(),ui.card(sx+index%cols*tileW,y+31+index/cols*tileH,tileW-4,tileH-3,
                     Component.translatable(role.nameKey()),label(AiHeroPool.roleOf(role).name()),portrait,
                     ()->preview(role)).selected(selection==role));

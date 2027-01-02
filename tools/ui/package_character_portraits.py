@@ -16,7 +16,7 @@ ROSTER = {
     "chixiao": "赤霄", "yunsheng": "云笙", "shuo": "朔", "keheng": "刻衡",
     "yike": "伊珂", "rivet": "铆钉",
 }
-PREFIX = "assets/myriad/textures/gui/sprites/portraits/"
+PREFIX = "assets/myriad/textures/gui/portraits/"
 SRGB = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
 
 

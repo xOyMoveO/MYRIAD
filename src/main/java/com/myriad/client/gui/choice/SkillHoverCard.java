@@ -37,7 +37,8 @@ final class SkillHoverCard {
     private static final Identifier DEFAULT_SKIN = skin("default");
     private static final Identifier FRAME = skin("scene_frame");
     private static final Map<String, Identifier> ROLE_SCENES = FirstGroupSkills.ROLES.stream()
-            .collect(Collectors.toUnmodifiableMap(Function.identity(), role -> skin("scene/" + role)));
+            .collect(Collectors.toUnmodifiableMap(Function.identity(),
+                    role -> Identifier.fromNamespaceAndPath("myriad", "textures/gui/skill_choice/tooltip/scene/" + role + ".png")));
 
     private record Line(int x, int y, FormattedCharSequence text) {}
     private record Bar(int x, int y, int w, int h, int color) {}
@@ -103,8 +104,8 @@ final class SkillHoverCard {
         int imageW = Math.max(innerW, innerH * 2);
         int imageH = (imageW + 1) / 2;
         // Crop the left and, when necessary, the top and bottom equally. Never nine-slice the landscape.
-        g.blitSprite(RenderPipelines.GUI_TEXTURED, scene, imageW, imageH,
-                imageW - innerW, (imageH - innerH) / 2, 2, 2, innerW, innerH);
+        g.blit(RenderPipelines.GUI_TEXTURED, scene, 2, 2,
+                imageW - innerW, (imageH - innerH) / 2, innerW, innerH, innerW, innerH, imageW, imageH);
         // High-contrast reading veil across the text zone with a smooth feather into the right-side art.
         int veilRight = Math.min(w - 2, face.textRight + 3);
         g.fill(2, 2, veilRight, h - 2, 0xDA08141C);
@@ -124,7 +125,7 @@ final class SkillHoverCard {
 
     private static Identifier availableSkin(TextureAtlas atlas, String role) {
         Identifier scene = ROLE_SCENES.get(role);
-        if (scene != null && atlas.getSprite(scene) != atlas.missingSprite()) return scene;
+        if (scene != null && Minecraft.getInstance().getResourceManager().getResource(scene).isPresent()) return scene;
         return atlas.getSprite(DEFAULT_SKIN) != atlas.missingSprite() ? DEFAULT_SKIN : null;
     }
 
