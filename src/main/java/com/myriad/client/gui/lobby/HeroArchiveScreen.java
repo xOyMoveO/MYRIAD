@@ -130,6 +130,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         hero = role;
         restartDemo();
         tier=0;
+        storySection=0;
         var data = owner();
         skill = data != null && role.getId().equals(data.characterId()) ? firstCarried(role, data.skillLevels()) : 0;
         preview = -1;
@@ -143,7 +144,7 @@ public final class HeroArchiveScreen extends PanelScreen {
         return place(id, new HallButton(x, y, w, unit, text, primary, press));
     }
     private boolean wall,stars,used;
-    private int tier,wallPage,wallPages;
+    private int tier,storySection,wallPage,wallPages;
     private final int[] filtersByGroup=new int[3];
     private final com.myriad.client.gui.polish.PanelPage<List<com.myriad.client.state.MatchHistory.Game>> history =
             new com.myriad.client.gui.polish.PanelPage<>();
@@ -367,7 +368,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             case 1 -> skills();
             case 2 -> build();
             case 3 -> combos();
-            case 4 -> lines(label("story." + hero.getId()), WHITE);
+            case 4 -> story();
             case 6 -> personal();
             case 5 -> {
                 action("rotateLeft", left + 7, bottom - unit - 6, unit + 10, Component.literal("‹"), false, () -> stage.yaw -= 30);
@@ -430,6 +431,94 @@ public final class HeroArchiveScreen extends PanelScreen {
                 content.add(new Row(row, 0xFFFFFFFF, accent, bg));
         }
     }
+    private void story() {
+        String id = hero.getId();
+        var lang = Language.getInstance();
+        int step = (right - left - 16) / 4;
+        String[] sectionKeys = {"storyAll", "storyBio", "storyCraft", "storyAnecdote"};
+        for (int i = 0; i < 4; i++) {
+            int target = i;
+            place("storySec" + i, ui.button(left + 8 + i * step, bodyY, step - 2, unit,
+                    label(sectionKeys[i]), Kind.SECONDARY, () -> { storySection = target; refresh(); }))
+                    .selected(storySection == i).fitLabel();
+        }
+        bodyY += unit + u(6);
+        lines(Component.translatable(hero.nameKey()), GOLD);
+        if (lang.has("archive.myriad.story." + id + ".origin"))
+            lines(label("storyOrigin", label("story." + id + ".origin")), JADE);
+        if (lang.has("archive.myriad.story." + id + ".weapon"))
+            lines(label("storyWeapon", label("story." + id + ".weapon")), JADE);
+        if (storySection == 0 && lang.has("archive.myriad.story." + id + ".quote")) {
+            storyGap();
+            storyBlock(label("story." + id + ".quote").getString(), GOLD, GOLD, 0x990C1D2A);
+        }
+        if (storySection == 0 || storySection == 1) {
+            storyGap();
+            lines(label("storyBio"), GOLD);
+            storyParagraphs(label("story." + id).getString());
+        }
+        if ((storySection == 0 || storySection == 2) && lang.has("archive.myriad.story." + id + ".craft")) {
+            storyGap();
+            lines(label("storyCraft"), GOLD);
+            storyParagraphs(label("story." + id + ".craft").getString());
+        }
+        if ((storySection == 0 || storySection == 3) && lang.has("archive.myriad.story." + id + ".anecdote")) {
+            storyGap();
+            lines(label("storyAnecdote"), GOLD);
+            storyParagraphs(label("story." + id + ".anecdote").getString());
+        }
+    }
+
+    private void storyGap() {
+        content.add(new Row(FormattedCharSequence.EMPTY, WHITE));
+    }
+
+    private int storyWidth() {
+        return Math.min(310, Math.max(32, (int) ((right - left - inset * 3) / scale) - 10));
+    }
+
+    private void storyBlock(String text, int color, int accent, int bg) {
+        if (text == null || text.isBlank()) return;
+        for (var row : font.split(Astral.body(Component.literal(text.trim())), storyWidth()))
+            content.add(new Row(row, color, accent, bg));
+    }
+
+    private void storyParagraphs(String text) {
+        if (text == null || text.isBlank()) return;
+        int maxW = storyWidth();
+        String[] paragraphs = text.split("\\n+");
+        for (int i = 0; i < paragraphs.length; i++) {
+            String p = paragraphs[i].trim();
+            if (p.isEmpty()) continue;
+            for (var row : font.split(formatStoryParagraph(p), maxW))
+                content.add(new Row(row, 0xFFFFFFFF, 0x774F7A94, 0x520B1A28));
+            if (i + 1 < paragraphs.length) storyGap();
+        }
+    }
+
+    private static Component formatStoryParagraph(String paragraph) {
+        int baseColor = 0xFFE4ECF4;
+        int highlightColor = 0xFFF4D58D;
+        var out = Component.empty();
+        int i = 0, n = paragraph.length();
+        while (i < n) {
+            int open = paragraph.indexOf('「', i);
+            if (open < 0) {
+                out.append(Component.literal(paragraph.substring(i)).withColor(baseColor));
+                break;
+            }
+            if (open > i) out.append(Component.literal(paragraph.substring(i, open)).withColor(baseColor));
+            int close = paragraph.indexOf('」', open + 1);
+            if (close < 0) {
+                out.append(Component.literal(paragraph.substring(open)).withColor(baseColor));
+                break;
+            }
+            out.append(Component.literal(paragraph.substring(open, close + 1)).withColor(highlightColor));
+            i = close + 1;
+        }
+        return Astral.body(out);
+    }
+
     private void overview() {
         lines(Component.translatable(hero.nameKey()), GOLD);
         var position = label(AiHeroPool.roleOf(hero).name());
