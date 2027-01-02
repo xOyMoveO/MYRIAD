@@ -436,18 +436,29 @@ public final class AiEncounterCapture {
         for (int i=0;i<3;i++) {
             var target=SkyEncounter.ANCHORS.get(i);
             var action=new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i];
-            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
-                    target.x, target.y, target.z+2,Set.of(),180,28,true));
-            for (int j=0;j<3;j++) {
+            int index=i;
+            int left=3;
+            for (int attempt=0;attempt<7 && left>0;attempt++) {
+                execute(client,server,()->{
+                    var player=server.getPlayerList().getPlayer(host);
+                    player.teleportTo(arena,target.x,target.y,target.z+1,Set.of(),180,28,true);
+                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                });
                 client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==action,100);
-                if (i==0 && j==0) {
+                if (index==0 && attempt==0) {
                     client.waitTicks(5);
                     System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-rings"));
                 }
                 client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
-                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()!=action,60);
-                System.out.println("[realmfall-client] confirmed K "+action+" "+(j+1));
+                client.waitTicks(8);
+                var remaining=server.submit(()->GameManager.skyBattle().snapshot().rings().get(index));
+                client.waitFor(mc->remaining.isDone(),40);
+                if (remaining.join()==left-1) {
+                    left--;
+                    System.out.println("[realmfall-client] confirmed K "+action+" "+(3-left));
+                } else if (remaining.join()!=left) throw new AssertionError("Unexpected ring health "+remaining.join());
             }
+            if (left!=0) throw new AssertionError("Ring still active "+action);
         }
         execute(client,server,()->{
             if (GameManager.skyBattle().snapshot().phase()!=SkyEncounter.Phase.WARDEN)
