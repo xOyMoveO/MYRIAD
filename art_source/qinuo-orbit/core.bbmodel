@@ -14,7 +14,7 @@
       "name": "reactor",
       "box_uv": false,
       "type": "cube",
-      "uuid": "ccc3457b-638c-4d5f-baad-9a0c9bb82f36",
+      "uuid": "654bc188-0b7e-4a03-bbaa-6321b98e804a",
       "from": [
         -2.5,
         -6.0,
@@ -101,7 +101,7 @@
       "name": "cap0",
       "box_uv": false,
       "type": "cube",
-      "uuid": "d473c6bc-07b6-454c-97a1-ec64ad350074",
+      "uuid": "ac9992e8-8698-4b53-bdf4-4a9357095ed3",
       "from": [
         -4.0,
         -8.0,
@@ -188,7 +188,7 @@
       "name": "coil0",
       "box_uv": false,
       "type": "cube",
-      "uuid": "92183429-6480-4e1e-9e66-9419b028cfc1",
+      "uuid": "6285a9a0-32a0-43d0-b408-415eeb2a094e",
       "from": [
         -3.5,
         -4.5,
@@ -275,7 +275,7 @@
       "name": "strut0",
       "box_uv": false,
       "type": "cube",
-      "uuid": "f3212b1d-17e0-43ca-bf4f-45a6a97badcd",
+      "uuid": "a460f523-5907-4376-9101-398fd1244b70",
       "from": [
         -6.0,
         -4.5,
@@ -362,7 +362,7 @@
       "name": "cap2",
       "box_uv": false,
       "type": "cube",
-      "uuid": "f5d70529-9980-4d35-8686-a2f991bfe2f6",
+      "uuid": "980b0059-daec-42cc-a0a5-8a9ad50e3636",
       "from": [
         -4.0,
         6.0,
@@ -449,7 +449,7 @@
       "name": "coil2",
       "box_uv": false,
       "type": "cube",
-      "uuid": "ed8950f3-083f-44de-8b37-62c81dd599e8",
+      "uuid": "c2cea520-4e33-4017-a533-42d5ff2c1ace",
       "from": [
         -3.5,
         3.5,
@@ -536,7 +536,7 @@
       "name": "strut2",
       "box_uv": false,
       "type": "cube",
-      "uuid": "c1673f74-5c98-4df3-9698-9f3b9efcd643",
+      "uuid": "d5bd99de-292c-4b7e-bcdf-b618e1ddad4f",
       "from": [
         4.0,
         -4.5,
@@ -621,13 +621,13 @@
     }
   ],
   "outliner": [
-    "ccc3457b-638c-4d5f-baad-9a0c9bb82f36",
-    "d473c6bc-07b6-454c-97a1-ec64ad350074",
-    "92183429-6480-4e1e-9e66-9419b028cfc1",
-    "f3212b1d-17e0-43ca-bf4f-45a6a97badcd",
-    "f5d70529-9980-4d35-8686-a2f991bfe2f6",
-    "ed8950f3-083f-44de-8b37-62c81dd599e8",
-    "c1673f74-5c98-4df3-9698-9f3b9efcd643"
+    "654bc188-0b7e-4a03-bbaa-6321b98e804a",
+    "ac9992e8-8698-4b53-bdf4-4a9357095ed3",
+    "6285a9a0-32a0-43d0-b408-415eeb2a094e",
+    "a460f523-5907-4376-9101-398fd1244b70",
+    "980b0059-daec-42cc-a0a5-8a9ad50e3636",
+    "c2cea520-4e33-4017-a533-42d5ff2c1ace",
+    "d5bd99de-292c-4b7e-bcdf-b618e1ddad4f"
   ],
   "textures": [
     {
@@ -640,7 +640,7 @@
       "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAYAAADS1n9/AAAEgUlEQVR4nO1cPY7VMBD2i8Q5olBCARJHoKRlJYpHASegoU2RE3ACGqioaPYGVEhIi4QQFU/paNgDsAUoK7zyWok9tsfzk+Sr3irvOYm/z9/MxJM9/P71468xxpy+fzXdvQeGGo+fvjacGE8/Qd9ru7vg76bg8tml4URjP4TIn8RRE3Zia0xwzXFLMAlKAm4EEMKSOLCEYSej1qRgjDsWiGju/JSi/PLkTZkAlkAdMiSuZO7rDpFr8ej8VR0BbNU2JV3fRC5EBHOYfscigFjokLjSW49cbluHrvDY74ICqJX8hULHNImlKwlKxJhAmP/dWmTnrua530LGamrE+FThuJOJUW5BBdQKCimWrBJL950A4gxVQkBqSemTLokYKrhk5Vp6DshzgCVxbJF0jjChugrQijZT3EtEYzpEQ/Gkb+sYM3MailBwLQCOPYBSSCwVNaJqCKjpLHvOoEAAUGepUbfvEJYEhtxAY90OuaZa16uyCnDdQGLS2WaSFXKlWo6FXgVQgyvphJLVIq5cia7lgmUvgOt5O5SMEfFRdGgsCeIIPgeYVmqKCEoFA9lx04CxIKnFjO9zY/vjH2xPIBTYvYNaegJrQUxPIHR1S3xotEQiBbmtUpdKFoBE4mMkUJAzRkQmXSDJDrA2C5aUUNaM/0tooMT6DoDdEawNYwXh+vU9hSCaXGunDAlaXaJU/DV2A31RiewH8AnX6hIxcLwb4IsKXQDQ0ICxN4CNdqVCC7kJugCgoUFiVTEyhRqO5E90CNBObJvoJJRNoKsVQOgFUyprb/+fB0NwrivUdAh1Alia3JIXTNsCgUA3fmq0iWMI43D/85+kvQBsvPj2kfP0pjuesZ6//fQBZZzUjTu1DpCD92/fmbXj5JEPTbKbNZNmxzi+fG40o8uomKBuIFYAUNJCQtFOvEWoXyP0N1gAw8M7phQYY+RgLSRjCGNOKDFRXAugv7gypYiNwSWQreMUEUWTS1IqoRgi20IyRy2KxiU0hSQMQlNF5Nr9LgYcNJiEpqLknLmxX5NwOoL9ErFVwBaSxj6yACja8htM2/aPSUv8pK3+oWB+sNyhiV2cf5Eh1frHOMIK9+rvCe455bEvqAy0cMm2NyKFxLnVK21Fl6zqlBWN+bLOLQFQkB2bIJdU9/Pc6pUUz0vB9cIseRIYE5lLKoRgSS7QX1xF7690kWFXBvt28PHshhiOpBVrO3g1ZSDXih4IyJeST4kTQCzWS0cPJFZKWby4F8AFjaRrhCV+di9AolKlJnsa5gtaaTRaYhVGg4hkdJHsHjv7t+Pd2g3UrnDNOEX+8Qb2cwI7Hmg3sIYjYIsKq/+vL7jX0nnKJbnEHfbnAEedbeFzCV0ORFQBO9IxEZ/bCu5iFwAhaifXYl4MkZA0YlUDPeIWt4R5IRGAnSTOG05JBvsAqX6vpEQSY/YfOhYVQMkNc22wpGKY6YNYOh76HidC9u8e88UQFUDpjdZoB6/5sGcAClaDsCFCUZEE+nZu/6Z66tcTt8tTQoUAuDeRhsIXZjhEAS0J/wH2SUBY+nXCCAAAAABJRU5ErkJggg==",
       "internal": true,
       "saved": false,
-      "uuid": "0568da1c-d1ae-4ee6-8612-3ff15b164130"
+      "uuid": "43341ffc-6861-4e2a-a907-c7b623b00908"
     }
   ]
 }
