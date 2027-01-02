@@ -39,8 +39,10 @@ public final class EngravedEchoSkill extends KehengSkill {
         c.later(12,false,()->{
             echoes.remove(forecast);
             KehengVisuals.pulse(c,feet,.75);
-            AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,feet,feet.add(facing),2.2,85,c.skill.index()==2?9:19,false);
-            KehengAudio.playAt(c.player.level(),origin,"echo",.25f,1.26f);
+            // Each confirmed cut carries its own moving echo.
+            if (c.skill.index() != 4)
+                AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,feet,feet.add(facing),2.2,85,c.skill.index()==2?9:19,false);
+            KehengAudio.playAt(c.player.level(),origin,"echo",.44f,1.04f);
             action.accept(ratio(rank));
         });
     }

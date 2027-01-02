@@ -18,6 +18,7 @@ import net.minecraft.world.phys.*;
 public final class OffbeatStepSkill extends KehengSkill {
     public static final double DASH_RANGE=6;
     public OffbeatStepSkill(Definition d){super(d);}
+    @Override public void present(Cast c){}
     @Override public int cooldownTicks(Cast c){return 0;}
     @Override public boolean cooldownReady(Cast c){
         var s=KehengState.of(c.player);
@@ -138,7 +139,7 @@ public final class OffbeatStepSkill extends KehengSkill {
             if(box.contains(from)||box.clip(from.add(0,.7,0),to.add(0,.7,0)).isPresent())
                 KehengTimeFields.slow(c,t,.4,12);
         }
-        KehengAudio.play(p,"blink",.52f,1.3f);
+        KehengAudio.play(p,"blink",.60f,1f);
         if(landing.focus==null)WeaponPosePayload.play(p,Move.STEP,4);
         AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,from,to,.6,0,6,false);
         p.teleportTo(to.x,to.y,to.z);

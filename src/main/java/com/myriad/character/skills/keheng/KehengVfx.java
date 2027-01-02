@@ -22,13 +22,19 @@ public final class KehengVfx {
         static final RosterProjectileModels MODELS = RosterProjectileModels.load("keheng_projectiles_mesh.json");
     }
     private KehengVfx(){}
-    private static boolean rewindRibbon(AbilityVfxPayload p) {
-        return p.variant() == 6 && p.kind() == TRAIL && p.personal()
-                && (p.angle() == REWIND_PREVIEW || p.angle() == REWIND_STRIKE);
+    public static boolean rewindRibbon(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.variant() == 6 && p.kind() == TRAIL
+                && (p.personal() ? p.angle() == REWIND_PREVIEW : p.angle() == REWIND_STRIKE);
+    }
+    public static boolean phantom(AbilityVfxPayload p) {
+        return p.theme() == THEME && p.variant() == 4 && p.kind() == TRAIL
+                && p.angle() >= CUT && p.angle() < RIFT_HIT;
     }
     public static boolean persistent(AbilityVfxPayload p){return p.theme()==THEME&&p.instance()>0&&(p.kind()==SEAL||p.kind()==CHARGE);}
     public static boolean replaces(AbilityVfxPayload incoming,AbilityVfxPayload old){
         if(incoming.theme()!=THEME||old.theme()!=THEME||incoming.owner()!=old.owner()||incoming.variant()!=old.variant())return false;
+        if (phantom(incoming) && phantom(old))
+            return (incoming.angle() >= ECHO_CUT) == (old.angle() >= ECHO_CUT);
         // All segments of one curve share a timestamp. Retire the old preview as a unit.
         if (rewindRibbon(incoming) && rewindRibbon(old) && old.angle() == REWIND_PREVIEW)
             return incoming.angle() == REWIND_STRIKE || incoming.started() != old.started();
@@ -36,7 +42,7 @@ public final class KehengVfx {
         return incoming.kind()==old.kind()&&incoming.anchor()==old.anchor()&&incoming.instance()==old.instance()
                 &&(persistent(incoming)||incoming.kind()==SHIELD||incoming.kind()==SEAL&&incoming.variant()==0);
     }
-    public static boolean obsolete(AbilityVfxPayload incoming,AbilityVfxPayload old){return replaces(incoming,old)&&incoming.started()<old.started();}
+    public static boolean obsolete(AbilityVfxPayload incoming,AbilityVfxPayload old){return incoming.started()<old.started() && replaces(incoming,old);}
     public static AbilityVfxPayload wakeForFlight(AbilityVfxPayload p){
         return p.theme()==THEME&&p.kind()==FLIGHT&&p.from().distanceToSqr(p.to())>1E-8
                 ?new AbilityVfxPayload(p.owner(),-1,THEME,p.variant(),TRAIL,p.from(),p.to(),.12f,0,4,p.started(),false):null;
@@ -46,6 +52,7 @@ public final class KehengVfx {
     public static int modelParts(boolean low){return Mesh.MODELS.parts(low?"needle_lod":"needle");}
     /** Fade the echo at its own eyes and soften close impacts without suppressing warnings. */
     public static float cameraOpacity(AbilityVfxPayload p, Vec3 eye) {
+        if (phantom(p)) return (float) Math.clamp(eye.distanceTo(p.to()) / 2, .27, 1);
         if(p.theme()==THEME && p.kind()==BURST && p.angle()>=CUT && p.angle()<=PEEL_HIT)
             return (float)Math.clamp((eye.distanceTo(p.from())-.35)/1.05,.16,1);
         if (p.theme() != THEME || p.kind() != TRAIL || p.angle() < 85 || p.angle() > 90) return 1;
@@ -57,6 +64,8 @@ public final class KehengVfx {
 
     public static AABB bounds(AbilityVfxPayload p){
         double extent=p.kind()==FLIGHT?1.02*RosterVfxTuning.PROJECTILE_SCALE:p.radius()+.6;
+        if (phantom(p)) extent = 4.6;
+        if (p.kind() == TRAIL && p.angle() == 84) extent = 2.8;
         if(p.kind()==BURST&&p.angle()>=CUT&&p.angle()<=PEEL_HIT)extent=1.9;
         // Frustum bounds include the full rotating sprite canvas, including its transparent corners.
         // Visible field alpha has its own exact-radius contract and is not enlarged here.
@@ -156,6 +165,74 @@ public final class KehengVfx {
             g.modelFace(outer0,outer1,inner1,inner0,KEHENG_HD_STREAM,0xFFFFFF,alpha*g.fade,u0,u1,0,1,true);
         }
     }
+    /** Two ribbons share the fixed ground axis. Their tips cross as the rift opens. */
+    private static Vec3 riftPoint(Vec3 start, Vec3 end, Vec3 side, double u, double phase, int sign) {
+        double bow = Math.sin(Math.PI * u);
+        double twist = (2 * u - phase) * Math.PI;
+        return start.lerp(end, u).add(side.scale(.32 * sign * bow * Math.sin(twist)))
+                .add(0, .08 + bow * (.94 + phase * .55 + sign * .51 * Math.cos(twist)), 0);
+    }
+
+    private static void rift(AbilityMeshBuilder g, Vec3 start, Vec3 end, Vec3 side, double r, boolean active) {
+        double t = g.progress;
+        double lift = 1 - Math.pow(1 - t, 3);
+        strip(g, start, end, UP, 2 * r, KEHENG_HD_VEIL, active ? .87 * (1 - t) : .14 + .25 * t);
+        if (active) strip(g, start, end, UP, .68, KEHENG_HD_STREAM, .96);
+        for (int sign : new int[]{-1, 1}) {
+            var offset = side.scale((r - .0225) * sign);
+            g.line(start.add(offset), end.add(offset), UP, .045, GOLD, .92);
+            if (!active) {
+                if (g.reduced) continue;
+                double u = .5 + sign * .47 * (1 - t * t);
+                var marker = start.lerp(end, u).add(0, .065 + .23 * Math.sin(t * Math.PI), 0);
+                flat(g, marker, .17, sign * t * 3, KEHENG_HD_SPARK, .94);
+                stamp(g, marker, side, UP, .12, .26, KEHENG_HD_SPARK, .86);
+                var tail = start.lerp(end, .5 + sign * .48 * (1 - t * t * .6)).add(0, .04, 0);
+                strip(g, tail, marker, side, .18, KEHENG_HD_STREAM, .85);
+                continue;
+            }
+            int steps = g.reduced ? 10 : 18;
+            int tint = sign > 0 ? WHITE : 0xFFDB93;
+            double alpha = (sign > 0 ? .97 : .78) * (1 - t * t) * g.fade;
+            Vec3 inner = null, outer = null;
+            for (int i = 0; i <= steps; i++) {
+                float u = (float) i / steps;
+                var center = riftPoint(start, end, side, u, lift, sign);
+                double width = .045 + (sign > 0 ? .58 : .33) * Math.sin(Math.PI * u);
+                var across = UP.add(side.scale(sign * .39)).scale(width);
+                var nextInner = center.subtract(across);
+                var nextOuter = center.add(across);
+                if (i > 0) {
+                    float prev = (float) (i - 1) / steps;
+                    g.modelFace(inner, nextInner, nextOuter, outer, KEHENG_HD_STREAM, tint, alpha, prev, u, 0, 1, false);
+                    g.modelFace(outer, nextOuter, nextInner, inner, KEHENG_HD_STREAM, tint, alpha, prev, u, 0, 1, true);
+                    // Extrude vertically so the highlight cannot run past either tip.
+                    if (!g.reduced) {
+                        double edge = .012 + .054 * Math.sin(Math.PI * (prev + u) * .5);
+                        g.quad(inner, nextInner, nextInner.add(0,edge,0), inner.add(0,edge,0),
+                                sign > 0 ? TEAL : GOLD, .86 * (1 - t * t), 0);
+                    }
+                }
+                inner = nextInner;
+                outer = nextOuter;
+            }
+            if (!g.reduced) {
+                var spark = riftPoint(start, end, side, .5 + sign * .46 * lift, lift, sign);
+                var axis = direction(start, end);
+                stamp(g, spark, side, UP, .23, .41, KEHENG_HD_SPARK, 1 - t);
+                stamp(g, spark, axis, UP, .28, .36, KEHENG_HD_SPARK, 1 - t);
+                // Short gilded ticks peel away behind the two moving tips.
+                for (int j = 1; j <= 6; j++) {
+                    double u = .5 + sign * (.46 * lift - .055 * j);
+                    var tick = riftPoint(start, end, side, u, lift, sign).add(0, .07 * j * t, 0);
+                    double size = .22 - .022 * j;
+                    g.plane(tick, axis, UP.add(axis.scale(.48 * sign)), size * .32, size,
+                            KEHENG_HD_SPARK, GOLD, (1 - t) * .88);
+                }
+            }
+        }
+    }
+
     private static void escapement(AbilityMeshBuilder g,Vec3 at,double r,double elapsed,double deploy){
         // Hold each tooth, then snap forward over the last tick of the beat.
         double beat=elapsed/5, fraction=beat-Math.floor(beat);
@@ -244,24 +321,36 @@ public final class KehengVfx {
                 if(!reduced)motes(g,head.subtract(d.scale(.23)),s,up,.13,time,.42);
             }
             case TRAIL -> {
+                if (phantom(p)) {
+                    KehengPhantom.draw(g, p);
+                    break;
+                }
                 if (rewindRibbon(p)) {
                     boolean active = p.angle() == REWIND_STRIKE;
-                    double light = active ? 1 - .65 * g.progress : .48;
+                    double light = active ? 1 - .42 * g.progress : .84;
                     double length = at.distanceTo(end);
                     if (length < 1e-4) {
                         if (active) flat(g, at, r, phase, KEHENG_HD_RING, light);
                         break;
                     }
                     // A continuous core connects the tapered ends of adjacent stream textures.
-                    var a = at.subtract(d.scale(.012));
-                    var b = end.add(d.scale(.012));
-                    g.line(a, b, up, active ? .085 : .045, active ? WHITE : TEAL, light);
-                    g.line(a, b, s, active ? .08 : .04, TEAL, light);
-                    strip(g, a, b, up, active ? .48 : .22, KEHENG_HD_STREAM, light);
-                    if (!reduced && active) {
-                        strip(g, a, b, s, .64 * (1 - g.progress), KEHENG_HD_VEIL, light * .7);
-                        if (length > .65 && age < 8)
-                            stamp(g, at.lerp(end, age / 8), s, up, .18, .22, KEHENG_HD_SPARK, light);
+                    var a = at.subtract(d.scale(.024));
+                    var b = end.add(d.scale(.024));
+                    int rim = active ? GOLD : TEAL;
+                    g.line(a, b, up, active ? .24 : .15, rim, light * .8);
+                    g.line(a, b, s, active ? .16 : .09, rim, light);
+                    g.line(a.add(0,.012,0), b.add(0,.012,0), up, active ? .10 : .065, WHITE, light);
+                    if (length > .3) strip(g, a, b, up, active ? .7 : .42, KEHENG_HD_STREAM, light);
+                    if (active) {
+                        // A low gold curtain reads from ground level even while the owner is hidden.
+                        double height = .24 + .54 * (1 - g.progress);
+                        var lift = UP.scale(height * .5);
+                        strip(g, at.add(lift), end.add(lift), s, height, KEHENG_HD_VEIL, light * .72);
+                    }
+                    if (!reduced && length > .8) {
+                        double advance = active ? age / 8 : (time % 24) / 24;
+                        if (advance < 1)
+                            stamp(g, at.lerp(end, advance), s, up, .15, active ? .34 : .2, KEHENG_HD_SPARK, light);
                     }
                     break;
                 }
@@ -270,23 +359,7 @@ public final class KehengVfx {
                     break;
                 }
                 if(p.angle()==83||p.angle()==84){
-                    boolean active=p.angle()==84;
-                    double t=g.progress;
-                    strip(g,at,end,UP,1.2,KEHENG_HD_VEIL,active?.89*(1-t):.16+.24*t);
-                    for(double sign:new double[]{-1,1}){
-                        double rail=.045;
-                        var offset=s.scale((r-rail*.5)*sign);
-                        g.line(at.add(offset),end.add(offset),UP,rail,GOLD,.92);
-                        if(!active&&!reduced){
-                            var marker=at.lerp(end,.5+sign*.45*(1-t)).add(0,.04,0);
-                            flat(g,marker,.15,0,KEHENG_HD_SPARK,.9);
-                        }
-                    }
-                    if(active){
-                        strip(g,at,end,UP,.7,KEHENG_HD_STREAM,.98);
-                        double height=reduced?.72:.48+.62*Math.sin(Math.PI*t);
-                        strip(g,at.add(0,height*.5,0),end.add(0,height*.5,0),s,height,KEHENG_HD_ARC,.84*(1-t));
-                    }
+                    rift(g, at, end, s, r, p.angle() == 84);
                     break;
                 }
                 if(at.distanceToSqr(end)<1E-6)break;double alpha=1-g.progress;

@@ -33,15 +33,32 @@ public final class KehengChecks {
             ModState.setEnabled(mod);TrainingMode.setEnabled(training);TrainingMode.setNoMana(noMana);TrainingMode.setNoCooldown(noCd);};
         try {
             identity(h);
-            for(int i=0;i<20;i++){
-                var f=fixture(h,i);fixtures.add(f);
+            var phantoms = new ArrayList<AbilityVfxPayload>();
+            var warnings = new ArrayList<AbilityVfxPayload>();
+            for(int i=0;i<22;i++){
+                int lane = i;
+                var f=fixture(h,i,(viewer, effect) -> {
+                    var own = fixtures.get(lane);
+                    if (viewer != own.t || effect.owner() != own.p.getId()) return;
+                    if (lane == 8 && KehengVfx.phantom(effect)) phantoms.add(effect);
+                    if (lane == 20 && effect.variant() == 5 && effect.kind() == AbilityVfxGeometry.TRAIL && effect.angle() == 83)
+                        warnings.add(effect);
+                });
+                fixtures.add(f);
                 f.p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(400);
                 learn(f,0,5);learn(f,2,5);learn(f,3,5);
-                learn(f,i%2==0?4:5,7);learn(f,i<16?7:6,3);
+                learn(f,i<20&&i%2==0?4:5,7);learn(f,i<16?7:6,3);
                 if(i<16){
                     f.t.setPos(f.origin.add(0,0,4));
                     f.t.setYRot(180);
                     act(f,0,i);
+                }
+                if (i >= 20) {
+                    // Both extended ends, including the end where the clip starts inside the target.
+                    f.t.setPos(f.origin.add(i == 20 ? 3.98 : -3.98, 0, 12.8));
+                    point(f, 12.8);
+                    SkillSystem.cast(f.p, 2);
+                    AbilityRuntime.confirm(f.p);
                 }
                 if(i==16)SkillSystem.cast(f.p,0);
                 if(i==17)BasicAttackSystem.tryAttack(f.p,-1);
@@ -67,6 +84,15 @@ public final class KehengChecks {
                             hp(h,fixtures.get(17),9740,"Single-target magic basic");
                             rate(h,fixtures.get(16).t,.2,"Rank five Q");
                         }
+                        if (age == 9) {
+                            h.assertTrue(warnings.size() == 3, "Three warnings at the extended cast distance");
+                            for (var w : warnings) {
+                                var center = fixtures.get(20).origin.add(0,.125,12.8);
+                                h.assertTrue(w.from().lerp(w.to(), .5).distanceTo(center) < .01
+                                        && Math.abs(w.from().distanceTo(w.to()) - 8) < .001, "Eight-block rifts keep the selected intersection");
+                            }
+                            for (int i = 20; i <= 21; i++) hp(h, fixtures.get(i), 9766, "Extended rift tip " + i);
+                        }
                         if(age==15)hp(h,fixtures.get(16),9008,"Echo amplifies exactly once");
                         if(age==33)rate(h,fixtures.get(16).t,1,"Q echo cannot refresh slow");
                         if(age==47)for(int i=0;i<8;i++)hp(h,fixtures.get(i),10000,"No premature settlement "+i);
@@ -77,6 +103,14 @@ public final class KehengChecks {
                                 System.out.println("[KEHENG-COMBO] "+order(i)+" E"+(i%2==0?"A":"B")+" actual="+loss+
                                         " mana="+(700-PlayerDataProvider.get(f.p).getMana())+" W="+KehengState.charges(f.p));
                             }
+                            var body = phantoms.stream().filter(p -> p.angle() < KehengVfx.ECHO_CUT).toList();
+                            h.assertTrue(body.size() == 6, "One phantom per confirmed cut");
+                            int[] impacts = {0,2,4,6,8,15};
+                            for (int j = 0; j < 6; j++)
+                                h.assertTrue(body.get(j).angle() == KehengVfx.CUT + j
+                                        && body.get(j).started() == body.getFirst().started() + impacts[j], "Phantom beat " + j);
+                            h.assertTrue(body.getFirst().from().distanceTo(fixtures.get(8).p.getEyePosition()) < .6
+                                    && body.getLast().from().z < body.getLast().to().z, "Launch from caster and finish from enemy front");
                             hp(h,fixtures.get(0),7123,"R-Q-E-basic reaches the AP400 ceiling");
                             hp(h,fixtures.get(1),7308.4f,"R-Q-rifts-basic reaches the AP400 ceiling");
                             hp(h,fixtures.get(18),9892,"Distance breaks cuts and prevents copying");

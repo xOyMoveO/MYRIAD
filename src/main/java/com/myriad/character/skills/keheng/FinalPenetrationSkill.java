@@ -15,11 +15,12 @@ import net.minecraft.world.phys.*;
 /** 独立时间. The interruption receipt is consumed once even on death during startup. */
 public final class FinalPenetrationSkill extends KehengSkill {
     public FinalPenetrationSkill(Definition d){super(d);}
+    @Override public void present(Cast c){}
     @Override public void windupPose(Cast c,boolean active){WeaponPosePayload.windup(c,Move.LINE_READY,8,active);}
     @Override public void release(Cast c){
         var state=KehengState.of(c.player);
         int id=c.newVisualInstance();
-        KehengAudio.play(c.player,"unlock");
+        KehengAudio.play(c.player,"unlock",.66f,1f);
         KehengVisuals.warning(c,c.player.position(),7,0,id);
         state.interrupt=()->{
             state.interrupt=null;

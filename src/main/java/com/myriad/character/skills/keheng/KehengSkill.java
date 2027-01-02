@@ -7,5 +7,5 @@ abstract class KehengSkill extends AbilitySkill {
     @Override public String description(){return net.minecraft.network.chat.Component.translatable("skill.myriad."+getId()+".description").getString();}
     @Override public int inputRecoveryTicks(){return 0;}
     @Override public boolean hasOwnCastSound(){return true;}
-    @Override public void present(AbilityRuntime.Cast c){if(!isPassive())KehengAudio.play(c.player,"cast");}
+    @Override public void present(AbilityRuntime.Cast c){if(!isPassive())KehengAudio.play(c.player,"cast",.28f,1f);}
 }

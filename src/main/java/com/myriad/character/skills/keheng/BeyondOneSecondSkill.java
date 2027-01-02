@@ -21,6 +21,7 @@ public final class BeyondOneSecondSkill extends KehengSkill {
     @Override public List<AbilityDamageFormula> damageFormulas() { return List.of(TRAIL); }
 
     public BeyondOneSecondSkill(Definition d){super(d);}
+    @Override public void present(Cast c){}
     record Sample(long time,Vec3 pos,float yaw,float pitch,float health){}
     public static float restore(float past,float current,int rank){return Math.max(0,past-current)*(40+10*rank)/100;}
     static void sample(ServerPlayer p,KehengState s,long now){
@@ -33,7 +34,7 @@ public final class BeyondOneSecondSkill extends KehengSkill {
             var at = landing(p);
             if (at != null) {
                 var c = AbilityRuntime.context(p, FirstGroupSkills.node("keheng", 6));
-                if (now % 4 == 0) RewindTrail.preview(c, s.history, at);
+                RewindTrail.preview(c, s.history, at);
                 if (p.position().distanceToSqr(at) > 16) {
                     var heading=Vec3.directionFromRotation(0,s.history.getFirst().yaw);
                     AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,at,at.add(heading),2.2,
@@ -65,7 +66,7 @@ public final class BeyondOneSecondSkill extends KehengSkill {
         float heal=restore(past.health,p.getHealth(),c.rank);
         c.offensiveAction();
         RewindTrail.strike(c, path, end, TRAIL.value(c));
-        KehengAudio.play(p,"reverse",.48f,1.25f);
+        KehengAudio.play(p,"reverse",.78f,1f);
         KehengAudio.play(p,"rewind",.85f,1);
         state.cutting=false;
         AbilityRuntime.cleanseSlows(p);
@@ -77,7 +78,7 @@ public final class BeyondOneSecondSkill extends KehengSkill {
             if(AbilityTargeting.canStand(p,to)){
                 p.connection.teleport(to.x,to.y,to.z,sample.yaw,sample.pitch);
             }
-            if(i==8){c.heal(p,heal);KehengVisuals.pulse(c,p.position(),1.2);}
+            if(i==8){c.heal(p,heal);KehengVisuals.pulse(c,p.position(),1.2);KehengAudio.play(p,"restore",.62f,1f);}
         });
     }
 }

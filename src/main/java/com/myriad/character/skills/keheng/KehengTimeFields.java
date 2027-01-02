@@ -69,7 +69,7 @@ public final class KehengTimeFields {
     static void open(AbilityRuntime.Cast c){
         FIELDS.add(new Field(c,c.player.position(),7,0,40,.05,.05,true));
         c.buff("g1_keheng_field",40);
-        KehengAudio.play(c.player,"bell",.65f,1);
+        KehengAudio.play(c.player,"bell",.84f,1f);
         tick(c.player.level());
         refreshPublished();
     }
@@ -123,7 +123,7 @@ public final class KehengTimeFields {
         f.cast.data.setBuff("g1_keheng_field",0);
         KehengVisuals.end(f.cast,f.center,f.radius,settle,f.visual,!settle);
         if(!settle)return;
-        KehengAudio.playAt(f.cast.player.level(),f.center,"end",.6f,1);
+        KehengAudio.playAt(f.cast.player.level(),f.center,"end",.82f,1f);
         int kills=0;
         var fallen=new HashSet<UUID>();
         for(var hit:f.hits){
@@ -134,7 +134,7 @@ public final class KehengTimeFields {
             if(t instanceof ServerPlayer&&(!t.isAlive()||DEAD.contains(t))&&fallen.add(t.getUUID()))kills++;
         }
         if(SETTLING.isEmpty())DEAD.clear();
-        KehengAudio.playAt(f.cast.player.level(),f.center,"break",.38f,1.32f);
+        if(!f.hits.isEmpty())KehengAudio.playAt(f.cast.player.level(),f.center,"break",.48f,1.05f);
         KehengAudio.play(f.cast.player,kills>=2?"multi":"resume",.85f,1);
     }
     public static void death(ServerPlayer p){
@@ -154,7 +154,7 @@ public final class KehengTimeFields {
             if(now>=f.ends){end(f,true);continue;}
             if(f.independent&&f.active(now)&&(now-f.begins)%3==0){
                 KehengVisuals.field(f.cast,f.center,f.radius,false,now-f.begins,f.visual);
-                if(f.ends-now<=10)KehengAudio.play(f.cast.player,"pulse",.22f,1.5f);
+                if(f.ends-now<=10)KehengAudio.play(f.cast.player,"pulse",.42f,1f+(10-(f.ends-now))*.03f);
             }
         }
         NEEDLES.removeIf(n->n.target.level()==level && (n.until<=n.cast.now()||!n.target.isAlive()||n.target.isRemoved()));

@@ -15,7 +15,7 @@ public final class KehengAudio {
     private KehengAudio() {}
 
     public static void play(ServerPlayer p, String cue) {
-        play(p, cue, cue.equals("pulse") ? .22f : .42f, 1);
+        play(p, cue, cue.equals("pulse") ? .32f : .52f, 1);
     }
 
     public static void play(ServerPlayer p, String cue, float volume, float pitch) {
@@ -24,7 +24,7 @@ public final class KehengAudio {
 
     static void receipt(ServerPlayer p) {
         if (p.connection != null && !(p instanceof AiHeroPlayer))
-            p.connection.send(packet(p.level(), p.position(), "hit", .15f, 1.8f));
+            p.connection.send(packet(p.level(), p.position(), "receipt", .30f, 1f));
     }
 
     public static void playAt(ServerLevel level, Vec3 pos, String cue, float volume, float pitch) {

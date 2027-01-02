@@ -47,8 +47,13 @@ public final class KehengRewindChecks {
             for (int i = 0; i < 4; i++) {
                 var f = fixture(h, i, (viewer, effect) -> {
                     if (effect.variant() != 6 || effect.kind() != AbilityVfxGeometry.TRAIL) return;
-                    h.assertTrue(effect.personal() && effect.owner() == viewer.getId(), "Only the caster receives the path");
-                    if (viewer == lanes.getFirst().p) trail.add(effect);
+                    if (effect.personal()) {
+                        h.assertTrue(effect.owner() == viewer.getId(), "Preview and landing are private");
+                        if (viewer == lanes.getFirst().p) trail.add(effect);
+                    } else if (viewer == lanes.getFirst().t && effect.owner() == lanes.getFirst().p.getId()) {
+                        h.assertTrue(KehengVfx.rewindRibbon(effect) && effect.life() == 20, "Enemy sees the cast trail for one second");
+                        trail.add(effect);
+                    }
                 });
                 lanes.add(f);
                 learn(f, 6, 3);
@@ -86,12 +91,16 @@ public final class KehengRewindChecks {
                             if (tick == 33) f.p.setPos(f.origin.add(4, 0, 1));
                             if (tick == 66) {
                                 var preview = trail.stream().filter(p -> p.radius() == 1.25f).toList();
-                                if (i == 0) trail.clear();
+                                if (i == 0) {
+                                    h.assertTrue(preview.stream().allMatch(AbilityVfxPayload::personal), "No path leaked before release");
+                                    trail.clear();
+                                }
                                 f.p.setHealth(400);
                                 f.p.setPos(f.origin.add(0, 0, 8));
                                 SkillSystem.cast(f.p, 3);
                                 if (i == 0) {
-                                    h.assertTrue(preview.size() > 1 && !KehengVfx.replaces(preview.get(1), preview.getFirst())
+                                    h.assertTrue(preview.size() > 1 && !trail.isEmpty() && !trail.getFirst().personal()
+                                            && !KehengVfx.replaces(preview.get(1), preview.getFirst())
                                             && KehengVfx.replaces(trail.getFirst(), preview.getFirst()),
                                             "Preview segments coexist until the cast replaces the entire preview");
                                     h.assertTrue(trail.size() > 6 && trail.getFirst().from().distanceTo(f.p.position()) < .2

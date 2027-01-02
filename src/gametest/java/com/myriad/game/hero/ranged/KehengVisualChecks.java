@@ -50,8 +50,12 @@ public final class KehengVisualChecks {
             int variant=stage==KehengVfx.PEEL_HIT?2:stage>=KehengVfx.RIFT_HIT?5:4;
             out.add(p(variant,BURST,Vec3.ZERO,new Vec3(.2,-.15,1),1,stage,5,100,0));
         }
+        for (int i = 0; i < 6; i++) {
+            out.add(p(4, TRAIL, new Vec3(0, 1, i == 0 ? -5 : -1.95), new Vec3(0, 1, 0),
+                    2.2f, KehengVfx.CUT + i, i == 5 ? 7 : 3, 100, 0));
+        }
         for(int stage:new int[]{83,84})
-            out.add(p(5,TRAIL,new Vec3(-3,0,0),new Vec3(3,0,0),.6f,stage,stage==83?8:5,100,0));
+            out.add(p(5,TRAIL,new Vec3(-4,0,0),new Vec3(4,0,0),.6f,stage,stage==83?8:7,100,0));
         return out;
     }
     private static void strikes(GameTestHelper h){
@@ -85,11 +89,24 @@ public final class KehengVisualChecks {
             }
             h.assertTrue(directions.size()==6,"Six distinct blade directions");
         }
-        var line=p(5,TRAIL,new Vec3(-3,0,0),new Vec3(3,0,0),.6f,84,5,100,0);
+        var line=p(5,TRAIL,new Vec3(-4,0,0),new Vec3(4,0,0),.6f,84,7,100,0);
         var split=AbilityVfxGeometry.build(line,1,false);
-        h.assertTrue(split.stream().noneMatch(q->q.material()==KEHENG_HD_IMPACT)
-                &&split.stream().flatMap(q->List.of(q.a(),q.b(),q.c(),q.d()).stream())
-                .allMatch(v->Math.abs(v.x)<=3.001&&Math.abs(v.z)<=.601),"Empty rift keeps its true footprint without a hit");
+        h.assertTrue(split.stream().anyMatch(q -> q.material() == KEHENG_HD_STREAM && q.a().y > .7 && q.startU() > 0),
+                "Ribbons rise above the straight ground rails with continuous UVs");
+        for (boolean low : new boolean[]{true, false}) {
+            var thrust = p(4, TRAIL, new Vec3(0, 1, -1.95), new Vec3(0, 1, 0), 2.2f, KehengVfx.CUT+5, 7, 100, 0);
+            var before = AbilityVfxGeometry.build(thrust, 0, low).getFirst().a();
+            var after = AbilityVfxGeometry.build(thrust, 4, low).getFirst().a();
+            h.assertTrue(before.z < -1 && after.z > 1 && Math.abs(before.x - after.x) < .001,
+                    "The phantom passes straight through the target");
+        }
+        for (float age = 0; age < line.life(); age += .25f) {
+            var frame = AbilityVfxGeometry.build(line, age, false);
+            h.assertTrue(frame.stream().noneMatch(q -> q.material() == KEHENG_HD_IMPACT)
+                    && frame.stream().flatMap(q -> List.of(q.a(), q.b(), q.c(), q.d()).stream())
+                    .allMatch(v -> Math.abs(v.x) <= 4.001 && Math.abs(v.z) <= .601 && v.y <= 2.8),
+                    "Empty rift keeps its true footprint without a hit at age " + age);
+        }
     }
     public static void verify(GameTestHelper h){
         strikes(h);
@@ -110,7 +127,7 @@ public final class KehengVisualChecks {
             for(var q:mesh){
                 h.assertTrue(q.alpha()>0&&q.alpha()<=1,"Keheng alpha remains bounded");
                 h.assertTrue(q.startU()>=0&&q.startU()<q.endU()&&q.endU()<=1&&q.startV()>=0&&q.startV()<q.endV()&&q.endV()<=1,"Real texture UVs stay within their atlas sprite");
-                h.assertTrue(q.b().subtract(q.a()).cross(q.c().subtract(q.a())).lengthSqr()>1E-14,"Actual model and effect faces have positive area");
+                h.assertTrue(q.b().subtract(q.a()).cross(q.c().subtract(q.a())).lengthSqr()>1E-14,"Positive face area for stage " + recipe.angle() + " at age " + age + ", material " + q.material());
                 for(var v:new Vec3[]{q.a(),q.b(),q.c(),q.d()})h.assertTrue(Double.isFinite(v.x)&&Double.isFinite(v.y)&&Double.isFinite(v.z)&&KehengVfx.bounds(recipe).inflate(.01).contains(v),"Keheng world bounds contain actual mesh vertices");
             }
             h.assertTrue(AbilityVfxGeometry.build(recipe,recipe.life(),false).isEmpty(),"Keheng actual expiry leaves no geometry");count++;
