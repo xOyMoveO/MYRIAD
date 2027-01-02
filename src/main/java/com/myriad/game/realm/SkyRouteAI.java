@@ -1,6 +1,7 @@
 package com.myriad.game.realm;
 
 import com.myriad.game.Faction;
+import com.myriad.game.GameManager;
 import net.minecraft.server.level.ServerPlayer;
 import com.myriad.game.ai.MatchControl;
 import com.myriad.game.ai.AiMotionController.MoveInput;
@@ -13,6 +14,8 @@ import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.phys.Vec3;
 
 /** Ground movement stays on the arena navigator. The elevated spans have multiple floors at the
@@ -36,13 +39,50 @@ public final class SkyRouteAI {
             return true;
         }
 
-        private Vec3 target(Vec3 feet,int at,boolean up) {
+        private Vec3 target(ServerLevel level, Vec3 feet, int at, boolean up, int seatIdx) {
+            Vec3 fallback = null;
             for (int i : up ? turns : turns.reversed()) {
-                if (up ? i<at : i>at) continue;
-                var turn=steps.get(i);
-                if (turn.subtract(feet).horizontalDistanceSqr()>.25) return turn;
+                if (up ? i < at : i > at) continue;
+                var turn = steps.get(i);
+                if (turn.subtract(feet).horizontalDistanceSqr() > .25) {
+                    fallback = turn;
+                    break;
+                }
             }
-            return up ? steps.getLast() : steps.getFirst();
+            if (fallback == null) fallback = up ? steps.getLast() : steps.getFirst();
+            // Pure-pursuit lookahead along flat surveyed spans so bots round 3-wide sky bridge corners
+            // smoothly without cutting stair targets short (stairs keep the full turn target so bots sprint).
+            int stepDir = up ? 1 : -1;
+            int maxAhead = Math.min(7, up ? steps.size() - 1 - at : at);
+            Vec3 smooth = null;
+            if (Math.abs(fallback.y - feet.y) <= 0.45) {
+                for (int ahead = maxAhead; ahead >= 3; ahead--) {
+                    Vec3 cand = steps.get(at + stepDir * ahead);
+                    if (Math.abs(cand.y - feet.y) > 0.45) continue;
+                    if (cand.subtract(feet).horizontalDistanceSqr() < 6.25) continue;
+                    if (skyLineClear(level, feet, cand)) {
+                        smooth = cand;
+                        break;
+                    }
+                }
+            }
+            Vec3 chosen = smooth != null ? smooth : fallback;
+            // Apply a subtle per-seat lane offset on flat 3-wide bridges so paired bots don't stack single-file.
+            if (Math.abs(chosen.y - feet.y) <= 0.35 && chosen.subtract(feet).horizontalDistanceSqr() > 4.0) {
+                int lane = Math.floorMod(seatIdx, 3) - 1;
+                if (lane != 0) {
+                    Vec3 dir = chosen.subtract(feet).multiply(1, 0, 1);
+                    double len = dir.length();
+                    if (len > 0.5) {
+                        Vec3 perp = new Vec3(-dir.z / len, 0, dir.x / len).scale(lane * 0.42);
+                        Vec3 shifted = chosen.add(perp);
+                        if (hasSolidSupport(level, shifted) && skyLineClear(level, feet, shifted)) {
+                            chosen = shifted;
+                        }
+                    }
+                }
+            }
+            return chosen;
         }
     }
 
@@ -156,6 +196,14 @@ public final class SkyRouteAI {
     }
 
     public boolean onSpan() { return onSpan; }
+    public boolean blockedOnSpan() { return blockedDirection != null; }
+
+    public void resetSpan() {
+        path = null;
+        onSpan = false;
+        blockedDirection = null;
+        ground.reset();
+    }
 
     private static int index(ServerPlayer hero) {
         if (hero instanceof com.myriad.game.ai.AiHeroPlayer ai) return ai.seatIndex();
@@ -169,6 +217,10 @@ public final class SkyRouteAI {
         turn(hero,input.desiredYaw(),now);
     }
 
+    static void turnOnly(ServerPlayer hero, float yaw, long now) {
+        turn(hero, yaw, now);
+    }
+
     private static void turn(ServerPlayer hero,float yaw,long now) {
         var seat=MatchControl.decisionSeat(hero.getUUID());
         if (seat==null) return;
@@ -179,15 +231,68 @@ public final class SkyRouteAI {
     /** Return false on the ground if ordinary tactics should resume. Never take a direct line
      * from under a bridge to a point above it or steer over an uncommitted column. */
     public boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now) {
-        return travel(hero,view,cherry,up,slot,now,false);
+        return travel(hero,view,cherry,up,slot,now,false,null);
     }
 
-    boolean climbToCamp(ServerPlayer hero, AiObservation view, boolean cherry, int pad, long now) {
-        return travel(hero,view,cherry,true,pad,now,!cherry);
+    public boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now,
+                          SkyAccess access) {
+        return travel(hero,view,cherry,up,slot,now,false,access);
+    }
+
+    boolean climbToCamp(ServerPlayer hero, AiObservation view, boolean cherry, int pad, long now, SkyAccess access) {
+        return travel(hero,view,cherry,true,pad,now,!cherry,access);
+    }
+
+    /** Pick the nearest accessible ground ascent well (inner stair foot or opened Cloudforge gate pass)
+     * when climbing up from the ground arena so bots ride the fast lift instead of walking every step. */
+    private static Vec3 bestAscentWell(ServerPlayer hero, AiObservation view, boolean cherry, SkyAccess access,
+                                       int side, int slot, boolean requireWing) {
+        if (access == null) return null;
+        var grid = AiArenaNavGrid.active();
+        var feet = hero.position();
+        Vec3 best = null;
+        double bestCost = Double.MAX_VALUE;
+        for (var well : access.wells(cherry)) {
+            if (cherry) {
+                if ((well.foot().x < 0) != (side < 0)) continue;
+            } else {
+                if ((well.foot().x < 0) != (side < 0)) continue;
+                boolean wellNorth = well.foot().z < 0;
+                if (requireWing && wellNorth != (slot == 0)) continue;
+            }
+            if (!hasSolidSupport(hero.level(), well.landing())) continue;
+            double d = grid == null ? feet.distanceTo(well.foot()) : grid.estimateWalkDistance(feet, well.foot(), view);
+            if (!cherry && !requireWing && (well.foot().z < 0) != (slot == 0)) d += 12;
+            if (d < bestCost) {
+                bestCost = d;
+                best = well.foot();
+            }
+        }
+        if (!cherry) {
+            var events = GameManager.cloudforgeEvents();
+            if (events != null) {
+                for (int i = 0; i < 4; i++) {
+                    var pass = access.gateWell(i, events.openGates());
+                    if (pass == null) continue;
+                    boolean passWest = (i % 2) == 0;
+                    boolean passNorth = i < 2;
+                    if (passWest != (side < 0)) continue;
+                    if (requireWing && passNorth != (slot == 0)) continue;
+                    if (!hasSolidSupport(hero.level(), pass.landing())) continue;
+                    double d = grid == null ? feet.distanceTo(pass.foot()) : grid.estimateWalkDistance(feet, pass.foot(), view);
+                    if (!requireWing && passNorth != (slot == 0)) d += 12;
+                    if (d < bestCost) {
+                        bestCost = d;
+                        best = pass.foot();
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     private boolean travel(ServerPlayer hero,AiObservation view,boolean cherry,boolean up,int slot,long now,
-                           boolean requireWing) {
+                           boolean requireWing, SkyAccess access) {
         var feet=hero.position();
         var paths=trialPaths!=null ? trialPaths : cherry ? GARDEN : CITY;
         int side=view.self().faction()==Faction.GUARDIAN ? -1 : 1;
@@ -200,6 +305,18 @@ public final class SkyRouteAI {
             if (!up || now<retryAt) {
                 path=null;
                 return false;
+            }
+            // Prefer walking straight to an open ground ascent well when available so SkyPilot can
+            // trigger Action.WELL and warp directly to the sub-island landing.
+            if (trialPaths == null && access != null) {
+                Vec3 wellFoot = bestAscentWell(hero, view, cherry, access, side, slot, requireWing);
+                if (wellFoot != null) {
+                    if (feet.subtract(wellFoot).horizontalDistanceSqr() > 0.64 || Math.abs(feet.y - wellFoot.y) > 1.2) {
+                        ground(hero, view, wellFoot, now);
+                        return true;
+                    }
+                    // Standing on the well pad: if Action.WELL didn't fire (cooldown/occupied), fall through to stairs.
+                }
             }
             if (path==null || requireWing && path.north!=(slot==0) || now%16==index(hero)
                     && !path.clear(hero.level(),0,path.steps.size()-1)) {
@@ -271,8 +388,50 @@ public final class SkyRouteAI {
             retryAt=now+20;
             return false;
         }
-        steer(hero,path.target(feet,at,up),now);
+        steer(hero,path.target(hero.level(),feet,at,up,index(hero)),now);
         return true;
+    }
+
+    /** Guide a hero that stepped onto an Awakened Sky City sanctum/relay island cleanly back onto the main sky spans. */
+    boolean steerFromAwakening(ServerPlayer hero, boolean cherry, boolean northOpen, long now) {
+        var feet = hero.position();
+        if (feet.y < 101.0) return false;
+        var center = SkyEncounter.layout(cherry).center();
+        int sign = northOpen ? -1 : 1;
+        if (cherry) {
+            // Awakened Sanctum north/south of Altar (around x=29, z=46 + sign*(5..15), y=103..107)
+            if (Math.abs(feet.x - center.x) <= 6.5 && (feet.z - center.z) * sign >= 4.0 && (feet.z - center.z) * sign <= 16.5) {
+                steer(hero, center, now);
+                return true;
+            }
+            // Cross-span relay island around x=-7..7, z=14.5 or 22.5
+            double midZ = northOpen ? 14.5 : 22.5;
+            if (Math.abs(feet.x) <= 6.5 && Math.abs(feet.z - midZ) <= 3.5) {
+                steer(hero, new Vec3(feet.x < 0 ? -7.5 : 7.5, 103.0, midZ), now);
+                return true;
+            }
+            // South mid-ferry docking island around x=12..16, z=28..32
+            if (!northOpen && feet.x >= 11.5 && feet.x <= 16.5 && feet.z >= 27.5 && feet.z <= 32.5) {
+                steer(hero, new Vec3(14.5, 103.0, 26.5), now);
+                return true;
+            }
+        } else {
+            // Cloudforge Sanctum north/south of Temple (around |x|<=5, z=sign*(5..15), y=103..107)
+            if (Math.abs(feet.x) <= 6.0 && feet.z * sign >= 4.5 && feet.z * sign <= 16.5) {
+                steer(hero, center, now);
+                return true;
+            }
+            // Relay islands at |x|=14..21, z=sign*(3..13) and wing stairs linking to sanctum/main bridge
+            if (Math.abs(feet.x) >= 4.5 && Math.abs(feet.x) <= 28.5 && feet.z * sign >= 2.5 && feet.z * sign <= 13.5) {
+                double sx = Math.copySign(18.0, feet.x);
+                Vec3 exit = Math.abs(feet.x - sx) <= 3.5
+                        ? new Vec3(sx, 103.0, 0.5)
+                        : new Vec3(sx, 103.0, sign * 9.5);
+                steer(hero, exit, now);
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Path entrance(ServerPlayer hero,AiObservation view,List<Path> paths,int side,int slot,boolean requireWing) {
@@ -342,13 +501,91 @@ public final class SkyRouteAI {
         return true;
     }
 
+    static boolean hasSolidSupport(ServerLevel level, Vec3 feet) {
+        BlockPos below = BlockPos.containing(feet.x, feet.y - 0.15, feet.z);
+        return level.isLoaded(below) && !level.getBlockState(below).getCollisionShape(level, below).isEmpty();
+    }
+
+    static boolean skyLineClear(ServerLevel level, Vec3 from, Vec3 to) {
+        double horiz = to.subtract(from).horizontalDistance();
+        int samples = Math.max(2, (int) Math.ceil(horiz / 0.75));
+        for (int i = 1; i <= samples; i++) {
+            double t = i / (double) samples;
+            Vec3 p = from.lerp(to, t);
+            BlockPos b = BlockPos.containing(p.x, p.y, p.z);
+            BlockPos below = b.below();
+            BlockPos below2 = below.below();
+            if (!level.isLoaded(b)) return false;
+            boolean floor = !level.getBlockState(below).getCollisionShape(level, below).isEmpty()
+                    || (Math.abs(to.y - from.y) > 0.3 && !level.getBlockState(below2).getCollisionShape(level, below2).isEmpty());
+            if (!floor) return false;
+            if (!level.getBlockState(b).getCollisionShape(level, b).isEmpty()
+                    && !(level.getBlockState(b).getBlock() instanceof StairBlock)) return false;
+            if (!level.getBlockState(b.above()).getCollisionShape(level, b.above()).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    private static boolean skyJumpSafe(ServerLevel level, Vec3 feet, Vec3 dir) {
+        Vec3 perp = new Vec3(-dir.z, 0, dir.x);
+        // Require solid floor on both sides of the current stance and all the way through the 5-block jump arc
+        // so bots sprint-jump briskly on straight 3-wide bridges without ever overshooting corners or ledges.
+        for (double dist : new double[]{0.0, 1.0, 2.0, 3.0, 4.0, 5.0}) {
+            Vec3 probe = feet.add(dir.scale(dist));
+            for (double lat : new double[]{-0.85, 0.0, 0.85}) {
+                Vec3 sample = probe.add(perp.scale(lat));
+                BlockPos below = BlockPos.containing(sample.x, feet.y - 0.15, sample.z);
+                if (!level.isLoaded(below)) return false;
+                var state = level.getBlockState(below);
+                if (state.getCollisionShape(level, below).isEmpty() || state.getBlock() instanceof StairBlock) return false;
+            }
+        }
+        return AiNavigator.jumpClear(level, feet, dir.scale(4.5));
+    }
+
+    public static void steerGrounded(ServerPlayer hero, Vec3 goal, long now) {
+        var feet = hero.position();
+        var d = goal.subtract(feet);
+        double horiz = d.horizontalDistance();
+        float speed = horiz < 0.15 ? 0f : horiz < 1.0 ? (float) Math.max(0.40, horiz * 0.8) : 1.0f;
+        boolean sprint = speed >= 0.85f && horiz > 2.4 && Math.abs(d.y) <= 1.2;
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        if (speed >= .16) turn(hero, yaw, now);
+        MatchControl.motion(hero).submitNavigation(new MoveInput(speed < .16 ? 0 : speed, 0, false, sprint, false), yaw, now);
+    }
+
     public static void steer(ServerPlayer hero,Vec3 goal,long now) {
-        var d=goal.subtract(hero.position());
+        var feet = hero.position();
+        var d=goal.subtract(feet);
         double horiz = d.horizontalDistance();
         float speed = horiz < 0.2 ? 0f : horiz < 1.2 ? (float) Math.max(0.45, horiz * 0.8) : 1.0f;
-        boolean sprint = speed >= 0.85f && horiz > 2.2 && Math.abs(d.y) <= 1.5;
+        boolean sprint = speed >= 0.85f && horiz > 2.0;
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
+        boolean jump = false;
+        if (speed >= 0.45f && hero.onGround() && horiz > 0.45) {
+            ServerLevel level = hero.level();
+            Vec3 dir = new Vec3(d.x / horiz, 0, d.z / horiz);
+            BlockPos ahead = BlockPos.containing(feet.x + dir.x * 0.72, feet.y + 0.05, feet.z + dir.z * 0.72);
+            if (level.isLoaded(ahead)) {
+                var aheadState = level.getBlockState(ahead);
+                if (!aheadState.getCollisionShape(level, ahead).isEmpty()
+                        && !(aheadState.getBlock() instanceof StairBlock)
+                        && level.getBlockState(ahead.above()).getCollisionShape(level, ahead.above()).isEmpty()
+                        && level.getBlockState(ahead.above(2)).getCollisionShape(level, ahead.above(2)).isEmpty()) {
+                    jump = true;
+                }
+            }
+            if (!jump && sprint && horiz > 5.0 && Math.abs(d.y) <= 0.35 && !hero.isUsingItem()
+                    && Math.abs(Mth.wrapDegrees(yaw - hero.getYRot())) < 14.0f
+                    && AiNavigator.travelJumpFaster(AiNavigator.walkingSpeed(hero))) {
+                BlockPos below = BlockPos.containing(feet.x, feet.y - 0.15, feet.z);
+                if (level.isLoaded(below) && !(level.getBlockState(below).getBlock() instanceof StairBlock)
+                        && skyJumpSafe(level, feet, dir)) {
+                    jump = true;
+                }
+            }
+        }
         if (speed>=.16) turn(hero,yaw,now);
-        MatchControl.motion(hero).submitNavigation(new MoveInput(speed<.16?0:speed,0,false,sprint,false),yaw,now);
+        MatchControl.motion(hero).submitNavigation(new MoveInput(speed<.16?0:speed,0,jump,sprint,false),yaw,now);
     }
 }

@@ -13,7 +13,9 @@ import com.myriad.game.ai.MatchSeat;
 import com.myriad.game.ai.tactics.AiTeamCoordinator;
 import com.myriad.game.lobby.RecallSystem;
 import java.util.UUID;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
 /** Runs one seat from delayed, team-visible observations to legal movement and combat inputs. */
@@ -289,6 +291,10 @@ public final class AiTacticalBrain implements AiSeatController {
                     && cachedMicro.focusEnemyId() == null && cachedMicro.protectAllyId() == null) {
                 moveGoal = AiCampFootwork.steer(player, effectiveObs, moveGoal, navigator, seat.difficulty(), gameTime);
             }
+            boolean elevatedSky = player.getY() >= 88.0 && GameManager.skyBattle() != null;
+            if (elevatedSky && useRoute && !conceal && !retreating) {
+                moveGoal = anchorSkyCampGoal(level, player, effectiveObs, moveGoal);
+            }
             AiNavigator.NavCommand nav = navigator.step(
                     level, player, effectiveObs, moveGoal, avoidTowers, allowExpensivePlan, gameTime, navigatingRetreat);
             AiMotionController.MoveInput finalMove = conceal ? nav.move()
@@ -297,6 +303,9 @@ public final class AiTacticalBrain implements AiSeatController {
             if (dodge != null) {
                 nav = dodge;
                 finalMove = dodge.move();
+            }
+            if (elevatedSky && dodge == null) {
+                finalMove = guardSkyLedge(level, player, finalMove, player.getYRot());
             }
             if (conceal) {
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
@@ -324,8 +333,10 @@ public final class AiTacticalBrain implements AiSeatController {
             }
             if (dodge != null || useRoute) {
                 if (dodge == null && heroPlugin != null) finalMove = heroPlugin.travel(finalMove, gameTime);
+                if (elevatedSky) finalMove = guardSkyLedge(level, player, finalMove, player.getYRot());
                 motion.submitNavigation(finalMove, player.getYRot(), gameTime);
             } else {
+                if (elevatedSky) finalMove = guardSkyLedge(level, player, finalMove, player.getYRot());
                 motion.submitMove(finalMove, gameTime);
             }
 
@@ -392,6 +403,69 @@ public final class AiTacticalBrain implements AiSeatController {
             if (camp.alive() && camp.pos().distanceToSqr(obs.self().pos()) < 14 * 14) return true;
         }
         return false;
+    }
+
+    /** While elevated on a Sky City terrace/island fighting a visible sky monster, keep the
+     * tactical movement goal anchored on the same elevated floor instead of walking toward a
+     * ground-level macro objective and stepping off the ledge. */
+    private static Vec3 anchorSkyCampGoal(ServerLevel level, ServerPlayer player, AiObservation obs, Vec3 moveGoal) {
+        Vec3 here = player.position();
+        for (var enemy : obs.visibleEnemies()) {
+            if (Math.abs(enemy.pos().y - here.y) <= 5.0 && enemy.pos().distanceToSqr(here) <= 9.0 * 9.0) {
+                return moveGoal;
+            }
+        }
+        AiObservation.CampView nearest = null;
+        double bestD2 = 10.5 * 10.5;
+        for (var camp : obs.camps()) {
+            if (!camp.alive() || camp.pos().y < 90.0 || Math.abs(camp.pos().y - here.y) > 4.5) continue;
+            double d2 = camp.pos().distanceToSqr(here);
+            if (d2 < bestD2) {
+                bestD2 = d2;
+                nearest = camp;
+            }
+        }
+        if (nearest == null) return moveGoal;
+        boolean ranged = obs.self().role().isRanged();
+        double desired = ranged ? 3.8 : 2.1;
+        double dist = Math.sqrt(bestD2);
+        if (ranged && dist >= 2.6 && dist <= 5.2) return here;
+        if (!ranged && dist <= 2.3) return here;
+        Vec3 delta = nearest.pos().subtract(here).multiply(1, 0, 1);
+        if (delta.lengthSqr() < 0.04) return here;
+        Vec3 candidate = nearest.pos().subtract(delta.normalize().scale(Math.min(desired, dist)));
+        BlockPos below = BlockPos.containing(candidate.x, here.y - 0.5, candidate.z);
+        if (level.isLoaded(below) && !level.getBlockState(below).getCollisionShape(level, below).isEmpty()) {
+            return new Vec3(candidate.x, here.y, candidate.z);
+        }
+        return here;
+    }
+
+    /** Prevent ordinary ground-mesh combat footwork from stepping off an elevated Sky City ledge. */
+    private static AiMotionController.MoveInput guardSkyLedge(
+            ServerLevel level, ServerPlayer player, AiMotionController.MoveInput move, float yawDeg) {
+        if (move == null || (move.forward() == 0.0f && move.strafe() == 0.0f) || !player.onGround()) return move;
+        float rad = (float) Math.toRadians(yawDeg);
+        double sin = Mth.sin(rad), cos = Mth.cos(rad);
+        double dx = move.strafe() * cos - move.forward() * sin;
+        double dz = move.forward() * cos + move.strafe() * sin;
+        double len = Math.hypot(dx, dz);
+        if (len < 1e-4) return move;
+        dx /= len;
+        dz /= len;
+        Vec3 pos = player.position();
+        for (double probe : new double[]{0.85, 1.35}) {
+            double px = pos.x + dx * probe;
+            double pz = pos.z + dz * probe;
+            BlockPos b1 = BlockPos.containing(px, pos.y - 0.5, pz);
+            BlockPos b2 = b1.below();
+            boolean supported = level.isLoaded(b1) && (!level.getBlockState(b1).getCollisionShape(level, b1).isEmpty()
+                    || !level.getBlockState(b2).getCollisionShape(level, b2).isEmpty());
+            if (!supported) {
+                return AiMotionController.MoveInput.NONE;
+            }
+        }
+        return move;
     }
 
     private void refreshDecisions(ServerPlayer player, AiObservation obs, MatchSeat seat, long now, boolean allowPlan) {

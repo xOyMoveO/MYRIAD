@@ -58,6 +58,7 @@ final class SkyGardenChecks {
                 s.check(level.isEmptyBlock(crab) && level.isEmptyBlock(crab.above())
                         && !level.isEmptyBlock(crab.below()),"crab landing");
                 checkGround(s);
+                SkyCityChecks.assertEndRodsSupported(s, level, cells, "Cherry");
                 SkySightChecks.survey(s,cells,"Cherry");
                 RealmHeroChecks.run(s, "SKY_CITY", true, 427L);
                 SkyCampChecks.run(s);

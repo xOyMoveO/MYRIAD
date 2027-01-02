@@ -4,10 +4,15 @@ import com.mojang.authlib.GameProfile;
 import com.myriad.Myriad;
 import com.myriad.game.ai.AiHeroPlayer;
 import com.myriad.game.ai.AiMotionController.MoveInput;
+import com.myriad.game.realm.RealmTerrain;
 import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyCity;
+import java.util.List;
 import java.util.UUID;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.EndRodBlock;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -23,6 +28,7 @@ final class SkyCityChecks {
             s.check(level.getBlockState(c.pos()).is(Blocks.AIR),"CF-1 nonair "+c);
         s.check(city.install() && !city.install(),"seven island reservation");
         try {
+            assertEndRodsSupported(s, level, city.cells(), "CF-1");
             RealmHeroChecks.run(s, "SKY_CITY", false, 427L);
             // Ensure the crown never masks the eye or core from either approach, including a jump.
             for (int side : new int[]{-1,1}) for (double height : new double[]{104.62,105.87}) {
@@ -160,6 +166,24 @@ final class SkyCityChecks {
             actor.setPos(0, 180, 0);
             actor.setDeltaMovement(Vec3.ZERO);
         }
+    }
+
+    static void assertEndRodsSupported(ArenaFixtureChecks.Suite s, ServerLevel level,
+                                       List<RealmTerrain.Cell> cells, String label) {
+        int checked = 0;
+        for (var cell : cells) {
+            var pos = cell.pos();
+            var state = level.getBlockState(pos);
+            if (!state.is(Blocks.END_ROD)) continue;
+            checked++;
+            Direction facing = state.getValue(EndRodBlock.FACING);
+            var support = pos.relative(facing.getOpposite());
+            var supState = level.getBlockState(support);
+            s.check(!supState.isAir() && !supState.is(Blocks.END_ROD)
+                    && !supState.getCollisionShape(level, support).isEmpty(),
+                    label + " floating end_rod at " + pos + " facing=" + facing + " support=" + support + " state=" + supState);
+        }
+        s.check(checked > 0, label + " expected end_rod spires/pendants");
     }
 
     static int walk(AiHeroPlayer actor, Vec3 target, int tick) {

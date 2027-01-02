@@ -48,6 +48,7 @@ final class SkyAwakeningChecks {
                     "obstructed awakening install must not leave orphaned sky-awakening.json");
             actor.setPos(old);
             s.check(extra.install(0), "strong cluster install north=" + north);
+            SkyCityChecks.assertEndRodsSupported(s, level, extra.activeCells(), "awakening-" + (cherry ? "cherry-" : "cf-") + north);
             var gm = GameManager.get();
             net.minecraft.world.entity.item.ItemEntity drop = null;
             try {

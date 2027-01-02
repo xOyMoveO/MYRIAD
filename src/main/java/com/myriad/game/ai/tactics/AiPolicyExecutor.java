@@ -198,7 +198,12 @@ final class AiPolicyExecutor {
     }
 
     private AiFarmTarget chooseFarm(Context c, AiMacroPlanner.Directive directive, String raidSite, boolean securing) {
-        if (c.retreat() || heldTarget != null || JieState.isolated(c.player())) return null;
+        boolean elevatedSkySafe = c.obs().self().pos().y >= 90.0
+                && com.myriad.game.GameManager.skyBattle() != null
+                && c.obs().visibleEnemies().stream().noneMatch(e ->
+                        Math.abs(e.pos().y - c.obs().self().pos().y) <= 5.0
+                        && e.pos().distanceToSqr(c.obs().self().pos()) <= 12.0 * 12.0);
+        if ((c.retreat() && !elevatedSkySafe) || heldTarget != null || JieState.isolated(c.player())) return null;
         if (hero == CharacterType.YIKE && c.enemy()
                 && com.myriad.character.skills.yike.YikeStance.active(c.player())) return null;
         if (heldFarm != null) {
