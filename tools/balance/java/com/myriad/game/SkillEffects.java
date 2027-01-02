@@ -148,6 +148,7 @@ final class SkillEffects {
             case DelayedNeedleSkill ignored -> "扇面内无遮挡，先结算伤害再施加缓时";
             case DelayedBoundarySkill ignored -> "锁定目标仍在 8 格内且无遮挡，本体受硬控停止";
             case FollowingSecondSkill ignored -> "目标仍在对应裂缝的可见范围内";
+            case BeyondOneSecondSkill ignored -> "释放时命中回溯轨迹附近的敌人，每个目标仅一次，先伤害后缓时";
             case LastSun ignored -> "起手完成后发射，命中首个合法敌方单位；命中霞痕时可继续贯穿";
             default -> "对应伤害段有效命中，需另核对实际命中、触发以及其他乘区";
         };
@@ -252,7 +253,10 @@ final class SkillEffects {
                 add(effects,skill,"echo_ratio","trigger",rankValues(skill,EngravedEchoSkill::ratio),"ratio","ratio","Q 和 E 重新判定伤害","on_echo",NONE);
                 add(effects,skill,"echo_delay","timing",12,"ticks","repeat","原施法位置","after_release",REAL);
             }
-            case ConstantStepSkill ignored -> add(effects,skill,"vanish","timing",7,"ticks","evade","规避致命伤害","on_lethal",REAL);
+            case ConstantStepSkill ignored -> {
+                add(effects,skill,"vanish","timing",7,"ticks","evade","规避致命伤害","on_lethal",REAL);
+                add(effects,skill,"qwe_cooldown_reset","trigger",1,"ratio","evade","刷新已学 Q、W 和所选 E，瞬隙补满两层","on_lethal",REAL);
+            }
             case DelayedNeedleSkill ignored -> {
                 add(effects,skill,"release_windup","windup",DelayedNeedleSkill.WINDUP_TICKS,"ticks","WINDUP_TICKS","可移动","after_cast_commit",ACTION);
                 add(effects,skill,"sector_range","range",DelayedNeedleSkill.RANGE,"blocks","RANGE","前方 100° 扇面","on_release",NONE);
@@ -273,7 +277,12 @@ final class SkillEffects {
                 add(effects,skill,"target_range","range",FollowingSecondSkill.RANGE,"blocks","RANGE","地面选点","on_release",NONE);
                 add(effects,skill,"rift_ticks","timing",List.of(8,12,16),"ticks","place","固定交叉裂缝","after_release",REAL);
             }
-            case BeyondOneSecondSkill ignored -> add(effects,skill,"net_loss_recovery","heal_ratio",rankValues(skill,r->BeyondOneSecondSkill.restore(1,0,r)),"ratio","restore","过去 60 刻净损失","on_return",REAL);
+            case BeyondOneSecondSkill ignored -> {
+                add(effects,skill,"net_loss_recovery","heal_ratio",rankValues(skill,r->BeyondOneSecondSkill.restore(1,0,r)),"ratio","restore","过去 60 刻净损失","on_return",REAL);
+                add(effects,skill,"trail_radius","range",BeyondOneSecondSkill.TRAIL_RADIUS,"blocks","TRAIL_RADIUS","沿过去 60 刻的轨迹判定","on_release",NONE);
+                add(effects,skill,"target_action_rate","action_slow",BeyondOneSecondSkill.ACTION_RATE,"ratio","ACTION_RATE","轨迹命中后缓时","on_hit",ACTION);
+                add(effects,skill,"target_action_slow_duration","control_duration",BeyondOneSecondSkill.SLOW_TICKS,"ticks","SLOW_TICKS","每目标一次","on_hit",REAL);
+            }
             case FinalPenetrationSkill ignored -> {
                 add(effects,skill,"release_windup","windup",8,"ticks","release","受控打断","after_cast_commit",ACTION);
                 add(effects,skill,"field_duration","control_duration",40,"ticks","release","延迟本人伤害","on_release",REAL);

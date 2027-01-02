@@ -170,10 +170,11 @@
   "coverageGaps": {
     "keheng_yimiao": {
       "axes": [
+        "damage",
         "control",
         "support"
       ],
-      "reason": "静态靶不估算历史净损失"
+      "reason": "静态靶无 3 秒走位历史，未估算轨迹伤害、缓时及净损失回血"
     },
     "keheng_cuopaibu": {
       "axes": [
@@ -187,7 +188,7 @@
         "control",
         "support"
       ],
-      "reason": "未模拟致死伤害"
+      "reason": "未模拟致命伤害及规避时的 Q、W、E 冷却刷新"
     },
     "keheng_zhongke": {
       "axes": [
