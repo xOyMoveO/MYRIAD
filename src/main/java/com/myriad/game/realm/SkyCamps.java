@@ -105,8 +105,8 @@ public final class SkyCamps {
         var value = new Value(tempo.supply().campGold(type.goldFor(tempo)), tempo.supply().campXp(type.xpFor(tempo)));
         var field = new Spawn(id, generation, null, Vec3.atBottomCenterOf(p.pos()), value);
         elapsed = Math.addExact(elapsed, advance);
-        if (elapsed < RealmClock.Stage.ARRIVAL.tick || !tracks(id)) return field;
-        boolean deep = elapsed >= RealmClock.Stage.DEEP.tick, full = elapsed >= RealmClock.Stage.FULL.tick;
+        if (elapsed < SkyAccess.FIRST_TICK || !tracks(id)) return field;
+        boolean deep = elapsed >= SkyAccess.TEMPLE_TICK, full = elapsed >= SkyAccess.WARDEN_TICK;
         if (tempo == MatchTempo.CHERRY_V3) {
             int side = id.startsWith("west_") ? -1 : 1;
             Form form = switch (id) {

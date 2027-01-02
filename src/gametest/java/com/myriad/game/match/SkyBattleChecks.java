@@ -132,9 +132,32 @@ final class SkyBattleChecks {
             advance(16);
             use(visitor,Action.ENTER);
             suite.check(visitor.position().distanceToSqr(map.court())<5,"court entry");
-            advance(16);
+            var visit=battle.frame(visitor.getUUID());
+            suite.check(visit.seals()==0 && visit.visitUntil()==visit.tick()+300,"personal court deadline");
+            if (visitor==a) {
+                int seen=0;
+                visitor.setPos(map.court().add(0,0,3));
+                advance(1);
+                suite.check(battle.frame(visitor.getUUID()).seals()==0,"sentinel sealed");
+                for (var seal:com.myriad.game.realm.SkyCourt.Seal.values()) {
+                    visitor.setPos(map.court().add(seal.x,0,seal.z));
+                    advance(2);
+                    seen|=seal.bit();
+                    var f=battle.frame(visitor.getUUID());
+                    suite.check(f.seals()==seen && f.visitUntil()==visit.visitUntil()
+                            && battle.frame(b.getUUID()).seals()==0,"inspect once without extending stay "+seal);
+                }
+            }
             visitor.fallDistance=24;
-            use(visitor,Action.EXIT);
+            if (visitor==a) {
+                advance(1);
+                use(visitor,Action.EXIT);
+            } else {
+                advance(299);
+                suite.check(battle.frame(visitor.getUUID()).visitUntil()==visit.visitUntil(),"court until last tick");
+                advance(1);
+                suite.check(battle.frame(visitor.getUUID()).visitUntil()==0,"court timeout");
+            }
             suite.check(visitor.position().distanceToSqr(map.gate())<5 && visitor.fallDistance==0
                     && battle.fallSource(visitor)==null,"court exit");
         }
@@ -283,7 +306,9 @@ final class SkyBattleChecks {
         advance(1);
         suite.check(battle.frame(b.getUUID()).carrierId()==a.getId(), "reveal carrier on regaining sight");
         use(a,Action.RESTART);
-        suite.check(battle.snapshot().restored(),"restarted city");
+        suite.check(battle.snapshot().restored()
+                && battle.frame(a.getUUID()).restoredAt()==battle.clockTick()
+                && battle.frame(b.getUUID()).restoredAt()==battle.clockTick(),"shared revival clock");
         advance(16);
         var data=com.myriad.player.PlayerDataProvider.get(a);
         a.setPos(map.site(Site.MID));
@@ -412,7 +437,7 @@ final class SkyBattleChecks {
         com.myriad.game.lane.LaneSystem.tick(level);
     }
 
-    /** Q84: After Warden awakening (14400t) on CF-1, unengaged adult Rift Crabs retire and do not respawn. */
+    /** Q84: After Warden awakening on CF-1, unengaged adult Rift Crabs retire and do not respawn. */
     private void verifyCrabHandoff(ServerPlayer a) {
         var level=suite.server.overworld();
         var gm=GameManager.get();

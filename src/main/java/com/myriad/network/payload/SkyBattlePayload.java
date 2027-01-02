@@ -1,5 +1,6 @@
 package com.myriad.network.payload;
 
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.realm.SkyEncounter.Attack;
 import com.myriad.game.realm.SkyEncounter.Phase;
 import com.myriad.game.realm.SkyEncounter.Site;
@@ -13,7 +14,8 @@ import net.minecraft.resources.Identifier;
 public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
         int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
         boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
-        int antiAir, int carrierId, int awakening) {
+        int antiAir, int carrierId, int awakening, SkyAccess access, long restoredAt,
+        int seals, long visitUntil) {
     public enum Action {
         NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD,
         STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND, REROUTE, JAM, STATUE
@@ -22,14 +24,14 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
             int health, Action action, int progress, int attack, int impact, int site, int remaining, int power) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                false,0,0,false,false,false,false,0,-1,0);
+                false,0,0,false,false,false,false,0,-1,0,SkyAccess.TEMPLE,0,0,0);
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
             int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
             boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                cherry,stones,lit,opened,restored,carrier,friendly,0,-1,0);
+                cherry,stones,lit,opened,restored,carrier,friendly,0,-1,0,SkyAccess.TEMPLE,0,0,0);
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
@@ -37,7 +39,7 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
             boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
             int antiAir) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,-1,0);
+                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,-1,0,SkyAccess.TEMPLE,0,0,0);
     }
 
     public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
@@ -45,11 +47,13 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
             boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
             int antiAir, int carrierId) {
         this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
-                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,0);
+                cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,0,SkyAccess.TEMPLE,0,0,0);
     }
 
     public SkyBattlePayload {
-        if (tick<0 || attack < -1 || attack>=Attack.values().length || site < -1 || site>=Site.values().length
+        if (access==null || restoredAt<0 || restoredAt>tick || !restored && restoredAt!=0
+                || (seals&~15)!=0 || visitUntil<0 || visitUntil==0 && seals!=0
+                || tick<0 || attack < -1 || attack>=Attack.values().length || site < -1 || site>=Site.values().length
                 || site<0 && (phase==Phase.WARNING || phase==Phase.FORTRESS)
                 || west<0 || west>3 || east<0 || east>3 || north<0 || north>3
                 || health<0 || health>127 || power<0 || power>127 || progress<0 || progress>60
@@ -60,7 +64,7 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
 
     public SkyBattlePayload at(long time, int progress, int impact, int remaining) {
         return new SkyBattlePayload(session,time,phase,west,east,north,health,action,progress,attack,impact,site,
-                remaining,power,cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,awakening);
+                remaining,power,cherry,stones,lit,opened,restored,carrier,friendly,antiAir,carrierId,awakening,access,restoredAt,seals,visitUntil);
     }
 
     public static final StreamCodec<FriendlyByteBuf,SkyBattlePayload> CODEC = StreamCodec.ofMember((s,b)->{
@@ -78,11 +82,16 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
         b.writeByte(s.antiAir);
         b.writeVarInt(s.carrierId);
         b.writeVarInt(s.awakening);
+        b.writeEnum(s.access);
+        b.writeVarLong(s.restoredAt);
+        b.writeByte(s.seals);
+        b.writeVarLong(s.visitUntil);
     }, b -> new SkyBattlePayload(b.readUUID(),b.readVarLong(),b.readEnum(Phase.class),
             b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readEnum(Action.class),
             b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readVarInt(),b.readByte(),
             b.readBoolean(),b.readByte(),b.readByte(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),
-            b.readUnsignedByte(),b.readVarInt(),b.readVarInt()));
+            b.readUnsignedByte(),b.readVarInt(),b.readVarInt(),b.readEnum(SkyAccess.class),b.readVarLong(),
+            b.readUnsignedByte(),b.readVarLong()));
 
     /** The server matches the exact offer on this connection. Local AI uses the direct three-argument form. */
     public record SkyAction(UUID session, long tick, Action action, long view, long sequence) implements CustomPacketPayload {

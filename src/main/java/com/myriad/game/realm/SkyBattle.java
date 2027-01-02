@@ -38,7 +38,9 @@ public final class SkyBattle {
     private boolean guideEnabled=true;
     private final Map<UUID,SkyCombat> impacts=new HashMap<>();
     private final Map<Integer,SkyCombat> bodies=new HashMap<>();
-    private final Map<UUID,Long> visits=new HashMap<>();
+    private final Map<UUID,SkyCourt> visits=new HashMap<>();
+    private SkyAccess access = SkyAccess.TEMPLE;
+    private long restoredAt;
     private SkyFortress fortress;
     private ServerLevel arena;
     private final Map<UUID,Long> ready=new HashMap<>();
@@ -68,11 +70,19 @@ public final class SkyBattle {
     }
 
     public void awaken(SkyAwakening extra) {
-        if (tick>=0 || awakening!=null) throw new IllegalStateException("Battle already active");
+        if (awakening!=null) throw new IllegalStateException("Battle already active");
         awakening=extra;
         var joined=new java.util.ArrayList<>(map.stations());
         joined.addAll(extra.pads());
         stations=List.copyOf(joined);
+        wind.values().forEach(flight -> flight.stations(stations));
+    }
+
+    void access(SkyAccess next) {
+        access=next;
+        if (awakening!=null) return;
+        stations=map.stations().stream().filter(p -> next==SkyAccess.GARDENS || next.bank(p.z<0)).toList();
+        wind.values().forEach(flight -> flight.stations(stations));
     }
 
     public void guideEnabled(boolean enabled) {
@@ -87,8 +97,8 @@ public final class SkyBattle {
 
     public Snapshot snapshot() { return encounter.snapshot(); }
     public long clockTick() { return tick; }
-    public boolean isArrivalStage() { return tick >= RealmClock.Stage.ARRIVAL.tick; }
-    public boolean isDeepStage() { return tick >= RealmClock.Stage.DEEP.tick; }
+    public boolean isArrivalStage() { return tick >= SkyAccess.FIRST_TICK; }
+    public boolean isDeepStage() { return access==SkyAccess.TEMPLE && tick >= SkyAccess.TEMPLE_TICK; }
     public boolean coreClaimed() {
         var p = snapshot().phase();
         return p == Phase.HELD || p == Phase.WARNING || p == Phase.FORTRESS || p == Phase.SPENT;
@@ -212,14 +222,15 @@ public final class SkyBattle {
 
     private boolean passage(UUID id,ServerPlayer p,boolean entering) {
         if (!SkyFortress.land(p,entering ? map.court() : map.gate())) return false;
-        if (entering) visits.put(id,tick+300);
+        if (entering) visits.put(id,new SkyCourt(tick));
         else visits.remove(id);
         return true;
     }
 
     private Action option(Snapshot state,UUID id,Actor actor,ServerPlayer player,long elapsed) {
-        if (!actor.available() || ready.getOrDefault(id,0L)>tick) return Action.NONE;
+        if (!actor.available()) return Action.NONE;
         if (insideCourt(actor.feet())) return Action.EXIT;
+        if (ready.getOrDefault(id,0L)>tick) return Action.NONE;
         var flight=wind.get(id);
         if (flight!=null && !actor.interrupted()) {
             if (flight.active(tick)) return Action.FOLD;
@@ -315,7 +326,17 @@ public final class SkyBattle {
             }
             players.put(id,p);
             if (insideCourt(p.position())) {
-                if (!before.opened() || tick>=visits.getOrDefault(id,-1L)) passage(id,p,false);
+                var visit=visits.get(id);
+                if (!before.opened() || visit==null || tick>=visit.until()) passage(id,p,false);
+                else if (CloudforgeEvents.canAct(p) && p.hurtTime==0) {
+                    var seal=visit.visit(p.position().subtract(map.court()));
+                    if (seal!=null) {
+                        var key=seal.name().toLowerCase(java.util.Locale.ROOT);
+                        p.sendSystemMessage(Component.translatable("realmfall.sky.archive_"+key));
+                        level.playSound(null,p.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,
+                                .65f,.8f+Integer.bitCount(visit.seen())*.15f);
+                    }
+                }
             } else visits.remove(id);
             var sample=new Actor(p.position(),CloudforgeEvents.canAct(p),p.hurtTime>0,false);
             if (!sample.available() || sample.interrupted() || !near(sample.feet(),map.center())
@@ -428,6 +449,12 @@ public final class SkyBattle {
                 default -> false;
             };
             if (accepted) {
+                if (action==Action.RESTART) {
+                    restoredAt=tick;
+                    gm.announceRealmfall(Component.translatable("realmfall.sky.revival"));
+                    level.playSound(null,net.minecraft.core.BlockPos.containing(map.center()),
+                            SoundEvents.BELL_BLOCK,SoundSource.AMBIENT,3f,.7f);
+                }
                 ready.put(id,tick+16);
                 emitActionFeedback(level,action,before,snapshot(),p,feet,stoneIdx,rerouteFerry);
             }
@@ -466,11 +493,15 @@ public final class SkyBattle {
             var action=option(state,id,actors.get(id),player,elapsed);
             int antiAir=towerDefense.lockTicks(id);
             int awakenPacked=awakening!=null ? awakening.packState(elapsed) : 0;
+            var visit=visits.get(id);
+            int seals=visit==null ? 0 : visit.seen();
+            long visitUntil=visit==null ? 0 : visit.until();
             var last=frames.get(id);
             boolean nearShip=city!=null && city.nearFerry(player.position())
                     || gardenFerry!=null && gardenFerry.nearFerry(player.position());
             if (tick%4!=0 && !nearShip && antiAir==0 && (last==null || last.antiAir()==0)
-                    && last!=null && last.action()==action && last.phase()==state.phase()
+                    && last!=null && last.access()==access && last.seals()==seals && last.visitUntil()==visitUntil
+                    && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
                     && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD)
@@ -482,7 +513,7 @@ public final class SkyBattle {
                     state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power(),
                     state.cherry(),state.stones(),state.lit(),state.opened(),state.restored(),
                     id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir,carrierId,
-                    awakenPacked);
+                    awakenPacked,access,restoredAt,seals,visitUntil);
             if (last==null || action!=last.action()) offeredSince.put(id,tick);
             frames.put(id,frame);
             var participant=gm.seat(id);

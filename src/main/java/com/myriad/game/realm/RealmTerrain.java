@@ -244,9 +244,16 @@ public final class RealmTerrain {
     }
 
     /** Reserve all cells and prepare bottom-to-top progressive installation to avoid single-tick map stutter. */
-    public boolean beginProgressive() throws IOException {
+    boolean beginProgressive(Predicate<Cell> batch) throws IOException {
         if (staging || !reserveMoving()) return false;
-        staged = expected.cells.stream()
+        stage(batch);
+        return true;
+    }
+
+    /** One durable intent covers all waves. Never re-reserve the earlier occupied bridges. */
+    void stage(Predicate<Cell> batch) {
+        if (staging) throw new IllegalStateException("Unfinished terrain batch");
+        staged = expected.cells.stream().filter(batch)
                 .sorted(java.util.Comparator.comparingInt(Cell::y)
                         .thenComparingInt(c -> c.x() * c.x() + c.z() * c.z()))
                 .toList();
@@ -256,11 +263,10 @@ public final class RealmTerrain {
         stallTicks = 0;
         lastPlaced = null;
         staging = true;
-        return true;
     }
 
     public float progress() {
-        return expected.cells.isEmpty() ? 1f : Math.clamp(placedCount / (float) expected.cells.size(), 0f, 1f);
+        return staged == null || staged.isEmpty() ? 1f : Math.clamp(placedCount / (float) staged.size(), 0f, 1f);
     }
 
     public BlockPos lastPlacedPos() { return lastPlaced; }
@@ -278,7 +284,9 @@ public final class RealmTerrain {
         for (int i = 0; i < limit && (retries > 0 || cursor < staged.size()); i++) {
             Cell cell = retries > 0 ? deferred.removeFirst() : staged.get(cursor++);
             if (retries > 0) retries--;
-            if (!writable(cell.pos()) || !original(cell)) {
+            var support = deck.get(cell.pos());
+            if (support == null || !support.hidden || !support.journal.equals(path)
+                    || !support.match.equals(expected.match) || !writable(cell.pos()) || !original(cell)) {
                 return abortProgressive();
             }
             if (!level.getEntitiesOfClass(Entity.class, new AABB(cell.pos()).expandTowards(0, .1, 0)).isEmpty()) {
@@ -297,7 +305,11 @@ public final class RealmTerrain {
             stallTicks = 0;
         }
         if (cursor >= staged.size() && deferred.isEmpty()) {
-            if (!expected.cells.stream().allMatch(this::placed)) return abortProgressive();
+            for (var cell : expected.cells) {
+                var entry = deck.get(cell.pos());
+                if (entry == null || !writable(cell.pos()) || (entry.hidden ? !original(cell) : !placed(cell)))
+                    return abortProgressive();
+            }
             staging = false;
             staged = null;
             return Step.DONE;

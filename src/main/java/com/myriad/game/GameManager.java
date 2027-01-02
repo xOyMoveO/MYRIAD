@@ -184,6 +184,14 @@ public class GameManager {
         return instance!=null && instance.phase==Phase.PLAYING ? instance.sky : null;
     }
 
+    /** Exercise the same staged room controller in an isolated, seeded AI replay. */
+    public void startSkyRoomTrial(long seed, boolean strong) {
+        if (!trialArena() || skyLive != null || sky != null || skyCamps != null || trial != null)
+            throw new IllegalStateException("No free sky room trial");
+        skyLive = com.myriad.game.realm.SkyLiveSession.open(this, server, MatchArena.arenaLevel(server),
+                new UUID(UUID.randomUUID().getMostSignificantBits(), seed), tempo, strong ? "sky_strong" : "sky_normal");
+    }
+
     /** Only armed by the isolated map fixture after committing its physical layout. */
     public com.myriad.game.realm.SkyBattle startSkyTrial() {
         return startSkyTrial(true);

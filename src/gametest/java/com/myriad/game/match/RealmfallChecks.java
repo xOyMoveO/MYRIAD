@@ -10,6 +10,9 @@ import com.myriad.game.realm.IslandRoute;
 import com.myriad.game.realm.RealmClock;
 import com.myriad.game.realm.RealmPlan;
 import com.myriad.game.realm.SkyGlide;
+import com.myriad.game.realm.SkyAccess;
+import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.RealmTerrain;
 import com.myriad.game.realm.SkyLiveSession;
 import com.myriad.game.realm.TerrainPatch;
 import java.util.ArrayList;
@@ -234,7 +237,7 @@ public final class RealmfallChecks {
         check(live.building() && level.isEmptyBlock(altar), "partial build before obstruction");
         level.setBlockAndUpdate(altar, Blocks.STONE.defaultBlockState());
         try {
-            for (long tick = start + 2; tick <= SkyLiveSession.ARRIVE_TICKS && live.building(); tick++)
+            for (long tick = start + 2; tick <= SkyLiveSession.ARRIVE_TICKS+100 && live.building(); tick++)
                 live.tick(gm, level, tick);
             check(!live.building() && !live.installed(), "reject a foreign change during construction");
             live.close(s.server);
@@ -302,10 +305,10 @@ public final class RealmfallChecks {
                     "live realmfall armed on PLAYING before arrival");
             interruptedArrival(s, cherry, altarFloor);
             long start = gm.getMatchStartTime();
-            s.clock(start + 3600);
+            s.clock(start + 5400);
             gm.settleCloudforge(level);
             check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
-                    "live realmfall prepares at 3600t without early install");
+                    "live realmfall prepares at 5400t without early install");
             long buildStart = start + SkyLiveSession.ARRIVE_TICKS
                     - SkyLiveSession.BUILD_LEAD_TICKS;
             for (int t = 0; t < 10; t++) {
@@ -314,30 +317,58 @@ public final class RealmfallChecks {
             }
             check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor)
                     && java.nio.file.Files.isRegularFile(manifest),
-                    "bottom-to-top progressive build stages lower blocks before upper altar floor");
+                    "reserve terrain without opening stairs early");
             for (int t = 10; t < SkyLiveSession.BUILD_LEAD_TICKS; t++) {
                 s.clock(buildStart + t);
                 gm.settleCloudforge(level);
                 check(GameManager.skyBattle() == null && GameManager.skyCamps() == null,
-                        "Sky City activated before 4200t at " + (level.getGameTime() - start));
+                        "Sky City activated before 6000t at " + (level.getGameTime() - start));
             }
-            check(!level.isEmptyBlock(altarFloor) && com.myriad.game.realm.SkyCity.active(level) == null
+            check(level.isEmptyBlock(altarFloor) && com.myriad.game.realm.SkyCity.active(level) == null
                     && com.myriad.game.realm.SkyGarden.activeFerry(level) == null,
-                    "static terrain must finish before arrival with ferries still disabled");
-            s.clock(start + SkyLiveSession.ARRIVE_TICKS);
-            gm.settleCloudforge(level);
+                    "no early temple or ferries");
+            for (var p:SkyEncounter.layout(cherry).stations())
+                check(level.isEmptyBlock(BlockPos.containing(p).below()),"no early landings");
+            for (int t=0;t<=100;t++) {
+                s.clock(start+SkyAccess.FIRST_TICK+t);
+                gm.settleCloudforge(level);
+            }
             var liveBattle = GameManager.skyBattle();
             check(liveBattle != null && GameManager.skyCamps() != null
-                    && !level.isEmptyBlock(altarFloor)
-                    && java.nio.file.Files.isRegularFile(manifest)
-                    && java.nio.file.Files.isRegularFile(awakeningJournal),
-                    "live sky_strong finishes Sky City + Awakening cluster, SkyBattle, SkyCamps and journals at 4200t");
-            // Advance into live battle tick so packed awakening state syncs to players.
-            s.clock(start + SkyLiveSession.ARRIVE_TICKS + 4);
-            gm.settleCloudforge(level);
-            var hostFrame = liveBattle.frame(host.getUUID());
-            check(hostFrame != null && com.myriad.game.realm.SkyAwakening.unpackEnabled(hostFrame.awakening()),
-                    "live sky_strong syncs packed awakening state to seat frame");
+                    && level.isEmptyBlock(altarFloor) && java.nio.file.Files.isRegularFile(manifest)
+                    && java.nio.file.Files.notExists(awakeningJournal), "first landings only at 5:00");
+            var first=liveBattle.frame(host.getUUID()).access();
+            check(cherry ? first==SkyAccess.GARDENS : first==SkyAccess.NORTH || first==SkyAccess.SOUTH,
+                    "public first bank");
+            for (var p:SkyEncounter.layout(cherry).stations()) {
+                check(RealmTerrain.supports(level,BlockPos.containing(p).below())==(cherry || first.bank(p.z<0)),
+                        "only advertised pads exist "+p);
+            }
+            var dock=cherry ? new BlockPos(-8,102,34) : new BlockPos(30,102,0);
+            for (int gate:new int[]{SkyAccess.OUTER_TICK,SkyAccess.TEMPLE_TICK}) {
+                s.clock(start+gate-1);
+                gm.settleCloudforge(level);
+                check(RealmTerrain.supports(level,dock)==(gate==SkyAccess.TEMPLE_TICK)
+                        && level.isEmptyBlock(altarFloor), "no early connections at "+gate);
+                for (int t=0;t<=100;t++) {
+                    s.clock(start+gate+t);
+                    gm.settleCloudforge(level);
+                }
+                var frame=liveBattle.frame(host.getUUID());
+                boolean full=gate==SkyAccess.TEMPLE_TICK;
+                check(RealmTerrain.supports(level,dock) && RealmTerrain.supports(level,altarFloor)==full
+                        && frame.access()==(full?SkyAccess.TEMPLE:SkyAccess.OUTER)
+                        && java.nio.file.Files.isRegularFile(awakeningJournal)==full
+                        && com.myriad.game.realm.SkyAwakening.unpackEnabled(frame.awakening())==full
+                        && (cherry ? com.myriad.game.realm.SkyGarden.activeFerry(level)!=null
+                                   : com.myriad.game.realm.SkyCity.active(level)!=null),"route and ship commit "+gate);
+            }
+            for (long t:new long[]{SkyAccess.CHARGE_TICK,SkyEncounter.AWAKEN-1,SkyEncounter.AWAKEN}) {
+                s.clock(start+t);
+                gm.settleCloudforge(level);
+                check(liveBattle.snapshot().phase()==(t<SkyEncounter.AWAKEN ? SkyEncounter.Phase.SEALED
+                        : SkyEncounter.Phase.RINGS),"objective clock "+t);
+            }
             gm.resetToLobby(s.server, false);
             check(!GameManager.isLiveRealmfall() && !gm.isRealmfallRequested()
                     && GameManager.skyBattle() == null && GameManager.skyCamps() == null
@@ -365,10 +396,12 @@ public final class RealmfallChecks {
             gm.tick(s.server, level.getGameTime());
             // First exercise a standalone strong orphan session while PLAYING, leave it unclosed (crash), and recover it!
             var orphan = SkyLiveSession.open(gm, s.server, level, new UUID(427, 999), tempo, "sky_strong");
-            orphan.tick(gm, level, 3600);
-            for (long t = SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS; t <= SkyLiveSession.ARRIVE_TICKS; t++) {
+            orphan.tick(gm, level, 5400);
+            for (long t = SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS; t <= SkyLiveSession.ARRIVE_TICKS+100; t++) {
                 orphan.tick(gm, level, t);
             }
+            for (int gate:new int[]{SkyAccess.OUTER_TICK,SkyAccess.TEMPLE_TICK})
+                for (int t=0;t<=100;t++) orphan.tick(gm,level,gate+t);
             check(orphan.installed() && !level.isEmptyBlock(altarFloor)
                     && java.nio.file.Files.isRegularFile(manifest)
                     && java.nio.file.Files.isRegularFile(awakeningJournal),
@@ -382,14 +415,20 @@ public final class RealmfallChecks {
                     "startup crash recovery cleanly restored live Awakened Sky City and removed all journals");
             // Now let the room's sky_normal session arrive and verify zero awakening journal is written
             long start2 = gm.getMatchStartTime();
-            s.clock(start2 + 3600);
+            s.clock(start2 + 5400);
             gm.settleCloudforge(level);
             long buildStart2 = start2 + SkyLiveSession.ARRIVE_TICKS - SkyLiveSession.BUILD_LEAD_TICKS;
-            for (int t = 0; t <= SkyLiveSession.BUILD_LEAD_TICKS; t++) {
+            for (int t = 0; t <= SkyLiveSession.BUILD_LEAD_TICKS+100; t++) {
                 s.clock(buildStart2 + t);
                 gm.settleCloudforge(level);
             }
             var normalBattle = GameManager.skyBattle();
+            check(level.isEmptyBlock(altarFloor), "standard variant also waits for temple");
+            for (int gate:new int[]{SkyAccess.OUTER_TICK,SkyAccess.TEMPLE_TICK})
+                for (int t=0;t<=100;t++) {
+                    s.clock(start2+gate+t);
+                    gm.settleCloudforge(level);
+                }
             check(normalBattle != null && !level.isEmptyBlock(altarFloor)
                     && java.nio.file.Files.isRegularFile(manifest)
                     && java.nio.file.Files.notExists(awakeningJournal),

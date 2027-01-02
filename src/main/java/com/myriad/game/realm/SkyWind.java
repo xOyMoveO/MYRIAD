@@ -18,7 +18,7 @@ public final class SkyWind {
     public static final List<Vec3> STATIONS=List.of(
             new Vec3(-29.5,95,-27.5),new Vec3(30.5,95,-27.5),
             new Vec3(-29.5,94,29.5),new Vec3(30.5,94,29.5));
-    private final List<AABB> pads;
+    private List<AABB> pads;
     private SkyGlide wing = SkyGlide.EMPTY;
     private long nextCharge;
     private Vec3 turnStart;
@@ -34,6 +34,10 @@ public final class SkyWind {
     SkyWind(ServerLevel level, UUID seat, List<Vec3> centers) {
         this.level = level;
         this.seat = seat;
+        stations(centers);
+    }
+
+    void stations(List<Vec3> centers) {
         pads = centers.stream().map(c->new AABB(c,c).inflate(1.25,.15,1.25)).toList();
     }
 

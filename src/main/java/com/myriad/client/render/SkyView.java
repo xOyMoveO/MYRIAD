@@ -29,11 +29,13 @@ public final class SkyView {
     private static final int QUALITY=Math.clamp(Integer.getInteger("myriad.realmQuality",3),0,3);
 
     static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
+        SkyMemoryView.reload(resources);
         wardenModel=CherryRiftAnimation.load(resources,"cloudforge_sky_warden");
         statueModel=CherryRiftAnimation.load(resources,"cloudforge_sky_colossus_statue");
         stoneModel=CherryRiftAnimation.load(resources,"cloudforge_sky_stone");
         live=null;
     }
+    private final SkyMemoryView memory=new SkyMemoryView();
     private CherryRiftAnimation warden;
     private SkyCamps.Form display;
     private SkyCamps.Form submitted;
@@ -308,6 +310,7 @@ public final class SkyView {
                 live.submitStatues(context,camera,battle);
             live.submitLiveStones(context,camera,battle);
             live.skyline(context,camera,battle);
+            live.memory.collect(context,camera,battle,quality,reduced);
             return;
         }
         live=null;
@@ -351,7 +354,7 @@ public final class SkyView {
         if (center.lengthSqr()>128*128) return;
         int detail=center.lengthSqr()>72*72 ? 0 : center.lengthSqr()>48*48 ? Math.min(1,quality) : quality;
         int stage=switch (battle.phase()) {
-            case SEALED -> 0;
+            case SEALED -> battle.tick()>=com.myriad.game.realm.SkyAccess.CHARGE_TICK ? 1 : 0;
             case RINGS -> 1;
             case WARDEN, WARNING, FORTRESS -> 3;
             default -> 2;

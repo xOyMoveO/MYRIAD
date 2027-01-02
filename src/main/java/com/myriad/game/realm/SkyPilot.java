@@ -245,7 +245,7 @@ public final class SkyPilot {
                 || view.visibleEnemies().stream().anyMatch(e -> e.pos().distanceToSqr(feet) <= 13 * 13);
         boolean healthy = !policy.withdraw() && hero.getHealth() >= hero.getMaxHealth() * (activePad >= 0 ? 0.38f : 0.60f);
         boolean eligible = policy.campLeader() && !policy.easy()
-                && frame.tick() >= RealmClock.Stage.ARRIVAL.tick + 200
+                && frame.tick() >= SkyAccess.FIRST_TICK + 200
                 && healthy && !baseDanger;
 
         // Abort patrol if injured, threatened, or timed out (30s cap per sky patrol).
@@ -262,7 +262,7 @@ public final class SkyPilot {
             int picked = -1;
             double bestDist = Double.MAX_VALUE;
             for (int i = 0; i < padCount; i++) {
-                if (now < padCooldown[i]) continue;
+                if (now < padCooldown[i] || !frame.cherry() && !frame.access().bank(i==0)) continue;
                 Vec3 pad = skyCampPad(frame.cherry(), side, i);
                 double d = feet.distanceToSqr(pad);
                 for (var c : view.camps()) {

@@ -3,6 +3,7 @@ package com.myriad.game.match;
 import com.myriad.Myriad;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.GameManager;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.arena.MatchAssists;
 import com.myriad.game.realm.SkyEncounter;
@@ -36,7 +37,7 @@ final class SkyDropChecks {
             var enemy=s.opponent(p);
             var start=SkyEncounter.layout(cherry).center().add(2,0,0);
             double baseGravity=p.getAttributeValue(Attributes.GRAVITY);
-            long elapsed=4200;
+            long elapsed=SkyAccess.FIRST_TICK;
             s.clock(gm.getMatchStartTime()+elapsed);
             var sky=gm.startSkyTrial(false);
             // Q70: Standing on ground directly beneath the elevated court must remain 100% gravity.

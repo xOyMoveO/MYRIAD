@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
  * extra anti-air ring while normal tower fire continues uninterrupted.
  */
 public final class SkyTowerDefense {
-    public static final long ACTIVE_TICK = RealmClock.Stage.DEEP.tick;
+    public static final long ACTIVE_TICK = SkyAccess.TEMPLE_TICK;
     public static final double RANGE = 16.0;
     public static final double MIN_ALTITUDE = 4.5;
     public static final int LOCK_TICKS = 30;

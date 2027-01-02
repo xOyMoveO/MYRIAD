@@ -3,6 +3,7 @@ package com.myriad.client.render;
 import com.myriad.MyriadClient;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.state.ClientPreferences.Option;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.realm.SkyAwakening;
 import com.myriad.game.realm.SkyAwakeningState;
 import com.myriad.game.realm.SkyEncounter;
@@ -35,7 +36,7 @@ public final class SkyBattleView {
     private static ClientLevel level;
     private static long requested=-10;
     private static final int GOLD=0xffffd580, TEAL=0xff78f3ea, DANGER=0xffff7450, FLASH=0xffffffff;
-    private record Pulse(Vec3 pos,long startTick,int color,double maxRadius) {}
+    record Pulse(Vec3 pos,long startTick,int color,double maxRadius) {}
     private static final java.util.ArrayDeque<Pulse> PULSES=new java.util.ArrayDeque<>();
     private static final ShuttleTrack NORTH_TRACK=new ShuttleTrack(), SOUTH_TRACK=new ShuttleTrack();
 
@@ -171,6 +172,16 @@ public final class SkyBattleView {
             addPulse(map.site(s).add(0,.85,0),now,c,2.5);
             addPulse(map.deck(s).add(0,.85,0),now,c,2.5);
         }
+        var oldStatue=SkyAwakeningState.unpack(prev.awakening());
+        var statue=SkyAwakeningState.unpack(curr.awakening());
+        if (statue.statueState()==SkyAwakening.StatueState.JUDGEMENT_STRIKE
+                && oldStatue.statueState()==SkyAwakening.StatueState.JUDGEMENT_WARN)
+            for (var p:SkyAwakening.strikeZones(curr.cherry(),oldStatue.northOpen(),oldStatue.statuePattern()))
+                addPulse(p.add(0,.1,0),now,DANGER,SkyAwakening.STATUE_STRIKE_RADIUS);
+        if (!prev.restored() && curr.restored()) addPulse(map.center().add(0,1.15,0),now,GOLD,3.6);
+        if (!prev.opened() && curr.opened()) addPulse(map.gate().add(0,.15,0),now,TEAL,1.8);
+        if (!oldStatue.calmed() && statue.calmed())
+            addPulse(SkyAwakening.conduitPos(curr.cherry(),statue.northOpen()).add(0,1,0),now,TEAL,2.4);
         int newlyLit=(curr.lit() & ~prev.lit()) | (curr.stones() & ~prev.stones());
         if (newlyLit!=0) {
             for (int i=0;i<map.stones().size();i++) if ((newlyLit & 1<<i)!=0)
@@ -251,18 +262,7 @@ public final class SkyBattleView {
         var scope=stream.scope();
         if (f!=null && f.action()!=Action.NONE) {
             Packets.sendToServer(new SkyBattlePayload.SkyAction(f.session(),f.tick(),f.action(),scope.view(),stream.sequence()));
-            var mc=Minecraft.getInstance();
-            if (level!=null && mc.player!=null) {
-                var map=layout(f.cherry());
-                Vec3 rippleAt=switch (f.action()) {
-                    case WEST,EAST,NORTH -> map.anchors().get(f.action().ordinal()-Action.WEST.ordinal()).add(0,.94,0);
-                    case WARDEN,CLAIM,RESTART -> map.center().add(0,1.15,0);
-                    case COUNTER -> f.site()>=0 ? map.site(Site.values()[f.site()]).add(0,.85,0) : mc.player.position().add(0,1.0,0);
-                    case STONE,REROUTE,JAM,STATUE -> mc.player.position().add(0,1.1,0);
-                    default -> null;
-                };
-                if (rippleAt!=null) addPulse(rippleAt,level.getGameTime(),TEAL,1.45);
-            }
+            // Only confirmed state deltas create impact effects. A stale offer may be rejected.
         } else if (stream.hint()!=null && stream.hint().actionable())
             Packets.sendToServer(new RealmFramePayload.Press(scope.session(),scope.view(),stream.sequence(),stream.tick()));
         else return false;
@@ -352,6 +352,11 @@ public final class SkyBattleView {
         int remaining=Math.max(0,f.remaining()-age()),beam=nextBeam(remaining);
         Component site=f.site()<0 ? Component.empty() : site(f,Site.values()[f.site()]);
         var line=switch (f.phase()) {
+            case SEALED -> switch (f.access()) {
+                case NORTH, SOUTH, GARDENS -> text("next_outer");
+                case OUTER -> text("next_temple");
+                case TEMPLE -> text(f.tick()<SkyAccess.CHARGE_TICK?"next_charge":"next_warden");
+            };
             case RINGS -> label(f.phase(),f.west(),f.east(),f.north());
             case WARDEN -> f.attack()>=0 ? label(Attack.values()[f.attack()],Math.max(0,f.impact()-age()))
                     : text("health",f.health());
@@ -400,6 +405,11 @@ public final class SkyBattleView {
                 line=line.copy().append("   ").append(text("shuttle_hold"));
             }
         }
+        if (f.visitUntil()>0 && !danger) {
+            long left=Math.max(0,f.visitUntil()-f.tick()-age());
+            line=text(f.seals()==15 ? "archive_done" : f.seals()==7 ? "archive_guard" : "archive_walk",
+                    Math.ceilDiv(left,20),Integer.bitCount(f.seals()));
+        }
         if (f.action()!=Action.NONE) {
             var caption=switch (f.action()) {
                 case SPRING -> site(f,Site.SPRING);
@@ -424,9 +434,9 @@ public final class SkyBattleView {
             };
             line=line.copy().append("   ").append(key(caption));
         }
-        if (!danger && !f.restored() && f.phase()!=Phase.SPENT && f.phase()!=Phase.FINISHED) {
+        if (!danger && f.visitUntil()==0 && !f.restored() && f.phase()!=Phase.FINISHED) {
             var tide=SkyGravity.tide(f.tick());
-            if (f.opened()) {
+            if (f.opened() && f.phase()!=Phase.SPENT) {
                 line=line.copy().append("   ").append(text("court",Integer.bitCount(f.lit())));
             } else if (tide!=SkyGravity.Tide.CALM) {
                 int left=Math.max(1,SkyGravity.tideRemaining(f.tick())-age());
@@ -465,6 +475,9 @@ public final class SkyBattleView {
         long now=level!=null ? level.getGameTime() : f.tick();
         double spin=reduced ? 0 : ((now%3600)+partial)*.08;
         double bob=Math.sin(spin*1.5)*.08;
+        while (!PULSES.isEmpty() && now-PULSES.peekFirst().startTick()>12) PULSES.pollFirst();
+        var pulses=java.util.List.copyOf(PULSES);
+        SkyEffects.submit(context,camera,f,reduced || Option.EFFECTS.value()==0,pulses,now);
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
             var map=layout(f.cherry());
             var transit=stream.transit();
@@ -582,6 +595,7 @@ public final class SkyBattleView {
                 }
             }
             for (var station:map.stations()) {
+                if (!f.cherry() && !f.access().bank(station.z<0)) continue;
                 var p=station.subtract(camera);
                 if (p.lengthSqr()>48*48) continue;
                 var marker=new SkyView.Halo(pose,buf,p.add(0,.07,0));
@@ -677,6 +691,12 @@ public final class SkyBattleView {
                     }
                 }
             }
+            if (f.phase()==Phase.SEALED && f.tick()>=SkyAccess.CHARGE_TICK) {
+                double charge=Math.clamp((f.tick()-SkyAccess.CHARGE_TICK)/(double)(AWAKEN-SkyAccess.CHARGE_TICK),0,1);
+                var core=new SkyView.Halo(pose,buf,map.center().add(0,.11,0).subtract(camera));
+                core.band(3,.06,0,0,72,TEAL);
+                core.arc(3,.14,0,0,72,(int)(72*charge),GOLD);
+            }
             if (f.phase()==Phase.RINGS) {
                 int[] counts={f.west(),f.east(),f.north()};
                 for (int i=0;i<3;i++) if (counts[i]>0) {
@@ -693,7 +713,7 @@ public final class SkyBattleView {
                     }
                 }
             }
-            for (int i=0;i<map.stones().size();i++) {
+            if (f.access()==SkyAccess.TEMPLE) for (int i=0;i<map.stones().size();i++) {
                 var p=map.stones().get(i).subtract(camera);
                 if (p.lengthSqr()>48*48) continue;
                 var stone=new SkyView.Halo(pose,buf,p.add(0,.06,0));
@@ -736,8 +756,7 @@ public final class SkyBattleView {
                 }
             }
             // Crystal hit / activation expanding 3D shockwave pulses (12 ticks).
-            while (!PULSES.isEmpty() && now-PULSES.peekFirst().startTick()>12) PULSES.pollFirst();
-            for (var pulse : PULSES) {
+            for (var pulse : pulses) {
                 double age=(now-pulse.startTick())+partial;
                 if (age<0 || age>12) continue;
                 double t=reduced ? .55 : age/12.0;

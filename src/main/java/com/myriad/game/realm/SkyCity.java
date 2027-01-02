@@ -258,20 +258,15 @@ public final class SkyCity {
     }
 
     /** Start bottom-to-top progressive installation for smooth live-match arrival without single-tick stutter. */
-    public boolean beginProgressive() throws IOException {
+    boolean beginProgressive(java.util.function.Predicate<RealmTerrain.Cell> batch) throws IOException {
         if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
             return false;
-        if (!masonry.beginProgressive()) return false;
+        if (!masonry.beginProgressive(batch)) return false;
         owned = true;
         return true;
     }
 
-    public float buildProgress() { return masonry.progress(); }
-    public BlockPos lastPlacedPos() { return masonry.lastPlacedPos(); }
-
-    public RealmTerrain.Step stepProgressive(int budget) {
-        return masonry.stepProgressive(budget);
-    }
+    RealmTerrain terrain() { return masonry; }
 
     public boolean install() throws IOException {
         if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
