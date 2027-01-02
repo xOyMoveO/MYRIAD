@@ -289,6 +289,7 @@ public final class TutorialScreen extends Screen {
         g.disableScissor();
 
         if (maxScroll > 0) {
+            LobbyTheme.scrollCue(g, font, rightColX + 3, rightColX + rightColW - 6, viewBottom, scroll, maxScroll);
             LobbyTheme.scrollbar(g, rightColX + rightColW - 6, viewTop + 1, viewH - 2, scroll, maxScroll, viewH);
         }
 
@@ -477,16 +478,16 @@ public final class TutorialScreen extends Screen {
     }
 
     private List<Section> buildSections(int index) {
-        String kLobby = keyLabel(MyriadClient.KEY_LOBBY, "H");
-        String kInfo = keyLabel(MyriadClient.KEY_INFO, "C");
-        String kShop = keyLabel(MyriadClient.KEY_SHOP, "P");
-        String kPotion = keyLabel(MyriadClient.KEY_SUPPLY_POTION, "Z");
-        String kVision = keyLabel(MyriadClient.KEY_SUPPLY_VISION, "X");
-        String kTrap = keyLabel(MyriadClient.KEY_SUPPLY_TRAP, "G");
-        String kRecall = keyLabel(MyriadClient.KEY_RECALL, "B");
-        String kSignal = keyLabel(MyriadClient.KEY_SIGNAL, "鼠标中键");
-        String kRecap = keyLabel(MyriadClient.KEY_DEATH_RECAP, "J");
-        String kInspect = keyLabel(MyriadClient.KEY_INSPECT, "V");
+        String kLobby = keyTag(keyLabel(MyriadClient.KEY_LOBBY, "H"));
+        String kInfo = keyTag(keyLabel(MyriadClient.KEY_INFO, "C"));
+        String kShop = keyTag(keyLabel(MyriadClient.KEY_SHOP, "P"));
+        String kPotion = keyTag(keyLabel(MyriadClient.KEY_SUPPLY_POTION, "Z"));
+        String kVision = keyTag(keyLabel(MyriadClient.KEY_SUPPLY_VISION, "X"));
+        String kTrap = keyTag(keyLabel(MyriadClient.KEY_SUPPLY_TRAP, "G"));
+        String kRecall = keyTag(keyLabel(MyriadClient.KEY_RECALL, "B"));
+        String kSignal = keyTag(keyLabel(MyriadClient.KEY_SIGNAL, "鼠标中键"));
+        String kRecap = keyTag(keyLabel(MyriadClient.KEY_DEATH_RECAP, "J"));
+        String kInspect = keyTag(keyLabel(MyriadClient.KEY_INSPECT, "V"));
 
         List<Section> list = new ArrayList<>();
         switch (index) {
@@ -562,20 +563,28 @@ public final class TutorialScreen extends Screen {
         return list;
     }
 
+    private static String keyTag(String key) {
+        return key == null || key.isBlank() ? "" : "「" + key + "」";
+    }
+
+    private int lineStep() { return font.lineHeight + 3; }
+
     private List<FormattedCharSequence> lines(Component body, int width) {
         var result = new java.util.ArrayList<FormattedCharSequence>();
-        for (var phrase : body.getString().split("(?<=[。！？])|(?<=[.!?]) +")) {
-            result.addAll(SkillTextFormatter.wrapFormatted(font, phrase, width, LobbyTheme.TEXT));
+        for (var para : body.getString().split("\\n+")) {
+            String trimmed = para.trim();
+            if (!trimmed.isEmpty()) result.addAll(SkillTextFormatter.wrapFormatted(font, trimmed, width, LobbyTheme.TEXT));
         }
         return result;
     }
 
     private int measureSections(List<Section> sections, int contentW) {
         int h = 4;
+        int step = lineStep();
         for (Section s : sections) {
-            int innerW = s.tip ? Math.max(40, contentW - 12) : Math.max(40, contentW - 4);
+            int innerW = s.tip ? Math.max(40, contentW - 14) : Math.max(40, contentW - 6);
             List<FormattedCharSequence> lines = lines(s.body, innerW);
-            h += (s.tip ? 15 : 12) + lines.size() * 10 + (s.tip ? 8 : 6);
+            h += (s.tip ? 18 : 15) + lines.size() * step + (s.tip ? 10 : 8);
         }
         return h;
     }
@@ -583,32 +592,33 @@ public final class TutorialScreen extends Screen {
     private boolean visible(int y) { return y >= textTop && y + font.lineHeight <= textBottom; }
 
     private int drawSection(GuiGraphicsExtractor g, int x, int y, int w, Section s) {
+        int step = lineStep();
         if (s.tip) {
-            int innerW = Math.max(40, w - 12);
+            int innerW = Math.max(40, w - 14);
             List<FormattedCharSequence> lines = lines(s.body, innerW);
-            int boxH = 15 + lines.size() * 10 + 4;
+            int boxH = 18 + lines.size() * step + 5;
             g.fill(x, y, x + w, y + boxH, 0xCC0D2329);
             g.fill(x, y, x + 2, y + boxH, LobbyTheme.JADE);
             g.outline(x, y, w, boxH, 0x6688D9BE);
-            if (visible(y+4)) g.text(font, s.heading, x + 6, y + 4, LobbyTheme.JADE);
-            int ty = y + 15;
+            if (visible(y+5)) g.text(font, s.heading, x + 7, y + 5, LobbyTheme.JADE);
+            int ty = y + 18;
             for (var line : lines) {
-                if (visible(ty)) g.text(font, line, x + 6, ty, LobbyTheme.TEXT);
-                ty += 10;
+                if (visible(ty)) g.text(font, line, x + 7, ty, LobbyTheme.TEXT);
+                ty += step;
             }
-            return y + boxH + 4;
+            return y + boxH + 5;
         }
         // Section heading with gold diamond accent
-        g.fill(x, y + 2, x + 3, y + 8, LobbyTheme.GOLD);
-        if (visible(y+1)) g.text(font, s.heading, x + 7, y + 1, LobbyTheme.GOLD);
-        int ty = y + 12;
-        List<FormattedCharSequence> lines = lines(s.body, Math.max(40, w - 4));
+        g.fill(x, y + 3, x + 3, y + 9, LobbyTheme.GOLD);
+        if (visible(y+2)) g.text(font, s.heading, x + 7, y + 2, LobbyTheme.GOLD);
+        int ty = y + 15;
+        List<FormattedCharSequence> lines = lines(s.body, Math.max(40, w - 6));
         for (var line : lines) {
-            if (visible(ty)) g.text(font, line, x + 2, ty, LobbyTheme.TEXT);
-            ty += 10;
+            if (visible(ty)) g.text(font, line, x + 3, ty, LobbyTheme.TEXT);
+            ty += step;
         }
-        g.fill(x, ty + 2, x + w, ty + 3, 0x35C4A068);
-        return ty + 6;
+        g.fill(x, ty + 3, x + w, ty + 4, 0x35C4A068);
+        return ty + 8;
     }
 
     public static String keyLabel(KeyMapping binding, String fallback) {

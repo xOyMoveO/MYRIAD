@@ -836,8 +836,7 @@ public final class ClientOptionsScreen extends PanelScreen {
 
     private int previewLine(GuiGraphicsExtractor g, Component line, int x, int y, int w, int color) {
         float scale = descriptionScale() / 100f;
-        var lines = font.split(SkillTextFormatter.paragraph(line, color),
-                Math.max(1, (int) (w / scale)));
+        var lines = SkillTextFormatter.wrapComponent(font, line, Math.max(1, (int) (w / scale)), color);
         g.pose().pushMatrix().translate(x, y).scale(scale, scale);
         int py = 0;
         for (var part : lines) {
@@ -847,13 +846,31 @@ public final class ClientOptionsScreen extends PanelScreen {
         g.pose().popMatrix();
         return y + Math.round(py * scale) + 4;
     }
+
+    private int previewCallout(GuiGraphicsExtractor g, Component line, int x, int y, int w, int color, int bg) {
+        float scale = descriptionScale() / 100f;
+        var lines = SkillTextFormatter.wrapComponent(font, line, Math.max(1, (int) ((w - 10) / scale)), color);
+        int boxH = Math.round(lines.size() * (font.lineHeight + 3) * scale) + 4;
+        g.fill(x, y, x + w, y + boxH, bg);
+        g.fill(x, y, x + 2, y + boxH, color);
+        g.pose().pushMatrix().translate(x + 6, y + 3).scale(scale, scale);
+        int py = 0;
+        for (var part : lines) {
+            g.text(font, part, 0, py, color, false);
+            py += font.lineHeight + 3;
+        }
+        g.pose().popMatrix();
+        return y + boxH + 5;
+    }
     private void drawPreview(GuiGraphicsExtractor g, int x, int y, int w, int h) {
         var row = selected;
         if (row == null) return;
         var key = row.option();
         boolean audio = key != null && SettingsAudio.CHANNELS.contains(key);
         int tx = x + 10, tw = w - 20;
-        int limit = y + h - (audio ? 55 : 31);
+        boolean showTip = draft.on(KEY_HINTS);
+        int tipSpace = showTip ? 20 : 0;
+        int limit = y + h - (audio ? 55 : 14) - tipSpace;
         int muted = contrast() ? TEXT : MUTED;
         Astral.icon(g, audio ? "music" : "settings", tx, y + 7, 12);
         PolishDraw.text(g, label(row), tx + 16, y + 9, tw - 20, GOLD);
@@ -899,19 +916,24 @@ public final class ClientOptionsScreen extends PanelScreen {
             }
         }
         line = previewLine(g, Component.translatable(row.hint()), tx, line, tw, muted);
-        if (audio) line = previewLine(g, t("master"), tx, line, tw, GOLD);
-        if (row.group() == SOCIAL) line = previewLine(g, t("readonlyMatch"), tx, line, tw, GOLD);
-        if (row.group() == GRAPHICS || !row.hero().isEmpty()) line = previewLine(g, t("cost"), tx, line, tw, GOLD);
+        if (audio) line = previewCallout(g, t("master"), tx, line, tw, GOLD, 0x552A2112);
+        if (row.group() == SOCIAL) line = previewCallout(g, t("readonlyMatch"), tx, line, tw, GOLD, 0x552A2112);
+        if (row.group() == GRAPHICS || !row.hero().isEmpty()) line = previewCallout(g, t("cost"), tx, line, tw, GOLD, 0x552A2112);
         var reason = restriction(row);
-        if (reason != null) line = previewLine(g, reason, tx, line, tw, DANGER);
-        if (draft.on(KEY_HINTS)) line = previewLine(g, t("tip"), tx, line, tw, muted);
+        if (reason != null) line = previewCallout(g, reason, tx, line, tw, DANGER, 0x552E1418);
         g.disableScissor();
         detailLimit = Math.max(0, line + detailScroll - limit);
         detailScroll = Math.min(detailLimit, detailScroll);
         if (detailLimit > 0) {
+            com.myriad.client.gui.lobby.LobbyTheme.scrollCue(g, font, tx, tx + tw, limit, detailScroll, detailLimit);
             int thumb = Math.max(10, (limit - start) * (limit - start) / (limit - start + detailLimit));
             int y1 = start + (limit - start - thumb) * detailScroll / detailLimit;
             g.fill(x + w - 6, y1, x + w - 4, y1 + thumb, GOLD);
+        }
+        if (showTip) {
+            int tipY = limit + 4;
+            g.fill(tx, tipY, tx + tw, tipY + 1, RULE);
+            PolishDraw.text(g, t("tip"), tx, tipY + 5, tw, muted);
         }
     }
 

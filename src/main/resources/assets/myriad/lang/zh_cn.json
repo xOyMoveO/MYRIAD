@@ -3943,6 +3943,7 @@
   "archive.myriad.queuePanel": "返回大厅排队",
   "archive.myriad.hostOnly": "服主当前指定 %s，此模式暂未开放。",
   "archive.myriad.leaveSpectate": "请先退出观战，再进入训练场。",
+  "archive.myriad.detail.1v1": "三局两胜 · 回合重配构筑",
   "archive.myriad.detail.3v3": "单路推进 · 每边一至三人",
   "archive.myriad.detail.5v5": "三路推进 · 10 名玩家全员确认后进入选角",
   "archive.myriad.detail.training": "训练时保留房间席位",

@@ -193,48 +193,57 @@ public final class PolishButton extends Button {
             int inset = Math.min(7, w / 12);
             visual.mark(g, x+inset, y, w-inset, h, now, reduced);
             var status = visual.hasDetail() ? detail() : message;
-            if (w >= 28) centered(g, status, x + 13 + inset, cy, w - 18 - inset, color);
+            if (w >= 28) {
+                com.myriad.client.hud.TermHints.suppressBegin();
+                try { centered(g, status, x + 13 + inset, cy, w - 18 - inset, color); }
+                finally { com.myriad.client.hud.TermHints.suppressEnd(); }
+            }
             return;
         }
-        if (fitLabel) {
-            Astral.label(g, message, cx, cy - (kind == Kind.TAB ? 1 : 0), w - 5, 1, color);
-            return;
-        }
-        switch (kind) {
-            case ICON -> {
-                int size = Math.min(w, h) * 3 / 5;
-                if (icon != null && Astral.hasTexture("icons/" + icon)) {
-                    Astral.icon(g, icon, cx - size / 2, cy - size / 2, size);
-                    if (!active) g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0x9907162a);
-                } else {
-                    centered(g, message, x + 3, cy, w - 6, color);
+        com.myriad.client.hud.TermHints.suppressBegin();
+        try {
+            if (fitLabel) {
+                Astral.label(g, message, cx, cy - (kind == Kind.TAB ? 1 : 0), w - 5, 1, color);
+                return;
+            }
+            switch (kind) {
+                case ICON -> {
+                    int size = Math.min(w, h) * 3 / 5;
+                    if (icon != null && Astral.hasTexture("icons/" + icon)) {
+                        Astral.icon(g, icon, cx - size / 2, cy - size / 2, size);
+                        if (!active) g.fill(x + 2, y + 2, x + w - 2, y + h - 2, 0x9907162a);
+                    } else {
+                        centered(g, message, x + 3, cy, w - 6, color);
+                    }
                 }
-            }
-            case TAB -> {
-                centered(g, message, x + 5, cy - 1, w - 10, color);
-            }
-            case ROW -> {
-                if (w > 16) diamond(g, x + 8, cy, selected ? JADE : MUTED, selected);
-                text(g, message, x + 15, cy - 4, w - 20, selected ? JADE : color);
-            }
-            case TOGGLE -> {
-                text(g, message, x + 6, cy - 4, w - 36, color);
-                if (w >= 32 && h >= 14) {
-                    int left = x + w - 26;
-                    ButtonSkin.draw(g, ButtonSkin.Face.COMPACT,left,cy-5,20,10,active,hover,false,false,false);
-                    g.fill(left+3,cy-1,left+17,cy+1,selected ? JADE : MUTED);
-                    int thumb = left + 4 + Math.round(12 * selectedLevel);
-                    diamond(g, thumb, cy, active && selected ? GOLD : color, true);
+                case TAB -> {
+                    centered(g, message, x + 5, cy - 1, w - 10, color);
                 }
-            }
-            case DROPDOWN -> {
-                text(g, message, x + 6, cy - 4, w - 20, color);
-                if (w > 18) for (int i = 0; i < 3; i++) {
-                    g.fill(x + w - 11 + i, cy - 1 + i, x + w - 6 - i, cy + i, JADE);
+                case ROW -> {
+                    if (w > 16) diamond(g, x + 8, cy, selected ? JADE : MUTED, selected);
+                    text(g, message, x + 15, cy - 4, w - 20, selected ? JADE : color);
                 }
+                case TOGGLE -> {
+                    text(g, message, x + 6, cy - 4, w - 36, color);
+                    if (w >= 32 && h >= 14) {
+                        int left = x + w - 26;
+                        ButtonSkin.draw(g, ButtonSkin.Face.COMPACT,left,cy-5,20,10,active,hover,false,false,false);
+                        g.fill(left+3,cy-1,left+17,cy+1,selected ? JADE : MUTED);
+                        int thumb = left + 4 + Math.round(12 * selectedLevel);
+                        diamond(g, thumb, cy, active && selected ? GOLD : color, true);
+                    }
+                }
+                case DROPDOWN -> {
+                    text(g, message, x + 6, cy - 4, w - 20, color);
+                    if (w > 18) for (int i = 0; i < 3; i++) {
+                        g.fill(x + w - 11 + i, cy - 1 + i, x + w - 6 - i, cy + i, JADE);
+                    }
+                }
+                case CARD -> drawCard(g, x, y, w, h, color);
+                default -> ButtonSkin.caption(g, surface, mark, message,x,y,w,h,color);
             }
-            case CARD -> drawCard(g, x, y, w, h, color);
-            default -> ButtonSkin.caption(g, surface, mark, message,x,y,w,h,color);
+        } finally {
+            com.myriad.client.hud.TermHints.suppressEnd();
         }
     }
 

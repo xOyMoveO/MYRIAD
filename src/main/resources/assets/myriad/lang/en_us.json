@@ -3999,6 +3999,7 @@
   "archive.myriad.queuePanel": "Back to lobby queue",
   "archive.myriad.hostOnly": "The host has selected %s. This mode is closed.",
   "archive.myriad.leaveSpectate": "Stop spectating before entering training.",
+  "archive.myriad.detail.1v1": "Best of 3 · Per-round build",
   "archive.myriad.detail.3v3": "Single lane · One to three per side",
   "archive.myriad.detail.5v5": "Three lanes · Draft begins when all 10 players confirm",
   "archive.myriad.detail.training": "Keep your room seat while training",

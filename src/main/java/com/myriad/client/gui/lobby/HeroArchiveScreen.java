@@ -479,8 +479,8 @@ public final class HeroArchiveScreen extends PanelScreen {
 
     private void storyBlock(String text, int color, int accent, int bg) {
         if (text == null || text.isBlank()) return;
-        for (var row : font.split(Astral.body(Component.literal(text.trim())), storyWidth()))
-            content.add(new Row(row, color, accent, bg));
+        for (String line : SkillTextFormatter.wrapPlain(font, text.trim(), storyWidth()))
+            content.add(new Row(Astral.body(Component.literal(line)).getVisualOrderText(), color, accent, bg));
     }
 
     private void storyParagraphs(String text) {
@@ -490,8 +490,8 @@ public final class HeroArchiveScreen extends PanelScreen {
         for (int i = 0; i < paragraphs.length; i++) {
             String p = paragraphs[i].trim();
             if (p.isEmpty()) continue;
-            for (var row : font.split(formatStoryParagraph(p), maxW))
-                content.add(new Row(row, 0xFFFFFFFF, 0x774F7A94, 0x520B1A28));
+            for (String line : SkillTextFormatter.wrapPlain(font, p, maxW))
+                content.add(new Row(formatStoryParagraph(line).getVisualOrderText(), 0xFFFFFFFF, 0x774F7A94, 0x520B1A28));
             if (i + 1 < paragraphs.length) storyGap();
         }
     }
@@ -703,9 +703,9 @@ public final class HeroArchiveScreen extends PanelScreen {
             diagramAt = content.size();
             diagramHeight = u(diagram.height());
         }
-        lines(label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive"), JADE);
-        if(a.isPassive())lines(SkillComparison.t("passive",1+3*(rank-1)),JADE);
-        lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
+        var ruleLine = label(FirstGroupSkills.opposite(skill) < 0 ? "both" : "exclusive").copy();
+        if (a.isPassive()) ruleLine.append("  ·  ").append(SkillComparison.t("passive", 1 + 3 * (rank - 1)));
+        lines(ruleLine, JADE);
         richLines(SkillComparison.t("use", SkillTooltipDescriptions.previewSummary(a)).getString(),
                 SkillTextFormatter.BASE_TEXT, GOLD, 0x990C1D2A, true);
         for (var resource : costs(a, rank)) {
@@ -732,6 +732,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             if(!SkillTooltipDescriptions.previewLimit(a,rank).isBlank())lines(SkillComparison.t("limits"),0xffffa595);
         }
         fieldRich(a, "limit", current, SkillTextFormatter.CAUTION_TEXT, SkillTextFormatter.CAUTION, 0x522E1E0F);
+        lines(current ? label("matchBasis", loadout.level()) : label("basis"), MUTED);
     }
 
     record Cost(String bodyKey, float mana, int cooldownTicks) {
@@ -1013,6 +1014,7 @@ public final class HeroArchiveScreen extends PanelScreen {
             y += lineHeight;
         }
         g.disableScissor();
+        LobbyTheme.scrollCue(g, font, left + 5, right - 6, bottom - 5, Math.round(smoothScroll), maximum);
         LobbyTheme.scrollbar(g, right - 5, bodyY, bottom - bodyY - 6, Math.round(smoothScroll), maximum, bottom - bodyY - 6);
         g.pose().popMatrix();
         super.extractRenderState(g, mx, my, partial);

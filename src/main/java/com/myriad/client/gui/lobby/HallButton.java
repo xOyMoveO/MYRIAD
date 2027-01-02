@@ -47,8 +47,13 @@ class HallButton extends Button {
         backdrop(g,ButtonSkin.fitFace(ButtonSkin.action(getMessage(),selected),
                 getWidth(),getHeight(),Minecraft.getInstance().font.width(getMessage())),false);
         int y = getY();
-        Astral.label(g, Astral.body(getMessage()), getX() + getWidth() / 2, y + getHeight() / 2,
-                getWidth() - Math.min(getWidth() / 4, getHeight()), Math.max(1f, getHeight() / 18f),
-                !active ? Astral.MUTED : isHoveredOrFocused() || selected ? Astral.GOLD : Astral.WHITE);
+        com.myriad.client.hud.TermHints.suppressBegin();
+        try {
+            Astral.label(g, Astral.body(getMessage()), getX() + getWidth() / 2, y + getHeight() / 2,
+                    getWidth() - Math.min(getWidth() / 4, getHeight()), Math.max(1f, getHeight() / 18f),
+                    !active ? Astral.MUTED : isHoveredOrFocused() || selected ? Astral.GOLD : Astral.WHITE);
+        } finally {
+            com.myriad.client.hud.TermHints.suppressEnd();
+        }
     }
 }
