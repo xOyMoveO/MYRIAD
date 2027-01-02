@@ -225,6 +225,35 @@ public final class SkillTextFormatter {
         return out;
     }
 
+    /**
+     * Wrap a Component using CJK Kinsoku rules when it carries no custom inline styling.
+     * Prevents punctuation like "、" or "。" from starting a new line in narrow detail panes.
+     */
+    public static List<net.minecraft.util.FormattedCharSequence> wrapComponent(
+            net.minecraft.client.gui.Font font, Component text, int maxWidth, int baseColor) {
+        int limit = Math.max(1, maxWidth);
+        if (!text.getStyle().isEmpty() || !text.getSiblings().isEmpty()) return font.split(text, limit);
+        String value = text.getString();
+        if (value.isEmpty() || value.indexOf('§') >= 0) return font.split(text, limit);
+        if (text.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tr) {
+            for (Object arg : tr.getArgs()) if (arg instanceof Component) return font.split(text, limit);
+        }
+        boolean highlight = value.length() >= 16;
+        Style plain = Style.EMPTY.withColor(baseColor);
+        List<net.minecraft.util.FormattedCharSequence> out = new ArrayList<>();
+        for (String para : value.split("\n", -1)) {
+            if (para.isEmpty()) {
+                out.add(net.minecraft.util.FormattedCharSequence.EMPTY);
+                continue;
+            }
+            for (String line : wrapPlain(font, para, limit)) {
+                out.add((highlight ? format(line, baseColor) : Component.literal(line).withStyle(plain))
+                        .getVisualOrderText());
+            }
+        }
+        return out;
+    }
+
     private static boolean sentenceEnd(String text, int i) {
         char c = text.charAt(i);
         if ("。！？!?".indexOf(c) >= 0) return true;

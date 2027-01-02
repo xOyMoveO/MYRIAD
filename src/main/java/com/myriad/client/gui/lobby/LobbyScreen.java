@@ -355,6 +355,8 @@ public final class LobbyScreen extends PanelScreen {
         }
         g.fillGradient(0,foot-64,width,height,0x00051427,0xf8051427);
         var role=label(AiHeroPool.roleOf(hero).name()).copy().append("  ·  ").append(label(HeroFilters.difficulty(hero)));
+        int badgeW = Math.min(area, font.width(role) + 14);
+        g.fill(center - badgeW / 2, foot - 33, center + badgeW / 2, foot - 21, 0x99061322);
         Astral.label(g,role,center,foot-27,area,1f,Astral.JADE);
     }
 
@@ -542,14 +544,15 @@ public final class LobbyScreen extends PanelScreen {
         }
         @Override public void onClose() { minecraft.gui.setScreen(parent); }
         @Override protected void buildPanel() {
-            int size=Math.min(238,Math.min((width-32)/3,height-110));
-            int x=(width-size*3-12)/2,y=(height-size-36)/2;
+            int size=Math.min(238,Math.min((width-32)/3,height-120));
+            int x=(width-size*3-12)/2,y=(height-size-46)/2;
             var modes=List.of("1v1","3v3","5v5");
             for (int i=0;i<3;i++) {
                 int left=x+(size+6)*i;
                 String mode=modes.get(i);
                 var image=Identifier.parse("myriad:textures/gui/lobby/mode_"+(i==1?"battle":mode)+".png");
-                place(mode,new HallButton(left,y,size,size+28,modeName(mode),false,()->{
+                var sub = Component.translatable("archive.myriad.detail." + mode);
+                place(mode,new HallButton(left,y,size,size+38,modeName(mode),false,()->{
                     Modes.this.selected=mode; switched=MenuMotion.nowMs();
                 }) {
                     @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float dt) {
@@ -563,12 +566,14 @@ public final class LobbyScreen extends PanelScreen {
                             int half=(int)((size-10)*.5f*MenuMotion.openProgress(switched));
                             g.fill(left+size/2-half,y+size-4,left+size/2+half,y+size-2,Astral.JADE);
                         }
-                        Astral.label(g,modeName(mode),left+size/2,y+size+11,size-8,1.1f,
+                        Astral.label(g,modeName(mode),left+size/2,y+size+10,size-8,1.08f,
                                 chosen?Astral.JADE:active?Astral.GOLD:Astral.MUTED);
+                        Astral.label(g,Astral.body(sub),left+size/2,y+size+25,size-10,0.88f,
+                                active?Astral.WHITE:Astral.MUTED);
                     }
                 }).active=i!=2;
             }
-            int bar=y+size+35;
+            int bar=y+size+45;
             place("back",ui.button(x,bar,size,21,label("back"),Kind.SECONDARY,this::onClose));
             place("use",ui.button(width-x-size,bar,size,21,RoomClient.t("confirmMode"),Kind.PRIMARY,
                     ()->{RoomClient.mode=selected;onClose();}));
@@ -576,8 +581,8 @@ public final class LobbyScreen extends PanelScreen {
         }
         @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float dt) {
             art.draw(g,width,height,PageArt.Theme.LOBBY);
-            int size=Math.min(238,Math.min((width-32)/3,height-110));
-            Astral.label(g,title,width/2,(height-size-36)/2-18,width-16,1.4f,Astral.GOLD);
+            int size=Math.min(238,Math.min((width-32)/3,height-120));
+            Astral.label(g,title,width/2,(height-size-46)/2-18,width-16,1.4f,Astral.GOLD);
             super.extractRenderState(g,mx,my,dt);
         }
     }

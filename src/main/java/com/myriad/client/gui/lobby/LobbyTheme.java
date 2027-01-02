@@ -156,6 +156,13 @@ public final class LobbyTheme {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, knob, kx, y, 12, 12);
     }
 
+    /** Soft bottom fade + chevron hint when a scrollable reading pane has more content below. */
+    public static void scrollCue(GuiGraphicsExtractor g, Font font, int left, int right, int bottom, int scroll, int max) {
+        if (max <= 0 || scroll >= max || right - left < 24) return;
+        g.fillGradient(left, bottom - 12, right, bottom, 0x00071322, 0xD8071322);
+        g.text(font, "▾", right - 10, bottom - 9, GOLD, false);
+    }
+
     public static void sliderTrack(GuiGraphicsExtractor g, int x, int y, int w, int h, double ratio) {
         g.blitSprite(RenderPipelines.GUI_TEXTURED, SLIDER_TRACK, x, y, w, h);
         int fillW = Math.clamp((int) Math.round((w - 4) * ratio), 0, Math.max(0, w - 4));

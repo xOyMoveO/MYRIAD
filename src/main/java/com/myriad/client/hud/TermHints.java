@@ -212,7 +212,13 @@ public final class TermHints {
     private static int anchorX, anchorY, mouseX, mouseY;
     private static String hit, label;
     private static int panelTop, panelBottom, panelLeft, panelRight;
+    private static final Set<String> UNDERLINED = new HashSet<>();
+    private static int suppressed;
     public static String hoveredKey() { return hit; }
+
+    /** Suppress term underlines while rendering ordinary action buttons. */
+    public static void suppressBegin() { suppressed++; }
+    public static void suppressEnd() { if (suppressed > 0) suppressed--; }
 
     /** An opaque popover hides terms from the panel behind it. */
     public static void occlude(int x, int y, int width, int height) {
@@ -243,6 +249,8 @@ public final class TermHints {
         mouseX = x;
         mouseY = y;
         hit = null;
+        UNDERLINED.clear();
+        suppressed = 0;
         return true;
     }
 
@@ -272,7 +280,7 @@ public final class TermHints {
 
     public static FormattedCharSequence mark(GuiGraphicsExtractor g, Font font, FormattedCharSequence line,
                                               int x, int y, int color) {
-        if (g != active || line == null || (color >>> 24) < 64) return line;
+        if (g != active || suppressed > 0 || line == null || (color >>> 24) < 64) return line;
         var pose = g.pose();
         if (pose.m00() <= 0 || pose.m11() <= 0 || pose.m01() != 0 || pose.m10() != 0) return line;
         var plain = new StringBuilder();
@@ -302,11 +310,17 @@ public final class TermHints {
         int[] accents = new int[plain.length()];
         for (var matches : spans) {
             boolean hover = cursor >= matches.start() && cursor < matches.end();
+            String matched = plain.substring(matches.start(), matches.end());
+            String termKey = key(matched);
             if (hover) {
-                label = plain.substring(matches.start(), matches.end());
-                hit = key(label);
+                label = matched;
+                hit = termKey;
             }
-            Arrays.fill(accents, matches.start(), matches.end(), hover ? 2 : 1);
+            if (hover) {
+                Arrays.fill(accents, matches.start(), matches.end(), 2);
+            } else if (termKey != null && UNDERLINED.add(termKey)) {
+                Arrays.fill(accents, matches.start(), matches.end(), 1);
+            }
         }
         return sink -> {
             int[] offset = {0};

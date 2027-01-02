@@ -57,6 +57,10 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
     }
 
     private static String seconds(int ticks) { return AbilityFormulaText.amount(ticks / 20.0); }
+    /** Fixed one-decimal format keeps live countdown width stable so trailing units never jitter. */
+    private static String liveSeconds(int ticks) {
+        return String.format(java.util.Locale.ROOT, "%.1f", Math.max(0, ticks) / 20.0);
+    }
 
     public static String passiveStatus(int rank, int level) {
         if (rank == 0) return label("passive_offer", FirstGroupSkills.passiveRank(level));
@@ -140,7 +144,7 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
         if (skill instanceof RainbowShell && shotForm != ShotForm.NORMAL) {
             summary = label("mode" + yike.mode());
             costs = mana(skill, data, rank, preview);
-            timer = label("next_shot", seconds(yike.nextShot()));
+            timer = label("next_shot", liveSeconds(yike.nextShot()));
             entries.add(new SkillTooltipDescriptions.MetricLine(
                     SkillTooltipDescriptions.MetricKind.STAT, label("shells", yike.shells()), ""));
             entries.add(new SkillTooltipDescriptions.MetricLine(
@@ -149,12 +153,12 @@ public record SkillHoverDetails(String name, String group, String rank, boolean 
             String metricId = shuo ? id + "." + variant : id;
             if (recast > 0) {
                 costs = label("second");
-                timer = label("recast_time", seconds(recast));
+                timer = label("recast_time", liveSeconds(recast));
             } else if (!skill.isPassive()) {
                 costs = mana(skill, data, rank, preview) + " · " + cooldown(skill, data, rank, preview);
                 if (!preview && assigned && !(data.training() && data.noCooldown())) {
                     int remaining = ClientDataHolder.cooldownTicks(skill.slot());
-                    if (remaining > 0) timer = label("left", seconds(remaining));
+                    if (remaining > 0) timer = label("left", liveSeconds(remaining));
                 }
             }
             if (recast == 0 || shuo) {

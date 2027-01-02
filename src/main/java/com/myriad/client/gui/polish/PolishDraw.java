@@ -85,14 +85,13 @@ public final class PolishDraw {
         var owner = Minecraft.getInstance().gui.screen();
         float scale = owner instanceof PanelScreen && !(owner instanceof com.myriad.client.gui.ClientOptionsScreen)
                 ? com.myriad.client.state.ClientPreferences.Option.TEXT_SCALE.value() / 100f : 1f;
-        int stride = font.lineHeight + 2;
+        int stride = font.lineHeight + 3;
         int foreground = color == MUTED && contrast() ? TEXT : color;
-        message = SkillTextFormatter.paragraph(message, foreground);
-        // Retain all previously visible lines in fixed-height notices.
-        var lines = font.split(message, Math.max(1, (int) (w / scale)));
-        if (scale > 1 && (lines.size() * stride - 2) * scale > h) {
+        // Retain all previously visible lines in fixed-height notices, with CJK Kinsoku line breaks.
+        var lines = SkillTextFormatter.wrapComponent(font, message, Math.max(1, (int) (w / scale)), foreground);
+        if (scale > 1 && (lines.size() * stride - 3) * scale > h) {
             scale = 1;
-            lines = font.split(message, w);
+            lines = SkillTextFormatter.wrapComponent(font, message, w, foreground);
         }
         if (scale != 1) g.pose().pushMatrix().translate(x, y).scale(scale, scale).translate(-x, -y);
         for (int i = 0; i < lines.size() && (i * stride + font.lineHeight) * scale <= h; i++) {
