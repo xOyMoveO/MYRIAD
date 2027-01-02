@@ -28,6 +28,14 @@ public final class OffbeatStepSkill extends KehengSkill {
         return AbilityRuntime.effectiveCooldownTicks(p,d,FirstGroupSkills.node("keheng",3)
                 .getCooldownTicks(d.skillLevel("keheng_cuopaibu")));
     }
+    static void refill(Cast c) {
+        var state = KehengState.of(c.player);
+        state.charges = 2;
+        state.nextCharge = state.nextBlink = 0;
+        c.buff("g1_keheng_charges", state.charges);
+        c.buff("g1_keheng_recharge", 0);
+        c.buff("g1_keheng_period", 0);
+    }
     static void recharge(ServerPlayer p,KehengState s,long now){
         var data=PlayerDataProvider.get(p);
         if(s.charges<2 && now>=s.nextCharge){

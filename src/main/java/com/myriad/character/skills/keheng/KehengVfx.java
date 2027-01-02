@@ -10,6 +10,7 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 /** Chronometric textured layers in world space, separate from the finite physical needle body. */
 public final class KehengVfx {
+    static final int REWIND_PREVIEW = 91, REWIND_STRIKE = 92;
     public static final int THEME=11,TEAL=0x42D9BD,GOLD=0xF1C76B,WHITE=0xF2F6EA,ECHO=0x8C7CA6;
     public static final int WARNING=300,NATURAL_END=200,INTERRUPTED_END=201,SHIELD_BREAK=202,SHIELD_EXPIRE=203,BASIC=210,
             HOVER_RING=211,GRAZE_FLASH=212,SHATTER_BURST=213,CALIBRATE_BEAM=214,NEEDLE_TIP=215,SHATTER_SPLASH=216;
@@ -21,9 +22,16 @@ public final class KehengVfx {
         static final RosterProjectileModels MODELS = RosterProjectileModels.load("keheng_projectiles_mesh.json");
     }
     private KehengVfx(){}
+    private static boolean rewindRibbon(AbilityVfxPayload p) {
+        return p.variant() == 6 && p.kind() == TRAIL && p.personal()
+                && (p.angle() == REWIND_PREVIEW || p.angle() == REWIND_STRIKE);
+    }
     public static boolean persistent(AbilityVfxPayload p){return p.theme()==THEME&&p.instance()>0&&(p.kind()==SEAL||p.kind()==CHARGE);}
     public static boolean replaces(AbilityVfxPayload incoming,AbilityVfxPayload old){
         if(incoming.theme()!=THEME||old.theme()!=THEME||incoming.owner()!=old.owner()||incoming.variant()!=old.variant())return false;
+        // All segments of one curve share a timestamp. Retire the old preview as a unit.
+        if (rewindRibbon(incoming) && rewindRibbon(old) && old.angle() == REWIND_PREVIEW)
+            return incoming.angle() == REWIND_STRIKE || incoming.started() != old.started();
         if(incoming.kind()==BURST&&(incoming.angle()==SHIELD_BREAK||incoming.angle()==SHIELD_EXPIRE))return old.kind()==SHIELD&&old.anchor()==incoming.anchor();
         return incoming.kind()==old.kind()&&incoming.anchor()==old.anchor()&&incoming.instance()==old.instance()
                 &&(persistent(incoming)||incoming.kind()==SHIELD||incoming.kind()==SEAL&&incoming.variant()==0);
@@ -236,6 +244,27 @@ public final class KehengVfx {
                 if(!reduced)motes(g,head.subtract(d.scale(.23)),s,up,.13,time,.42);
             }
             case TRAIL -> {
+                if (rewindRibbon(p)) {
+                    boolean active = p.angle() == REWIND_STRIKE;
+                    double light = active ? 1 - .65 * g.progress : .48;
+                    double length = at.distanceTo(end);
+                    if (length < 1e-4) {
+                        if (active) flat(g, at, r, phase, KEHENG_HD_RING, light);
+                        break;
+                    }
+                    // A continuous core connects the tapered ends of adjacent stream textures.
+                    var a = at.subtract(d.scale(.012));
+                    var b = end.add(d.scale(.012));
+                    g.line(a, b, up, active ? .085 : .045, active ? WHITE : TEAL, light);
+                    g.line(a, b, s, active ? .08 : .04, TEAL, light);
+                    strip(g, a, b, up, active ? .48 : .22, KEHENG_HD_STREAM, light);
+                    if (!reduced && active) {
+                        strip(g, a, b, s, .64 * (1 - g.progress), KEHENG_HD_VEIL, light * .7);
+                        if (length > .65 && age < 8)
+                            stamp(g, at.lerp(end, age / 8), s, up, .18, .22, KEHENG_HD_SPARK, light);
+                    }
+                    break;
+                }
                 if(p.angle()>=85&&p.angle()<=90){
                     afterimage(g,p,at,d,s);
                     break;

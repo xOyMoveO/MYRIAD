@@ -8,6 +8,8 @@ import com.myriad.character.ability.*;
 import com.myriad.character.skills.keheng.*;
 import com.myriad.combat.*;
 import com.myriad.player.*;
+import com.myriad.network.payload.AbilityVfxPayload;
+import java.util.function.BiConsumer;
 import com.myriad.registry.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -113,18 +115,26 @@ public final class KehengChecks {
     private static void point(Fixture f,double forward){f.p.setYRot(0);f.p.setXRot((float)Math.toDegrees(Math.atan2(f.p.getEyeHeight(),forward)));}
     static void wall(Fixture f,GameTestHelper h,int x,int y,int z){var pos=BlockPos.containing(f.origin).offset(x,y-1,z);f.blocks.putIfAbsent(pos,h.getLevel().getBlockState(pos));h.getLevel().setBlockAndUpdate(pos,Blocks.STONE.defaultBlockState());}
     static Fixture fixture(GameTestHelper h,int i){
+        return fixture(h, i, (player, effect) -> {});
+    }
+    static Fixture fixture(GameTestHelper h,int i,BiConsumer<ServerPlayer,AbilityVfxPayload> effects){
         var f=new Fixture();var floor=h.absolutePos(new BlockPos(-36+i%5*18,80,-36+i/5*24));
         for(int x=-5;x<=5;x++)for(int z=-5;z<=14;z++)for(int y=0;y<=6;y++){
             var pos=floor.offset(x,y,z);f.blocks.put(pos,h.getLevel().getBlockState(pos));h.getLevel().setBlockAndUpdate(pos,(y==0?Blocks.STONE:Blocks.AIR).defaultBlockState());}
-        f.origin=Vec3.atBottomCenterOf(floor.above());f.p=player(h,f.origin,"keheng",false);f.t=player(h,f.origin.add(0,0,2),"shuo",true);f.players.addAll(List.of(f.p,f.t));
+        f.origin=Vec3.atBottomCenterOf(floor.above());f.p=player(h,f.origin,"keheng",false,effects);f.t=player(h,f.origin.add(0,0,2),"shuo",true,effects);f.players.addAll(List.of(f.p,f.t));
         return f;
     }
-    private static ServerPlayer player(GameTestHelper h,Vec3 pos,String role,boolean add){
+    private static ServerPlayer player(GameTestHelper h,Vec3 pos,String role,boolean add,BiConsumer<ServerPlayer,AbilityVfxPayload> effects){
         var p=(ServerPlayer)h.makeMockServerPlayer(GameType.SURVIVAL);
         var connection=new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
         new io.netty.channel.embedded.EmbeddedChannel(connection);
         p.connection=new net.minecraft.server.network.ServerGamePacketListenerImpl(h.getLevel().getServer(),connection,p,
-                net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(),false)){@Override public void send(net.minecraft.network.protocol.Packet<?> packet){}};
+                net.minecraft.server.network.CommonListenerCookie.createInitial(p.getGameProfile(),false)){
+            @Override public void send(net.minecraft.network.protocol.Packet<?> packet) {
+                if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket custom
+                        && custom.payload() instanceof AbilityVfxPayload effect) effects.accept(p, effect);
+            }
+        };
         p.connection.handleAcceptPlayerLoad(new net.minecraft.network.protocol.game.ServerboundPlayerLoadedPacket());p.setNoGravity(true);p.setPos(pos);p.setYRot(0);p.setXRot(0);
         var d=PlayerDataProvider.get(p);d.setCharacterId(role);d.setLevel(20);d.setMana(700);d.setModMaxHealth(10000);d.setModHealthInitialized(true);p.setHealth(10000);
         p.getAttribute(ModAttributes.MAX_MANA).setBaseValue(700);p.getAttribute(ModAttributes.SPELL_POWER).setBaseValue(30);p.getAttribute(ModAttributes.MAGIC_RESISTANCE).setBaseValue(0);p.getAttribute(ModAttributes.PHYSICAL_DEFENSE).setBaseValue(0);

@@ -26,6 +26,13 @@ public final class ConstantStepSkill extends KehengSkill {
         if(d.getCooldown("keheng_hengbu")>0)return false;
         var c=AbilityRuntime.context(p,FirstGroupSkills.node("keheng",1));
         d.setCooldown(c.skill.getId(),AbilityRuntime.effectiveCooldownTicks(p,d,c.skill.getCooldownTicks(rank)));
+        var ranks = d.getSkillLevels();
+        for (int slot = 0; slot < 3; slot++) {
+            var skill = FirstGroupSkills.resolve(CharacterType.KEHENG, slot, ranks);
+            if (d.skillLevel(skill.getId()) <= 0) continue;
+            d.setCooldown(skill.getId(), 0);
+            if (skill instanceof OffbeatStepSkill) OffbeatStepSkill.refill(c);
+        }
         c.buff("g1_keheng_preview",7);
         WeaponPosePayload.play(p,WeaponPosePayload.Move.FIELD_SHIELD,7);
         var forward=Vec3.directionFromRotation(0,p.getYRot());

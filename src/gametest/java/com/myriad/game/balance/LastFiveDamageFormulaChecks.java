@@ -53,7 +53,7 @@ public final class LastFiveDamageFormulaChecks {
                 skill("keheng_chizhen", 5, magic(96.5, 268.5, 11, 1)),skill("keheng_cuopaibu", 5),
                 skill("keheng_chijie", 7, magic(29.9,59.9,2.6,5), magic(75.5,135.5,7,1)),
                 skill("keheng_suixing", 7, magic(69,123,6,3)),
-                skill("keheng_yimiao", 3),skill("keheng_zhongke", 3));
+                skill("keheng_yimiao", 3, magic(336,536,24,1)),skill("keheng_zhongke", 3));
         verifyRole(helper, CharacterType.YIKE, 65,
                 skill("yike_rainbow_mark", 5, magic(52.5, 108.5, 5, 1)),
                 skill("yike_steady_barrier", 5),
