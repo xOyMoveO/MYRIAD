@@ -83,11 +83,16 @@ public final class DeathEventSystem {
                 HeroRespawnSystem.protectWaitingPlayer(player);
                 return true;
             }
+            Entity cause=source.getEntity();
+            if (cause==null && source.is(DamageTypes.FALL)) {
+                var sky=GameManager.skyBattle();
+                if (sky!=null) cause=sky.fallSource(player);
+            }
             if (!matchVoid && BorrowedLife.interceptLethal(
-                    player, source, creditedKiller(player, source.getEntity()))) {
+                    player, source, creditedKiller(player, cause))) {
                 return true;
             }
-            if (!matchVoid && com.myriad.character.skills.huzuo.Solo.intercept(player, creditedKiller(player,source.getEntity()))) return true;
+            if (!matchVoid && com.myriad.character.skills.huzuo.Solo.intercept(player, creditedKiller(player,cause))) return true;
             com.myriad.character.skills.keheng.KehengVisuals.transition(player,false);
             com.myriad.character.skills.keheng.KehengTimeFields.death(player);
             if (com.myriad.game.duel.Duels.participant(player.getUUID())) {
@@ -100,7 +105,7 @@ public final class DeathEventSystem {
                 cancelled = true;
                 return cancelled;
             }
-            Entity deathKiller = creditedKiller(player, source.getEntity());
+            Entity deathKiller = creditedKiller(player, cause);
             if (deathKiller instanceof ServerPlayer killerPlayer && killerPlayer != player) {
                 AbilityRuntime.onHeroKilled(killerPlayer, player);
             }
@@ -131,7 +136,7 @@ public final class DeathEventSystem {
                 return cancelled;
             }
 
-            Entity credited = creditedKiller(player, source.getEntity());
+            Entity credited = creditedKiller(player, cause);
             if (matchVoid && manager != null) {
                 DeathRecaps.diedInVoid(player, source, manager.recordVoidDeath(player));
             } else {

@@ -3,6 +3,7 @@ package com.myriad.character.skills.qinuo;
 import com.myriad.character.ability.*;
 import com.myriad.character.ability.AbilityRuntime.Cast;
 import com.myriad.game.training.TrainingMode;
+import com.myriad.game.realm.SkyCity;
 import com.myriad.network.payload.WeaponPosePayload;
 import net.minecraft.world.phys.Vec3;
 
@@ -25,7 +26,7 @@ final class Formation extends QinuoRework.Art {
         var gun = s.guns[s.selected];
         if (!(gun.escort() || gun.placed()) || s.charges<1) return false;
         c.point=c.point(12);
-        return c.point!=null;
+        return c.point!=null && SkyCity.canMount(s.level,c.point);
     }
     @Override public void release(Cast c) {
         var s = QinuoState.of(c.player);
@@ -47,7 +48,7 @@ final class Formation extends QinuoRework.Art {
                 return;
             }
             Vec3 at = c.point;
-            if (at == null || !AbilityTargeting.legalGround(s.p,at,12,true)) return;
+            if (at == null || !AbilityTargeting.legalGround(s.p,at,12,true) || !SkyCity.canMount(s.level,at)) return;
             Drone gun = s.guns[s.selected];
             gun.move(s, at.add(0,1,0));
             WeaponPosePayload.play(s.p, WeaponPosePayload.Move.ECHO, 7);

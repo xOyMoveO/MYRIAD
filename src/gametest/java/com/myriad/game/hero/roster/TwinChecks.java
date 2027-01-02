@@ -487,9 +487,19 @@ public final class TwinChecks {
             TwinState.input(p,new TwinInputPayload(s.sequence,2,10,false));
             h.assertTrue(s.transition!=null && s.attack.darts.size()==1,"Short tap during flight "+s.transition+" "+s.attack.darts.size()+" "+s.now()+" "+s.pressed+" "+s.lastInput+" "+s.controlled()+" "+s.legal(s.actor.position())+" "+s.partnerAlive()+" "+s.free());
             s.launch--;
-            for (int i=0;i<3;i++) s.update();
+            // These synthetic updates share a world tick. Partner.tick may regenerate on both
+            // preparation steps. Check those ticks separately and transfer the exact live HP.
+            for (int i=0;i<2;i++) {
+                if (s.now()%20==0) newBody=(float)Math.min(p.getMaxHealth(),
+                        newBody+p.getAttributeValue(ModAttributes.HEALTH_REGEN)*.5);
+                s.update();
+                h.assertTrue(!s.wei && s.reserve==newBody && p.getHealth()==oldBody,"Reserve before transfer");
+            }
+            s.update();
             h.assertTrue(s.wei && p.position().distanceTo(end)<.01 && s.actor.position().distanceTo(start)<.01,"Possession only");
-            h.assertTrue(p.getHealth()==newBody && s.reserve==oldBody && d.getBuff("g1_stun")>0,"Body health and stun");
+            h.assertTrue(p.getHealth()==newBody && s.reserve==oldBody && d.getBuff("g1_stun")>0,
+                    "Body health and stun: hp="+p.getHealth()+"/"+newBody+" reserve="+s.reserve+"/"+oldBody
+                    +" stun="+d.getBuff("g1_stun")+" now="+s.now());
             h.assertTrue(d.getCooldown(q)==0 && s.cd(2,false)==76 && s.body(false)==s.actor,"Dart source and Q timer");
             TwinState.input(p,new TwinInputPayload(old.sequence(),3,4,false));
             h.assertTrue(s.pressed<0,"Stale input");

@@ -35,6 +35,14 @@ public record RealmPlan(long seed, Tier tier, List<World> worlds, List<World> ca
         List.of(World.MACHINE, World.TIME, World.STAR)
     );
 
+    /** Q310 custom trials only. Consecutive seeds exercise the eight approved orders. */
+    public static RealmPlan trialFusion(long seed) {
+        var order = FUSIONS.get(Math.floorMod(seed, FUSIONS.size()));
+        var cards = order.subList(0, 2);
+        return new RealmPlan(seed, Tier.FINAL, order, (seed & 8) == 0 ? cards : cards.reversed(),
+                null, (seed & 16) == 0);
+    }
+
     public RealmPlan {
         Objects.requireNonNull(tier);
         worlds = List.copyOf(worlds);

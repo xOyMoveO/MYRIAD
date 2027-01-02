@@ -20,6 +20,8 @@
     "BufferedMeleeMixin",
     "AbilityPresentationMixin",
     "MeshSampleMixin",
+    "SkySampleMixin",
+    "BeastSampleMixin",
     "HurtPresentationMixin",
     "RivetHammerContactMixin",
     "LuoxiaBowPoseMixin",

@@ -46,6 +46,13 @@ public final class TacticalMapGesture {
     private final boolean expanded;
     private final LongSupplier clock;
     private List<Target> targets = List.of();
+    private java.util.function.ToIntFunction<Point> terrainDistance = point -> Integer.MAX_VALUE;
+
+    /** Squared GUI distance to a public floor marker. A contact, reply or explicit focus
+     * remains protected even when another layer overlaps its icon. */
+    public void terrainDistance(java.util.function.ToIntFunction<Point> distance) {
+        terrainDistance=distance;
+    }
     private double x, y, pressX, pressY;
     private Target pressed, tabbed;
     private long started;
@@ -223,6 +230,8 @@ public final class TacticalMapGesture {
                 distance = squared;
             }
         }
+        if (best!=null && best.facility>0 && best.signal==null && best.ally==null
+                && terrainDistance.applyAsInt(point)<distance) best=null;
         return best == null ? new Target(point, -1, null, null, TeamSignalKind.GATHER.ordinal()) : best;
     }
 

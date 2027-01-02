@@ -290,6 +290,7 @@ public final class ClientOptionsScreen extends PanelScreen {
             case PARTY_COOLDOWN, NOTICE_SECONDS -> t("seconds", v);
             case UI_QUALITY, UI_ACCENT, UI_MODE, UI_INTRO, VOICE_LANGUAGE -> Astral.text(key.name().toLowerCase(Locale.ROOT) + "." + v);
             case MAP_AI -> Component.translatable("myriad.map_options.ai" + v);
+            case REALM_ROLL -> Component.translatable("myriad.inversion.mode." + v);
             case MAP_PALETTE -> Component.translatable("myriad.map_options.palette" + v);
             case MAP_ALLY, MAP_ENEMY -> Component.literal(String.format(Locale.ROOT, "#%06X", v));
             default -> key.max == 3 ? text("quality" + v) : Component.literal(v + "%");

@@ -1,5 +1,10 @@
 package com.myriad.network;
 
+import com.myriad.game.realm.worlds.RealmTrial;
+import com.myriad.network.payload.RealmFramePayload;
+import com.myriad.network.payload.SkyBattlePayload.SkyAction;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+
 import com.myriad.game.duel.DuelView;
 import com.myriad.network.payload.HeroSkinPayload;
 import com.myriad.network.payload.DuelActionPayload;
@@ -1402,6 +1407,14 @@ public final class NetworkSetup {
         }
     }
 
+    /** The station controls replace personal gestures for the duration of the crew lease. */
+    private static <T extends CustomPacketPayload> ServerPlayNetworking.PlayPayloadHandler<T> personal(
+            ServerPlayNetworking.PlayPayloadHandler<T> handler) {
+        return (payload,context) -> {
+            if (!RealmTrial.crewControls(context.player())) handler.receive(payload,context);
+        };
+    }
+
     /** Registers the production codecs on both physical sides and authoritative server receivers. */
     public static void register() {
         BattleSnapshots.initialize();
@@ -1529,10 +1542,17 @@ public final class NetworkSetup {
         PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.CloudforgePayload.Request.TYPE, com.myriad.network.payload.CloudforgePayload.Request.CODEC);
         net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.CloudforgePayload.Request.TYPE,
                 (request,context) -> com.myriad.game.arena.CloudforgeEvents.request(context.player(),request));
-        PayloadTypeRegistry.clientboundPlay().register(com.myriad.network.payload.SkyBattlePayload.TYPE, com.myriad.network.payload.SkyBattlePayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE, com.myriad.network.payload.SkyBattlePayload.SkyAction.CODEC);
-        net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.SkyBattlePayload.SkyAction.TYPE,
-                (request,context) -> com.myriad.game.realm.SkyBattle.request(context.player(),request));
+        PayloadTypeRegistry.clientboundPlay().register(RealmFramePayload.TYPE, RealmFramePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(SkyAction.TYPE, SkyAction.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RealmFramePayload.Press.TYPE, RealmFramePayload.Press.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RealmFramePayload.Sync.TYPE, RealmFramePayload.Sync.CODEC);
+        registerPlayerInput(SkyAction.TYPE,
+                (request,context) -> RealmWire.request(context.player(),request));
+        registerPlayerInput(RealmFramePayload.Press.TYPE,
+                (request,context) -> RealmWire.request(context.player(),request));
+        ServerPlayNetworking.registerGlobalReceiver(RealmFramePayload.Sync.TYPE,
+                (request,context) -> RealmWire.resync(context.player(),request));
+        ServerPlayConnectionEvents.DISCONNECT.register((listener,server) -> RealmWire.disconnect(listener.player));
         PayloadTypeRegistry.clientboundPlay().register(MapIntelPayload.TYPE, MapIntelPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapSnapshotPayload.TYPE, MinimapSnapshotPayload.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MinimapBackdropPayload.TYPE, MinimapBackdropPayload.STREAM_CODEC);
@@ -1557,18 +1577,18 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             PlayerDataProvider.syncToClient(player);
         });
-        registerPlayerInput(TideInputPayload.TYPE,(input,ctx) ->
-                com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input));
-        registerPlayerInput(CrescentInputPayload.TYPE, (input, context) ->
-                com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge()));
-        registerPlayerInput(GuReleasePayload.TYPE, (input, context) ->
-                com.myriad.character.skills.yinzhe.YinzheRework.releaseKey(context.player()));
-        registerPlayerInput(RivetInputPayload.TYPE, (input, context) ->
-                com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input));
-        registerPlayerInput(TwinInputPayload.TYPE,
-                (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload));
-        registerPlayerInput(QinuoInputPayload.TYPE,
-                (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload));
+        registerPlayerInput(TideInputPayload.TYPE, personal((input,ctx) ->
+                com.myriad.character.skills.cendu.MeasureTide.input(ctx.player(),input)));
+        registerPlayerInput(CrescentInputPayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.shuo.CrescentGesture.input(context.player(), input.gesture(), input.edge())));
+        registerPlayerInput(GuReleasePayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.yinzhe.YinzheRework.releaseKey(context.player())));
+        registerPlayerInput(RivetInputPayload.TYPE, personal((input, context) ->
+                com.myriad.character.skills.rivet.RivetRework.handleInput(context.player(), input)));
+        registerPlayerInput(TwinInputPayload.TYPE, personal(
+                (payload,ctx)->com.myriad.character.skills.huzuo.TwinState.input(ctx.player(),payload)));
+        registerPlayerInput(QinuoInputPayload.TYPE, personal(
+                (payload,ctx) -> com.myriad.character.skills.qinuo.QinuoState.input(ctx.player(),payload)));
         registerPlayerInput(CastSkillPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
@@ -1604,7 +1624,7 @@ public final class NetworkSetup {
         registerPlayerInput(ConfirmPlacementPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();
-            com.myriad.character.CharacterActions.confirmPlacement(player);
+            if (!RealmTrial.crewControls(player)) com.myriad.character.CharacterActions.confirmPlacement(player);
         });
         registerPlayerInput(CancelPlacementPayload.TYPE,
                 (payload, context) -> {
@@ -1616,8 +1636,8 @@ public final class NetworkSetup {
             ServerPlayer player = context.player();
             com.myriad.combat.MagicBullet.tryFire(player, player.getMainHandItem());
         });
-        registerPlayerInput(LuoxiaBowInputPayload.TYPE,
-                (payload,ctx) -> com.myriad.character.skills.luoxia.LuoxiaBow.input(ctx.player(), payload.action(), payload.gesture()));
+        registerPlayerInput(LuoxiaBowInputPayload.TYPE, personal(
+                (payload,ctx) -> com.myriad.character.skills.luoxia.LuoxiaBow.input(ctx.player(), payload.action(), payload.gesture())));
         registerPlayerInput(BasicAttackPayload.TYPE,
                 (payload, context) -> {
             ServerPlayer player = context.player();

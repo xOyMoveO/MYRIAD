@@ -105,6 +105,13 @@ final class TacticalMapChecks {
     private static void gestures(ClientAssertions a) {
         var map = MinimapProjection.of(0, 0, 100, 0, 100, 100, 0, 100);
         var view = MinimapViewport.fit(10, 20, 201, 201, map, true);
+        var ramp = new TacticalMapGesture(view, SELF);
+        ramp.targets(map,List.of(new MinimapMarker(MinimapMarker.CAMP,0,53,50,SELF)),List.of());
+        a.assertTrue(ramp.target().facility()==MinimapMarker.CAMP,"nearby camp without a world layer");
+        ramp.terrainDistance(point->0);
+        a.assertTrue(ramp.target().facility()==-1,"direct hit on the ramp beats a nearby camp");
+        ramp.move(6,0,320,240);
+        a.assertTrue(ramp.target().facility()==MinimapMarker.CAMP,"exact facility tie stays with the facility");
         var click = new TacticalMapGesture(view, SELF);
         click.press();
         click.move(4, 0, 320, 240);
@@ -243,6 +250,7 @@ final class TacticalMapChecks {
         var pin = MapLayout.fixed(view).pins(map, self, seen).getLast();
         a.assertTrue(pin.pixel().x() != 110 || pin.pixel().y() != 120, "E1 separate overlapping pins");
         var g = new TacticalMapGesture(view, SELF);
+        g.terrainDistance(point->0);
         g.targets(map, self, List.of(), 1, Set.of(), seen);
         g.move(pin.pixel().x()-g.x(), pin.pixel().y()-g.y(), 320, 240);
         g.press();

@@ -49,11 +49,13 @@ final class JieCombat {
         return move.lengthSqr() < .001 ? forward : move.normalize();
     }
 
-    static void push(LivingEntity t, Vec3 step) {
+    static void push(net.minecraft.server.level.ServerPlayer owner, LivingEntity t, Vec3 step) {
         if (immune(t)) return;
+        var before=t.position();
         KnockbackBuffer.beginIndependent(t);
         int pieces = Math.max(1, (int)Math.ceil(step.length() * 5));
         for (int i = 0; i < pieces; i++) if (!move(t, step.scale(1.0 / pieces))) break;
+        if (before.distanceToSqr(t.position())>.0001) com.myriad.game.realm.SkyDescent.displaced(owner,t);
     }
 
     static boolean inArc(Vec3 delta, Vec3 forward, double halfAngle) {

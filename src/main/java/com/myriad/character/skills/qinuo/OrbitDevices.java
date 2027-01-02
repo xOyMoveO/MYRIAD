@@ -11,6 +11,26 @@ import net.minecraft.world.phys.*;
 /** Device contacts use clipped weapon paths, never player-supplied entity IDs. */
 public final class OrbitDevices {
     private OrbitDevices() {}
+
+    /** A flight targets deck coordinates. Published contacts and the remote eye share
+     * the actual gun position. Shots already in flight stay in world coordinates. */
+    public static void carry(net.minecraft.server.level.ServerLevel level,com.myriad.game.realm.SkyShuttle deck,
+                             Vec3 delta) {
+        for (var state:QinuoState.ACTIVE.values()) {
+            if (state.level!=level) continue;
+            if (state.anchor!=null && deck.riding(state.p)) state.anchor=state.anchor.add(delta);
+            for (var gun:state.guns) {
+                if (gun.deck!=deck) continue;
+                var next=deck.world(gun.deckPoint);
+                if (!deck.carries(next.add(0,-1,0))) {
+                    gun.recall(state);
+                    continue;
+                }
+                gun.destination=next;
+                if (gun.placed()) gun.pos=next;
+            }
+        }
+    }
     private record Part(QinuoState s,int id,Vec3 center) {
         void hit(Object source,double amount) {
             if (!s.seen.get(id).add(source)) return;

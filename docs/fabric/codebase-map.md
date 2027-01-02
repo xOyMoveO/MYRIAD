@@ -1,6 +1,6 @@
 # 万象 MYRIAD 目录索引与组织规范
 
-[诸界降临制作索引](../design/realmfall/README.md)的守望者、五野与浮星石资产由 [build_sky_warden.py](../../tools/assets/models/build_sky_warden.py)、[build_sky_camps.py](../../tools/assets/models/build_sky_camps.py) 和 [build_sky_stone.py](../../tools/assets/models/build_sky_stone.py) 生成，离线资料生成器位于 [tools/realmfall/](../../tools/realmfall/)，由 rebuild.py 汇总决策、角色、资产和任务。
+[诸界降临制作索引](../design/realmfall/README.md)的守望者、五野与浮星石资产由 [build_sky_warden.py](../../tools/assets/models/build_sky_warden.py)、[build_sky_camps.py](../../tools/assets/models/build_sky_camps.py) 和 [build_sky_stone.py](../../tools/assets/models/build_sky_stone.py) 生成，离线资料生成器位于 [tools/realmfall/](../../tools/realmfall/)，duo.py 运行双端独立服试验，skyline.py 核验四档预警与重连，dive.py 核对鲸落海潜水与减压，aperture.py 验证驿门视窗与射击，role_samples.py 核对导入日志、配对战报和客户端主手记录，rebuild.py 汇总决策、角色、资产和任务。matches.py 用两图发行包复跑隔离六 AI 换边面板，audit_matches.py 离线交叉核对。
 
 先按目录名或入口类搜索本页。例如 `rg 'game/ai/|AiMacroPlanner' docs/fabric/codebase-map.md`。按角色查技能、网络包和专项用 `python -B tools/fabric/code-nav.py hero <id>`。另见 [Java 导航与只读查找](mc26-3-gotchas.md) 和 [角色开发手册](character-touchpoints.md)。
 
@@ -23,7 +23,10 @@
 | `game/ai/engine/` | 感知、导航与微操。清野走位见 `AiCampFootwork`，查 `AiPerceptionBuilder`、`AiNavigator`、`AiBrushRoutes`、`AiScouting`、`AiMicroEngine`、友方效果与拾取 `AiAllyEffects` 和 `AiBenefitMovement`、回城和守塔判断 `AiDefense` 及 `AiSchedulerBudget` |
 | `game/ai/macro/` | 不依赖游戏对象的[团队联合决策](../design/joint-macro.md)。`JointPlanner` 枚举席位组合，按时窗复核收益、风险和替代行动，`Value` 为可替换的估值接口，`ObjectiveTiming` 比较抢野和推进双方的到达时间 |
 | `game/ai/tactics/` | 分工与角色策略。查 `AiTeamOrders` 的延迟观测、`AiAllocation` 的候选、`AiEngagement` 的局部交战与到场预测、`AiCampPressure` 的营地时间预测、交换与推进、`MacroSamples` 的训练样本、`AiMacroPlanner` 的执行、`AiTeamCoordinator` 的战况、`AiInterception` 的侧翼截击、`AiHardTrade` 的困难档接战、`AiInvasion`、`AiBrushAmbush`、`AiPressureShot`、双生指令 `AiTwinOrders`、`AiHuzuoPolicy`、`AiHeroCombatRouter`、`AiProgressionManager` 与 `BuildAdaptation` |
-| `game/realm/` | 诸界降临 P0 隔离原型。RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 营地预算与飞行、SkyGarden 樱隙双桥与祭坛、SkyCity 云铸峡七岛、SkyEncounter 守望者与争核、SkyBattle 隔离对局交互与命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 巡航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge。正式队列未接入 |
+| `game/realm/worlds/` | 诸界隔离场景契约 RealmScene，TrialGround 安装双图场地，RealmTrial 校验席位、交互与实体跟踪权限，TrialPilot 处理导航，鲸海至归墟各自实现机关。WorldbearerCrossing 处理苍夔前足的原比例接触、升降和背城交接。入口见[试验记录](../design/realmfall/verification/trials.md) |
+| `game/realm/exploration/` | 个人图鉴进度 RealmJournal 与本地文件 JournalFile |
+| `client/gui/realm/` | 标题与大厅可开的 RealmJournalScreen、星图 RealmChart、试验见闻 RealmJournalClient |
+| `game/realm/` | 诸界降临运行时与倒悬天都实局接入。SkyLiveSession 托管 3v3 房间开启诸界降临（默认关闭）后的 3:00 预热、3:30 降临、返厅/停服复原及崩溃启动自愈；RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmCleanup 清理责任、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 双图五野营地预算、SkyGravity 分层重力与重力潮汐、SkyTowerDefense 塔顶防空圆环与近处干扰、SkyWind 风场与 SkyDescent 坠落归因、SkyGarden 樱隙双桥/栖台/横渡巡天岛与祭坛、SkyCity 云铸峡七岛、SkyAwakening 强化风台、SkyCombat 受击代理、SkyFortress 堡垒与天庭、SkyEncounter 守望者与争核、SkyBattle 实局与隔离对局交互命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 双图巡航/改站/坠落复航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge（其余世界保持隔离） |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
 | `game/lobby/` | 房间服务 `MatchRooms`、席位及请求 `WaitingRoom`、房主资格 `RoomPolicy`、大厅导航和选角同步 `QueueLobby`、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -50,7 +53,7 @@
 | `client/gui/lobby/` | 大厅、组队、邀约与训练。战术腰带与双生轮盘见 `TacticalSupplyWheel` 和 `TwinWheel`。查 组队 `PartyScreen`、房间 `RoomScreen`、邀请与管理的玩家名选择 `RoomPlayerPicker`、席位图标 `SeatMarks`、逐席配置 `RoomEditor`、个人方案 `RoomPresets`、回执与唤醒 `RoomClient`、`TrainingConsole` 和 `HeroArchiveScreen`。三套推荐及逐级路线见 `HeroPlans`，个人槽见 `HeroJournal` |
 | `client/gui/choice/` | 界枢与备战。查 `FirstGroupScreen`、`HubOrder`、`StructuredDetailView` 和 `BattleHub`。本局构筑选择见 `BuildPanel`，报价见 `BuildSteps`，逐笔执行见 `BuildApplication`，单按打开与双击直接应用见 `HubBinding` |
 | `client/input/` | 冲刺、跳跃、普攻缓冲、角色输入、地图手势 `TacticalMapInput` 与按键向导 `SkillKeyGuide` |
-| `client/render/` | 天都隔离预警与分层标记 `SkyView`，守望者交互和预警 `SkyBattleView` 与 `SkyBattlePayload`，云铸峡闸门、事件和留影 `CloudforgeOverlay`，常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
+| `client/render/` | 天都隔离预警与分层标记 `SkyView`，鲸落海潮位和个人压力 `TideView`，万门驿的定向视窗 `GateWindow`，天地倾覆的支撑面镜头 `InversionView`，苍夔逐件裁剪 `WorldbearerRender`，守望者交互和预警 `SkyBattleView` 与 `RealmFramePayload`，`RealmWire` 和 `RealmReceiver` 复核提示顺序，`RealmMapLayer` 做分层投影，云铸峡闸门、事件和留影 `CloudforgeOverlay`，常驻小地图头像与人数 `MapPortraits`、投影布局 `MapLayout`、地图绘制 `MapDetails` 与 `MinimapOverlay`、营地微光 `CampMotes`、战雾与草丛 `MapFogLayer`、`TacticalBrushRenderer`，[头顶血条](../design/overhead-health-bars.md)、第三人称装饰 `HeroGarbRenderer`、大厅展示 `HeroStageGarb`（骨架来源见 `HeroStage`） 和玩家及 AI 皮肤 `AiHeroSkins` |
 | `client/state/` | 视野与插值 `MapKnowledge`、`MapMotion`，个人设置 `ClientPreferences`、击杀播报 `KillFeed` 和角色状态 |
 | `client/particle/` | 通用网格粒子、轨迹、材质与动画。角色特效从对应技能包追踪 |
 | `client/platform/` | 客户端输入/视角/渲染适配薄层 |
@@ -73,7 +76,7 @@
 | `game/ai/engine/` | `AiCampFootworkChecks` 验证躲前摇、近远程间距和回营边界。 |
 | `game/ai/tactics/` | `RaidOpponent` 模拟持续反野，`AiCampPressureChecks` 验证拦截、换野与撤销，`AiAllocationChecks` 验证补给窗口、观察权限与估值接口。`AiLaneEconomyChecks` 核对 AI 在升级阶段和满级后对兵线和营地收入的估算，与 `ai_strategy` 同跑 |
 | `game/duel/` | 1v1 赛制、房间准入、局部暂停与整场集成测试。双 AI 三局两胜及回合重配见 `DuelExperiment`。场地、构筑、AI 和战报的专项检查见 `game/match/Duel*Checks` |
-| `game/match/` | 房间准入、接管与恢复见 `MatchRoomChecks`、`AiLobbyArbitrationChecks`。诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`，双生固定靶连招、构筑和难度对照见 `TwinRotationChecks`，手动两营转场、结算与控制反制见 `TwinControlChecks`。查 `TeamExperiment` 的六席构筑和投入节点、`AiFullMatchChecks` 的自然整局及整服逐刻统计、`AiMirrorFixture` 的六席等值对照、`AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
+| `game/match/` | 房间准入、接管与恢复见 `MatchRoomChecks`、`AiLobbyArbitrationChecks`。诸界降临隔离验证见 RealmfallChecks、RealmRunChecks、RealmLifecycleChecks、RealmSeatChecks、RealmDuoChecks、RealmCrossingChecks、WorldbearerStrip、RealmTerrainChecks、SkyApproachChecks、SkyShuttleChecks、SkyWindChecks、SkyCampChecks、SkyCityChecks、SkyGardenChecks、SkySightChecks、SkyEncounterChecks、SkyBattleChecks、SkyDropChecks、RealmSpaceChecks、RealmControlChecks、RealmTransitChecks、RealmRecoveryChecks、RealmWireChecks、RealmHeroChecks、RealmHeroActionChecks、RealmJournalChecks、SkyHuntChecks、SkyAwakeningChecks、SkyPilotChecks、RealmMatchTrial、TrialGroundChecks、TrialRetreatChecks 及分世界专项。对局、大厅、训练与 AI 回归。角色分支与正式输入检查见 `AiPolicyFixture`，双生固定靶连招、构筑和难度对照见 `TwinRotationChecks`，手动两营转场、结算与控制反制见 `TwinControlChecks`。查 `TeamExperiment` 的六席构筑和投入节点、`AiFullMatchChecks` 的自然整局及整服逐刻统计、`AiMirrorFixture` 的六席等值对照、`AiMixedFixture` 的真人席位脚本、`AiFoundationChecks`、`AiPerceptionChecks`、`AiStrategyChecks`、`AiFrontlineChecks`、`AiJungleTacticsChecks` 的反野与双图截击、[樱隙兵线](mc26-3-gotchas.md#樱隙兵线回归) |
 | `game/battlefield/` | 兵线、防御塔、野怪、樱谷地图与建筑检查 |
 | `game/combat/` | 通用战斗、控制、普攻、弹体、技能框架与特效回归。`combat_feedback` 中的 `HitFeedbackChecks` 验证盾血归集、可见性、优先级、编解码与回退 |
 | `game/balance/` | 伤害、成长、经济与阵容受压。查 `RosterPressureChecks`、`PressureTrial`、`PressureRotation` |
@@ -84,7 +87,7 @@
 | `client/gui/lobby/` | AI 席位编辑与图鉴检查，查 `AiEditorCapture`、`ArchiveDiagramChecks`。大厅展示首帧与换角见 `LobbyModelChecks` |
 | `client/hud/` | `XpArcChecks` 核对经验弧批处理的顶点、颜色和绘制次序 |
 | `client/audio/` | `PanelAudioChecks` 核对显式界面声音路由、优先级和去重 |
-| `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（`WorldLibraryChecks`），樱隙双梯、云铸峡登岛与破环实测（`AiEncounterCapture`），内置地图、同名创建与异常归档检查（`BundledWorldChecks`） |
+| `client/gui/astral/` | 原生存档列表、封面、搜索与旧配置检查（`WorldLibraryChecks`），樱隙双梯、云铸峡登岛与破环实测（`AiEncounterCapture`），十界客户端提示和输入复测（`RealmSceneCapture`），内置地图、同名创建与异常归档检查（`BundledWorldChecks`） |
 | `client/firstperson/` | 第一人称武器姿态、轨迹、接触与手势检查。长矛双掌净空查 `CenduGripChecks`，听虚·界一三人称 30/60/120 fps 运动学、连续性、镜像与顿挫围栏见 `JieMotionChecks` |
 | `gametest/mixin/` | 测试专用 Mixin。`MirrorRosterMixin`、`MirrorLevelMixin`、`MirrorWalletMixin` 仅为隔离对照统一出生角色、等级上限和可消费余额 |
 

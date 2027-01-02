@@ -14,6 +14,7 @@ import com.myriad.client.gui.lobby.TacticalSupplyWheel;
 import com.myriad.client.gui.lobby.TeamSignalWheel;
 import com.myriad.client.overlay.TacticalMapOverlay;
 import com.myriad.client.render.MinimapOverlay;
+import com.myriad.client.render.RealmMapLayer;
 import com.myriad.client.state.MatchScene;
 import com.myriad.client.state.MinimapClientState;
 import com.myriad.network.NetworkSetup.MinimapSnapshotPayload;
@@ -42,6 +43,7 @@ public final class TacticalMapInput {
     private boolean stable;
     private final Entity camera;
     private Share pressedShare;
+    private RealmMapLayer.Selection realmPoint;
     private Set<java.util.UUID> lowAllies = Set.of();
     private int refreshedTick = -1;
     private final long version;
@@ -59,12 +61,13 @@ public final class TacticalMapInput {
         this.version = data.mapVersion();
         this.layout = layout;
         this.gesture = new TacticalMapGesture(layout.area().view(), mc.player.getUUID(), data.expanded(), net.minecraft.util.Util::getMillis);
+        gesture.terrainDistance(point -> RealmMapLayer.distanceSquared(layout.area(),point));
         refresh(data);
     }
 
     public static boolean enabled() { return ENABLED; }
     public static boolean isOpen() { return active != null; }
-    public static void cancel() { active = null; }
+    public static void cancel() { active = null; RealmMapLayer.follow(); }
     public static int cursorX() { return active == null ? -1 : active.gesture.x(); }
     public static int cursorY() { return active == null ? -1 : active.gesture.y(); }
     public static long targetSerial() {
@@ -215,13 +218,28 @@ public final class TacticalMapInput {
         return row >= 0 && row < choices.size() ? choices.get(row) : null;
     }
 
+    private RealmMapLayer.Selection realmPoint() {
+        var target = gesture.target();
+        return target == null || target.facility() != -1 || target.signal() != null ? null
+                : RealmMapLayer.select(layout.area(), target.point());
+    }
+
     private void press(Key input) {
+        if (MyriadClient.KEY_BATTLEFIELD.matches(input) && RealmMapLayer.cycle()) {
+            pressedShare = null;
+            realmPoint = null;
+            gesture.cancelDraft();
+            return;
+        }
         int code = input.getValue();
         if (input.getType() == InputConstants.Type.MOUSE) {
             if (code == InputConstants.MOUSE_BUTTON_RIGHT) cancel();
             else if (code == InputConstants.MOUSE_BUTTON_LEFT && stable) {
                 pressedShare = hover();
-                if (pressedShare == null) gesture.press();
+                if (pressedShare == null) {
+                    gesture.press();
+                    realmPoint = realmPoint();
+                }
             }
         } else if (code == InputConstants.KEY_ESCAPE) {
             if (gesture.submitted() || !gesture.cancelDraft()) cancel();
@@ -247,6 +265,8 @@ public final class TacticalMapInput {
     private void confirm(boolean mouseRelease) {
         if (!stable) return;
         TacticalMapGesture.Command command;
+        var selected = mouseRelease ? realmPoint : realmPoint();
+        if (mouseRelease) realmPoint = null;
         if (mouseRelease && pressedShare != null) {
             var current = hover();
             var previous = pressedShare;
@@ -264,7 +284,9 @@ public final class TacticalMapInput {
         } else if (command.acknowledge() > 0) {
             Packets.sendToServer(new SignalAckRequest(version, command.acknowledge(), command.reply()));
         } else {
-            Packets.sendToServer(new MapSignalRequest(version, command.point().u(), command.point().v(), command.kind(),
+            var point = selected == null || command.session() != 0 ? command.point() : RealmMapLayer.resolve(layout.area(), selected);
+            if (point == null) return;
+            Packets.sendToServer(new MapSignalRequest(version, point.u(), point.v(), command.kind(),
                     command.session(), command.observed()));
         }
     }

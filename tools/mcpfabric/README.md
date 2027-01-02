@@ -33,7 +33,9 @@ python tools/mcpfabric/dev-session.py down
 - `MYRIAD_SHOWCASE_MATRIX=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 用隔离客户端循环切换二十位展示角色，逐人采图并检查默认角色复原，另采集抽屉、4:3 与 32:9 大厅。
 - `MYRIAD_AI_ENCOUNTERS=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置双桥樱隙前线进行四轮交锋。每轮一个脚本控制的玩家席、五个普通／困难／简单混编 AI。按正式经验规则提供八级所需经验，预留自主学习时间后设置中路起点，清理传送前的移动与观测，随后由 AI 自行行动。只统计摆位后的输入。查看 `[ai-encounter]` 的角色、阵营、等级、输入与两张截图。脚本负责锁定、布置和返厅，单人客户端只证明观察者视角与服务器实收，不能替代真人配合和全局平衡判断。
 - `MYRIAD_AI_ENCOUNTERS=1 MYRIAD_REALMFALL=cherry python tools/mcpfabric/dev-session.py smoke` 在内置樱隙前线检查两侧登岛、蟹岛上层双桥与复原。
-- `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置场地运行[诸界降临登岛专项](../../docs/design/realmfall/verification/p0.md)，核对前进输入、服务端脚点、风场起飞和收翼落地、三环各三次战场交互、翼扫预警、破壳、争核、中路部署、殿内 AI 与返厅复原。
+- `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置场地运行[诸界降临登岛专项](../../docs/design/realmfall/verification/p0.md)，核对前进输入、服务端脚点、风场起飞和收翼落地、三环各三次战场交互、翼扫预警、破壳、争核、中路部署、五野实体现身、AI 从梯脚进入神殿和返厅复原。启动前还检查标题页万界之门的六个页签。
+- 在上述两条诸界命令前附加 `MYRIAD_REALMFALL_SCENE=all` 可在所选地图依次进入其余十界试验。也可将 `all` 换成 `convergence,whalesea` 等名称列表。可选 `MYRIAD_REALMFALL_EN=1` 使用英文。详见[隔离场景与证据边界](../../docs/design/realmfall/verification/trials.md)。
+- `MYRIAD_AI_ENCOUNTERS=1 MYRIAD_REALMFALL=cherry MYRIAD_REALMFALL_ROLES=all python tools/mcpfabric/dev-session.py smoke` 按阵容依次重开，使用真实选角与客户端按键，逐人交替左右主手。设为逗号分隔的角色内部 ID 可单独重现。只在樱隙运行，每人使用一个指定试验场景。
 - `MYRIAD_DUEL_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 验证星穹斗场。使用隔离空白世界，放置同版结构。经过 H 面板、约战、挑战 AI、盲选、重配与撤销、视野、认输和结算。换成 `MYRIAD_DUEL_PHASES=1` 走镜像约战，完整观察 90 秒交锋、星环扣血、换边与场景全景。约战对手为合成席位。默认简体中文，可追加 `MYRIAD_DUEL_LANG=en_us`。画面在 `run-fabric-client-render-smoke/screenshots/*_duel-*.png`，核对日志 `[MYRIAD-DUEL] PASS`。
 - `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke` 采集控件样张，覆盖中文 4:3、英文低配减动 32:9、资源重载、焦点返回、键鼠切换。仅 GameTest 包含样张。
 - `MYRIAD_PANEL_BENCH=1 MYRIAD_WORLD_UI_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 在统一合成大厅内测主页面打开、预热 30 帧后的 120 帧 CPU 提取与引擎帧时。日志筛选 `[panel-bench]`。打开计时到控件注册完成，不含首帧呈现；切换观测为 GC 前的堆占用，需另测长期增长。
@@ -307,3 +309,9 @@ python tools/mcpfabric/roster-vfx.py builds all
 - `time-ground` 单独检查焚天火海落地后的 80 刻场地，记录双端静止、横移、疾跑、转向和不同镜头的网格与画面，另采寒泽、云笙的 R-A 选点与施放。用 `personal`、`radius` 区分选点和正式预警，`alpha` 和 `firstVertexRadius` 记录首面透明度及首顶点水平半径，`anchorOffset` 在世界刻护盾上表示相对锚点的偏移。首顶点半径受贴图外边距影响，不能推断真实伤害半径。
 - `time-yunsheng` 和 `time-fenjue` 在同等级同阶的定契索和赤焰战甲上切换限帧、镜头、移动和移速。只有合成测试实例会改变画面选项。每次采样上限 10 秒、4096 行，满额丢样时脚本报错。限帧值与实际帧率分别记录。
 - 输出位于 `outputs/vfx533/<目录名>/`。每段的 `samples.json` 以 `columns` 标明行格式。`ms` 来自单调时钟，`started` 来自服务端包，`age` 是进入实际网格构造的插值年龄，`material/u/v` 来自首个面。`rows` 不计网格之后的透明排序、深度测试或屏幕遮挡。适配器只放在合成验收实例中。
+
+### 诸界双端隔离场景
+
+使用 [duo.py](../realmfall/duo.py) 启动带试验源集的本地独立服和两个后台客户端。仅接受新的发行图导入，绑定回环地址。仅测试程序可触发阶段和断线，常规 `up`、`runServer` 与正式包没有该试验。需要已经接受许可的项目测试配置。过程和结果口径见[双端验证记录](../../docs/design/realmfall/verification/trials.md)。
+
+`--control` 检查离线接管、唤醒和交还后的首次机关操作，`--aperture` 验证本人获准的门窗、光束和失视撤销，`--gates` 在 150 毫秒本机往返下检查换线与镜里界，`--dive` 在满潮验证潜水、断线与个人压力，`--shuttle` 检查巡天岛航行，`--chart` 使用同队席位检查四档 GUI 信号，`--skyline` 在同一设备上比较正常和低动效的四档预警。后者只在隔离验收客户端中调用 `myriad.skySamples`。该接口须通过观察及界面控制权限，在收到天都战斗帧后暂时调整试验实例的动效档和静音状态，结束恢复原值。每次最多 45 秒、8,192 个帧间隔，渲染时不读写文件。样本依次为相邻天空提交间隔（纳秒）、公开战斗刻、攻击序号、距命中刻、画质档、低动效标志和客户端报告的帧时（纳秒）。

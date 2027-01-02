@@ -22,6 +22,19 @@ final class AiMapFixture {
                 && run.matches("[0-9a-f]{12}") && directory.endsWith(Path.of("run-fabric-gametest", "map-" + run))
                 && Files.isRegularFile(directory.resolve(".started"))
                 && suite.world.toRealPath().equals(directory.resolve("world")), "isolated AI map run");
+        return verifyTerrain(suite,run,scenario,directory);
+    }
+
+    static MatchTempo verifyDuo(ArenaFixtureChecks.Suite suite,String run,String scenario) throws IOException {
+        Path directory=Path.of("").toRealPath();
+        suite.check(suite.server.isDedicatedServer() && Boolean.getBoolean("myriad.combatTests")
+                && run.equals(System.getProperty("myriad.realmDuo")) && run.matches("[0-9a-f]{12}")
+                && directory.endsWith("run-fabric-server")
+                && suite.world.toRealPath().equals(directory.resolve("world")),"isolated duo only");
+        return verifyTerrain(suite,run,scenario,directory);
+    }
+
+    private static MatchTempo verifyTerrain(ArenaFixtureChecks.Suite suite,String run,String scenario,Path directory) throws IOException {
         var manifest = JsonParser.parseString(Files.readString(directory.resolve("arena-map.json"))).getAsJsonObject();
         String hash = manifest.get("mapSha256").getAsString();
         suite.check("myriad-ai-terrain-v1".equals(manifest.get("kind").getAsString())

@@ -45,6 +45,8 @@ final class Fortress extends QinuoRework.Art {
     static boolean legal(QinuoState s) { return legal(s,s.p.position().add(0,1,0)); }
     private static boolean legal(QinuoState s,Vec3 at) {
         if (s.base!=null || !s.guns[0].placed() || !s.guns[1].placed()) return false;
+        // A static fort cannot span independently moving supports.
+        if (s.guns[0].deck!=null || s.guns[1].deck!=null) return false;
         Vec3 a=s.guns[0].pos, b=s.guns[1].pos;
         return triangle(a,b,at) && OrbitShot.clear(s,a,b) && OrbitShot.clear(s,a,at) && OrbitShot.clear(s,b,at);
     }

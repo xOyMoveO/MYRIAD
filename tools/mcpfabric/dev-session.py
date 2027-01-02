@@ -684,8 +684,21 @@ def cmd_up(args: argparse.Namespace) -> int:
                   launch_env(args.sid, args.hidden), check=True)
     shared = duo_launch_flags(ROOT / "build")
     rcon_port, rcon_password = prepare_dedicated_server(args.port, args.fresh, args.accept_eula)
-    prepare_client("pilot", bridge_jar, server_port=args.port, bridge_port=state.get("ports", {}).get("pilot"))
-    prepare_client("observer", bridge_jar, server_port=args.port, bridge_port=state.get("ports", {}).get("observer"))
+    test_run = os.environ.get("MYRIAD_REALMFALL_DUO")
+    server_flags = []
+    client_port = args.port
+    if test_run:
+        manifest = ROOT / "run-fabric-server" / "arena-map.json"
+        if (len(test_run) != 12 or any(c not in "0123456789abcdef" for c in test_run)
+                or args.arena != "3v3" or not manifest.is_file()
+                or json.loads(manifest.read_bytes()).get("runId") != test_run):
+            raise SystemExit("Expected the new imported Realmfall duo arena")
+        server_flags = ["-PmyriadGameTests", f"-PmyriadRealmDuo={test_run}"]
+        client_port = int(os.environ.get("MYRIAD_REALMFALL_LINK", args.port))
+        if not 1024 <= client_port <= 65535:
+            raise SystemExit("Expected a local test port")
+    prepare_client("pilot", bridge_jar, server_port=client_port, bridge_port=state.get("ports", {}).get("pilot"))
+    prepare_client("observer", bridge_jar, server_port=client_port, bridge_port=state.get("ports", {}).get("observer"))
 
     rcon = RconClient("127.0.0.1", rcon_port, rcon_password)
     pilot = BridgeClient("pilot")
@@ -697,7 +710,7 @@ def cmd_up(args: argparse.Namespace) -> int:
         raise SystemExit("An unmanaged server is already using the configured test port.")
     if not pid_alive(pids.get("server")):
         log = STATE_DIR / "server.log"
-        pids["server"] = spawn_gradle_task(args.sid, "runServer", log, *shared)
+        pids["server"] = spawn_gradle_task(args.sid, "runServer", log, *shared, *server_flags)
         launched_procs["server"] = (pids["server"], log)
         print(f"Started runServer on 127.0.0.1:{args.port} (pid {pids['server']})", flush=True)
     if pilot.try_status() is None:

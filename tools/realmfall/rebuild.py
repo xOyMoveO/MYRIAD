@@ -77,7 +77,20 @@ probes = ['落地与塔射线','水下姿态与上浮','穿门及出口合法性
 special = dict(zip('yingxiao tianxing fenjue xuanchen sulan lingyuan hanze qingluo chixiao yunsheng shuo qinuo keheng yike rivet luoxia cendu jie yinzhe huzuo'.split(),['突进目标','武器特效锚点','火焰交互','布阵坐标','风场方向','剑体追踪','冰墙与通路','治疗范围','刀背叠层','区域支援','归鞘与刀痕','炮台、机甲与本体','缓时来源优先级','弹道与落点','路障与击退','箭轨与蓄力','长兵器命中','个人空间返回','持续效果归属','双身与纸人']))
 require(set(special) == {k for n,k in roster}, str(roster))
 axes = '水下 空中 重力 平台 门户 时间 幻影 转移 载具 地形 AI 表现'.split()
-hero = [['角色','内部ID','世界','专项交叉复测']+axes+['分支与证据']]
+samples = json.loads((D/'verification/role-samples.json').read_text(encoding='utf8'))
+require(set(samples['skills'])==set(special), 'Incomplete role evidence')
+require(set(samples['suites'])=={'cloudforge','cherry'}, 'Both arena suites are required')
+actions = {
+    'SKY':('sky','风场起飞与滑翔','空中'), 'WHL':('whalesea','六次拆骨与坍塌预警',None),
+    'GAT':('gatestation','换线前锁门与出口','门户'), 'MCH':('machinecity','取得驾驶席','载具'),
+    'GST':('ghostmarket','重燃灯火与冷却',None), 'TIM':('timeruins','修复与后续目标',None),
+    'LIF':('mothertree','种植与生长方向',None), 'STR':('starfall','首次轨道偏转',None),
+    'INV':('inversion','倒置吸附与重力回收','重力'), 'WBR':('colossus','锁链登乘与攀背提示',None),
+    'END':('convergence','首界上桥与公共返程提示',None)}
+require({v[0] for v in actions.values()}==set(samples['panel']['scenes']), 'Missing panel scene')
+source = ' / '.join(samples['suites'][m]['run'] for m in ('cloudforge','cherry'))
+hero = [['角色','内部ID','世界','专项交叉复测']+axes+['代表技能（双图左右手）','独立操作（双图左右手）',
+        'AI 出场/到庭（云铸峡）','AI 出场/到庭（樱隙）','证据（技能与操作 / AI 版本）']]
 assets = [['编号','世界','内容','类型','品质','设计动作与用途','参考与制作','建议源目录','目标入口','设计尺寸与LOD','挂点与碰撞','状态源']]
 modules = [['任务','阶段','目标','前置输入','交付与边界','验收证据']]
 for i, row in enumerate(worlds):
@@ -85,7 +98,18 @@ for i, row in enumerate(worlds):
     require(len(mix)==10 and set(mix)<=set('—○★'), name)
     stage = f'P{i+1}'
     for char,k in roster:
-        hero.append([char,k,name,special[k]+' × '+probes[i]]+['未测']*12+['—'])
+        key, action, axis = actions[code]
+        observations = samples['panel']['scenes'][key]
+        require(set(observations)<=set(special), 'Unknown role in trial')
+        counts = observations.get(k, '0/0 0/0').split()
+        require(len(counts)==2 and all(re.fullmatch(r'\d+/\d+',n) for n in counts), 'Invalid appearance pair')
+        status = dict.fromkeys(axes,'未测')
+        status['平台'] = '静态技能'
+        if axis: status[axis]='单项操作'
+        if k in observations: status['AI']='自然出场'
+        if samples.get('client',{}).get(k)==key: status['表现']='樱隙左右主手已采集'
+        hero.append([char,k,name,special[k]+' × '+probes[i]]+[status[a] for a in axes]+
+                    [samples['skills'][k],action,*counts,source+' / '+samples['panel']['commit'][:8]])
     tasks = [
         ('双图灰盒', 'P0-02/03/15 + 地图指纹', arch+'，分两图登记保护区及退路', '俯视图、净空、换边与逐格复原'),
         ('移动与交互', '灰盒可走 + P0-04/12',vehicle+'，只开放双端同步通过的通路','输入轨迹、掉线恢复及反向通行'),

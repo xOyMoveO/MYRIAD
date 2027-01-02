@@ -118,7 +118,7 @@ final class FoldHeavens extends JieRework.Art {
                         if (Math.abs(x)>=width && Math.abs(x)<=last+.001 && caught.add(target.getUUID()))
                             JieCombat.hit(c,target,TOTAL.value(c)*.3f);
                         if (caught.contains(target.getUUID()) && target.isAlive() && Math.abs(x)>width)
-                            JieCombat.push(target,side.scale(-Math.signum(x)*Math.min(last-width,Math.abs(x)-width)));
+                            JieCombat.push(c.player,target,side.scale(-Math.signum(x)*Math.min(last-width,Math.abs(x)-width)));
                     }
                     last=width;
                 }

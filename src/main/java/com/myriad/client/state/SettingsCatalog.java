@@ -169,6 +169,7 @@ public final class SettingsCatalog {
         row(ACCESS, Option.HIGH_CONTRAST, "myriad.settings461.high_contrast", "myriad.settings461.high_contrast.hint", "", "高对比 High contrast gaoduibi gdb");
         row(ACCESS, Option.ANIMATIONS, "myriad.settings461.animations", "myriad.settings461.animations.hint", "", "界面动画 Menu motion jiemiandonghua jmdh 减少动态 减动 动效 jianshaodongtai jsdt jiandong jd reducedmotion");
         row(ACCESS, Option.FLASH_LIMIT, "myriad.settings461.flash_limit", "myriad.settings461.flash_limit.hint", "", "限制闪光 Limit flashes xianzhishanguang xzsg 光敏 闪烁 限闪 频闪 xs ss guangmin strobe");
+        row(ACCESS, Option.REALM_ROLL, "myriad.inversion.view", "myriad.inversion.view.hint", "", "翻界镜头 重力 眩晕 Gravity roll inversion fanjie jingtou");
         row(ACCESS, Option.CAMERA, "myriad.settings461.camera", "myriad.settings461.camera.hint", "", "镜头震动 Camera shake jingtouzhendong jtzd 晕 晕动 眩晕 抖动 震屏 镜头摇晃 yun yundong dou dong dd zd jt screen shake motion sickness camera vibration");
         row(ACCESS, Option.FOV, "myriad.options.fov", "myriad.options.fov.hint", "", "动态视野 Dynamic FOV dongtaishiye dtsy");
         row(ACCESS, Option.WEAPON_MOTION, "myriad.settings461.weapon_motion", "myriad.settings461.weapon_motion.hint", "", "武器摆动 Weapon sway wuqibaidong wqbd 晕 摇晃 武器晃动 camera bob weapon motion wqhd 朔月动态 shuo");

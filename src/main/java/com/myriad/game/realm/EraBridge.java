@@ -42,7 +42,17 @@ public final class EraBridge {
             return true;
         }
         public double step(long now, double range) {
-            action.advance(now, now < thaw ? 0 : ActionTime.multiplier(id, now), range);
+            return step(now, range, now, 1, true);
+        }
+
+        /** Independent real-time source expiry and encounter-relative work. A slow beats any haste.
+         * A dispelled field releases this flight immediately, without replenishing its pause. */
+        public double step(long now, double range, long worldTick, double localRate, boolean field) {
+            if (!(localRate > 0 && localRate <= 1.25)) throw new IllegalArgumentException("Invalid local rate");
+            if (!field && thaw >= 0) thaw = Math.min(thaw, now);
+            double rate = ActionTime.multiplier(id, worldTick);
+            double advance = rate < 1 ? Math.min(localRate, rate) : localRate;
+            action.advance(now, now < thaw ? 0 : advance, range);
             return action.completed();
         }
     }

@@ -20,7 +20,7 @@ public final class RoomProtocol {
     public enum Op {
         REFRESH, CREATE, CREATE_TEAM, HOST, JOIN, TEAM, LEAVE, READY, START, MAP, SIZE,
         AI, REMOVE, FILL, UNIFY, TAKEOVER, MOVE, REPLACE, ACCEPT, DECLINE, WITHDRAW, TRANSFER,
-        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED, INVITE_ALL
+        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED, INVITE_ALL, REALMFALL
     }
     public record RoomRequest(long id, long room, long revision, Op op, int from, int to, String value)
             implements CustomPacketPayload {
@@ -56,7 +56,8 @@ public final class RoomProtocol {
                        String hostName, boolean host, boolean member, boolean create, boolean organize,
                        boolean admin, boolean restricted, boolean open, boolean busy, String blocked, String event,
                        List<Seat> seats, List<Prompt> prompts, List<String> shuffle, Bot takeover,
-                       int warning, int hostOffline, boolean skip, boolean passed, boolean rematch, Control control, List<Observed> observed) {
+                       int warning, int hostOffline, boolean skip, boolean passed, boolean rematch, Control control,
+                       List<Observed> observed, boolean realmfall) {
         public boolean full() { return seats.stream().noneMatch(Seat::empty); }
         public Seat self(UUID id) { return seats.stream().filter(s -> id.equals(s.id)).findFirst().orElse(null); }
     }

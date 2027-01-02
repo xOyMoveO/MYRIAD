@@ -1,18 +1,52 @@
 package com.myriad.network.payload;
 
+import com.myriad.game.realm.SkyEncounter.Attack;
 import com.myriad.game.realm.SkyEncounter.Phase;
+import com.myriad.game.realm.SkyEncounter.Site;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Public objective and the recipient's own interaction. No seats, carrier coordinates or future draw. */
+/** Public objective and the recipient's own interaction. Only sent inside an authorized RealmFramePayload. */
 public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
-        int health, Action action, int progress, int attack, int impact, int site, int remaining, int power)
-        implements CustomPacketPayload {
-    public enum Action { NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD }
-    public static final Type<SkyBattlePayload> TYPE = new Type<>(Identifier.parse("myriad:sky_battle_v1"));
+        int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
+        boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly,
+        int antiAir) {
+    public enum Action {
+        NONE, WEST, EAST, NORTH, WARDEN, CLAIM, CANCEL, SPRING, FORGE, MID, COUNTER, RISE, GLIDE, FOLD,
+        STONE, ENTER, EXIT, RESTART, TRANSFER, ASCEND, DESCEND, REROUTE, JAM
+    }
+
+    public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
+            int health, Action action, int progress, int attack, int impact, int site, int remaining, int power) {
+        this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
+                false,0,0,false,false,false,false,0);
+    }
+
+    public SkyBattlePayload(UUID session, long tick, Phase phase, int west, int east, int north,
+            int health, Action action, int progress, int attack, int impact, int site, int remaining, int power,
+            boolean cherry, int stones, int lit, boolean opened, boolean restored, boolean carrier, boolean friendly) {
+        this(session,tick,phase,west,east,north,health,action,progress,attack,impact,site,remaining,power,
+                cherry,stones,lit,opened,restored,carrier,friendly,0);
+    }
+
+    public SkyBattlePayload {
+        if (tick<0 || attack < -1 || attack>=Attack.values().length || site < -1 || site>=Site.values().length
+                || site<0 && (phase==Phase.WARNING || phase==Phase.FORTRESS)
+                || west<0 || west>3 || east<0 || east>3 || north<0 || north>3
+                || health<0 || health>127 || power<0 || power>127 || progress<0 || progress>60
+                || remaining<0 || impact < -1 || impact>127 || (stones&~15)!=0 || (lit&~15)!=0
+                || antiAir<0 || antiAir>127)
+            throw new IllegalArgumentException("Invalid sky objective");
+    }
+
+    public SkyBattlePayload at(long time, int progress, int impact, int remaining) {
+        return new SkyBattlePayload(session,time,phase,west,east,north,health,action,progress,attack,impact,site,
+                remaining,power,cherry,stones,lit,opened,restored,carrier,friendly,antiAir);
+    }
+
     public static final StreamCodec<FriendlyByteBuf,SkyBattlePayload> CODEC = StreamCodec.ofMember((s,b)->{
         b.writeUUID(s.session);
         b.writeVarLong(s.tick);
@@ -22,19 +56,27 @@ public record SkyBattlePayload(UUID session, long tick, Phase phase, int west, i
         b.writeByte(s.progress).writeByte(s.attack).writeByte(s.impact).writeByte(s.site);
         b.writeVarInt(s.remaining);
         b.writeByte(s.power);
+        b.writeBoolean(s.cherry);
+        b.writeByte(s.stones).writeByte(s.lit);
+        b.writeBoolean(s.opened).writeBoolean(s.restored).writeBoolean(s.carrier).writeBoolean(s.friendly);
+        b.writeByte(s.antiAir);
     }, b -> new SkyBattlePayload(b.readUUID(),b.readVarLong(),b.readEnum(Phase.class),
             b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readEnum(Action.class),
-            b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readVarInt(),b.readByte()));
-    @Override public Type<SkyBattlePayload> type() { return TYPE; }
+            b.readByte(),b.readByte(),b.readByte(),b.readByte(),b.readVarInt(),b.readByte(),
+            b.readBoolean(),b.readByte(),b.readByte(),b.readBoolean(),b.readBoolean(),b.readBoolean(),b.readBoolean(),
+            b.readUnsignedByte()));
 
-    /** Echo the offered tick, never a client-selected time or world position. */
-    public record SkyAction(UUID session, long tick, Action action) implements CustomPacketPayload {
-        public static final Type<SkyAction> TYPE = new Type<>(Identifier.parse("myriad:sky_action_v1"));
+    /** The server matches the exact offer on this connection. Local AI uses the direct three-argument form. */
+    public record SkyAction(UUID session, long tick, Action action, long view, long sequence) implements CustomPacketPayload {
+        public SkyAction(UUID session,long tick,Action action) { this(session,tick,action,0,0); }
+        public static final Type<SkyAction> TYPE = new Type<>(Identifier.parse("myriad:sky_action_v2"));
         public static final StreamCodec<FriendlyByteBuf,SkyAction> CODEC = StreamCodec.ofMember((r,b)->{
             b.writeUUID(r.session);
             b.writeVarLong(r.tick);
             b.writeEnum(r.action);
-        }, b -> new SkyAction(b.readUUID(),b.readVarLong(),b.readEnum(Action.class)));
+            b.writeVarLong(r.view);
+            b.writeVarLong(r.sequence);
+        }, b -> new SkyAction(b.readUUID(),b.readVarLong(),b.readEnum(Action.class),b.readVarLong(),b.readVarLong()));
         @Override public Type<SkyAction> type() { return TYPE; }
     }
 }

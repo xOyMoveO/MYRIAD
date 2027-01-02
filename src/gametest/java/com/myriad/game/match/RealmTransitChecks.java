@@ -27,6 +27,25 @@ final class RealmTransitChecks {
         var beast = new Worldbearer(Vec3.ZERO,city);
         check(beast.foot(true,true).contains(-128,1,-200) && !beast.foot(false,true).contains(-128,1,-200),
                 "feet independent");
+        for (boolean west:java.util.List.of(true,false)) for (boolean fore:java.util.List.of(true,false)) {
+            var physical=beast.foot(west,fore);
+            var bounds=physical.getCenter();
+            for (int sign:new int[]{-1,1}) {
+                check(physical.contains(bounds.add(sign*55.999,0,0)) && !physical.contains(bounds.add(sign*56.001,0,0))
+                        && physical.contains(bounds.add(0,0,sign*63.999)) && !physical.contains(bounds.add(0,0,sign*64.001)),
+                        "physical seam "+west+" "+fore);
+            }
+            var foot=beast.landing(west,fore);
+            var center=foot.getCenter();
+            var player=new net.minecraft.world.phys.AABB(center.x-.3,0,center.z-.3,center.x+.3,1.8,center.z+.3);
+            check(foot.intersects(player) && !foot.intersects(player.move(0,1,0))
+                    && !foot.intersects(player.move(0,6,0)), "landing height");
+            for (int sign:new int[]{-1,1}) {
+                check(foot.intersects(player.move(sign*2.049,0,0)) && !foot.intersects(player.move(sign*2.051,0,0))
+                        && foot.intersects(player.move(0,0,sign*2.299)) && !foot.intersects(player.move(0,0,sign*2.301)),
+                        "foot boundary "+west+" "+fore);
+            }
+        }
         var edge = new Vec3(274,200,0);
         check(beast.detail(edge,LOCAL)==LOCAL && beast.detail(edge,SEGMENT)==SEGMENT
                 && beast.detail(edge.scale(4),LOCAL)==DISTANT, "LOD hysteresis");

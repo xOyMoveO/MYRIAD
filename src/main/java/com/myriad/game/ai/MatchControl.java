@@ -156,8 +156,16 @@ public final class MatchControl {
         final AiSkillWarnings warnings=new AiSkillWarnings();
         final AiAllyEffects benefits=new AiAllyEffects();
         final BuildAdaptation adaptation=new BuildAdaptation();
+        private void revokeTrialInputs() {
+            if (actor==null) return;
+            var trial=GameManager.realmTrial();
+            var sky=GameManager.skyBattle();
+            if (trial!=null) trial.handoff(actor);
+            if (sky!=null) sky.handoff(actor);
+        }
         void take() {
             if (brain!=null || config==null || actor==null) return;
+            revokeTrialInputs();
             var original=AiMatchRuntime.seat(actor.getUUID());
             decision=new MatchSeat(round,original.seatIndex(),ParticipantType.AI,original.playerId(),
                     original.profileName(),original.displayName(),original.faction(),original.lockedCharacterId(),
@@ -168,6 +176,7 @@ public final class MatchControl {
             generation=++epoch;
         }
         void release() {
+            revokeTrialInputs();
             if (brain!=null && actor!=null) brain.onCleanup(actor,decision);
             brain=null; decision=null; generation=++epoch;
             movement.clearLifeState(); warnings.clear(); benefits.clear();
@@ -200,6 +209,13 @@ public final class MatchControl {
         Lease l=leases.get(p.getUUID());
         return l!=null && l.actor==p && l.brain!=null && GameManager.get().getPhase()==GameManager.Phase.PLAYING;
     }
+    /** A temporary controller gets the same observation contract as a regular AI.
+     * The public seat, team and reward owner remain unchanged. */
+    public static MatchSeat decisionSeat(UUID id) {
+        var l=leases.get(id);
+        return l!=null && l.decision!=null && driving(l.actor)?l.decision:AiMatchRuntime.seat(id);
+    }
+
     public static boolean taken(UUID id) {
         var l=leases.get(id);
         return l!=null && l.brain!=null && active();
@@ -407,7 +423,11 @@ public final class MatchControl {
             if (l.brain!=null) l.ticks++;
             if (l.brain!=null && !dead) {
                 try {
-                    l.brain.tick(l.actor,l.decision,motion(l.actor),AiActionGateway.INSTANCE,now);
+                    var sky=GameManager.skyBattle();
+                    var trial=GameManager.realmTrial();
+                    if (sky!=null && sky.guide(l.actor,now) || trial!=null && trial.guide(l.actor,now))
+                        l.brain.tickProgressionOnly(l.actor,l.decision,AiActionGateway.INSTANCE,now);
+                    else l.brain.tick(l.actor,l.decision,motion(l.actor),AiActionGateway.INSTANCE,now);
                     if (l.body==null) l.movement.step(l.actor,now);
                 } catch (RuntimeException e) {
                     Myriad.LOGGER.error("Controller failed for {}",entry.getKey(),e);

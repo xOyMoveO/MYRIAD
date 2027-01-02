@@ -293,6 +293,7 @@ public final class AiFullMatchChecks {
                 configureArena(suite, scenario);
                 tempo = MatchTempo.CHERRY_V4;
             }
+            var realm = RealmMatchTrial.requested(suite, tempo, seed);
             var observer = suite.player(1);
             observer.setGameMode(GameType.SPECTATOR);
             if (mapRun != null) {
@@ -343,6 +344,7 @@ public final class AiFullMatchChecks {
                 long tick = helper.getTick();
                 long now = server.overworld().getGameTime();
                 long elapsed = gm.getMatchElapsedTicks(now);
+                if (realm != null && !realm.observe(gm, elapsed)) return;
                 AiMirrorFixture.tick(gm);
                 mixed.tick(gm, draft, elapsed);
                 var phase = gm.getPhase();
@@ -379,6 +381,7 @@ public final class AiFullMatchChecks {
                     var phase = gm.getPhase();
                     if (twins != null) twins.report();
                     if (measured != null) measured.publish();
+                    if (realm != null && phase == GameManager.Phase.WAITING) realm.verify();
                     if (phase == GameManager.Phase.PLAYING) {
                         suite.check(GameManager.combatTempo() == tempo, "active arena tempo " + tempo);
                         if (AiMirrorFixture.active() && elapsed == playLimit) {

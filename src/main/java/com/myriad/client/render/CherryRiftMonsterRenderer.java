@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import com.myriad.Myriad;
 import com.myriad.game.arena.CherryRiftMonsterEntity;
 import com.myriad.game.arena.MonsterType;
+import com.myriad.game.realm.SkyCamps;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.renderer.SubmitNodeCollector;
@@ -23,13 +24,18 @@ import net.minecraft.world.item.ItemStack;
 public final class CherryRiftMonsterRenderer
         extends EntityRenderer<CherryRiftMonsterEntity, CherryRiftMonsterRenderer.State> {
     private final ItemModelResolver resolver;
-    private final Map<MonsterType, ItemStack> models = new EnumMap<>(MonsterType.class);
+    private final Map<SkyCamps.Form,CherryRiftAnimation> skyRigs=new EnumMap<>(SkyCamps.Form.class);
+    private final Map<String, ItemStack> models = new java.util.HashMap<>();
     private final Map<MonsterType, CherryRiftAnimation> rigs = new EnumMap<>(MonsterType.class);
 
     public CherryRiftMonsterRenderer(EntityRendererProvider.Context context) {
         super(context);
         resolver = context.getItemModelResolver();
         CloudforgeOverlay.reload(context.getResourceManager());
+        for (var form:SkyCamps.Form.values()) {
+            var rig=CherryRiftAnimation.load(context.getResourceManager(),form.model);
+            if (rig!=null) skyRigs.put(form,rig);
+        }
         for (MonsterType type : MonsterType.values()) {
             if (type.cherryModel() == null) continue;
             CherryRiftAnimation rig = CherryRiftAnimation.load(context.getResourceManager(), modelName(type));
@@ -61,10 +67,11 @@ public final class CherryRiftMonsterRenderer
     public void extractRenderState(CherryRiftMonsterEntity entity, State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
         MonsterType type = entity.variant();
-        state.model = type.cherryModel();
+        var sky=entity.skyForm();
+        state.model = sky==null ? type.cherryModel() : sky.body();
         state.yaw = entity.getYRot(partialTick);
         state.hurt = entity.hurtTime > 0 || entity.deathTime > 0;
-        state.rig = rigs.get(type);
+        state.rig = sky == null ? rigs.get(type) : skyRigs.get(sky);
         state.clip = null;
         if (state.rig != null && entity.isAlive()) {
             float attackProgress = entity.attackAnimationProgress(partialTick);
@@ -83,8 +90,9 @@ public final class CherryRiftMonsterRenderer
         }
         if (state.clip == null) {
             // Renderer construction runs during reload, before item components are bound.
-            ItemStack stack = models.computeIfAbsent(type, variant -> CherryRiftAnimation.paperModel(
-                    Identifier.fromNamespaceAndPath(Myriad.MODID, "cherry_rift/" + modelName(variant))));
+            // Death and missing clips must retain the visible form as well as its hitbox.
+            ItemStack stack = models.computeIfAbsent(sky == null ? modelName(type) : sky.model,
+                    name -> CherryRiftAnimation.paperModel(Identifier.fromNamespaceAndPath(Myriad.MODID, "cherry_rift/" + name)));
             resolver.updateForNonLiving(state.item, stack, ItemDisplayContext.FIXED, entity);
         } else {
             state.parts = state.rig.prepare(resolver, entity, state.parts);

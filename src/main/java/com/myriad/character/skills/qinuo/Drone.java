@@ -17,6 +17,8 @@ final class Drone {
     Phase phase = Phase.ESCORT;
     Phase publishedPhase;
     Vec3 pos = Vec3.ZERO, destination, aim;
+    com.myriad.game.realm.SkyShuttle deck;
+    Vec3 deckPoint;
     LivingEntity lastTarget;
     private LivingEntity pendingTarget;
     private long revealedUntil;
@@ -73,6 +75,7 @@ final class Drone {
         pendingTarget = null;
         revealedUntil = 0;
         phase = next;
+        if (next!=Phase.FLIGHT && next!=Phase.PLACED) { deck=null; deckPoint=null; }
         aim = null;
         warning = 0;
         if (before != s.gun()) s.regroup = 5;
@@ -81,6 +84,14 @@ final class Drone {
         if (escort()) pos = shoulder(s);
         destination = at;
         set(s,Phase.FLIGHT);
+        deck=null;
+        deckPoint=null;
+        var city=com.myriad.game.realm.SkyCity.active(s.level);
+        if (city!=null) for (var ferry:city.ferries()) if (ferry.carries(at.add(0,-1,0))) {
+            deck=ferry;
+            deckPoint=at.subtract(ferry.world(Vec3.ZERO));
+            break;
+        }
         OrbitView.sound(s,"deploy");
     }
     void recall(QinuoState s) {

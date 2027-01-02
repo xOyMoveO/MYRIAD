@@ -1,0 +1,200 @@
+{
+  "client": {
+    "cendu": "timeruins",
+    "chixiao": "colossus",
+    "fenjue": "machinecity",
+    "hanze": "starfall",
+    "huzuo": "colossus",
+    "jie": "mothertree",
+    "keheng": "whalesea",
+    "lingyuan": "mothertree",
+    "luoxia": "ghostmarket",
+    "qingluo": "inversion",
+    "qinuo": "starfall",
+    "rivet": "machinecity",
+    "shuo": "gatestation",
+    "sulan": "timeruins",
+    "tianxing": "gatestation",
+    "xuanchen": "ghostmarket",
+    "yike": "convergence",
+    "yingxiao": "whalesea",
+    "yinzhe": "inversion",
+    "yunsheng": "convergence"
+  },
+  "panel": {
+    "commit": "edd3e03b96f6de13f59937bef1ffd3de46e1ccd8",
+    "scenes": {
+      "colossus": {
+        "chixiao": "2/2 2/2",
+        "fenjue": "2/2 2/2",
+        "luoxia": "2/2 2/2",
+        "qinuo": "2/2 2/2",
+        "shuo": "2/0 2/0",
+        "tianxing": "2/0 2/0"
+      },
+      "convergence": {
+        "chixiao": "4/4 4/4",
+        "fenjue": "4/4 4/4",
+        "hanze": "2/2 2/2",
+        "luoxia": "4/4 4/4",
+        "qingluo": "2/0 2/0",
+        "qinuo": "2/2 2/2",
+        "shuo": "2/0 2/0",
+        "tianxing": "4/0 4/0"
+      },
+      "gatestation": {
+        "hanze": "4/4 4/4",
+        "huzuo": "2/0 2/0",
+        "jie": "2/0 2/0",
+        "keheng": "2/2 2/2",
+        "lingyuan": "4/4 4/4",
+        "luoxia": "2/2 2/2",
+        "qinuo": "2/2 2/2",
+        "shuo": "4/0 4/0",
+        "sulan": "4/4 4/4",
+        "yike": "4/4 4/4",
+        "yingxiao": "4/0 4/0",
+        "yinzhe": "2/2 2/2"
+      },
+      "ghostmarket": {
+        "chixiao": "4/4 4/4",
+        "fenjue": "4/4 4/4",
+        "hanze": "2/2 2/2",
+        "luoxia": "4/4 4/4",
+        "qingluo": "2/0 2/0",
+        "qinuo": "2/2 2/2",
+        "shuo": "2/0 2/0",
+        "tianxing": "4/0 4/0"
+      },
+      "inversion": {
+        "huzuo": "4/0 4/0",
+        "jie": "4/0 4/0",
+        "keheng": "4/4 4/4",
+        "luoxia": "4/4 4/4",
+        "qinuo": "4/4 4/4",
+        "yinzhe": "4/4 4/4"
+      },
+      "machinecity": {
+        "chixiao": "2/2 2/2",
+        "fenjue": "2/2 2/2",
+        "huzuo": "2/0 2/0",
+        "jie": "2/0 2/0",
+        "keheng": "2/2 2/2",
+        "luoxia": "4/4 4/4",
+        "qinuo": "4/4 4/4",
+        "shuo": "2/0 2/0",
+        "tianxing": "2/0 2/0",
+        "yinzhe": "2/2 2/2"
+      },
+      "mothertree": {
+        "cendu": "2/2 2/2",
+        "hanze": "2/2 2/2",
+        "lingyuan": "2/2 2/2",
+        "qingluo": "2/0 2/0",
+        "rivet": "2/2 2/2",
+        "shuo": "2/0 2/0",
+        "sulan": "2/2 2/2",
+        "xuanchen": "2/2 2/2",
+        "yike": "4/4 4/4",
+        "yingxiao": "2/0 2/0",
+        "yunsheng": "2/0 2/0"
+      },
+      "sky": {
+        "cendu": "2/2 2/2",
+        "chixiao": "4/4 4/4",
+        "fenjue": "4/4 4/3",
+        "hanze": "4/3 4/4",
+        "luoxia": "4/4 4/3",
+        "qingluo": "6/0 6/0",
+        "rivet": "2/2 2/2",
+        "tianxing": "4/0 4/0",
+        "xuanchen": "2/2 2/2",
+        "yike": "2/2 2/1",
+        "yunsheng": "2/0 2/0"
+      },
+      "starfall": {
+        "hanze": "2/2 2/2",
+        "huzuo": "2/0 2/0",
+        "jie": "2/0 2/0",
+        "keheng": "2/2 2/2",
+        "lingyuan": "2/2 2/2",
+        "luoxia": "2/2 2/2",
+        "qinuo": "2/2 2/2",
+        "shuo": "2/0 2/0",
+        "sulan": "2/2 2/2",
+        "yike": "2/2 2/2",
+        "yingxiao": "2/0 2/0",
+        "yinzhe": "2/2 2/2"
+      },
+      "timeruins": {
+        "cendu": "2/2 2/2",
+        "chixiao": "2/2 2/2",
+        "fenjue": "2/2 2/2",
+        "hanze": "2/2 2/2",
+        "luoxia": "2/2 2/2",
+        "qingluo": "4/0 4/0",
+        "rivet": "2/2 2/2",
+        "tianxing": "2/0 2/0",
+        "xuanchen": "2/2 2/2",
+        "yike": "2/2 2/2",
+        "yunsheng": "2/0 2/0"
+      },
+      "whalesea": {
+        "cendu": "4/4 4/4",
+        "hanze": "2/2 2/2",
+        "lingyuan": "2/2 2/2",
+        "qingluo": "4/0 4/0",
+        "rivet": "4/4 4/4",
+        "shuo": "2/0 2/0",
+        "sulan": "2/2 2/2",
+        "xuanchen": "4/4 4/4",
+        "yike": "6/4 6/6",
+        "yingxiao": "2/0 2/0",
+        "yunsheng": "4/0 4/0"
+      }
+    },
+    "source": "0f09cbac84a5f92d02f4b4f177495375f3cf85c3407972b6c8b6c8d625c586d9"
+  },
+  "skills": {
+    "cendu": "cendu_bridge_guard",
+    "chixiao": "g2_chixiao_n1",
+    "fenjue": "g1_fenjue_n1",
+    "hanze": "g2_hanze_n2",
+    "huzuo": "huzuo_double",
+    "jie": "jie_ruxi",
+    "keheng": "keheng_chijie",
+    "lingyuan": "g2_lingyuan_mb",
+    "luoxia": "luoxia_dusk_mark",
+    "qingluo": "g2_qingluo_ma",
+    "qinuo": "qinuo_formation",
+    "rivet": "rivet_tactical_anchor",
+    "shuo": "shuo_nadao",
+    "sulan": "g1_sulan_ma",
+    "tianxing": "g1_tianxing_ma",
+    "xuanchen": "g1_xuanchen_mb",
+    "yike": "yike_fixed_artillery",
+    "yingxiao": "g1_yingxiao_mb",
+    "yinzhe": "yinzhe_shisui",
+    "yunsheng": "g2_yunsheng_ma"
+  },
+  "suites": {
+    "cherry": {
+      "mapSha256": "28944c8891348900c1e58f1fe5f9ecf77601d9048c30b959d85d760c8273fe6c",
+      "run": "1dd1521f7475",
+      "sha256": {
+        "json": "689c70062c7d513f021bf2a4840b93c8bfce8fd2b1b40581bc7b3d4e2d0b8493",
+        "log": "f64d481b679cdcbc52661072a945972d11711723ac85817304a5440fcad72b49",
+        "xml": "989cda7ba2ce4eb179d3b2fbadf93dfbb1082b0c716c004c7160f0f228478922"
+      }
+    },
+    "cloudforge": {
+      "mapSha256": "24cabd84fdd1cf3735111622be245bc5344986fefb52c2386ca1785fa3ca37a6",
+      "run": "5fe17e9e9834",
+      "sha256": {
+        "json": "48f54abb07f1fad0ed49d3025d6e69453471ff7a93533de114e28c4c9e739150",
+        "log": "8c77f64df057393d129a45ee96eb8b06304661ac51d0fb2da6a1d72b675cb652",
+        "xml": "0e1e7261f78f217c0a7bfa4203e84fbb7f9d8f8f97b752850c7f34cc34e04d84"
+      }
+    }
+  }
+}

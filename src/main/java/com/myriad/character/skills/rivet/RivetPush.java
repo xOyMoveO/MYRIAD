@@ -190,6 +190,7 @@ public final class RivetPush {
             if (Math.abs(velocity.y) < .00001) velocity = new Vec3(velocity.x, target.getDeltaMovement().y, velocity.z);
             if (velocity.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, target);
             send(target, velocity, target.position().add(velocity));
+            if (velocity.horizontalDistanceSqr()>0) com.myriad.game.realm.SkyDescent.displaced(c.player,target);
             return true;
         };
         // Check and own the first step before any speed reaches a client.
@@ -246,7 +247,10 @@ public final class RivetPush {
                 if (v.horizontalDistanceSqr() > 0) com.myriad.game.arena.MatchAssists.controlled(c.player, lease.target);
                 RivetVfx.clamp(c,lease.target,flat);
                 if (passenger != null) obstructed = !passenger.step(step.velocity());
-                else send(lease.target, v, lease.target.position().add(v));
+                else {
+                    send(lease.target, v, lease.target.position().add(v));
+                    if (v.horizontalDistanceSqr()>0) com.myriad.game.realm.SkyDescent.displaced(c.player,lease.target);
+                }
             }
             @Override public void finish(boolean contactAllowed) {
                 if (finished) return;

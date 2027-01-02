@@ -6,6 +6,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import com.myriad.client.ClientDataHolder;
 import com.myriad.client.TeamSignalClient;
 import com.myriad.client.input.TacticalMapInput;
+import com.myriad.client.render.RealmMapLayer;
 import com.myriad.client.state.MinimapClientState;
 import dev.mcpfabric.McpFabric;
 import dev.mcpfabric.bridge.RpcContext;
@@ -80,6 +81,16 @@ public final class MyriadInputBridge implements ClientModInitializer {
                 return result;
             });
             router.register("myriad.state", c -> onClient(() -> { Gates.vision(); return state(); }));
+            if (ACCEPTANCE) router.register("myriad.beastSamples", c -> onClient(() -> {
+                Gates.vision();
+                Gates.uiControl();
+                return BeastSamples.read(c.optInt("reset",0)==1);
+            }));
+            if (ACCEPTANCE) router.register("myriad.skySamples", c -> onClient(() -> {
+                Gates.vision();
+                Gates.uiControl();
+                return SkySamples.sample(c.optInt("quality",-1),c.optInt("reduced",-1),c.optInt("restore",0)==1);
+            }));
             router.register("myriad.meshSamples", c -> onClient(() -> {
                 Gates.vision();
                 Gates.uiControl();
@@ -376,6 +387,24 @@ public final class MyriadInputBridge implements ClientModInitializer {
             o.addProperty("tacticalMapTargetSerial", TacticalMapInput.targetSerial());
             o.addProperty("tacticalMapX", TacticalMapInput.cursorX());
             o.addProperty("tacticalMapY", TacticalMapInput.cursorY());
+            var area=TacticalMapInput.area();
+            var visible=new JsonArray();
+            for (var pin:RealmMapLayer.visiblePins()) {
+                var at=pin.point();
+                var uv=area.view().project(area.projection(),at.x,at.z);
+                if (uv==null) continue;
+                var entry=new JsonObject();
+                entry.addProperty("type",pin.mark().name());
+                entry.addProperty("x",at.x);
+                entry.addProperty("z",at.z);
+                entry.addProperty("px",uv.x(area.view()));
+                entry.addProperty("py",uv.y(area.view()));
+                visible.add(entry);
+            }
+            if (!visible.isEmpty()) {
+                o.add("realmPins",visible);
+                o.addProperty("realmFloor",RealmMapLayer.floor().name());
+            }
         }
         o.addProperty("reducedMotion", com.myriad.client.LobbyClient.reducedMotion());
         o.addProperty("menuAnimations", com.myriad.client.hud.HudLayoutConfig.menuAnimations());
@@ -431,6 +460,48 @@ public final class MyriadInputBridge implements ClientModInitializer {
         o.addProperty("nativeMouseEvents", mouseEvents);
         o.addProperty("heldInputs", held.size());
         o.addProperty("clientTick", tick);
+        SkySamples.describe(o);
+        if (ACCEPTANCE) {
+            var normal=com.myriad.client.render.SkyBattleView.localUp();
+            if (normal!=null) {
+                o.addProperty("localUp",normal.getName());
+                var camera=mc.gameRenderer.mainCamera();
+                var top=camera.rotation().transform(new org.joml.Vector3f(0,1,0));
+                o.addProperty("cameraSupport",top.dot(normal.getStepX(),normal.getStepY(),normal.getStepZ()));
+                o.addProperty("horizon",top.y);
+                if (mc.player!=null) {
+                    var ray=mc.player.getLookAngle();
+                    o.addProperty("aimDot",camera.forwardVector().dot((float)ray.x,(float)ray.y,(float)ray.z));
+                }
+            }
+            o.addProperty("localRoll",com.myriad.client.render.InversionView.inputRoll());
+        }
+        var window=com.myriad.client.render.SkyBattleView.window();
+        if (window!=null) o.add("gateWindow",json.toJsonTree(window));
+        var water=com.myriad.client.render.SkyBattleView.water();
+        if (water!=null) o.add("tide",json.toJsonTree(water));
+        var decks=com.myriad.client.render.SkyBattleView.transit();
+        if (decks!=null) {
+            o.addProperty("northDeck",decks.north());
+            o.addProperty("southDeck",decks.south());
+        }
+        var realm = com.myriad.client.render.SkyBattleView.currentHint();
+        if (realm != null) {
+            var hint = new JsonObject();
+            hint.addProperty("key", realm.key());
+            hint.addProperty("canPress", realm.actionable());
+            hint.addProperty("remaining",realm.remaining());
+            var peer=mc.level.players().stream().filter(p->p!=mc.player
+                    && (p.getGameProfile().name().equals("MyriadPilot")
+                    || p.getGameProfile().name().equals("MyriadObserver"))).findFirst();
+            hint.addProperty("trackedPeer",peer.isPresent());
+            hint.addProperty("visiblePeer",peer.isPresent()
+                    && com.myriad.client.render.FogOfWarClient.shouldRenderPlayer(peer.get().getId()));
+            hint.addProperty("x", realm.point().x);
+            hint.addProperty("y", realm.point().y);
+            hint.addProperty("z", realm.point().z);
+            o.add("realmHint", hint);
+        }
         o.addProperty("frameTimeNs", mc.getFrameTimeNs());
         o.addProperty("fps", mc.getFps());
         o.addProperty("camera", mc.options.getCameraType().name());

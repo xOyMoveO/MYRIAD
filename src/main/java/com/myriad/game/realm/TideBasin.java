@@ -9,6 +9,16 @@ public record TideBasin(AABB limits, int shallow, int full) {
     public enum Phase { LOW, RISING, HIGH, FALLING, SLACK }
     public enum Band { NORMAL, WARNING, FATIGUED, CRITICAL }
     public record Tide(Phase phase, int blocks) {}
+
+    /** Public waterline plus only the recipient's own depth and pressure. */
+    public record View(boolean cherry,boolean strong,Phase phase,int shoal,int trench,int crossing,
+                       int depth,int pressure) {
+        public View {
+            if (phase==null || shoal<1 || shoal>4 || trench<shoal || trench>(strong?14:12)
+                    || crossing<0 || crossing>4 || depth<0 || depth>trench*10 || pressure<0 || pressure>1000)
+                throw new IllegalArgumentException("Invalid tidal state");
+        }
+    }
     public record Diver(int pressureTicks, long tick) {
         public Diver {
             if (pressureTicks < 0 || pressureTicks > 1000 || tick < -1)
@@ -39,8 +49,15 @@ public record TideBasin(AABB limits, int shallow, int full) {
     /** No retrospective damage when a seat reconnects. Call once per authoritative tick. */
     public Optional<Swim> step(Diver before, long elapsed, Vec3 eye, Vec3 input, boolean sprint,
                                boolean vent, Vec3 current) {
+        return step(before,elapsed,eye,input,sprint,vent,current,0);
+    }
+
+    /** A short-lived surge raises this volume only. Its expiry never restarts the tide clock. */
+    public Optional<Swim> step(Diver before, long elapsed, Vec3 eye, Vec3 input, boolean sprint,
+                               boolean vent, Vec3 current, int surge) {
         if (elapsed <= before.tick) return Optional.empty();
-        double depth = limits.minY + tide(elapsed).blocks - eye.y;
+        if (surge < 0 || surge > limits.getYsize()) throw new IllegalArgumentException("Surge height");
+        double depth = limits.minY + Math.max(tide(elapsed).blocks, surge) - eye.y;
         boolean submerged = limits.contains(eye) && depth > 0;
         boolean deep = submerged && depth >= 6 && !vent;
         int exposure = Math.clamp(before.pressureTicks + (deep ? 1 : vent ? -8 : -2),0,1000);

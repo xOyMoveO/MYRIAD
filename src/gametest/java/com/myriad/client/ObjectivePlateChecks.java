@@ -26,6 +26,14 @@ final class ObjectivePlateChecks {
         h.assertTrue(HealthBarViewport.towerAnchor(-80, 30, 20, -80, 320, 180) == null, "Reject diagonal corner misses");
         h.assertTrue(HealthBarViewport.towerAnchor(Double.NaN, 8, 8, 8, 320, 180) == null, "Invalid tower projection");
         var viewport = HealthBarViewport.of(320, 180, 1, 1, 0, 0);
+        for (int scale=1;scale<=4;scale++) {
+            int w=1708/scale,hudHeight=960/scale;
+            for (float zoom:new float[]{.65f,1f,1.45f}) {
+                var safe=HealthBarViewport.of(w,hudHeight,zoom,zoom,11,-7).reticle(w,hudHeight);
+                h.assertTrue(Math.abs(safe.left()*zoom+11-(w*.5f-8))<.001
+                        && Math.abs(safe.bottom()*zoom-7-(hudHeight*.5f+8))<.001,"reticle respects GUI transform");
+            }
+        }
         var resources = Minecraft.getInstance().getResourceManager();
         for (Kind kind : new Kind[]{Kind.TOWER, Kind.CRYSTAL}) {
             String glyph = kind == Kind.TOWER ? "tower" : "crystal";

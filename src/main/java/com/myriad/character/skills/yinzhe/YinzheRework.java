@@ -201,6 +201,7 @@ public final class YinzheRework {
             if (host.level().noCollision(host, host.getBoundingBox().move(step))) {
                 Vec3 next = host.position().add(step);
                 host.teleportTo(next.x, next.y, next.z);
+                com.myriad.game.realm.SkyDescent.displaced(c.player,host);
             }
         });
     }

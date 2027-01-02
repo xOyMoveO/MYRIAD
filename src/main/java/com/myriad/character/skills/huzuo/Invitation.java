@@ -48,12 +48,14 @@ final class Invitation extends HuzuoRework.Art {
         var sub=direction.scale(perTick/substeps);
         s.context(2).tickFor(4,i->{
             if (!t.isAlive()) return;
+            var before=t.position();
             boolean moved=false;
             for (int k=0;k<substeps;k++) {
                 if (!s.level.noCollision(t,t.getBoundingBox().expandTowards(sub))) break;
                 t.move(net.minecraft.world.entity.MoverType.SELF,sub);
                 moved=true;
             }
+            if (moved && before.distanceToSqr(t.position())>.0001) com.myriad.game.realm.SkyDescent.displaced(s.p,t);
             if (moved && t instanceof net.minecraft.server.level.ServerPlayer hero) {
                 hero.teleportTo(t.getX(),t.getY(),t.getZ());
             }

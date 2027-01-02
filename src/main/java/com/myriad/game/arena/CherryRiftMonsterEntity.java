@@ -1,6 +1,7 @@
 package com.myriad.game.arena;
 
 import com.myriad.registry.ModAttributes;
+import com.myriad.game.realm.SkyCamps;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -23,6 +24,9 @@ public final class CherryRiftMonsterEntity extends PathfinderMob {
             CherryRiftMonsterEntity.class, EntityDataSerializers.STRING);
     private static final EntityDataAccessor<Float> ATTACK_PROGRESS = SynchedEntityData.defineId(
             CherryRiftMonsterEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Byte> SKY_FORM=SynchedEntityData.defineId(
+            CherryRiftMonsterEntity.class,EntityDataSerializers.BYTE);
+    private static final SkyCamps.Form[] FORMS=SkyCamps.Form.values();
     private float lastRenderedAttack = -1F;
     private float renderedAttack = -1F;
 
@@ -43,6 +47,7 @@ public final class CherryRiftMonsterEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(VARIANT, MonsterType.CHERRY_FROST_HARE.getId());
         builder.define(ATTACK_PROGRESS, -1F);
+        builder.define(SKY_FORM,(byte)-1);
     }
 
     void publishAttackProgress(float progress) {
@@ -72,6 +77,22 @@ public final class CherryRiftMonsterEntity extends PathfinderMob {
         entityData.set(VARIANT, type.getId());
     }
 
+    void skyForm(SkyCamps.Form form) {
+        entityData.set(SKY_FORM, (byte) (form == null ? -1 : form.ordinal()));
+    }
+
+    public SkyCamps.Form skyForm() {
+        int index=entityData.get(SKY_FORM);
+        return index<0 || index>=FORMS.length ? null : FORMS[index];
+    }
+
+    // Isolated decks are not part of the ordinary arena save. The manager snapshots this
+    // life once at its ground point instead of persisting a second entity above empty air.
+    @Override
+    public boolean shouldBeSaved() {
+        return skyForm() == null && super.shouldBeSaved();
+    }
+
     public MonsterType variant() {
         MonsterType type = MonsterType.byId(entityData.get(VARIANT));
         return type != null && type.cherryModel() != null ? type : MonsterType.CHERRY_FROST_HARE;
@@ -91,14 +112,14 @@ public final class CherryRiftMonsterEntity extends PathfinderMob {
 
     @Override
     protected EntityDimensions getDefaultDimensions(Pose pose) {
-        MonsterType.CherryModel model = variant().cherryModel();
+        MonsterType.CherryModel model = skyForm()==null ? variant().cherryModel() : skyForm().body();
         return EntityDimensions.fixed(model.width(), model.height()).withEyeHeight(model.height() * .75F);
     }
 
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (VARIANT.equals(key)) refreshDimensions();
+        if (VARIANT.equals(key) || SKY_FORM.equals(key)) refreshDimensions();
     }
 
     @Override

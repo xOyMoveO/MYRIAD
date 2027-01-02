@@ -4,7 +4,7 @@
 
 ## 接入顺序
 
-基线为 Fabric 26.3、Java 25、协议88。沿用 six_myriad、myriad 和 com.myriad，[次元之界托管入口](../../../notes/zero-realm-integration.md)与世界根选择保留。未协商的普通服务器不发玩法包。工具与原型优先隔离，未验能力不进正式池。未来改线上格式必须同改双端、版本和历史记录兼容检查。
+设计基线为 Fabric 26.3、Java 25、协议 88。现行版本使用协议 101，双端同时升级，见[隔离检查](../verification/trials.md)。沿用 six_myriad、myriad 和 com.myriad，[次元之界托管入口](../../../notes/zero-realm-integration.md)与世界根选择保留。未协商的普通服务器不发玩法包。3v3 房间提供默认关闭的「诸界降临」开关，房主手动开启后由 `SkyLiveSession` 托管倒悬天都实局生命周期；其余未验世界保持隔离。未来改线上格式必须同改双端、版本和历史记录兼容检查。
 
 |责任|现有入口|新增系统的输入与输出|
 |---|---|---|
@@ -16,6 +16,10 @@
 |恢复|MatchProgress、PlayerLifecycleSystem、HeroRespawnSystem|复用已有快照与玩家附件边界，不能假定检查点、区块和附件同时落盘。未完AI、单机重开与专服真人按各自现行恢复语义处理。|
 
 未来模块按职责引入 game/realm 下 core、selection、event、terrain、physics、traversal、interaction、objective、strategy、ecology、vehicle、platform、persistence、navigation 和 worlds。客户端依旧从 MyriadClient 加载，服务端逻辑及静态字段不可引用渲染类。先实现最小调用面，新增依赖、改变胜负或永久撤销已选玩法需单列决策。
+
+## 苍夔连续接驳
+
+Q390 的验收入口见[前足与背城](../verification/trials.md#苍夔连续过境)。战斗时钟驱动前足与鳞片，显示精度只取本席距离。协议 101 同步房间 `REALMFALL` 开关（默认关闭）与 `realm_frame_v7`（变长整数编码分件档位、亮眼、姿态、原比例观察和连续通行标识，双图巡天岛 `Transit` 同步船体停靠/坠落预警与核心状态，`SkyBattlePayload` 同步塔顶防空锁定倒计时）。连续通行必须同时指定原比例，其他组合在解码时拒绝。服务端只接受当前席位的战场键，客户端无法指定足垫、升降路线或背城坐标。
 
 ## 地形与恢复事务
 

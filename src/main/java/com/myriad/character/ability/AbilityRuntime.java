@@ -356,6 +356,19 @@ public final class AbilityRuntime {
         if (entry != null && !entry.shattered) entry.moveTo(position, null, entry.level.getGameTime());
     }
 
+    /** A discontinuous move starts a fresh swept segment, preserving the flight's existing
+     * action clock, owner and per-observer graze receipts. */
+    public static boolean relocateProjectile(UUID id,ServerPlayer owner,Vec3 point,Vec3 direction) {
+        var flight=ACTIVE_FLIGHTS.get(id);
+        if (flight==null || flight.entityOwner!=owner || flight.level!=owner.level()
+                || flight.arrow!=null || flight.task!=null || flight.shattered
+                || !Double.isFinite(point.lengthSqr()) || !(Math.abs(direction.lengthSqr()-1)<1e-6)) return false;
+        flight.prevPosition=flight.position=point;
+        flight.direction=direction;
+        flight.lastMoveTick=flight.level.getGameTime();
+        return true;
+    }
+
     public static void trackArrow(net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow) {
         if (arrow == null || arrow.isRemoved() || !arrow.isAlive() || !(arrow.level() instanceof ServerLevel serverLevel)) return;
         UUID id = arrow.getUUID();
@@ -437,6 +450,8 @@ public final class AbilityRuntime {
     private static AbilitySkill passive(ServerPlayer p){var d=PlayerDataProvider.get(p);if(!FirstGroupSkills.active(d.getCharacterId()))return null;
         var n=FirstGroupSkills.selected(d.getCharacterId(),0,d.getSkillLevels());return n!=null&&d.skillLevel(n.getId())>0?n:null;}
     public static void request(ServerPlayer p,PlayerData d,AbilitySkill skill){
+        var realmTrial = com.myriad.game.GameManager.realmTrial();
+        if (realmTrial != null && realmTrial.seated(p.getUUID())) return;
         request(p,d,skill,skill.commitWindupTicks(p));
     }
     /** Server-owned delayed-payment policy. The ordinary input entry remains immediate.
@@ -488,6 +503,8 @@ public final class AbilityRuntime {
         return c;
     }
     public static void confirm(ServerPlayer p){
+        var realmTrial = com.myriad.game.GameManager.realmTrial();
+        if (realmTrial != null && realmTrial.seated(p.getUUID())) return;
         var o=owner(p);var skill=FirstGroupSkills.byId(o.pending);if(skill==null)return;
         var d=PlayerDataProvider.get(p);if(!valid(p)||!skill.role().equals(d.getCharacterId())){cancel(p);return;}
         if(FirstGroupSkills.resolve(CharacterType.byId(d.getCharacterId()),skill.slot(),d.getSkillLevels())!=skill){cancel(p);return;}

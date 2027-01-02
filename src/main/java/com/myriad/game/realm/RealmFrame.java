@@ -14,6 +14,15 @@ public record RealmFrame(Direction up, Direction forward) {
         if (up.getAxis() == forward.getAxis()) throw new IllegalArgumentException("Collinear axes");
     }
 
+    /** Looking into the supporting surface has no unique tangent. Input and the HUD must
+     * choose the same fallback heading at this singularity. */
+    public static Vec3 heading(Direction up,Vec3 look) {
+        var normal=up.getUnitVec3();
+        var flat=look.subtract(normal.scale(look.dot(normal)));
+        if (flat.lengthSqr()>=1e-5) return flat.normalize();
+        return (up.getAxis()==Direction.Axis.Z ? Direction.EAST : Direction.SOUTH).getUnitVec3();
+    }
+
     public Vec3 right() { return up.getUnitVec3().cross(forward.getUnitVec3()); }
 
     public Vec3 local(Vec3 world) {

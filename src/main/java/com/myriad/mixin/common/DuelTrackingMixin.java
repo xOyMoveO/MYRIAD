@@ -25,6 +25,12 @@ abstract class DuelTrackingMixin implements VisionSystem.DuelTracker {
 
     @Inject(method = "updatePlayer", at = @At("HEAD"), cancellable = true)
     private void myriad$duelVisibility(ServerPlayer viewer, CallbackInfo ci) {
+        var trial=com.myriad.game.GameManager.realmTrial();
+        if (trial!=null && !trial.allowsBody(viewer,entity)) {
+            removePlayer(viewer);
+            ci.cancel();
+            return;
+        }
         if (!Duels.active() || entity == viewer || Duels.participant(viewer.getUUID())) return;
         var owner = TwinState.owner(entity);
         if (owner == null || !Duels.participant(owner.getUUID())) return;

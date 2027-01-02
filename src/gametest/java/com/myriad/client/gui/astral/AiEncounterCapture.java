@@ -62,14 +62,18 @@ public final class AiEncounterCapture {
         client.waitForScreen(TitleScreen.class);
         client.getInput().resizeWindow(1280, 800);
         boolean garden="cherry".equals(System.getenv("MYRIAD_REALMFALL"));
+        boolean scenes=System.getenv("MYRIAD_REALMFALL_SCENE")!=null || System.getenv("MYRIAD_REALMFALL_ROLES")!=null;
+        if (scenes) client.getInput().resizeWindow(1600,1000);
         if (garden || "1".equals(System.getenv("MYRIAD_CLOUDFORGE"))) {
             var refresh=client.computeOnClient(mc->{
-                mc.getLanguageManager().setSelected("zh_cn");
+                mc.getLanguageManager().setSelected(scenes && "1".equals(System.getenv("MYRIAD_REALMFALL_EN"))
+                        ? "en_us" : "zh_cn");
                 return mc.reloadResourcePacks();
             });
             client.waitFor(mc->refresh.isDone() && mc.gui.overlay()==null,400);
             refresh.join();
         }
+        if (System.getenv("MYRIAD_REALMFALL") != null) journal(client);
         var saves = client.computeOnClient(mc -> mc.getLevelSource().getBaseDir());
         String world;
         try {
@@ -99,6 +103,7 @@ public final class AiEncounterCapture {
                 var source = server.createCommandSourceStack().withSuppressedOutput();
                 for (var command : List.of("time set noon", "weather clear")) server.getCommands().performPrefixedCommand(source, command);
             });
+            if (garden && RealmSceneCapture.roster(client,server,host)) return;
             if (garden) {
                 skyGarden(client,server,host);
                 return;
@@ -169,6 +174,27 @@ public final class AiEncounterCapture {
         }
     }
 
+    private static void journal(ClientGameTestContext client) {
+        client.waitForScreen(TitleScreen.class);
+        client.waitTicks(10);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-title"));
+        client.runOnClient(mc -> {
+            String title = com.myriad.client.gui.realm.RealmJournalScreen.t("title").getString();
+            var entry = mc.gui.screen().children().stream().filter(AstralButton.class::isInstance)
+                    .map(AstralButton.class::cast).filter(b -> b.visible && b.active && b.getMessage().getString().equals(title))
+                    .findFirst().orElseThrow(() -> new AssertionError("Missing realm journal"));
+            entry.onPress(new net.minecraft.client.input.KeyEvent(257,0,0));
+        });
+        client.waitForScreen(com.myriad.client.gui.realm.RealmJournalScreen.class);
+        for (int tab = 0; tab < 6; tab++) {
+            press(client,"tab"+tab);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-journal-"+tab));
+        }
+        press(client,"back");
+        client.waitForScreen(TitleScreen.class);
+        System.out.println("[realmfall-client] PASS title journal, six tabs and back");
+    }
+
     private static void press(ClientGameTestContext client, String id) {
         client.runOnClient(mc -> {
             try {
@@ -192,6 +218,7 @@ public final class AiEncounterCapture {
                 && mc.level.dimension()==selected.join().dimension(),850);
         client.runOnClient(mc->mc.gui.setScreen(null));
         client.waitTicks(32);
+        if (RealmSceneCapture.requested(client,server,host,true)) return;
         var arena=selected.join();
         var root=server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
         var garden=new SkyGarden();
@@ -318,52 +345,55 @@ public final class AiEncounterCapture {
         });
     }
 
-    /** One staged entrant, no further steering. Keep the other four AI on their normal controller. */
-    private static void templePilot(ClientGameTestContext client,MinecraftServer server,UUID host) {
-        var chosen=server.submit(()->{
+    /** Measure an actual ground-to-court decision. Never assign the objective or force a claimant. */
+    private static void templePilot(ClientGameTestContext client, MinecraftServer server, UUID host) {
+        execute(client,server,()->{
             var gm=GameManager.get();
-            var observer=server.getPlayerList().getPlayer(host);
-            var entrant=AiMatchRuntime.aiPlayers().stream()
-                    .filter(a->gm.factionOf(a)==gm.factionOf(observer))
-                    .filter(com.myriad.game.arena.CloudforgeEvents::canAct)
-                    .max(java.util.Comparator.comparingDouble(a->a.getHealth()/a.getMaxHealth())).orElseThrow();
+            var viewer=server.getPlayerList().getPlayer(host);
+            var level=viewer.level();
+            viewer.teleportTo(level,-11.5,103,.5,Set.of(),-90,6,true);
+            for (var bot:AiMatchRuntime.aiPlayers()) {
+                boolean west=gm.factionOf(bot)==com.myriad.game.Faction.GUARDIAN;
+                boolean north=bot.seatIndex()%2==0;
+                var approach=new com.myriad.game.realm.SkyApproach(north,west);
+                var foot=approach.ground(com.myriad.game.realm.SkyApproach.Entry.INNER);
+                bot.setPos(foot);
+                bot.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                bot.setOnGround(true);
+                bot.setHealth(bot.getMaxHealth());
+            }
             gm.startSkyTrial();
-            observer.teleportTo(entrant.level(),-11.5,103,.5,Set.of(),-90,6,true);
-            entrant.setPos(-4.5,103,.5);
-            entrant.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
-            entrant.setOnGround(true);
-            return entrant.getUUID();
         });
-        client.waitFor(mc->chosen.isDone(),100);
-        UUID bot=chosen.join();
         client.runOnClient(mc->{
             SkyView.show(new com.myriad.game.realm.SkyApproach(true,true),2,false,0,true);
             SkyView.awaken();
         });
-        for (int pass=0;pass<24;pass++) {
-            client.waitTicks(40);
+        var arrivals=new HashSet<UUID>();
+        for (int pass=0;pass<36;pass++) {
+            client.waitTicks(20);
             var observed=server.submit(()->{
                 var encounter=GameManager.skyBattle().snapshot();
-                var player=GameManager.get().participantPlayer(bot);
+                for (var bot:AiMatchRuntime.aiPlayers()) {
+                    if (bot.position().distanceToSqr(SkyEncounter.CENTER)<=42.25 && arrivals.add(bot.getUUID()))
+                        System.out.println("[realmfall-client] AI reached court "+bot.seatIndex()+" "+bot.position());
+                }
                 System.out.println("[realmfall-client] temple AI "+encounter.phase()+" rings="+encounter.rings()
-                        +" shell="+encounter.health()+" channel="+encounter.progress()+" feet="+player.position());
-                return encounter;
+                        +" shell="+encounter.health()+" channel="+encounter.progress()+" arrivals="+arrivals.size());
+                return !arrivals.isEmpty() && encounter.rings().stream().mapToInt(Integer::intValue).sum()<9;
             });
             client.waitFor(mc->observed.isDone(),80);
-            var state=observed.join();
-            if (pass==5) System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-ai"));
-            if (state.phase()==SkyEncounter.Phase.HELD) {
-                if (!bot.equals(state.owner())) throw new AssertionError("Unexpected claimant");
-                System.out.println("[realmfall-client] PASS AI broke rings and shell, claimed core");
+            if (observed.join()) {
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-ai"));
+                System.out.println("[realmfall-client] PASS ground AI reached court and damaged rings");
                 return;
             }
         }
-        throw new AssertionError("Temple AI failed to claim");
+        throw new AssertionError("No AI reached and attacked the temple from the ground");
     }
 
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
-        execute(client,server,()->GameManager.get().startSkyTrial());
+        execute(client,server,()->GameManager.get().startSkyTrial().guideEnabled(false));
         fly(client,server,host);
         for (int i=0;i<3;i++) {
             var target=SkyEncounter.ANCHORS.get(i);
@@ -388,6 +418,12 @@ public final class AiEncounterCapture {
         });
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().attack()==0,40);
         client.waitTicks(20);
+        client.runOnClient(mc -> {
+            var bounds = new net.minecraft.world.phys.AABB(SkyEncounter.CENTER, SkyEncounter.CENTER).inflate(2);
+            var bodies = mc.level.getEntitiesOfClass(net.minecraft.world.entity.animal.pig.Pig.class, bounds);
+            if (bodies.size() != 1 || !bodies.getFirst().isInvisible())
+                throw new AssertionError("Warden hitbox missing or exposed: " + bodies);
+        });
         System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sweep"));
         execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
                 .5,103,-1.5,Set.of(),0,20,true));
@@ -447,6 +483,7 @@ public final class AiEncounterCapture {
             try {
                 if (!patch.install())
                     throw new AssertionError("Blocked sky approach");
+                GameManager.get().startSkyCamps(true, SkyEncounter.AWAKEN);
             } catch (IOException e) { throw new AssertionError(e); }
             server.getPlayerList().getPlayer(host).teleportTo(arena,start.x,start.y,start.z,Set.of(),90,-28,true);
         });
@@ -535,6 +572,19 @@ public final class AiEncounterCapture {
                 });
                 System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-"+form.model));
             }
+            client.runOnClient(mc->SkyView.clear());
+            execute(client,server,()->{
+                var p=server.getPlayerList().getPlayer(host);
+                p.teleportTo(arena,lookout.x,lookout.y,lookout.z,Set.of(),122,1,true);
+                var mobs=arena.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                        new net.minecraft.world.phys.AABB(-36,93,-34,-24,104,-22),m->m.skyForm()!=null);
+                if (mobs.size()!=2) throw new AssertionError("No sky camp pair "+mobs.size());
+                System.out.println("[realmfall-client] active camps "+mobs.stream().map(m->m.skyForm().name()).toList());
+            });
+            client.waitFor(mc->mc.level.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                    new net.minecraft.world.phys.AABB(-36,93,-34,-24,104,-22),m->m.skyForm()!=null).size()==2,80);
+            client.waitTicks(15);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sky-camp"));
             templePilot(client,server,host);
         } finally {
             client.runOnClient(mc -> SkyView.clear());
@@ -587,6 +637,7 @@ public final class AiEncounterCapture {
                 throw new AssertionError("Incorrect battle entry "+p.position());
         });
         if ("1".equals(System.getenv("MYRIAD_REALMFALL"))) {
+            if (RealmSceneCapture.requested(client,server,host,false)) return;
             skyApproach(client,server,host);
             return;
         }
@@ -679,6 +730,10 @@ public final class AiEncounterCapture {
     }
 
     private static void draft(MinecraftServer server, UUID host, List<String> group) {
+        draft(server,host,group,group.contains("qingluo") ? "luoxia" : "qingluo");
+    }
+
+    static void draft(MinecraftServer server, UUID host, List<String> group, String role) {
         var player = server.getPlayerList().getPlayer(host);
         var gm = GameManager.get();
         var seats = new ArrayList<MatchSeat.Spec>();
@@ -691,7 +746,7 @@ public final class AiEncounterCapture {
         for (int i = 0; i < 6; i++) {
             var seat = AiMatchRuntime.seat(gm.queueCurrentPicker());
             boolean locked = seat.isAi() ? gm.lockAiPick(seat.playerId(), CharacterType.byId(group.get(seat.seatIndex() - 1)))
-                    : gm.queueLock(player, group.contains("qingluo") ? "luoxia" : "qingluo");
+                    : gm.queueLock(player, role);
             if (!locked) throw new AssertionError("Draft " + group);
         }
     }

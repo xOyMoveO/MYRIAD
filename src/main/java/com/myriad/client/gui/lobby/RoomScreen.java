@@ -194,7 +194,7 @@ public final class RoomScreen extends PanelScreen {
             cards[i].setTooltip(Tooltip.create(tooltip(s)));
         }
         int middle=width/2-col/2;
-        int mapH=3*row-unit-8;
+        int mapH=state.duel() ? 3*row-unit-8 : 3*row-2*unit-12;
         place("map",new HallButton(middle,top,col,mapH,RoomClient.map(state),false,()->{
             if (state.host() && state.paired() && !state.duel()) { previewCloud=state.cloud();go(Page.MAP); }
         }) {
@@ -207,6 +207,9 @@ public final class RoomScreen extends PanelScreen {
             }
         }).active=state.host() && state.paired() && !state.duel();
         if (!state.duel()) {
+            var rf=button(state.realmfall()?"realmfallOn":"realmfallOff",middle,top+mapH+4,col,Kind.TAB,()->send(Op.REALMFALL));
+            rf.active=state.host();
+            rf.setTooltip(Tooltip.create(t(state.realmfall()?"realmfallOnHint":"realmfallOffHint")));
             var bot=state.takeover();
             var b=button("takeover",middle,top+3*row-unit-3,col,Kind.TAB,()->edit(-1));
             b.setMessage(t("takeoverLevel",bot==null?t("off"):difficulty(bot.difficulty())));
@@ -337,6 +340,11 @@ public final class RoomScreen extends PanelScreen {
                 heading=t("settings"); detail=RoomClient.summary();
                 if (!state.duel()) option(state.open()?"watchOn":"watchOff",()->send(Op.WATCH)).active=
                         state.host() && state.seats().stream().anyMatch(Seat::human);
+                if (!state.duel()) {
+                    var rf=option(state.realmfall()?"realmfallOn":"realmfallOff",()->send(Op.REALMFALL));
+                    rf.active=state.host();
+                    rf.setTooltip(Tooltip.create(t(state.realmfall()?"realmfallOnHint":"realmfallOffHint")));
+                }
                 if (state.host()) option("plans",()->{ presets=new RoomPresets(minecraft,state); go(Page.PRESETS); });
                 if (state.admin()) option("manage",()->go(Page.ADMIN));
                 if (state.duel()) detail=t("consent");
@@ -626,7 +634,7 @@ public final class RoomScreen extends PanelScreen {
             if (moving>=0) reason=t("destination");
             else if (RoomClient.prompt()!=null) {reason=RoomClient.promptText(RoomClient.prompt());color=GOLD;}
             else if (MenuMotion.nowMs()<inviteReceipt) { reason=t(sentToAll?"invitedAll":"invited"); color=JADE; }
-            else if (MenuMotion.nowMs()-RoomClient.changed<2000 && Set.of("takeover","ai","map","size","shuffle","move","versus","transfer").contains(state.event()))
+            else if (MenuMotion.nowMs()-RoomClient.changed<2000 && Set.of("takeover","ai","map","size","shuffle","move","versus","transfer","realmfall").contains(state.event()))
                 reason=t("event."+state.event());
             else if (!state.member() && state.full())
                 reason=t(state.seats().stream().anyMatch(s->s.bot()!=null)?"replaceHint":"fullHuman");

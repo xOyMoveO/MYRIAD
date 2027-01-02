@@ -1,6 +1,9 @@
 package com.myriad.network;
 
 import com.myriad.game.duel.DuelView;
+import com.myriad.client.render.SkyBattleView;
+import com.myriad.network.payload.RealmFramePayload;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import com.myriad.client.render.AiHeroSkins;
 import com.myriad.network.payload.HeroSkinPayload;
 import com.myriad.network.payload.DuelActionPayload;
@@ -294,8 +297,10 @@ final class NetworkClientSetup {
                 payload.entries()));
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.CloudforgePayload.TYPE,
                 (payload, context) -> com.myriad.client.render.CloudforgeOverlay.receive(payload));
-        ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.SkyBattlePayload.TYPE,
-                (payload, context) -> com.myriad.client.render.SkyBattleView.receive(payload));
+        ClientPlayNetworking.registerGlobalReceiver(RealmFramePayload.TYPE,
+                (payload, context) -> SkyBattleView.receive(payload));
+        ClientPlayConnectionEvents.JOIN.register((listener,sender,client) -> SkyBattleView.disconnect());
+        ClientPlayConnectionEvents.DISCONNECT.register((listener,client) -> SkyBattleView.disconnect());
         ClientPlayNetworking.registerGlobalReceiver(com.myriad.network.payload.MapIntelPayload.TYPE,
                 (payload, context) -> com.myriad.client.state.MinimapClientState.receive(payload));
         ClientPlayNetworking.registerGlobalReceiver(MinimapSnapshotPayload.TYPE,

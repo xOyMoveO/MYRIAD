@@ -250,6 +250,18 @@ public final class DamageEventSystem {
             event.setCanceled(true);
             return;
         }
+        if (entity instanceof com.myriad.game.realm.SkyCombat node) {
+            // These objectives spend durability, never vanilla HP or lifesteal. The server owns
+            // the per-seat recovery window, so one hero cannot give another invulnerability.
+            entity.damageCooldownTime=0;
+            if (event.getAmount()>0 && Float.isFinite(event.getAmount())
+                    && event.getSource().getEntity() instanceof ServerPlayer hero
+                    && event.getSource().is(DamageTypes.PLAYER_ATTACK)
+                    && SkillTargets.hostile(hero,node)) node.struckBy(hero);
+            event.setCanceled(true);
+            event.setAmount(0);
+            return;
+        }
         if (entity instanceof com.myriad.character.skills.huzuo.ActorEntity actor) {
             var attacker=event.getSource().getEntity();
             if (attacker instanceof ServerPlayer hero && !SkillTargets.hostile(hero,actor)) {
@@ -496,6 +508,10 @@ public final class DamageEventSystem {
     private static void applyFinal(DamageContext event, boolean basic){
         LivingEntity entity=event.getEntity();
         if (event.getAmount() > 0.0f) {
+            if (entity instanceof ServerPlayer hero && event.getSource().is(DamageTypes.FALL)) {
+                var sky=com.myriad.game.GameManager.skyBattle();
+                if (sky!=null) event.setAmount(sky.fallDamage(hero,event.getAmount()));
+            }
             event.postDefense=event.getAmount();
             float absorbed = event.consumeShield();
             if (absorbed > 0.0f) {
@@ -645,6 +661,7 @@ public final class DamageEventSystem {
         if (!ModState.isEnabled() || subject.level().isClientSide()) return false;
         if (com.myriad.integration.RealmSession.isManaged()) {
             return (subject instanceof ServerPlayer sp && ModState.isActiveFor(sp))
+                    || subject instanceof com.myriad.game.realm.SkyCombat
                     || MonsterManager.isMonster(subject)
                     || LaneSystem.isManaged(subject)
                     || JiarenManager.isJiaren(subject.getUUID());

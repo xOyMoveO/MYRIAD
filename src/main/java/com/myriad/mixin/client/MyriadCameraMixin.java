@@ -26,6 +26,13 @@ public abstract class MyriadCameraMixin {
     @Shadow protected abstract void move(float forwards, float up, float right);
     @Shadow private float getMaxZoom(float distance) { throw new AssertionError(); }
 
+    // Set roll before vanilla computes all three basis vectors, the cull matrix and the view.
+    @ModifyArgs(method="setRotation", at=@At(value="INVOKE",
+            target="Lorg/joml/Quaternionf;rotationYXZ(FFF)Lorg/joml/Quaternionf;"))
+    private void myriad$localUp(Args args,float yaw,float pitch) {
+        args.set(2,com.myriad.client.render.InversionView.update(yaw,pitch));
+    }
+
     @Inject(method="alignWithEntity", at=@At("HEAD"), cancellable=true)
     private void myriad$remoteCamera(float partial, CallbackInfo ci) {
         if (!RemotePilot.active()) return;

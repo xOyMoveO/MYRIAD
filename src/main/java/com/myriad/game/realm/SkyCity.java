@@ -9,22 +9,31 @@ import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
 import static com.myriad.game.realm.RealmTerrain.Tile.*;
 import static com.myriad.game.realm.TerrainPatch.Result.*;
 
 /** CF-1 construction study. Separate bridge spans and two nonintersecting moving volumes. */
 public final class SkyCity {
+    private static final java.util.Map<ServerLevel,SkyCity> ACTIVE=new java.util.IdentityHashMap<>();
+    private final ServerLevel level;
+    private final UUID match;
     private final RealmTerrain masonry;
     private final List<RealmTerrain.Cell> cells;
     private final List<SkyShuttle> ferries;
     private final List<SkyApproach> islands = new ArrayList<>();
     private final Path root;
+    private final java.util.Map<UUID,ReturnSeat> absent=new java.util.HashMap<>();
+    private record ReturnSeat(SkyShuttle ferry,SkyShuttle.Seat seat) {}
     private boolean active;
     private boolean owned;
 
     public SkyCity(Path root, ServerLevel level, UUID match) {
         this.root = root;
+        this.level=level;
+        this.match=match;
         var blocks = new LinkedHashMap<BlockPos,RealmTerrain.Cell>();
         for (boolean north : new boolean[]{true,false}) for (boolean west : new boolean[]{true,false}) {
             var access = new SkyApproach(north,west);
@@ -32,6 +41,7 @@ public final class SkyCity {
             for (var c : access.cells()) put(blocks,c);
         }
         build(blocks);
+        for (var c:SkyFortress.court(SkyEncounter.layout(false).court())) put(blocks,c);
         cells = List.copyOf(blocks.values());
         masonry = new RealmTerrain(root.resolve("sky-stone.json"),level,match,SkyApproach.CF1,cells,
                 p -> islands.stream().anyMatch(a -> a.authorized(p)) || airspace(p));
@@ -40,10 +50,29 @@ public final class SkyCity {
     }
 
     private static boolean airspace(BlockPos p) {
+        if (SkyFortress.courtSpace(SkyEncounter.layout(false).court(),p)) return true;
         int x = Math.abs(p.getX()), z = Math.abs(p.getZ()), y = p.getY();
         if (x>35 || z>34 || y<89 || y>126) return false;
         if (x<=27 && Math.abs(z-18)<=2 && y==98) return false;
         return (x>=25 && z>=3) || z<=3 || x<=10 && z<=10;
+    }
+
+    public static SkyCity active(ServerLevel level) { return ACTIVE.get(level); }
+
+    void refresh() {
+        for (var island:islands) for (var entry:SkyApproach.Entry.values()) island.refresh(level,entry);
+    }
+
+    /** Continuous attachments need support at every sub-block phase of the trip. */
+    public static boolean canMount(ServerLevel level,Vec3 point) {
+        var city=active(level);
+        if (city!=null) {
+            for (var ship:city.ferries)
+                if (ship.owns(point)) return ship.carries(point);
+        }
+        var gardenFerry=SkyGarden.activeFerry(level);
+        if (gardenFerry!=null && gardenFerry.ferry().owns(point)) return gardenFerry.ferry().carries(point);
+        return true;
     }
 
     public List<RealmTerrain.Cell> cells() { return cells; }
@@ -163,12 +192,48 @@ public final class SkyCity {
             for (var ferry : ferries) {
                 if (!ferry.begin()) return false;
             }
+            refresh();
+            ACTIVE.put(level,this);
             active = true;
             complete = true;
             return true;
         } finally {
             if (!complete) cleanup();
         }
+    }
+
+    void disconnect(ServerPlayer player) {
+        for (var ferry:ferries) {
+            var seat=ferry.disconnect(player);
+            if (seat!=null && player.isAlive() && !player.isSpectator() && ferry.carries(player.position()))
+                absent.put(player.getUUID(),new ReturnSeat(ferry,seat));
+        }
+    }
+
+    /** Called once for an accepted battle tick. A skipped tick must never sweep an entire route. */
+    void sail(List<ServerPlayer> players) {
+        if (!active) return;
+        for (var p:players) {
+            var old=absent.remove(p.getUUID());
+            if (old!=null) old.ferry.resume(old.seat,p);
+            for (var ferry:ferries) if (!ferry.riding(p) && p.getDeltaMovement().y<=.08) ferry.board(p);
+        }
+        for (var ferry:ferries) if (!ferry.unobstructed()) return;
+        if (!advance(ferries.getFirst().tick()+1))
+            com.myriad.Myriad.LOGGER.error("[realmfall-city] unauthorized or missing ferry cell, route stopped");
+    }
+
+    public SkyShuttle ferryAt(Vec3 feet) {
+        if (!active) return null;
+        for (var ferry : ferries) if (ferry.carries(feet)) return ferry;
+        return null;
+    }
+
+    boolean nearFerry(Vec3 feet) {
+        if (!active || Math.abs(feet.y-99)>2) return false;
+        for (var ferry:ferries)
+            if (ferry.state()!=SkyShuttle.State.CRASHED && ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16) return true;
+        return false;
     }
 
     public boolean advance(long tick) {
@@ -182,11 +247,15 @@ public final class SkyCity {
 
     public boolean cleanup() throws IOException {
         active=false;
-        boolean clean=true;
+        absent.clear();
+        var owner=ACTIVE.get(level);
+        if (owner!=null && owner.match.equals(match)) ACTIVE.remove(level);
+        boolean clean=SkyFortress.recover(root,level,match,false,false);
         // On restart use the trusted route footprints, including a ferry interrupted mid-column.
         for (int i=ferries.size()-1;i>=0;i--) {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
-            if (!Files.notExists(file)) clean &= ferries.get(i).cleanup()==CLEAN;
+            var wreck = root.resolve(i==0 ? "sky-north-wreck.json" : "sky-south-wreck.json");
+            if (!Files.notExists(file) || !Files.notExists(wreck)) clean &= ferries.get(i).cleanup()==CLEAN;
         }
         return masonry.restore()==CLEAN && clean;
     }
@@ -195,8 +264,10 @@ public final class SkyCity {
         if (active) throw new IOException("Sky city still active");
         for (int i=0;i<ferries.size();i++) {
             var file = root.resolve(i==0 ? "sky-north.json" : "sky-south.json");
-            if (!Files.notExists(file)) ferries.get(i).releaseAfterSave();
+            var wreck = root.resolve(i==0 ? "sky-north-wreck.json" : "sky-south-wreck.json");
+            if (!Files.notExists(file) || !Files.notExists(wreck)) ferries.get(i).releaseAfterSave();
         }
+        SkyFortress.recover(root,level,match,false,true);
         masonry.releaseAfterSave();
         owned=false;
     }

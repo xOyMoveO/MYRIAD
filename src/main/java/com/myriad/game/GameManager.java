@@ -12,6 +12,7 @@ import com.myriad.game.arena.CloudforgeEvents;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.arena.TacticalSupplySystem;
 import com.myriad.game.lane.LaneSystem;
+import com.myriad.game.realm.worlds.RealmTrial;
 import com.myriad.game.lane.VisionSystem;
 import com.myriad.game.lobby.LobbySystem;
 import com.myriad.game.lobby.QueueLobby;
@@ -88,7 +89,91 @@ public class GameManager {
     @com.google.gson.annotations.SerializedName(value="destructionScore",alternate={"youmingScore"})
     private int destructionScore = 0;
     private CloudforgeEvents cloudforge;
+    private boolean realmfallRequested = false;
+    private transient com.myriad.game.realm.SkyLiveSession skyLive;
     private transient com.myriad.game.realm.SkyBattle sky;
+    private transient com.myriad.game.realm.SkyCamps skyCamps;
+
+    public static boolean isLiveRealmfall() {
+        return instance != null && instance.phase == Phase.PLAYING && instance.skyLive != null;
+    }
+
+    public boolean isRealmfallRequested() {
+        return realmfallRequested;
+    }
+
+    public void announceRealmfall(Component message) {
+        broadcast(MatchMessages.Tone.OBJECTIVE, message);
+    }
+
+    public List<com.myriad.game.realm.SkyEncounter.Seat> liveSeats() {
+        return queueRoster.stream()
+                .map(id -> new com.myriad.game.realm.SkyEncounter.Seat(id, factions.get(id))).toList();
+    }
+
+    public void attachLiveSky(com.myriad.game.realm.SkyCamps camps, com.myriad.game.realm.SkyBattle battle) {
+        if (phase != Phase.PLAYING || skyLive == null || sky != null || skyCamps != null || trial != null)
+            throw new IllegalStateException("Cannot attach live Sky City runtime");
+        this.skyCamps = camps;
+        this.sky = battle;
+    }
+
+    public void closeLiveRealmfall(MinecraftServer activeServer) {
+        stopSkyCamps();
+        stopSkyTrial();
+        if (skyLive != null) {
+            var live = skyLive;
+            skyLive = null;
+            live.close(activeServer != null ? activeServer : server);
+        }
+    }
+
+    public static com.myriad.game.realm.SkyCamps skyCamps() {
+        return instance != null && instance.phase == Phase.PLAYING ? instance.skyCamps : null;
+    }
+
+    public void startSkyCamps(boolean northFirst) {
+        startSkyCamps(northFirst, 0);
+    }
+
+    public void startSkyCamps(boolean northFirst, long advance) {
+        if (!trialArena() || skyCamps != null || trial != null)
+            throw new IllegalStateException("No free sky camp trial");
+        skyCamps = new com.myriad.game.realm.SkyCamps(MonsterManager.spawnPointInfos(), tempo, northFirst, advance);
+    }
+
+    public void stopSkyCamps() {
+        if (skyCamps != null) skyCamps.close();
+        skyCamps = null;
+    }
+
+    private transient RealmTrial trial;
+
+    private boolean trialArena() {
+        return Boolean.getBoolean("myriad.combatTests") && phase == Phase.PLAYING
+                && (tempo == MatchTempo.CLOUDFORGE_V1 || tempo == MatchTempo.CHERRY_V3)
+                && server != null && server.isSameThread();
+    }
+
+    public static RealmTrial realmTrial() {
+        return instance != null && instance.phase == Phase.PLAYING ? instance.trial : null;
+    }
+
+    /** The isolated harness owns the terrain transaction. Normal queues cannot attach a scene. */
+    public void attachRealmTrial(RealmTrial next) {
+        if (next != null && (!trialArena() || trial != null || sky != null || skyCamps != null
+                || next.site().level() != MatchArena.arenaLevel(server)
+                || next.site().cherry() != (tempo == MatchTempo.CHERRY_V3)))
+            throw new IllegalStateException("No matching free trial arena");
+        if (trial != null) trial.close();
+        trial = next;
+    }
+
+    public List<com.myriad.game.realm.SkyEncounter.Seat> trialSeats() {
+        if (!trialArena()) throw new IllegalStateException("Not a test match");
+        return queueRoster.stream()
+                .map(id -> new com.myriad.game.realm.SkyEncounter.Seat(id, factions.get(id))).toList();
+    }
 
     public static com.myriad.game.realm.SkyBattle skyBattle() {
         return instance!=null && instance.phase==Phase.PLAYING ? instance.sky : null;
@@ -96,10 +181,14 @@ public class GameManager {
 
     /** Only armed by the isolated map fixture after committing its physical layout. */
     public com.myriad.game.realm.SkyBattle startSkyTrial() {
-        if (cloudforgeEvents()==null || sky!=null) throw new IllegalStateException("No free sky trial");
-        sky=new com.myriad.game.realm.SkyBattle(queueRoster.stream()
-                .map(id->new com.myriad.game.realm.SkyEncounter.Seat(id,factions.get(id))).toList(),
-                getMatchElapsedTicks(MatchArena.arenaLevel(server).getGameTime()));
+        return startSkyTrial(true);
+    }
+
+    public com.myriad.game.realm.SkyBattle startSkyTrial(boolean accelerated) {
+        if (!trialArena() || sky != null || trial != null) throw new IllegalStateException("No free sky trial");
+        sky = new com.myriad.game.realm.SkyBattle(trialSeats(),
+                getMatchElapsedTicks(MatchArena.arenaLevel(server).getGameTime()),
+                tempo == MatchTempo.CHERRY_V3, accelerated);
         return sky;
     }
 
@@ -113,8 +202,16 @@ public class GameManager {
     }
 
     public void settleCloudforge(net.minecraft.server.level.ServerLevel level) {
-        if (cloudforgeEvents()!=null) cloudforge.settle(level,getMatchElapsedTicks(level.getGameTime()),queueRoster);
-        if (skyBattle()!=null) sky.tick(level,getMatchElapsedTicks(level.getGameTime()));
+        long elapsed = getMatchElapsedTicks(level.getGameTime());
+        if (cloudforgeEvents()!=null) cloudforge.settle(level,elapsed,queueRoster);
+        if (phase == Phase.PLAYING && realmfallRequested && skyLive == null && sky == null && trial == null && server != null) {
+            skyLive = com.myriad.game.realm.SkyLiveSession.open(this, server, level,
+                    queueRound != null ? queueRound : UUID.randomUUID(), tempo);
+            if (skyLive == null) realmfallRequested = false;
+        }
+        if (skyLive != null) skyLive.tick(this, level, elapsed);
+        if (skyBattle()!=null) sky.tick(level,elapsed);
+        if (realmTrial() != null) trial.tick(level, elapsed);
     }
 
     private long matchStartTime = -1;
@@ -340,6 +437,7 @@ public class GameManager {
         if (phase == Phase.PLAYING && amount > 0 && countsForMatch(target)) {
             damageTaken.merge(target.getUUID(), (double) amount, Double::sum);
             report.taken(target.getUUID(),amount);
+            if (trial != null) trial.interrupt(target);
         }
     }
 
@@ -963,6 +1061,10 @@ public class GameManager {
     }
 
     public void onPlayerQuit(ServerPlayer player) {
+        // Invalidate offered frames before any reconnect, even if both hooks run in one tick.
+        com.myriad.network.RealmWire.disconnect(player);
+        if (trial!=null) trial.disconnect(player);
+        if (sky!=null && participantPlayer(player.getUUID())==player) sky.disconnect(player);
         coopEndVotes.remove(player.getUUID());
         if (phase == Phase.PLAYING && isParticipant(player.getUUID())) {
             rememberPlayerStats(player);
@@ -1021,6 +1123,7 @@ public class GameManager {
         guardianScore = 0;
         destructionScore = 0;
         winner = null;
+        realmfallRequested = false;
         resetMatchObjectives();
         beginPicking(server);
         return true;
@@ -1033,6 +1136,11 @@ public class GameManager {
      */
     public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
             List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs) {
+        return startSeatedMatch(server, humans, seatSpecs, false);
+    }
+
+    public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
+            List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs, boolean realmfall) {
         if (server == null || humans == null || seatSpecs == null) return false;
         MatchArena.Mode mode = MatchArena.active();
         if (phase != Phase.WAITING || !ModState.isEnabled() || mode != MatchArena.Mode.DUEL) return false;
@@ -1148,6 +1256,7 @@ public class GameManager {
         guardianScore = 0;
         destructionScore = 0;
         winner = null;
+        realmfallRequested = realmfall;
         resetMatchObjectives();
         beginPicking(server);
         return true;
@@ -1647,6 +1756,11 @@ public class GameManager {
         pickCountdownEndTick = -1;
         tempo = MatchArena.selectedTempo();
         cloudforge = tempo == MatchTempo.CLOUDFORGE_V1 ? new CloudforgeEvents() : null;
+        if (realmfallRequested && skyLive == null && sky == null && trial == null) {
+            skyLive = com.myriad.game.realm.SkyLiveSession.open(this, server, MatchArena.arenaLevel(server),
+                    queueRound != null ? queueRound : UUID.randomUUID(), tempo);
+            if (skyLive == null) realmfallRequested = false;
+        }
         economySamples.clear();
         crabKillTicks.clear();
         firstTowerTick = -1;
@@ -2245,7 +2359,9 @@ public class GameManager {
         if (Duels.active()) { Duels.abort(server); return; }
         if (phase != Phase.PLAYING) return;
         this.winner = winner;
+        stopSkyCamps();
         stopSkyTrial();
+        attachRealmTrial(null);
         this.phase = Phase.ENDED;
         this.matchEndTime = server == null ? matchStartTime : server.overworld().getGameTime();
         clearSpiritVeinBonuses();
@@ -2439,7 +2555,9 @@ public class GameManager {
             if (teleport) LobbySystem.teleportToLobby(player);
         }
         if (cloudforge != null && arena != null) CloudforgeEvents.close(arena);
-        stopSkyTrial();
+        closeLiveRealmfall(server);
+        realmfallRequested = false;
+        attachRealmTrial(null);
         cloudforge = null;
         if (arena != null) VisionSystem.tick(arena);
         syncAll();

@@ -134,6 +134,7 @@ public final class PlayerLifecycleSystem {
         VisionSystem.initialize(server);
         MapSystem.initialize(server);
         if (com.myriad.game.intro.Trial.active(server)) return;
+        com.myriad.game.realm.SkyLiveSession.recoverOrphaned(server);
         MatchProgress.load(server);
         RealmSession.reconcileAfterCheckpoint(server);
     }
@@ -142,6 +143,7 @@ public final class PlayerLifecycleSystem {
         if (com.myriad.game.intro.Trial.active(server)) { com.myriad.game.intro.Trial.close(); return; }
         Duels.abort(server);
         TrainingGround.closeAll(server);
+        if (GameManager.get() != null) GameManager.get().closeLiveRealmfall(server);
         MatchProgress.onServerStopping(server);
     }
 

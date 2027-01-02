@@ -2,6 +2,7 @@ package com.myriad.game.arena;
 
 import com.myriad.game.Faction;
 import com.myriad.game.GameManager;
+import com.myriad.game.realm.SkyCamps;
 import com.myriad.game.GlobalBalance;
 import com.myriad.game.ModEntityTracker;
 import com.myriad.game.ModState;
@@ -61,7 +62,14 @@ public final class MonsterManager {
         var alive=new com.google.gson.JsonArray();
         for(State state:STATES.values())if(state.entity!=null&&state.entity.isAlive()) {
             var row=MatchProgress.JSON.toJsonTree(state).getAsJsonObject();
-            row.add("position",MatchProgress.JSON.toJsonTree(state.entity.position()));alive.add(row);
+            // A test-only deck is never assumed to exist across a normal arena restart.
+            var feet=state.sky==null ? state.entity.position() : Vec3.atBottomCenterOf(state.spawnPos);
+            if (state.sky != null) {
+                row.add("damageTable", new com.google.gson.JsonObject());
+                row.remove("target");
+                row.addProperty("returning", false);
+            }
+            row.add("position",MatchProgress.JSON.toJsonTree(feet));alive.add(row);
         }
         root.add("alive",alive);
         var respawns=new com.google.gson.JsonArray();
@@ -70,6 +78,7 @@ public final class MonsterManager {
         root.add("respawns",respawns);return root;
     }
     public static void restore(ServerLevel level,com.google.gson.JsonObject root) {
+        if (GameManager.skyCamps() != null) GameManager.get().stopSkyCamps();
         clearRuntime(level);activeMatchStart=root.get("start").getAsLong();nextBossSpawnAt=root.get("nextBoss").getAsLong();
         SPAWN_GENERATIONS.clear();SPAWN_GENERATIONS.putAll(MatchProgress.JSON.fromJson(root.get("generations"),
                 new com.google.gson.reflect.TypeToken<Map<String,Integer>>(){}.getType()));
@@ -153,6 +162,9 @@ public final class MonsterManager {
     /** 野怪状态 */
     private static final class State {
         transient Mob entity;
+        transient SkyCamps.Spawn sky;
+        transient long skyBirth;
+        transient boolean paid;
         final transient NpcNavigation.Route navigation = new NpcNavigation.Route();
         long nextTargetScan;
         BlockPos spawnPos;
@@ -205,6 +217,9 @@ public final class MonsterManager {
     }
 
     private static final Map<UUID, State> STATES = new HashMap<>();
+    // Death removes the reward entry immediately, but the vanilla body still occupies the deck
+    // until its death animation ends. A same-tick teardown owns these exact entities only.
+    private static final Set<LivingEntity> SKY_DEATHS = new HashSet<>();
     /** 待重生（位置 -> 类型、时间、配置点 ID）。 */
     private static final Map<BlockPos, PendingRespawn> RESPAWN = new HashMap<>();
     /** 重生倒计时显示（位置 -> ArmorStand） */
@@ -336,22 +351,57 @@ public final class MonsterManager {
     private static boolean spawnConfigured(ServerLevel level, SpawnPoint point, MonsterType type,
             boolean randomBoss) {
         int generation = SPAWN_GENERATIONS.getOrDefault(point.id(), 0);
-        if (!spawnInternal(level, point.pos(), type, point.id(), randomBoss, generation)) return false;
+        var camps = GameManager.skyCamps();
+        SkyCamps.Spawn allocation = null;
+        if (camps != null && !randomBoss && MatchArena.isArenaLevel(level)
+                && camps.tracks(point.id())) {
+            long elapsed = GameManager.get().getMatchElapsedTicks(level.getGameTime());
+            allocation = camps.spawn(point.id(), generation, elapsed);
+            if (allocation == null) return false;
+        }
+        // An occupied or missing deck leaves this life at the original ground camp. The same
+        // generation must not spawn again when the platform becomes free.
+        var sky = allocation != null && allocation.form() != null && skyRoom(level, allocation) ? allocation : null;
+        if (!spawnInternal(level, point.pos(), type, point.id(), randomBoss, generation, sky)) {
+            if (allocation != null) camps.abort(allocation);
+            return false;
+        }
+        if (allocation != null && sky == null) camps.finish(allocation);
         SPAWN_GENERATIONS.put(point.id(), generation + 1);
         return true;
     }
 
     private static boolean spawnInternal(ServerLevel level, BlockPos pos, MonsterType type,
             String pointId, boolean randomBoss, int generation) {
-        CombatChunks.prepare(level, pos);
+        return spawnInternal(level,pos,type,pointId,randomBoss,generation,null);
+    }
+
+    private static boolean skyRoom(ServerLevel level,SkyCamps.Spawn slot) {
+        Vec3 feet=slot.feet();
+        var p=BlockPos.containing(feet);
+        if (!level.isLoaded(p) || !level.getBlockState(p.below()).isCollisionShapeFullBlock(level,p.below())) return false;
+        var model=slot.form().body();
+        double r=model.width()*.5;
+        var volume=new net.minecraft.world.phys.AABB(feet.x-r,feet.y,feet.z-r,feet.x+r,
+                feet.y+model.height()+3,feet.z+r);
+        return level.noCollision(volume) && level.getEntitiesOfClass(LivingEntity.class,volume).isEmpty();
+    }
+
+    private static boolean spawnInternal(ServerLevel level,BlockPos pos,MonsterType type,
+            String pointId,boolean randomBoss,int generation,SkyCamps.Spawn sky) {
+        BlockPos site=sky==null?pos:BlockPos.containing(sky.feet());
+        CombatChunks.prepare(level, site);
         // 26.2 rejects hostile entity creation itself on peaceful, before checkDespawn runs.
         net.minecraft.world.entity.Entity e = type.getEntityType().create(level,
                 new net.minecraft.world.entity.EntitySpawnRequest(EntitySpawnReason.MOB_SUMMONED, true));
         if (!(e instanceof Mob mob)) {
             return false;
         }
-        if (mob instanceof CherryRiftMonsterEntity cherry) cherry.configure(type);
-        mob.setPos(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        if (mob instanceof CherryRiftMonsterEntity cherry) {
+            cherry.configure(type);
+            if (sky!=null) cherry.skyForm(sky.form());
+        }
+        mob.setPos(Vec3.atBottomCenterOf(site));
         if (type == MonsterType.CLOUDFORGE_FORGE) {
             mob.setYRot(180);
             mob.setYBodyRot(180);
@@ -359,6 +409,8 @@ public final class MonsterManager {
         }
         // 原版生命仅作为存活代理；真实生命由 State.modHealth 管理。
         State state = new State(pos, type, pointId, randomBoss, generation);
+        state.sky=sky;
+        state.skyBirth=level.getGameTime();
         double growth = growthMultiplier(generation);
         float proxyHealth = Math.min(1024.0F, state.modMaxHealth);
         AttributeInstance hp = mob.getAttribute(Attributes.MAX_HEALTH);
@@ -376,7 +428,7 @@ public final class MonsterManager {
         AttributeInstance magicDefense = mob.getAttribute(com.myriad.registry.ModAttributes.MAGIC_RESISTANCE);
         if (magicDefense != null) magicDefense.setBaseValue(type.getMagicDefense()*growth);
         mob.setHealth(proxyHealth);
-        mob.setCustomName(Component.translatable(type.getNameKey()));
+        mob.setCustomName(Component.translatable(sky==null?type.getNameKey():"realmfall.camp."+sky.form().model));
         mob.setCustomNameVisible(true);
         // 禁用原版 AI（不乱跑、不逃跑），移动由本模组手动控制
         mob.setNoAi(true);
@@ -388,7 +440,7 @@ public final class MonsterManager {
         }
         state.entity = mob;
         STATES.put(mob.getUUID(), state);
-        com.myriad.game.ai.JungleLedger.spawn(pointId, type, pos, level.getGameTime());
+        com.myriad.game.ai.JungleLedger.spawn(pointId, type, site, level.getGameTime());
         // 移除重生倒计时显示
         ArmorStand stand = RESPAWN_DISPLAY.remove(pos);
         if (stand != null) {
@@ -400,13 +452,19 @@ public final class MonsterManager {
     /** 每 tick：野怪仇恨/寻敌/回血回点 + 重生 + 倒计时显示刷新 */
     public static void tick(ServerLevel level) {
         long now = level.getGameTime();
+        var camps = GameManager.skyCamps();
+        if (camps != null) {
+            if (!MatchArena.isArenaLevel(level)) return;
+            camps.tick(now);
+        }
+        SKY_DEATHS.removeIf(LivingEntity::isRemoved);
         tickConfiguredSpawns(level, now);
         // 存活野怪
         for (Map.Entry<UUID, State> entry : new HashMap<>(STATES).entrySet()) {
             net.minecraft.world.entity.Entity e = level.getEntity(entry.getKey());
             if (e == null) e = entry.getValue().entity;
             if (!(e instanceof Mob mob) || !mob.isAlive()) {
-                STATES.remove(entry.getKey());
+                releaseSky(STATES.remove(entry.getKey()));
                 continue;
             }
             State s = entry.getValue();
@@ -417,17 +475,24 @@ public final class MonsterManager {
             }
             tickMonster(level, mob, s, now);
         }
-        // CF-1 respawns on the exact death-relative tick.
-        if (now % 20 == 0 || GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1) {
+        // CF-1 and active SkyCamps trials respawn on the exact death-relative tick.
+        if (now % 20 == 0 || GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1 || camps != null) {
             java.util.Iterator<Map.Entry<BlockPos, PendingRespawn>> it = RESPAWN.entrySet().iterator();
             while (it.hasNext()) {
                 Map.Entry<BlockPos, PendingRespawn> entry = it.next();
                 PendingRespawn pending = entry.getValue();
                 if (now >= pending.at()) {
+                    if (pending.type() == MonsterType.CHERRY_RIFT_CRAB
+                            && skyCrabHandoffActive(Math.max(0, now - activeMatchStart))) {
+                        ArmorStand stand = RESPAWN_DISPLAY.remove(entry.getKey());
+                        if (stand != null) stand.discard();
+                        it.remove();
+                        continue;
+                    }
                     SpawnPoint point = pending.pointId() == null ? null : SPAWN_POINTS.get(pending.pointId());
                     if (point != null) {
                         boolean spawned = spawnConfigured(level, point, pending.type(), false);
-                        if (!spawned && pending.isFixedCrab()) continue;
+                        if (!spawned && (pending.isFixedCrab() || camps != null)) continue;
                     } else {
                         spawn(level, entry.getKey(), pending.type());
                     }
@@ -481,6 +546,7 @@ public final class MonsterManager {
                     && isPointFree(pit.id()) && spawnInternal(level,pit.pos(),MonsterType.CLOUDFORGE_YOUNG_CRAB,pit.id(),false,0))
                 INITIAL_SPAWNED_POINTS.add("young");
             if (elapsed >= 4800) withdrawYoung();
+            if (skyCrabHandoffActive(elapsed)) withdrawIdleAdultCrab();
         }
         spawnInitialConfiguredMonsters(level, elapsed);
         if (banks) return;
@@ -493,6 +559,35 @@ public final class MonsterManager {
         for (var state : List.copyOf(STATES.values())) if (state.type == MonsterType.CLOUDFORGE_YOUNG_CRAB) {
             STATES.remove(state.entity.getUUID());
             state.entity.discard();
+        }
+    }
+
+    /** Q84: Once Sky City reaches FULL (Warden awakens), retire unengaged CF-1 Rift Crabs and block respawns.
+     * An actively contested crab finishes its fight, then retires without double major-objective rewards. */
+    private static boolean skyCrabHandoffActive(long elapsed) {
+        return GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1
+                && elapsed >= com.myriad.game.realm.SkyEncounter.AWAKEN
+                && (GameManager.skyBattle() != null || GameManager.skyCamps() != null);
+    }
+
+    static void withdrawIdleAdultCrab() {
+        var battle = GameManager.skyBattle();
+        boolean coreTaken = battle != null && battle.coreClaimed();
+        for (var state : List.copyOf(STATES.values())) {
+            if (state.type != MonsterType.CHERRY_RIFT_CRAB) continue;
+            if (coreTaken || state.damageTable.isEmpty()) {
+                STATES.remove(state.entity.getUUID());
+                endCherryStrike(state);
+                state.entity.discard();
+            }
+        }
+        var it = RESPAWN.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (e.getValue().type() != MonsterType.CHERRY_RIFT_CRAB) continue;
+            ArmorStand stand = RESPAWN_DISPLAY.remove(e.getKey());
+            if (stand != null) stand.discard();
+            it.remove();
         }
     }
 
@@ -513,6 +608,7 @@ public final class MonsterManager {
         for (SpawnPoint point : SPAWN_POINTS.values()) {
             MonsterType type = point.type();
             if (point.largeRandom() || type == null || INITIAL_SPAWNED_POINTS.contains(point.id())) continue;
+            if (type == MonsterType.CHERRY_RIFT_CRAB && skyCrabHandoffActive(elapsed)) continue;
             long firstSpawnAt = firstSpawnDelay(type);
             if (elapsed < firstSpawnAt || !isPointFree(point.id())) continue;
             if (spawnConfigured(level, point, type, false)) INITIAL_SPAWNED_POINTS.add(point.id());
@@ -653,6 +749,42 @@ public final class MonsterManager {
         return s == null ? monster.getMaxHealth() : s.modMaxHealth;
     }
 
+    private static void releaseSky(State state) {
+        var camps=GameManager.skyCamps();
+        if (state!=null && state.sky!=null && camps!=null) camps.finish(state.sky);
+    }
+
+    /** Keep the combat body and the rendered height together. The home anchor remains on the deck. */
+    private static boolean skyPatrol(Mob mob,State state,long now) {
+        var sky=state.sky;
+        var motion=SkyCamps.motion(sky.form(),now-state.skyBirth);
+        Vec3 home=sky.feet();
+        if (!motion.grounded() && state.cherryStrike==null) {
+            double angle=(now-state.skyBirth)*Math.TAU/120;
+            double radius=motion.lift()*.22;
+            Vec3 next=home.add(Math.sin(angle)*radius,motion.lift(),Math.cos(angle)*radius);
+            mob.setNoGravity(true);
+            mob.setDeltaMovement(Vec3.ZERO);
+            mob.setPos(next);
+            mob.setYRot((float)Math.toDegrees(-angle));
+            return true;
+        }
+        if (mob.isNoGravity()) {
+            mob.setNoGravity(false);
+            mob.setPos(home);
+        }
+        if (Math.abs(mob.getY()-home.y)>2 || mob.position().subtract(home).horizontalDistanceSqr()>6.25) {
+            endCherryStrike(state);
+            mob.setPos(home);
+            mob.setDeltaMovement(Vec3.ZERO);
+            mob.setTarget(null);
+            state.target=null;
+            state.damageTable.clear();
+            state.returning=true;
+        }
+        return false;
+    }
+
     /** Neutral camps retaliate against valid attackers, with stable threat selection and a hard leash. */
     private static void tickMonster(ServerLevel level, Mob mob, State s, long now) {
         double cooldown=Math.max(1,Math.round(20/growthMultiplier(s.respawnGeneration)));
@@ -662,7 +794,8 @@ public final class MonsterManager {
             s.lastRecoveryTick=now;
         }
         mob.setDeltaMovement(0,mob.getDeltaMovement().y,0);
-        Vec3 home=Vec3.atBottomCenterOf(s.spawnPos);
+        Vec3 home=s.sky==null ? Vec3.atBottomCenterOf(s.spawnPos) : s.sky.feet();
+        if (s.sky!=null && skyPatrol(mob,s,now)) return;
         s.damageTable.entrySet().removeIf(e -> !(level.getEntity(e.getKey()) instanceof LivingEntity target)
                 || !NpcCombat.canTarget(target));
         if (s.type.guardian()) {
@@ -708,7 +841,8 @@ public final class MonsterManager {
             }
             target=best;s.target=target==null?null:target.getUUID();
         }
-        if(target==null||mob.position().distanceToSqr(home)>400||target.position().distanceToSqr(home)>400){
+        if(target==null||mob.position().distanceToSqr(home)>400||target.position().distanceToSqr(home)>400
+                || s.sky!=null && (Math.abs(target.getY()-home.y)>3 || target.position().distanceToSqr(home)>36)){
             s.returning=true;s.target=null;s.damageTable.clear();mob.setTarget(null);return;
         }
         mob.setTarget(target);
@@ -720,7 +854,8 @@ public final class MonsterManager {
                 s.attackRecovery=0;
                 s.lastAttackTick=now;
                 if (mob instanceof CherryRiftMonsterEntity cherry) {
-                    s.cherryStrike = new CherryStrike(target.getUUID(), CherryRiftAttackTiming.forType(s.type),
+                    var timing=s.sky==null?CherryRiftAttackTiming.forType(s.type):s.sky.form().timing();
+                    s.cherryStrike = new CherryStrike(target.getUUID(), timing,
                             new ActionTime.Progress(now));
                     cherry.publishAttackProgress(0F);
                 } else {
@@ -874,10 +1009,11 @@ public final class MonsterManager {
 
     /** 野怪死亡：清理状态 + 安排重生 + 倒计时显示 */
     public static void onDeath(LivingEntity entity, ServerPlayer killer) {
-        State s = STATES.remove(entity.getUUID());
-        if (s == null) {
-            return;
-        }
+        State s = STATES.get(entity.getUUID());
+        if (s == null || s.sky != null && s.entity != entity) return;
+        STATES.remove(entity.getUUID());
+        releaseSky(s);
+        if (s.sky != null && !entity.isRemoved()) SKY_DEATHS.add(entity);
         endCherryStrike(s);
         // 大型随机首领不在原地点直接复活，由全局 5 分钟轮次重新抽取位置和类型。
         if (!s.randomBoss && s.type.getRespawnSeconds() > 0 && entity.level() instanceof ServerLevel level) {
@@ -904,8 +1040,38 @@ public final class MonsterManager {
         }
     }
 
+    /** Detach a deck without resetting unrelated ordinary camps, healing survivors or granting
+     * an extra generation. Use the same permanent ground point as normal arena restoration. */
+    public static void retireSky(SkyCamps owner) {
+        if (owner == null || GameManager.skyCamps() != owner) return;
+        clearSkyBodies();
+        for (var state : STATES.values()) {
+            if (!owner.owns(state.sky) || !(state.entity instanceof CherryRiftMonsterEntity mob)) continue;
+            endCherryStrike(state);
+            state.target = null;
+            state.damageTable.clear();
+            state.returning = false;
+            state.sky = null;
+            mob.setTarget(null);
+            mob.skyForm(null);
+            mob.setNoGravity(false);
+            mob.resetFallDistance();
+            mob.setDeltaMovement(Vec3.ZERO);
+            mob.setCustomName(Component.translatable(state.type.getNameKey()));
+            mob.setPos(Vec3.atBottomCenterOf(state.spawnPos));
+        }
+    }
+
+    private static void clearSkyBodies() {
+        for (var body : SKY_DEATHS) {
+            if (!body.isRemoved()) body.discard();
+        }
+        SKY_DEATHS.clear();
+    }
+
     /** 新一轮模组玩法开启时移除上一轮野怪、刷新倒计时和运行时状态。 */
     public static void clearGenerated(net.minecraft.server.MinecraftServer server) {
+        clearSkyBodies();
         for (State state : STATES.values()) if (state.entity != null) state.entity.discard();
         for (ServerLevel level : server.getAllLevels()) {
             for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
@@ -927,6 +1093,7 @@ public final class MonsterManager {
     private static void clearRuntime(ServerLevel level) {
         availability = Map.of();
         sampledAt = Long.MIN_VALUE;
+        clearSkyBodies();
         for (State state : STATES.values()) if (state.entity != null) state.entity.discard();
         for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
             if (STATES.containsKey(entity.getUUID())) entity.discard();
@@ -962,6 +1129,7 @@ public final class MonsterManager {
 
     public static void shutdown() {
         server = null;
+        SKY_DEATHS.clear();
         STATES.clear();
         RESPAWN.clear();
         RESPAWN_DISPLAY.clear();
@@ -1062,6 +1230,14 @@ public final class MonsterManager {
         if (data == null) {
             return;
         }
+        if (s.sky!=null) {
+            var camps = GameManager.skyCamps();
+            if (s.paid || s.entity != victim || s.modHealth > 0 || camps == null || !camps.owns(s.sky)
+                    || !GameManager.get().hasCurrentQueueSeat(killer)) return;
+            s.paid = true;
+            camps.reward(s.sky, killer);
+        }
+        String rewardName=s.sky==null ? type.getNameKey() : "realmfall.camp."+s.sky.form().model;
         MatchTempo.Supply supply = GameManager.combatTempo().supply();
         int gold = supply.campGold(type == MonsterType.GOLD_PIG ? MatchBalance.pigGold(MatchBalance.elapsed(killer)) : type.goldFor(GameManager.combatTempo()));
         if(!type.isTeamGold())gold=MatchBalance.farmReward(killer,gold,false);
@@ -1093,7 +1269,7 @@ public final class MonsterManager {
             }
             MatchMessages.send(killer, MatchMessages.Tone.OBJECTIVE,
                     Component.translatable("message.myriad.mob_team_gold",
-                            Component.translatable(type.getNameKey()), killerPaidGold));
+                            Component.translatable(rewardName), killerPaidGold));
             if (type == MonsterType.GOLD_PIG) {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_gold_wind"));
@@ -1102,7 +1278,7 @@ public final class MonsterManager {
             killerPaidGold = PlayerDataProvider.grantMatchGold(killer, data, gold);
             MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                     Component.translatable("message.myriad.mob_kill",
-                            Component.translatable(type.getNameKey()), xp, killerPaidGold));
+                            Component.translatable(rewardName), xp, killerPaidGold));
         }
         int levelBefore = data.getLevel(), xpBefore = data.getXp();
         com.myriad.player.LevelSystem.addXp(killer, data, xp);
@@ -1110,7 +1286,7 @@ public final class MonsterManager {
             AiMatchTelemetry.recordCampReward(ai, s.spawnPointId, type, killerPaidGold, data, levelBefore, xpBefore);
         }
         com.myriad.network.payload.RewardFloatPayload.send(killer, victim, killerPaidGold, xp);
-        com.myriad.game.MatchReport.objective(killer, victim, type.getNameKey(), killerPaidGold);
+        com.myriad.game.MatchReport.objective(killer, victim, rewardName, killerPaidGold);
         var event = GameManager.cloudforgeEvents();
         if (event != null) event.onKill(killer, victim, type);
         if (type.getBuff() != null) {
@@ -1128,7 +1304,18 @@ public final class MonsterManager {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_beast"));
             } else {
-                grantTeamBossBuff(killer, type, now + (event != null && type == MonsterType.CHERRY_RIFT_CRAB ? CloudforgeEvents.SIEGE_TICKS : BOSS_BUFF_TICKS));
+                var battle = GameManager.skyBattle();
+                Faction killerTeam = GameManager.get() == null ? null : GameManager.get().factionOf(killer);
+                boolean skipDualMajor = type == MonsterType.CHERRY_RIFT_CRAB
+                        && GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1
+                        && battle != null && battle.coreClaimedBy(killerTeam);
+                if (!skipDualMajor) {
+                    if (type == MonsterType.CHERRY_RIFT_CRAB && battle != null
+                            && GameManager.get().getMatchElapsedTicks(now) >= com.myriad.game.realm.SkyEncounter.AWAKEN) {
+                        battle.recordCrabHandoff(killerTeam);
+                    }
+                    grantTeamBossBuff(killer, type, now + (event != null && type == MonsterType.CHERRY_RIFT_CRAB ? CloudforgeEvents.SIEGE_TICKS : BOSS_BUFF_TICKS));
+                }
             }
         }
         PlayerDataProvider.syncToClient(killer);

@@ -3,7 +3,6 @@ package com.myriad.game.match;
 import com.myriad.Myriad;
 import com.myriad.game.Faction;
 import com.myriad.game.arena.MatchProgress;
-import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyEncounter;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,35 +19,39 @@ final class SkyEncounterChecks {
     }
 
     static void run() {
-        for (int size=1;size<=3;size++) for (var side : Faction.values()) run(size,side);
-        Myriad.LOGGER.info("[realmfall-city] six seat-count/side scenarios: anchors, Warden, contested core, "
+        for (var cherry:new boolean[]{false,true})
+            for (int size=1;size<=3;size++) for (var side:Faction.values())
+                for (var site:Site.values()) run(size,side,cherry,site);
+        Myriad.LOGGER.info("[realmfall-city] 36 map/seat/side/site scenarios: anchors, Warden, contested core, "
                 +"transfer, warning, three beams, counter, seventh court and restoration");
     }
 
-    private static void run(int size,Faction side) {
+    private static void run(int size,Faction side,boolean cherry,Site site) {
         UUID match=new UUID(427,size);
         List<Seat> roster=new ArrayList<>();
         for (var team : Faction.values()) for (int i=0;i<size;i++) roster.add(new Seat(new UUID(team.ordinal(),i),team));
         var a = new UUID(side.ordinal(),0);
         var b = new UUID(1-side.ordinal(),0);
         var ally = new UUID(side.ordinal(),1);
-        var encounter = new SkyEncounter(match,roster);
+        var encounter = new SkyEncounter(match,roster,cherry);
+        var map=layout(cherry);
         long now = AWAKEN-1;
         long serial = 0;
-        Vec3 center = new Vec3(.5,103,.5);
+        Vec3 center = map.center();
         var ready = new Actor(center,true,false,true);
         var contested=Map.of(a,ready,b,ready);
         encounter.step(now,contested);
         check(!encounter.hit(a,0,3),"sealed");
         for (int i=0;i<4;i++) {
-            var point=new SkyApproach(i<2,i%2==0).landing();
+            var point=map.stones().get(i);
             var who=i%2==0 ? a : b;
             encounter.step(++now,Map.of(who,new Actor(point,true,false,true)));
             check(encounter.activate(who,++serial,i) && !encounter.activate(who,++serial,i),"unique stone");
             check(encounter.snapshot().opened()==(i>=2),"third stone");
         }
         check(!encounter.restart(a,++serial),"boss required");
-        var anchors=List.of(center.add(-4,0,3),center.add(4,0,3),center.add(0,0,-5));
+        var anchors=map.anchors();
+        if (cherry) check(center.distanceToSqr(CENTER)>400,"separate altar coordinates");
         for (int i=0;i<3;i++) {
             encounter.step(++now,Map.of(a,new Actor(anchors.get(i),true,false,false)));
             for (int j=0;j<size;j++)
@@ -56,7 +59,7 @@ final class SkyEncounterChecks {
         }
         var snap=encounter.snapshot();
         encounter=SkyEncounter.resume(MatchProgress.JSON.fromJson(MatchProgress.JSON.toJson(snap),Snapshot.class),match,roster);
-        check(encounter.snapshot().equals(snap),"phase recovery");
+        check(encounter.snapshot().equals(snap) && encounter.snapshot().cherry()==cherry,"phase recovery");
         for (var attack : Attack.values()) {
             var preview=encounter.strike();
             check(preview.attack()==attack && !preview.active(),"attack preview");
@@ -84,20 +87,30 @@ final class SkyEncounterChecks {
             encounter.step(++now,Map.of(a,ready));
             check(a.equals(encounter.snapshot().owner()),"holder lost");
         }
-        check(encounter.deploy(a,++serial,Site.MID) && !encounter.deploy(a,serial,Site.MID),"deploy once");
-        var defenders=Map.of(b,new Actor(Site.MID.center,true,false,true));
+        check(!encounter.deploy(a,++serial,site),"cannot deploy remotely");
+        var ground=new Actor(map.site(site),true,false,true);
+        var defenders=Map.of(b,ground,a,ground);
+        encounter.step(++now,defenders);
+        check(encounter.deploy(a,++serial,site) && !encounter.deploy(a,serial,site),"deploy once");
         encounter.step(now+=79,defenders);
         check(encounter.snapshot().phase()==Phase.WARNING,"full warning");
         int beams=0;
         for (int i=0;i<=201;i++) {
             encounter.step(++now,defenders);
-            if (encounter.beam()!=0) beams++;
+            if (encounter.beam()!=0) {
+                check(encounter.beam()==++beams,"beam order");
+                check(!encounter.counter(a,++serial),"friendly core damage");
+                encounter=SkyEncounter.resume(encounter.snapshot(),match,roster);
+            }
         }
         check(beams==3,"three beams");
+        var expiry=SkyEncounter.resume(encounter.snapshot(),match,roster);
+        expiry.step(expiry.snapshot().until(),defenders);
+        check(expiry.snapshot().phase()==Phase.SPENT && expiry.beam()==0,"expire through jump");
         for (int i=0;i<size*4;i++) check(encounter.counter(b,++serial),"counter");
         check(encounter.snapshot().phase()==Phase.SPENT && !encounter.counter(b,++serial),"destroy");
         encounter.freeze();
         encounter.step(now+500,contested);
-        check(encounter.snapshot().phase()==Phase.FINISHED && !encounter.deploy(a,++serial,Site.MID),"freeze");
+        check(encounter.snapshot().phase()==Phase.FINISHED && !encounter.deploy(a,++serial,site),"freeze");
     }
 }
