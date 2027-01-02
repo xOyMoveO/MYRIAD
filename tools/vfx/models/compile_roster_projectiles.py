@@ -9,8 +9,12 @@ import hashlib
 import io
 import json
 import math
+import sys
 from pathlib import Path
 from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "model-check"))
+from separate_surfaces import cull_mesh_hidden, separate_mesh
 
 
 def face_corners(lo, hi, name):
@@ -55,6 +59,9 @@ def compile_models(models:dict[str,Path], target:Path, source_length=64):
                 level=max(.72,min(1,.86+.14*sum(normal[i]/magnitude*[-.35,.81,-.47][i] for i in range(3))))
                 channel=round(level*255);shade=(channel<<16)|(channel<<8)|channel
                 faces.append([round(n,7) for v in corners for n in v]+[uv[0]/width,uv[1]/height,uv[2]/width,uv[3]/height,shade])
-        result['meshes'][key]={"parts":len(model['elements']),"tip_y":max(tips),"source_sha256":hashlib.sha256(Path(path).read_bytes()).hexdigest(),"faces":faces}
+        mesh_entry={"parts":len(model['elements']),"tip_y":max(tips),"source_sha256":hashlib.sha256(Path(path).read_bytes()).hexdigest(),"faces":faces}
+        separate_mesh(mesh_entry)
+        cull_mesh_hidden(mesh_entry, alpha_image=image.getchannel('A'))
+        result['meshes'][key]=mesh_entry
     target.parent.mkdir(parents=True,exist_ok=True);target.write_text(json.dumps(result,separators=(',',':'))+'\n')
     return result

@@ -143,7 +143,7 @@ def draw_edge_frame(phase: int) -> Image.Image:
         erode_min = 0.25 if phase == 2 else 0.12
         img = dither_erode(img, lambda x, y: erode_min + 0.85 * ((x - tail_x) / max(1, tip_x - tail_x)))
     img = add_dark_outline(img, DEEP_UMBER if phase <= 1 else INK_TEAL)
-    return img.resize((256, 128), Image.Resampling.NEAREST)
+    return img
 
 
 def draw_wake_frame(phase: int) -> Image.Image:
@@ -193,7 +193,7 @@ def draw_wake_frame(phase: int) -> Image.Image:
         base_keep = 0.30 if phase == 2 else 0.10
         img = dither_erode(img, lambda x, y: base_keep + 0.85 * ((x - tail_x) / max(1, head_x - tail_x)))
     img = add_dark_outline(img, INK_TEAL)
-    return img.resize((256, 128), Image.Resampling.NEAREST)
+    return img
 
 
 def draw_sweep_frame(phase: int) -> Image.Image:
@@ -268,7 +268,7 @@ def draw_sweep_frame(phase: int) -> Image.Image:
         erode_base = 0.22 if phase == 2 else 0.08
         img = dither_erode(img, lambda x, y: erode_base + 0.90 * ((x - tail_x) / max(1, head_x - tail_x)))
     img = add_dark_outline(img, INK_TEAL)
-    return img.resize((256, 128), Image.Resampling.NEAREST)
+    return img
 
 
 def draw_impact_frame(phase: int) -> Image.Image:
@@ -350,7 +350,7 @@ def draw_impact_frame(phase: int) -> Image.Image:
     if phase >= 2:
         img = dither_erode(img, lambda x, y: 0.35 if phase == 2 else 0.22)
     img = add_dark_outline(img, DEEP_UMBER if phase == 0 else INK_TEAL)
-    return img.resize((256, 256), Image.Resampling.NEAREST)
+    return img
 
 
 def draw_rim_frame(phase: int) -> Image.Image:
@@ -428,7 +428,7 @@ def draw_flakes_frame(phase: int) -> Image.Image:
                     px[x, y] = color
 
     img = add_dark_outline(img, INK_TEAL)
-    return img.resize((128, 128), Image.Resampling.NEAREST)
+    return img
 
 
 def glow_line(x: float, y: float, phase: int) -> float:
@@ -469,8 +469,7 @@ def write_glows() -> dict[str, Image.Image]:
     atlases: dict[str, Image.Image] = {}
     for label, native_h, effect in (("line", 32, glow_line), ("burst", 64, glow_burst), ("rim", 64, glow_rim)):
         native_w = 64
-        out_w, out_h = native_w * 4, native_h * 4
-        atlas = Image.new("RGBA", (out_w * 4, out_h))
+        atlas = Image.new("RGBA", (native_w * 4, native_h))
         for phase in range(4):
             native = Image.new("RGBA", (native_w, native_h), (0, 0, 0, 0))
             px = native.load()
@@ -490,8 +489,7 @@ def write_glows() -> dict[str, Image.Image]:
                         a = 224
                     if a > 0:
                         px[x, y] = (255, 255, 255, a)
-            frame = native.resize((out_w, out_h), Image.Resampling.NEAREST)
-            atlas.paste(frame, (phase * out_w, 0))
+            atlas.paste(native, (phase * native_w, 0))
         atlas.save(DESTINATION / f"cendu_glow_{label}.png", optimize=True)
         atlases[f"glow_{label}"] = atlas
     return atlases
@@ -532,6 +530,7 @@ def write_preview(atlases: dict[str, Image.Image], preview_path: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", type=Path, default=None, help="Optional contact sheet output path")
+    parser.add_argument("--include-rim", action="store_true", help="Also overwrite cendu_rim.png (normally owned by DrawCombatMaterials.java)")
     args = parser.parse_args()
 
     builders = {
@@ -539,9 +538,10 @@ def main() -> None:
         "wake": draw_wake_frame,
         "sweep": draw_sweep_frame,
         "impact": draw_impact_frame,
-        "rim": draw_rim_frame,
         "flakes": draw_flakes_frame,
     }
+    if args.include_rim:
+        builders["rim"] = draw_rim_frame
     atlases: dict[str, Image.Image] = {}
     for name, fn in builders.items():
         frames = [fn(phase) for phase in range(4)]
@@ -551,6 +551,8 @@ def main() -> None:
             atlas.paste(frame, (phase * fw, 0))
         atlas.save(DESTINATION / f"cendu_{name}.png", optimize=True)
         atlases[name] = atlas
+    if "rim" not in atlases:
+        atlases["rim"] = Image.open(DESTINATION / "cendu_rim.png").convert("RGBA")
 
     atlases.update(write_glows())
     if args.preview is not None:
