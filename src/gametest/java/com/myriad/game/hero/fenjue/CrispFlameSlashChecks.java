@@ -12,29 +12,29 @@ import static com.myriad.character.ability.AbilityVfxMaterials.*;
 
 public final class CrispFlameSlashChecks {
     public static void verify(GameTestHelper h){
-        int frames=0,minY=512,maxY=0;var colors=new HashSet<Integer>();var alphas=new HashSet<Integer>();var hashes=new HashSet<Integer>();
+        int frames=0,minY=64,maxY=0;var colors=new HashSet<Integer>();var alphas=new HashSet<Integer>();var hashes=new HashSet<Integer>();
         try(var in=CrispFlameSlashChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_crisp_slash.png")){
             h.assertTrue(in!=null,"Dedicated crisp slash texture is packaged");var im=ImageIO.read(in);
-            h.assertTrue(im.getWidth()==2048&&im.getHeight()==1024&&im.getColorModel().hasAlpha(),"Eight 512px RGBA canvases");
+            h.assertTrue(im.getWidth()==256&&im.getHeight()==128&&im.getColorModel().hasAlpha(),"Eight native 64px RGBA canvases");
             for(int f=0;f<8;f++){
                 int visible=0,hash=1;
-                for(int y=0;y<512;y++)for(int x=0;x<512;x++){
-                    int pixel=im.getRGB(f%4*512+x,f/4*512+y),alpha=pixel>>>24;hash=31*hash+pixel;
+                for(int y=0;y<64;y++)for(int x=0;x<64;x++){
+                    int pixel=im.getRGB(f%4*64+x,f/4*64+y),alpha=pixel>>>24;hash=31*hash+pixel;
                     alphas.add(alpha);
                     if(alpha==0)continue;
-                    h.assertTrue(x>=48&&x<464&&y>=48&&y<464,"No clipped cells or edge bleed");visible++;colors.add(pixel&0xFFFFFF);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
+                    h.assertTrue(x>=6&&x<58&&y>=6&&y<58,"No clipped cells or edge bleed");visible++;colors.add(pixel&0xFFFFFF);minY=Math.min(minY,y);maxY=Math.max(maxY,y);
                 }
-                h.assertTrue(visible>1000&&hashes.add(hash),"Distinct solid phase, not an enlarged empty or repeated frame");frames++;
+                h.assertTrue(visible>15&&hashes.add(hash),"Distinct solid phase, not an enlarged empty or repeated frame");frames++;
                 var cell=CrispFlameSlashFrames.cell(f);
-                h.assertTrue(Math.abs(cell.u0()-(f%4*512+.5)/2048)<1E-7&&Math.abs(cell.v0()-(f/4*512+.5)/1024)<1E-7,"Actual 512px half-texel addressing");
+                h.assertTrue(Math.abs(cell.u0()-(f%4*64+.5)/256)<1E-7&&Math.abs(cell.v0()-(f/4*64+.5)/128)<1E-7,"Actual 64px half-texel addressing");
             }
             h.assertTrue(colors.size()>=4&&colors.size()<=8&&alphas.equals(java.util.Set.of(0,255)),"Pixel blade has discrete heat bands and clear cutouts");
-            h.assertTrue(minY>=184&&maxY<408&&FlameCrossSlashVfx.LIFT==-.12,"Shared source contour retained; the eye-origin packet is no longer lifted another 1.8 blocks");
+            h.assertTrue(minY>=23&&maxY<51&&FlameCrossSlashVfx.LIFT==-.12,"Shared source contour retained; the eye-origin packet is no longer lifted another 1.8 blocks");
             double[] lowest={99,99},highest={-99,-99};
-            for(int f=0;f<8;f++)for(int y=184;y<408;y++)for(int x=0;x<512;x++){
-                if((im.getRGB(f%4*512+x,f/4*512+y)>>>24)==0)continue;
-                double t=(y/511.0-FlameCrossSlashVfx.SOURCE_TOP)/(FlameCrossSlashVfx.SOURCE_BOTTOM-FlameCrossSlashVfx.SOURCE_TOP);
-                var p=FlameCrossSlashVfx.localPoint(t,x/511.0,4);
+            for(int f=0;f<8;f++)for(int y=23;y<51;y++)for(int x=0;x<64;x++){
+                if((im.getRGB(f%4*64+x,f/4*64+y)>>>24)==0)continue;
+                double t=((y+.5)/64.0-FlameCrossSlashVfx.SOURCE_TOP)/(FlameCrossSlashVfx.SOURCE_BOTTOM-FlameCrossSlashVfx.SOURCE_TOP);
+                var p=FlameCrossSlashVfx.localPoint(t,(x+.5)/64.0,4);
                 h.assertTrue(p.y>=0&&Math.toDegrees(Math.atan2(p.y,p.x))<=120.01,"Every painted pixel lies on the upper 0..120-degree sector, no lower/full-circle fragments");
                 for(int cut=0;cut<2;cut++){
                     double height=1.62+FlameCrossSlashVfx.LIFT+(cut==0?1:-1)*(p.x-4*FlameCrossSlashVfx.RADIUS*.25)*Math.sin(Math.toRadians(FlameCrossSlashVfx.CUT_ANGLE))-.025*Math.cos(Math.toRadians(FlameCrossSlashVfx.CUT_ANGLE));

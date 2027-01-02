@@ -29,15 +29,15 @@ public final class FlameHitChecks {
     private record Viewer(ServerPlayer p,List<AbilityVfxPayload> hits){}
     public static void verify(GameTestHelper h){
         try(var in=FlameHitChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_hit.png")){
-            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==1024&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Eight-frame impact retains the fixed source motion-reference cell metadata");
+            var im=ImageIO.read(in);h.assertTrue(im.getWidth()==128&&im.getHeight()==64&&im.getColorModel().hasAlpha(),"Eight-frame native impact retains cell metadata");
             var hashes=new HashSet<Integer>();int peak=0,tail=0;
             for(int frame=0;frame<8;frame++){int hash=1,visible=0;
-                for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                    int p=im.getRGB(frame%4*256+x,frame/4*256+y),alpha=p>>>24;hash=31*hash+p;
-                    if(x<24||y<24||x>=232||y>=232)h.assertTrue(alpha==0,"No impact-frame bleed");
+                for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                    int p=im.getRGB(frame%4*32+x,frame/4*32+y),alpha=p>>>24;hash=31*hash+p;
+                    if(x<3||y<3||x>=29||y>=29)h.assertTrue(alpha==0,"No impact-frame bleed");
                     if(alpha>25)visible++;
                 }
-                h.assertTrue(visible>100&&hashes.add(hash),"Eight distinct nonempty authored phases");if(frame==3)peak=visible;if(frame==7)tail=visible;
+                h.assertTrue(visible>1&&hashes.add(hash),"Eight distinct nonempty authored phases");if(frame==3)peak=visible;if(frame==7)tail=visible;
             }
             h.assertTrue(tail<peak*.15,"Last phase is dying fragments, not another bright explosion or a loop");
         }catch(java.io.IOException e){throw new IllegalStateException(e);}

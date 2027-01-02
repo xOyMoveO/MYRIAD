@@ -25,24 +25,24 @@ public final class FenjueVfxChecks {
             for(String name:new String[]{"slash","flame","burst","ring","stream","embers"}){
                 try(var in=FenjueVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_pixel_"+name+".png")){
                     h.assertTrue(in!=null,"Packaged flame atlas: "+name);var image=ImageIO.read(in);
-                    h.assertTrue(image.getWidth()==1024&&image.getHeight()==512&&image.getColorModel().hasAlpha(),"Four by two RGBA frame atlas");
+                    h.assertTrue(image.getWidth()==128&&image.getHeight()==64&&image.getColorModel().hasAlpha(),"Four by two RGBA frame atlas");
                     var hashes=new HashSet<Integer>();int solid=0;
                     for(int frame=0;frame<8;frame++){
                         int hash=1,visible=0;
-                        for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                            int pixel=image.getRGB(frame%4*256+x,frame/4*256+y),alpha=pixel>>>24;hash=31*hash+pixel;
+                        for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                            int pixel=image.getRGB(frame%4*32+x,frame/4*32+y),alpha=pixel>>>24;hash=31*hash+pixel;
                             if(alpha==0)continue;visible++;if(alpha>224)solid++;
-                            h.assertTrue(x>=24&&x<232&&y>=24&&y<232,"No frame-edge clipping or atlas bleed");palette.add(pixel&0xFFFFFF);
+                            h.assertTrue(x>=3&&x<29&&y>=3&&y<29,"No frame-edge clipping or atlas bleed");palette.add(pixel&0xFFFFFF);
                         }
-                        h.assertTrue(visible>20&&hashes.add(hash),"Eight distinct nonempty flame phases: "+name);frames++;
+                        h.assertTrue(visible>10&&hashes.add(hash),"Eight distinct nonempty flame phases: "+name);frames++;
                     }
-                    h.assertTrue(solid>100,"Substantial bright body, not only transparent mist");
+                    h.assertTrue(solid>10,"Substantial bright body, not only transparent mist");
                 }
             }
             h.assertTrue(palette.size()>=5&&palette.size()<=8,"Shared limited ember palette");
             try(var in=FenjueVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_pixel_stream.png")){
                 var image=ImageIO.read(in);
-                h.assertTrue((image.getRGB(132,132)>>>24)==255 && (image.getRGB(132,132)>>8&255)>190,
+                h.assertTrue((image.getRGB(16,16)>>>24)==255 && (image.getRGB(16,16)>>8&255)>190,
                         "Blade heat strips sample the luminous stream core");
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
@@ -81,7 +81,8 @@ public final class FenjueVfxChecks {
             try (var in=FenjueVfxChecks.class.getResourceAsStream(asset)) {
                 var im=ImageIO.read(in);
                 int cell=im.getWidth()/4;
-                h.assertTrue(im.getHeight()==cell*2 && cell%8==0,"Four by two cells for "+name);
+                int expected=name.startsWith("ground")||name.equals("crisp_slash")?64:32;
+                h.assertTrue(cell==expected && im.getHeight()==cell*2,"Native four by two pixel cells for "+name);
                 var phases=new HashSet<Integer>();
                 for (int f=0;f<8;f++) {
                     int hash=1, visible=0;
@@ -89,13 +90,11 @@ public final class FenjueVfxChecks {
                     for(int y=0;y<cell;y++) for(int x=0;x<cell;x++) {
                         int u=f%4*cell+x,v=f/4*cell+y;
                         int pixel=im.getRGB(u,v);
-                        crisp &= pixel==im.getRGB(u&~7,v&~7) && (pixel==0 || pixel>>>24==255);
-                        if ((x|y)%8==0) {
-                            hash=31*hash+pixel;
-                            if(pixel!=0){visible++;palette.add(pixel);}
-                        }
+                        crisp &= (pixel==0 || pixel>>>24==255);
+                        hash=31*hash+pixel;
+                        if(pixel!=0){visible++;palette.add(pixel);}
                     }
-                    h.assertTrue(crisp && visible>0 && phases.add(hash),"Distinct nearest-neighbour pixels: "+name+" "+f);
+                    h.assertTrue(crisp && visible>0 && phases.add(hash),"Distinct native crisp pixels: "+name+" "+f);
                 }
             } catch(java.io.IOException e) { throw new IllegalStateException(e); }
         }

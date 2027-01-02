@@ -139,10 +139,11 @@ public final class DrawChixiao {
         for(String name:new String[]{"edge","ribbon","lacquer","rim","sigil","flakes"}) {
             int w=switch(name){case "rim"->384;case "sigil","flakes"->256;default->512;};
             int h=w==512?128:w;
-            var image=new BufferedImage(4*w,h,BufferedImage.TYPE_INT_ARGB);
+            boolean grid2x2=name.equals("edge")||name.equals("ribbon")||name.equals("lacquer")||name.equals("rim");
+            var image=new BufferedImage(grid2x2?2*w:4*w,grid2x2?2*h:h,BufferedImage.TYPE_INT_ARGB);
             for(int i=0;i<4;i++) {
                 var g=image.createGraphics();
-                g.translate(i*w,0);
+                g.translate(grid2x2?(i%2)*w:i*w,grid2x2?(i/2)*h:0);
                 var brush=new DrawChixiao(g,i);
                 switch(name) {
                     case "edge","ribbon" -> brush.steel(name.equals("ribbon"));

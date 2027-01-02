@@ -2,7 +2,7 @@ package com.myriad.character.skills.fenjue.vfx;
 
 /** Six independent eight-frame fire families; shared canvas, safe texels, continuous field phase. */
 public final class FlameFlipbook {
-    public static final int CELL=256,WIDTH=1024,HEIGHT=512,PADDING=24;
+    public static final int CELL=32,WIDTH=128,HEIGHT=64,PADDING=3;
     public record Cell(int frame,float u0,float u1,float v0,float v1){}
     private FlameFlipbook(){}
     public static Cell cell(int frame){int f=Math.clamp(frame,0,7),x=f%4,y=f/4;

@@ -21,17 +21,19 @@ public final class NightGrayVfxChecks {
         int frames=0;
         try {
             for(String name:names)try(var in=NightGrayVfxChecks.class.getResourceAsStream(
-                    "/assets/myriad/textures/particle/vfx/night_gray_"+name+".png")) {
+                    "/assets/myriad/textures/vfx/night_gray_"+name+".png")) {
                 h.assertTrue(in!=null,"New shadow sprite must be packaged: "+name);
                 var image=ImageIO.read(in);
-                h.assertTrue(image.getWidth()==1024&&image.getHeight()==512&&image.getColorModel().hasAlpha(),"4x2 RGBA atlas");
+                int cellH=name.equals("blade")?80:name.equals("wake")?128:256;
+                int marginY=cellH<256?10:24;
+                h.assertTrue(image.getWidth()==1024&&image.getHeight()==cellH*2&&image.getColorModel().hasAlpha(),"4x2 RGBA atlas");
                 var hashes=new HashSet<Integer>();var colors=new HashSet<Integer>();
                 for(int frame=0;frame<8;frame++) {
                     int count=0,solid=0,hash=1;
-                    for(int y=0;y<256;y++)for(int x=0;x<256;x++) {
-                        int pixel=image.getRGB(frame%4*256+x,frame/4*256+y),a=pixel>>>24;
+                    for(int y=0;y<cellH;y++)for(int x=0;x<256;x++) {
+                        int pixel=image.getRGB(frame%4*256+x,frame/4*cellH+y),a=pixel>>>24;
                         hash=hash*31+pixel;if(a==0)continue;count++;
-                        h.assertTrue(x>=24&&x<232&&y>=24&&y<232,"Safe transparent cell gutters");
+                        h.assertTrue(x>=24&&x<232&&y>=marginY&&y<cellH-marginY,"Safe transparent cell gutters");
                         int r=(pixel>>16)&255,g=(pixel>>8)&255,b=pixel&255;
                         h.assertTrue(r==g&&g==b,"Every visible pixel is neutral gray, not purple/blue");
                         colors.add(pixel&0xFFFFFF);if(a>=224)solid++;

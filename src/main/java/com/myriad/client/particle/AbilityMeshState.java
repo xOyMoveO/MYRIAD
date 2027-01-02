@@ -15,6 +15,7 @@ import java.util.List;
 final class AbilityMeshState extends QuadParticleRenderState {
     private record Entry(Quad q,Vec3 camera,float u0,float u1,float v0,float v1,float nearAlpha,double depth,int light,SingleQuadParticle.Layer layer) {}
     private final List<Entry> mesh=new ArrayList<>();
+    private final java.util.Set<SingleQuadParticle.Layer> standaloneLayers=new java.util.LinkedHashSet<>();
     private boolean hasModels,hasFlame,hasGround,hasOrdinary,hasGlow;
     void addMesh(Quad q,Vec3 camera,net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,float nearAlpha) {
         addMesh(q,camera,sprite,nearAlpha,0xF000F0);
@@ -23,9 +24,21 @@ final class AbilityMeshState extends QuadParticleRenderState {
         addMesh(q,camera,sprite,nearAlpha,light,false);
     }
     void addMesh(Quad q,Vec3 camera,net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,float nearAlpha,int light,boolean flame) {
-        float u0=sprite.getU0(),u1=sprite.getU1(),v0=sprite.getV0(),v1=sprite.getV1();
-        float range=u1-u0;u1=u0+range*q.endU();u0=u0+range*q.startU();
-        float vRange=v1-v0;v1=v0+vRange*q.endV();v0=v0+vRange*q.startV();
+        float vScale=AbilityVfxMaterials.vTrimScale(q.material());
+        if(vScale<1f){
+            Vec3 mAD=q.a().lerp(q.d(),.5), mBC=q.b().lerp(q.c(),.5);
+            q=new Quad(mAD.lerp(q.a(),vScale),mBC.lerp(q.b(),vScale),mBC.lerp(q.c(),vScale),mAD.lerp(q.d(),vScale),
+                    q.color(),q.alpha(),q.material(),q.reverseV(),q.startU(),q.endU(),q.startV(),q.endV());
+        }
+        SingleQuadParticle.Layer standalone=VfxSheetLayers.layer(q.material());
+        float u0,u1,v0,v1;
+        if(standalone!=null){
+            u0=q.startU();u1=q.endU();v0=q.startV();v1=q.endV();
+        }else{
+            u0=sprite.getU0();u1=sprite.getU1();v0=sprite.getV0();v1=sprite.getV1();
+            float range=u1-u0;u1=u0+range*q.endU();u0=u0+range*q.startU();
+            float vRange=v1-v0;v1=v0+vRange*q.endV();v0=v0+vRange*q.startV();
+        }
         if(q.reverseV()){float swap=v0;v0=v1;v1=swap;}
         if(q.material()==0){u0=u1=(u0+u1)*.5f;v0=v1=(v0+v1)*.5f;}
         double dx=(q.a().x+q.b().x+q.c().x+q.d().x)*.25-camera.x;
@@ -33,7 +46,10 @@ final class AbilityMeshState extends QuadParticleRenderState {
         double dz=(q.a().z+q.b().z+q.c().z+q.d().z)*.25-camera.z;
         if(mesh.size()<16384){
             SingleQuadParticle.Layer layer;
-            if (AbilityVfxMaterials.cenduGlow(q.material())
+            if (standalone != null) {
+                layer = standalone;
+                standaloneLayers.add(standalone);
+            } else if (AbilityVfxMaterials.cenduGlow(q.material())
                     || AbilityVfxMaterials.hanzeGlow(q.material())
                     || q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_FILAMENT
                     || q.material()==AbilityVfxMaterials.LINGYUAN_PIXEL_MOTES) {
@@ -88,7 +104,7 @@ final class AbilityMeshState extends QuadParticleRenderState {
                 &&q.material()!=com.myriad.character.ability.AbilityVfxMaterials.RIVET_MODEL)return true;
         return q.b().subtract(q.a()).cross(q.c().subtract(q.a())).dot(camera.subtract(q.a()))>1E-10;
     }
-    @Override public void clear(){super.clear();mesh.clear();hasModels=hasFlame=hasGround=hasOrdinary=hasGlow=false;}
+    @Override public void clear(){super.clear();mesh.clear();standaloneLayers.clear();hasModels=hasFlame=hasGround=hasOrdinary=hasGlow=false;}
     @Override public boolean isEmpty(){return mesh.isEmpty();}
     @Override public java.util.Set<SingleQuadParticle.Layer> layers(){
         var layers=new java.util.LinkedHashSet<SingleQuadParticle.Layer>();
@@ -96,6 +112,7 @@ final class AbilityMeshState extends QuadParticleRenderState {
         if(hasGround)layers.add(FlameTransparentLayer.GROUND);
         if(hasFlame)layers.add(FlameTransparentLayer.LAYER);
         if(hasGlow)layers.add(CenduGlowLayer.LAYER);
+        layers.addAll(standaloneLayers);
         return java.util.Collections.unmodifiableSet(layers);
     }
     @Override public void submit(SubmitNodeCollector collector,CameraRenderState camera) {
@@ -103,7 +120,7 @@ final class AbilityMeshState extends QuadParticleRenderState {
     }
     @Override public void buildLayer(SingleQuadParticle.Layer layer,VertexConsumer builder) {
         // Closed sword meshes and overlapping ash-gray planes share one back-to-front order.
-        if(layer!=CenduGlowLayer.LAYER&&(hasModels||hasFlame||hasGround))
+        if(layer!=CenduGlowLayer.LAYER&&!VfxSheetLayers.isGlow(layer)&&(hasModels||hasFlame||hasGround))
             mesh.sort(java.util.Comparator.comparingDouble(Entry::depth).reversed());
         for(var e:mesh) {
             if(!e.layer.equals(layer))continue;

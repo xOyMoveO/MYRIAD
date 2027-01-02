@@ -15,16 +15,18 @@ public final class LingyuanFlipbookChecks {
         String[] names={"slash","stream","seal","impact","filament","motes"};
         try{
             for(String name:names){
-                try(var stream=LingyuanFlipbookChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/lingyuan_anim_"+name+".png")){
+                try(var stream=LingyuanFlipbookChecks.class.getResourceAsStream("/assets/myriad/textures/vfx/lingyuan_anim_"+name+".png")){
                     h.assertTrue(stream!=null,"Animated material is packaged: "+name);
                     var image=ImageIO.read(stream);var hashes=new HashSet<Integer>();
-                    h.assertTrue(image.getWidth()==1536&&image.getHeight()==768&&image.getColorModel().hasAlpha(),"Four by two RGBA atlas: "+name);
+                    int cellH=name.equals("stream")?128:384;
+                    int marginY=name.equals("stream")?10:12;
+                    h.assertTrue(image.getWidth()==1536&&image.getHeight()==cellH*2&&image.getColorModel().hasAlpha(),"Four by two RGBA atlas: "+name);
                     for(int i=0;i<8;i++){
-                        int[] pixels=image.getRGB(i%4*384,i/4*384,384,384,null,0,384);int occupied=0;
+                        int[] pixels=image.getRGB(i%4*384,i/4*cellH,384,cellH,null,0,384);int occupied=0;
                         hashes.add(Arrays.hashCode(pixels));
-                        for(int y=0;y<384;y++)for(int x=0;x<384;x++){
+                        for(int y=0;y<cellH;y++)for(int x=0;x<384;x++){
                             int alpha=pixels[y*384+x]>>>24;if(alpha>0)occupied++;
-                            if(x<12||y<12||x>=372||y>=372)h.assertTrue(alpha==0,"No clipped glow or neighbouring frame bleed: "+name+"/"+i);
+                            if(x<12||y<marginY||x>=372||y>=cellH-marginY)h.assertTrue(alpha==0,"No clipped glow or neighbouring frame bleed: "+name+"/"+i);
                         }
                         h.assertTrue(occupied>0,"Every authored frame contains real artwork");
                     }

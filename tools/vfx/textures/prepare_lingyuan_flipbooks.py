@@ -46,15 +46,20 @@ def prepare(source, output, art):
             result.paste(f.resize((size, size), Image.Resampling.LANCZOS),
                          ((side - size) // 2, (side - size) // 2))
             native.append(result)
-        atlas = Image.new('RGBA', (4 * side, 2 * side))
+        cell_h = 128 if name == 'stream' else side
+        y_off = (side - cell_h) // 2
+        atlas = Image.new('RGBA', (4 * side, 2 * cell_h))
         directory = art / 'frames' / name
         directory.mkdir(parents=True, exist_ok=True)
         metrics = []
         for i, frame in enumerate(native):
-            atlas.paste(frame, (i % 4 * side, i // 4 * side))
-            frame.save(directory / f'frame_{i:02d}.png')
             b = frame.getchannel('A').getbbox()
             assert min(b[0], b[1], side-b[2], side-b[3]) >= 12, (name, i, b)
+            trimmed = frame.crop((0, y_off, side, y_off + cell_h)) if cell_h < side else frame
+            if cell_h < side:
+                assert b[1] >= y_off + 10 and b[3] <= y_off + cell_h - 10, (name, i, b)
+            atlas.paste(trimmed, (i % 4 * side, i // 4 * cell_h))
+            frame.save(directory / f'frame_{i:02d}.png')
             metrics.append({'frame': i, 'bounds': b, 'sha256': hashlib.sha256(frame.tobytes()).hexdigest()})
         assert len({m['sha256'] for m in metrics}) == 8, f'Duplicated painted frames: {name}'
         atlas.save(output / f'lingyuan_anim_{name}.png')

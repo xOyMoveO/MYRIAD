@@ -65,8 +65,8 @@ public final class FlameMajorVfx {
     /** One double-sided pixel shard. Use the same bright texel as the dao rim. */
     static void spark(List<Quad> out,Vec3 head,Vec3 tail,Vec3 width,double alpha,boolean gold){
         if(alpha<.01 || out.size()>190)return;
-        float u0=131.5f/FlameFlipbook.WIDTH, u1=132.5f/FlameFlipbook.WIDTH;
-        float v0=131.5f/FlameFlipbook.HEIGHT, v1=132.5f/FlameFlipbook.HEIGHT;
+        float u0=16.25f/FlameFlipbook.WIDTH, u1=16.75f/FlameFlipbook.WIDTH;
+        float v0=16.25f/FlameFlipbook.HEIGHT, v1=16.75f/FlameFlipbook.HEIGHT;
         var a=tail.subtract(width);var b=tail.add(width);
         var c=head.add(width);var d=head.subtract(width);
         int tint=gold?0xFFFFD0:0xFF862D;

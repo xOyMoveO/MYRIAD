@@ -26,14 +26,14 @@ public final class FenjueMajorViewChecks {
     public static void verify(GameTestHelper h){
         try(var in=FenjueMajorViewChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/fenjue_hd_fire.png")){
             var im=ImageIO.read(in);
-            h.assertTrue(im.getWidth()==1024&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Eight flame cells");
+            h.assertTrue(im.getWidth()==128&&im.getHeight()==64&&im.getColorModel().hasAlpha(),"Eight native flame cells");
             var hashes=new java.util.HashSet<Integer>();
             for(int i=0;i<8;i++){int hash=1,visible=0;
-                for(int y=0;y<256;y++)for(int x=0;x<256;x++){
-                    int pixel=im.getRGB(i%4*256+x,i/4*256+y);hash=31*hash+pixel;
-                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=24&&x<232&&y>=24&&y<232,"Safe atlas gutters");}
+                for(int y=0;y<32;y++)for(int x=0;x<32;x++){
+                    int pixel=im.getRGB(i%4*32+x,i/4*32+y);hash=31*hash+pixel;
+                    if((pixel>>>24)>0){visible++;h.assertTrue(x>=3&&x<29&&y>=3&&y<29,"Safe atlas gutters");}
                 }
-                h.assertTrue(visible>9000&&hashes.add(hash),"Distinct fire silhouette and visible body");
+                h.assertTrue(visible>140&&hashes.add(hash),"Distinct fire silhouette and visible body");
             }
         }catch(java.io.IOException e){throw new IllegalStateException(e);}
         h.assertTrue(HeavenFireSeaSkill.RANGE==14&&HeavenFireSeaSkill.MIN_HEIGHT==5,"Requested fire-sea range/apex");

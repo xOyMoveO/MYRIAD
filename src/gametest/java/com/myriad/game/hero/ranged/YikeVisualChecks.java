@@ -64,7 +64,7 @@ public final class YikeVisualChecks {
         }
         try{
             for(String name:List.of("ring","arc","stream","impact","veil","shield","motes","spark")){
-                try(var in=YikeVisualChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/yike_hd_"+name+".png")){
+                try(var in=YikeVisualChecks.class.getResourceAsStream("/assets/myriad/textures/vfx/yike_hd_"+name+".png")){
                     var image=javax.imageio.ImageIO.read(in);int size=name.equals("motes")||name.equals("spark")?256:512;
                     h.assertTrue(image.getWidth()==size&&image.getHeight()==size&&image.getColorModel().hasAlpha(),"Actual HD/pixel material has its authored resolution and alpha channel");
                     boolean clear=false,visible=false;for(int y=0;y<size;y++)for(int x=0;x<size;x++){int a=image.getRGB(x,y)>>>24;clear|=a==0;visible|=a>100;}

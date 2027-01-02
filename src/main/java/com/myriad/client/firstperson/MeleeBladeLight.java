@@ -19,6 +19,7 @@ public final class MeleeBladeLight {
     public static final AttackTrailMesh.Style MOON = new AttackTrailMesh.Style(
             SHUO_STREAM,SHUO_SLASH,0x829CC8,0xF0FAFF,.66f,.012);
     private static final AttackTrailMesh.Cell CELL = new AttackTrailMesh.Cell(.005f,.245f,.005f,.995f);
+    private static final AttackTrailMesh.Cell CELL_2X2 = new AttackTrailMesh.Cell(.005f,.495f,.005f,.495f);
     private MeleeBladeLight() {}
 
     public static List<Quad> swept(double now,double start,double from,double end,AttackTrailMesh.Style style,
@@ -27,7 +28,9 @@ public final class MeleeBladeLight {
         double duration=end+AttackTrailMesh.LIFE;
         var slices=AttackTrailMesh.samples(now,start,duration,from/duration,end/duration,
                 tick->AttackTrailMesh.slice(weapon.apply(tick),root,tip,tick));
-        return AttackTrailMesh.build(slices,now,style,CELL,CELL);
+        var cell = warGrid2x2(style.body()) ? CELL_2X2 : CELL;
+        var core = warGrid2x2(style.core()) ? CELL_2X2 : CELL;
+        return AttackTrailMesh.build(slices,now,style,cell,core);
     }
 
     public static void needle(HandRenderContext event,Vector3f tip,int side,double age) {

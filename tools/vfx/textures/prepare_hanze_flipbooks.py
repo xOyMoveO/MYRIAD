@@ -426,17 +426,22 @@ def prepare(source: Path, output: Path, art: Path) -> None:
             source_name = raw_path.name
             native = normalize_sheet(name, src)
 
-        atlas = Image.new("RGBA", (4 * SIDE, 2 * SIDE))
+        cell_h = 192 if name == "stream" else SIDE
+        y_off = (SIDE - cell_h) // 2
+        atlas = Image.new("RGBA", (4 * SIDE, 2 * cell_h))
         frame_dir = art / "frames" / name
         frame_dir.mkdir(parents=True, exist_ok=True)
         metrics = []
         for i, frame in enumerate(native):
-            atlas.paste(frame, ((i % 4) * SIDE, (i // 4) * SIDE))
-            frame.save(frame_dir / f"frame_{i:02d}.png")
             b = frame.getchannel("A").getbbox()
             assert b is not None, f"Empty normalized frame: {name}/{i}"
             margin = min(b[0], b[1], SIDE - b[2], SIDE - b[3])
             assert margin >= 12, f"Gutter violation: {name}/{i} bounds={b} margin={margin}"
+            trimmed = frame.crop((0, y_off, SIDE, y_off + cell_h)) if cell_h < SIDE else frame
+            if cell_h < SIDE:
+                assert b[1] >= y_off + 12 and b[3] <= y_off + cell_h - 12, (name, i, b)
+            atlas.paste(trimmed, ((i % 4) * SIDE, (i // 4) * cell_h))
+            frame.save(frame_dir / f"frame_{i:02d}.png")
             metrics.append({
                 "frame": i,
                 "bounds": list(b),

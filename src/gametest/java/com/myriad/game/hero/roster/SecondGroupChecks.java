@@ -204,7 +204,7 @@ public final class SecondGroupChecks {
  private static boolean themeMaterial(int material,int theme){
   return switch(theme){
    case 5 -> material==AbilityVfxMaterials.LINGYUAN_PIXEL_MODEL;
-   case 6 -> material==AbilityVfxMaterials.FROST_HD_MODEL||material==AbilityVfxMaterials.FROST_PROJECTILE_MODEL
+   case 6 -> material==AbilityVfxMaterials.FROST_PROJECTILE_MODEL
            ||(material>=AbilityVfxMaterials.HANZE_ANIM_STREAM&&material<=AbilityVfxMaterials.HANZE_ANIM_MOTES);
    case 7 -> material==AbilityVfxMaterials.HERB_HD_SEED_MODEL;
    case 8 -> material>=AbilityVfxMaterials.WAR_HD_EDGE&&material<=AbilityVfxMaterials.WAR_HD_FLAKES;

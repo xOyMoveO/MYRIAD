@@ -16,8 +16,10 @@ public final class ElementVfxChecks {
             var textures=json.getAsJsonArray("textures");
             h.assertTrue(textures.size()==AbilityVfxMaterials.MAX+1,"SpriteSet count matches the stable material indices");
             for(int i=1;i<textures.size();i++){
-                String id=textures.get(i).getAsString().split(":",2)[1];
-                try(var png=ElementVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/"+id+".png")){
+                String standalone=AbilityVfxMaterials.standaloneTexture(i);
+                String id=standalone!=null?standalone:textures.get(i).getAsString().split(":",2)[1];
+                String resourcePath=standalone!=null?"/assets/myriad/"+standalone:"/assets/myriad/textures/particle/"+id+".png";
+                try(var png=ElementVfxChecks.class.getResourceAsStream(resourcePath)){
                     h.assertTrue(png!=null,"Every custom sprite is packaged: "+id);
                     if ((i>=YINZHE_SLASH && i<=YINZHE_SWARM) || i>=OPERA_BROCADE && i<=ORBIT_LATTICE) {
                         var atlas = javax.imageio.ImageIO.read(png);
@@ -39,20 +41,24 @@ public final class ElementVfxChecks {
                                 && strip.getColorModel().hasAlpha(), "Luoxia ultimate RGBA strip: " + id);
                     } else if (i >= CENDU_EDGE && i <= CENDU_GLOW_RIM) {
                         var atlas = javax.imageio.ImageIO.read(png);
-                        int width = i == CENDU_FLAKES ? 512 : 1024;
-                        int height = i == CENDU_IMPACT || i == CENDU_RIM || i == CENDU_GLOW_BURST || i == CENDU_GLOW_RIM ? 256 : 128;
+                        int width = i == CENDU_RIM ? 1024 : i == CENDU_FLAKES ? 128 : 256;
+                        int height = i == CENDU_RIM ? 256 : (i == CENDU_IMPACT || i == CENDU_GLOW_BURST || i == CENDU_GLOW_RIM ? 64 : 32);
                         h.assertTrue(atlas.getWidth() == width && atlas.getHeight() == height
                                 && atlas.getColorModel().hasAlpha(), "Cendu four-frame RGBA atlas: " + id);
                     } else if (i >= WAR_HD_EDGE && i <= WAR_HD_FLAKES) {
                         var atlas = javax.imageio.ImageIO.read(png);
                         int width = i == WAR_HD_RIM ? 384 : i == WAR_HD_SIGIL || i == WAR_HD_FLAKES ? 256 : 512;
                         int height = width == 512 ? 128 : width;
-                        h.assertTrue(atlas.getWidth() == width * 4 && atlas.getHeight() == height
+                        boolean grid2x2 = AbilityVfxMaterials.warGrid2x2(i);
+                        int expectedW = grid2x2 ? width * 2 : width * 4;
+                        int expectedH = grid2x2 ? height * 2 : height;
+                        h.assertTrue(atlas.getWidth() == expectedW && atlas.getHeight() == expectedH
                                 && atlas.getColorModel().hasAlpha(), "Chixiao four-frame RGBA atlas: " + id);
                         verifyLayerAtlas(h, atlas, i, id);
                     } else if (i >= HANZE_ANIM_STREAM && i <= HANZE_ANIM_MOTES) {
                         var atlas = javax.imageio.ImageIO.read(png);
-                        h.assertTrue(atlas.getWidth() == 1536 && atlas.getHeight() == 768
+                        int expectedH = i == HANZE_ANIM_STREAM ? 384 : 768;
+                        h.assertTrue(atlas.getWidth() == 1536 && atlas.getHeight() == expectedH
                                 && atlas.getColorModel().hasAlpha(), "Hanze 4x2 HD RGBA atlas: " + id);
                     } else if(i>=INK_HD_PAPER&&i<VOLLEY_CHARGE){
                         var atlas=javax.imageio.ImageIO.read(png);
@@ -181,12 +187,16 @@ public final class ElementVfxChecks {
 
     private static void verifyLayerAtlas(GameTestHelper h,java.awt.image.BufferedImage atlas,int id,String name){
         var variants=new HashSet<Integer>();
+        boolean grid2x2 = AbilityVfxMaterials.warGrid2x2(id);
+        int cellW = grid2x2 ? atlas.getWidth() / 2 : atlas.getWidth() / 4;
+        int cellH = grid2x2 ? atlas.getHeight() / 2 : atlas.getHeight();
         for(int i=0;i<4;i++){
-            int width = atlas.getWidth() / 4;
-            var samples=atlas.getRGB(i*width,0,width,atlas.getHeight(),null,0,width);
+            int cx = grid2x2 ? (i % 2) * cellW : i * cellW;
+            int cy = grid2x2 ? (i / 2) * cellH : 0;
+            var samples=atlas.getRGB(cx,cy,cellW,cellH,null,0,cellW);
             variants.add(Arrays.hashCode(samples));
             long clear=Arrays.stream(samples).filter(pixel->(pixel>>>24)==0).count();
-            if(id==INK_HD_HEAD_MODEL||id==INK_BANNER_MODEL||id==WIND_HD_WING_MODEL||id==FROST_HD_MODEL
+            if(id==INK_HD_HEAD_MODEL||id==INK_BANNER_MODEL||id==WIND_HD_WING_MODEL
                     ||id==FROST_PROJECTILE_MODEL||id==HERB_HD_SEED_MODEL
                     ||com.myriad.character.ability.WarSpiritModels.material(id))
                 h.assertTrue(Arrays.stream(samples).allMatch(pixel->(pixel>>>24)==255),"Opaque solid facet: "+name);

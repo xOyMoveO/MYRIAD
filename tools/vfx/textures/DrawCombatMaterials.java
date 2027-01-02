@@ -62,10 +62,6 @@ public class DrawCombatMaterials {
                 detail = band(whirl,.28)*band(r-.72,.22);
                 edge *= .6+.4*sin(6*a+t);
             }
-            case "frost_hd_rim" -> {
-                double shard = pow(abs(cos(6*a)),12);
-                detail = band(r-.81+.22*shard,.04)+shard*band(r-.8,.16);
-            }
             case "herb_hd_rim" -> {
                 double leaf = sin(8*a+t);
                 detail = band(r-.75+.08*leaf,.026)+band(r-.75-.08*leaf,.023);
@@ -91,9 +87,11 @@ public class DrawCombatMaterials {
                 edge+.62*line+.23*glow+.9*detail+flare*glow*.3);
     }
     static void draw(String name,int size,int frames,int base,int light) throws Exception {
-        var im = new BufferedImage(size*frames,size,BufferedImage.TYPE_INT_ARGB);
+        boolean grid2x2 = name.equals("war_hd_rim") && frames == 4;
+        var im = new BufferedImage(grid2x2 ? size*2 : size*frames, grid2x2 ? size*2 : size, BufferedImage.TYPE_INT_ARGB);
         for(int i=0;i<frames;i++) for(int y=0;y<size;y++) for(int x=0;x<size;x++)
-            im.setRGB(i*size+x,y,sample(name,(2*x+1.)/size-1,(2*y+1.)/size-1,i,base,light));
+            im.setRGB((grid2x2 ? (i%2)*size : i*size)+x, (grid2x2 ? (i/2)*size : 0)+y,
+                    sample(name,(2*x+1.)/size-1,(2*y+1.)/size-1,i,base,light));
         ImageIO.write(im,"png",OUT.resolve(name+".png").toFile());
     }
     public static void main(String[] args) throws Exception {
@@ -103,7 +101,6 @@ public class DrawCombatMaterials {
         draw("sword_compass",256,1,0x248AAC,0xFFFFDE);
         draw("wind_hd_ring",128,4,0x17645B,0xEEFFF8);
         draw("ink_hd_stamp",128,4,0x22252B,0xE9D5AC);
-        draw("frost_hd_rim",128,4,0x113C77,0xB9FAFF);
         draw("herb_hd_rim",128,4,0x246441,0xFFE986);
         draw("war_hd_rim",384,4,0xA4232B,0xFFDB77);
         draw("spirit_hd_rim",128,4,0x437D7D,0xFFF2D5);
