@@ -74,7 +74,7 @@ MYRIAD_WORLD_UI_CAPTURE=1 MYRIAD_RESULTS_MATRIX=1 python tools/mcpfabric/dev-ses
 | 入口 | 覆盖内容 |
 | --- | --- |
 | `myriad:duel_series` | 赛制、计时、精度、预算、构筑、战报与网络往返 |
-| `myriad:duel_lobby` | 三个模拟连接的统一房间、退役入口拒绝、镜像盲选、观战授权、投降、再战与双 AI 展示局 |
+| `myriad:duel_lobby` | 三个模拟连接的统一房间、退役入口拒绝、镜像盲选、观战授权、投降、同场次双人再战的先后点击、建房权限、邀请与过期、手动开局，以及双 AI 展示局 |
 | `myriad:duel_arena` | 空白场地建图、拒绝覆盖、短墙和柱顶、草丛与场地复核 |
 | `myriad:duel_combat` | 双生与青萝、星环、局部暂停、在途弹体、清场 |
 | `myriad:duel_pursuit` | 普通焚诀对站桩落霞，记录换边、绕墙、首次视野、首次命中和自然终局 |

@@ -6,6 +6,7 @@ import com.myriad.character.CharacterType;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.audio.PanelAudio;
 import com.myriad.client.gui.lobby.DuelBuildScreen;
+import com.myriad.client.gui.lobby.RoomClient;
 import com.myriad.client.gui.polish.PageArt;
 import com.myriad.client.gui.polish.PanelPage;
 import com.myriad.client.gui.polish.PanelScreen;
@@ -38,7 +39,9 @@ public final class DuelResults extends PanelScreen {
     private final DuelReport match;
     private final PanelPage<List<DuelReport>> read = new PanelPage<>();
     private List<DuelReport> library;
-    private boolean ai, failed;
+    private boolean ai, failed, voted, confirmedVote;
+    private String rematchNotice="";
+    private long inviteToken;
     private int page, bout = -1, detail, x, top, w, foot;
     private Component summary = Component.empty();
 
@@ -100,9 +103,15 @@ public final class DuelResults extends PanelScreen {
 
     @Override public void tick() {
         if (connection != minecraft.getConnection() || minecraft.player == null || !inLobby()
-                || LobbyClient.snapshot() != null && LobbyClient.snapshot().participant()) minecraft.gui.setScreen(null);
+                || LobbyClient.snapshot() != null && LobbyClient.snapshot().participant()) { minecraft.gui.setScreen(null); return; }
+        if (live && !match.ai()) {
+            var invitation=RoomClient.duelInvite(match.id());
+            long next=invitation==null?0:invitation.token();
+            if (next!=inviteToken) { inviteToken=next; rebuildWidgets(); }
+        }
     }
     @Override public void onClose() {
+        if (voted) { voted=false; RoomClient.voteDuel(match.id(),false); }
         if (live) LobbyClient.openLobby();
         else minecraft.gui.setScreen(parent);
     }
@@ -179,20 +188,48 @@ public final class DuelResults extends PanelScreen {
                         rebuildWidgets();
                     }));
         }
-        int count = !live ? 1 : match.ai() ? 2 : 3;
+        int count = !live?1:inviteToken!=0?3:2;
         int width = (w + 4) / count - 4;
         place("back", ui.button(x, foot, width, 19, live ? t("lobby") : Component.translatable("gui.back"),
                 Kind.SECONDARY, this::onClose));
         primary("back");
+        if (live && inviteToken!=0) {
+            long token=inviteToken;
+            place("decline",ui.button(x+w/2-width/2,foot,width,19,RoomClient.t("decline"),Kind.SECONDARY,
+                    () -> RoomClient.replyDuel(match.id(),token,false)));
+        }
         if (live) {
-            place("rematch", ui.button(x + w - width, foot, width, 19, t("rematch"), Kind.PRIMARY,
-                    () -> request("rematch")));
+            place("rematch", ui.button(x + w - width, foot, width, 19, t(voted?"rematchCancel":inviteToken!=0?"rematchAccept":"rematch"), Kind.PRIMARY,
+                    this::request));
         }
     }
 
-    private void request(String action) {
-        if (minecraft.getConnection() != connection || !inLobby() || minecraft.gui.screen() != this) return;
-        com.myriad.client.gui.lobby.RoomClient.replay();
+    private void request() {
+        if (minecraft.getConnection()!=connection || !inLobby() || minecraft.gui.screen()!=this || !live) return;
+        if (match.ai()) { RoomClient.replay(); return; }
+        voted=!voted;
+        confirmedVote=false;
+        rematchNotice="";
+        if (voted && inviteToken!=0) {
+            voted=RoomClient.replyDuel(match.id(),inviteToken,true);
+            if (!voted) rematchNotice="expired";
+        } else RoomClient.voteDuel(match.id(),voted);
+        rebuildWidgets();
+    }
+
+    /** Only an acknowledged seat for this very report may open the room. Unsolicited invites do not. */
+    public boolean rematchState(UUID series, boolean member, String replyError) {
+        if (!voted) return false;
+        if (replyError!=null && !replyError.isEmpty()) rematchNotice=replyError;
+        else if (match.id().equals(series) && (member || !RoomClient.snapshot().prompts().stream().anyMatch(p->p.duelInvitation()))) {
+            confirmedVote=true;
+            if (member) { voted=false; return true; }
+            return false;
+        } else if (confirmedVote) rematchNotice="expired"; // server retired or expired this vote
+        else return false;
+        voted=confirmedVote=false;
+        rebuildWidgets();
+        return false;
     }
 
     @Override public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float dt) {
@@ -223,7 +260,10 @@ public final class DuelResults extends PanelScreen {
         text(g, reason, x + 9, top + 48, w - (bout < 0 ? 18 : 124), JADE);
         int first = top + 65;
         List<DuelReport.Bout> fights = bout < 0 ? match.bouts() : List.of(match.bouts().get(bout));
-        int bottom = foot - (match.ai() ? 21 : 8);
+        var invite=live&&!match.ai()?RoomClient.duelInvite(match.id()):null;
+        boolean notice=live && !match.ai() && (voted || invite!=null || !rematchNotice.isEmpty());
+        int bottom = foot - (match.ai() || notice ? 21 : 8);
+        if (notice) text(g,voted?t("rematchWaiting"):invite!=null?RoomClient.promptText(invite):RoomClient.t(rematchNotice),x+8,foot-17,w-16,JADE);
         int half = w / 2;
         g.fill(x + half, first, x + half + 1, bottom, RULE);
         for (int i = 0; i < 2; i++) {

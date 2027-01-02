@@ -20,7 +20,7 @@ public final class RoomProtocol {
     public enum Op {
         REFRESH, CREATE, CREATE_TEAM, HOST, JOIN, TEAM, LEAVE, READY, START, MAP, SIZE,
         AI, REMOVE, FILL, UNIFY, TAKEOVER, MOVE, REPLACE, ACCEPT, DECLINE, WITHDRAW, TRANSFER,
-        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED, INVITE_ALL, REALMFALL
+        INVITE, KICK, PREVIEW, SHUFFLE, WATCH, PRESET, REMATCH, ADMIN, INPUT, WAKE, LOADED, INVITE_ALL, REALMFALL, DUEL_REMATCH
     }
     public record RoomRequest(long id, long room, long revision, Op op, int from, int to, String value)
             implements CustomPacketPayload {
@@ -47,7 +47,11 @@ public final class RoomProtocol {
         public boolean empty() { return id == null && bot == null; }
         public boolean human() { return id != null; }
     }
-    public record Prompt(long token, String kind, String name, int from, int to, int seconds) {}
+    public record Prompt(long token, String kind, String name, int from, int to, int seconds, UUID inviter) {
+        public Prompt(long token,String kind,String name,int from,int to,int seconds) { this(token,kind,name,from,to,seconds,null); }
+        public boolean invitation() { return inviter!=null; }
+        public boolean duelInvitation() { return invitation() && !kind.equals("INVITE"); }
+    }
     public record Observed(UUID id, String name, String tag) {}
     public record Control(long epoch, boolean taken, boolean warn, int recovery) {
         public static final Control NONE = new Control(0,false,false,0);
@@ -57,7 +61,7 @@ public final class RoomProtocol {
                        boolean admin, boolean restricted, boolean open, boolean busy, String blocked, String event,
                        List<Seat> seats, List<Prompt> prompts, List<String> shuffle, Bot takeover,
                        int warning, int hostOffline, boolean skip, boolean passed, boolean rematch, Control control,
-                       List<Observed> observed, boolean realmfall, String realmfallWorld) {
+                       List<Observed> observed, boolean realmfall, String realmfallWorld, UUID duelRematch) {
         public boolean full() { return seats.stream().noneMatch(Seat::empty); }
         public Seat self(UUID id) { return seats.stream().filter(s -> id.equals(s.id)).findFirst().orElse(null); }
     }
