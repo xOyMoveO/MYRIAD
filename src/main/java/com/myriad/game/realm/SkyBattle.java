@@ -483,7 +483,8 @@ public final class SkyBattle {
             if (player==null) continue;
             // Re-evaluate before frame throttling so the first hidden tick revokes the entity id.
             int carrierId=carrierPlayer!=null && VisionSystem.canSee(player,carrierPlayer) ? carrierPlayer.getId() : -1;
-            if (carrierId>=0 && tick%4==0 && !(player instanceof com.myriad.game.ai.AiHeroPlayer)) {
+            // The local crown is already hidden in first person. Its orbit must not obscure the sky either.
+            if (carrierId>=0 && player!=carrierPlayer && tick%4==0 && !(player instanceof com.myriad.game.ai.AiHeroPlayer)) {
                 double angle=(tick*.28)%Math.TAU;
                 double cx=carrierPlayer.getX(), cy=carrierPlayer.getY()+carrierPlayer.getBbHeight()+.85, cz=carrierPlayer.getZ();
                 level.sendParticles(player,ParticleTypes.END_ROD,false,false,cx+Math.cos(angle)*.55,cy,cz+Math.sin(angle)*.55,2,.04,.05,.04,.01);
@@ -584,8 +585,7 @@ public final class SkyBattle {
                     Component.translatable("realmfall.sky.hit.jam"));
             case STATUE -> emitCrystalFeedback(level,awakening!=null?awakening.conduitPos().add(0,1.0,0):feet.add(0,1.2,0),
                     actor,true,Component.translatable("realmfall.sky.hit.statue"));
-            case RESTART -> emitCrystalFeedback(level,map.center().add(0,1.2,0),actor,true,
-                    Component.translatable("realmfall.sky.hit.restart"));
+            case RESTART -> actor.sendSystemMessage(Component.translatable("realmfall.sky.hit.restart"),true);
             case SPRING,FORGE,MID -> emitCrystalFeedback(level,feet.add(0,1.1,0),actor,true,
                     Component.translatable("realmfall.sky.hit.deploy"));
             case TRANSFER -> emitCrystalFeedback(level,feet.add(0,1.1,0),actor,false,

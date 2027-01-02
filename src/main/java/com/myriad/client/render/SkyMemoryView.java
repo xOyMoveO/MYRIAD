@@ -25,6 +25,13 @@ final class SkyMemoryView {
         sentinel=CherryRiftAnimation.load(manager,SkyCamps.Form.SENTINEL.model);
     }
 
+    // Cant the distant city towards the field so that the windows remain visible from below.
+    static final float TILT=(float)Math.toRadians(22);
+    static final Vec3 SKYLINE=new Vec3(0,62,-65);
+    static Vec3 tilt(double x,double y,double z) {
+        return new Vec3(x,y*Math.cos(TILT)-z*Math.sin(TILT),y*Math.sin(TILT)+z*Math.cos(TILT));
+    }
+
     static double ease(double t) {
         t=Math.clamp(t,0,1);
         return t*t*(3-2*t);
@@ -44,9 +51,9 @@ final class SkyMemoryView {
         var center=layout.center().subtract(camera);
         if (frame.access()!=SkyAccess.TEMPLE) {
             // Inaccessible sanctuary preview stays well above the eventual walkable surface.
-            tower(context,center.add(0,13,0),9,Math.PI,false,0);
+            tower(context,center.add(0,13,0),9,Math.PI,false,0,false);
         }
-        var origin=center.add(0,67,-46);
+        var origin=center.add(SKYLINE);
         if (origin.lengthSqr()>190*190) return;
         double age=frame.restored() ? reduced ? 200 : time-frame.restoredAt() : -1;
         double turn=Math.PI*(1-ease(age/70));
@@ -59,18 +66,19 @@ final class SkyMemoryView {
                 double radius=ring*(11+scatter*2.2);
                 double x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
                 double y=ring==0 ? 0 : -ring*2+scatter*(i%3-1)*4;
-                var at=origin.add(x*Math.cos(turn)-y*Math.sin(turn),x*Math.sin(turn)+y*Math.cos(turn),z);
+                var at=origin.add(tilt(x*Math.cos(turn)-y*Math.sin(turn),x*Math.sin(turn)+y*Math.cos(turn),z));
                 boolean lit=age>=106+ring*18+(i%5)*2;
-                tower(context,at,ring==0 ? 21 : (float)(13-ring*2+i%3),turn,lit,angle);
+                tower(context,at,ring==0 ? 21 : (float)(13-ring*2+i%3),turn,lit,angle,true);
             }
         }
     }
 
-    private void tower(LevelRenderContext context, Vec3 at, float scale, double turn, boolean lit, double angle) {
+    private void tower(LevelRenderContext context, Vec3 at, float scale, double turn, boolean lit, double angle, boolean skyline) {
         var pose=context.poseStack();
         pose.pushPose();
         try {
             pose.translate(at.x,at.y,at.z);
+            if (skyline) pose.rotate(Axis.XP,TILT);
             pose.rotate(Axis.ZP,(float)turn);
             pose.rotate(Axis.YP,(float)-angle);
             pose.scale(scale,scale,scale);
@@ -80,6 +88,9 @@ final class SkyMemoryView {
             if (!lit) return;
             context.submitNodeCollector().submitCustomGeometry(pose,RenderTypes.debugQuads(),(p,buf)->{
                 var lights=new SkyView.Halo(p,buf,Vec3.ZERO);
+                var keel=new SkyView.Halo(p,buf,new Vec3(0,-.676,0));
+                keel.band(.16,.018,0,0,16,GOLD);
+                keel.crystal(.072,.12,0);
                 for (int s:new int[]{-1,1}) for (int row=0;row<3;row++) for (int col=-1;col<=1;col++) {
                     double y=(-11+row*4)/32., a=col*.1, edge=s*.192;
                     int color=col==0 ? PALE : GOLD;

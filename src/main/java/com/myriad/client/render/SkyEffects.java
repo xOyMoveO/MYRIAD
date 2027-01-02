@@ -128,19 +128,27 @@ final class SkyEffects {
     }
 
     private void skyline(Vec3 center,SkyBattlePayload f,double clock) {
-        var origin=center.add(0,67,-46);
+        var origin=center.add(SkyMemoryView.SKYLINE);
         if (origin.lengthSqr()>190*190) return;
         double age=f.restored() ? lite ? 201 : clock-f.restoredAt() : -1;
         double turn=Math.PI*(1-SkyMemoryView.ease(age/70));
         double c=Math.cos(turn),s=Math.sin(turn);
-        var axis=new Vec3(c,s,0);
-        plane(Ink.DIAL,origin,axis.scale(34),Z.scale(-34),age>100?.95:.63);
+        var axis=SkyMemoryView.tilt(c,s,0);
+        var depth=SkyMemoryView.tilt(0,0,-1);
+        plane(Ink.DIAL,origin,axis.scale(34),depth.scale(34),age>100?.95:.63);
         if (!lite) {
-            plane(Ink.COMETS,origin.add(0,-1,0),axis.scale(38),Z.scale(-38),.66);
+            plane(Ink.COMETS,origin.add(0,-1,0),axis.scale(38),depth.scale(38),.66);
             disc(Ink.SEAL,center.add(0,25.9,0),12.5,-time*.006,.58);
         }
         if (age>=0) {
-            upright(Ink.WINGS,origin.add(0,8,-20),30,19,0,.8*SkyMemoryView.ease((age-80)/34));
+            upright(Ink.WINGS,origin.add(0,9,-20),34,21,0,.88*SkyMemoryView.ease((age-80)/34));
+            if (!lite && age<174) for (int i=0;i<20;i++) {
+                double a=i*Math.PI/10+.78;
+                double progress=(age-142-(i%5)*2)/22;
+                if (progress>0 && progress<1)
+                    spark(origin.add(SkyMemoryView.tilt(22*Math.cos(a),-5,22*Math.sin(a))),
+                            2.3,Math.sin(progress*Math.PI));
+            }
             if (age<175) {
                 double t=Math.clamp((age-95)/80,0,1);
                 shaft(origin.add(0,-16,0),4+t*9,53,Math.sin(t*Math.PI)*.85);

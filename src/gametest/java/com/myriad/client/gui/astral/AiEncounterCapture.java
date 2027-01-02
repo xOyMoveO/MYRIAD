@@ -488,12 +488,20 @@ public final class AiEncounterCapture {
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.HELD,80);
         if (memory) {
             execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
-                    .5,103,-1.5,Set.of(),180,-55,true));
+                    .5,103,-1.5,Set.of(),180,-44,true));
             client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RESTART,80);
             client.waitTicks(5);
             System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-inverted"));
-            client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
-            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().restored(),60);
+            for (int n=0;n<4;n++) {
+                client.waitFor(mc->SkyBattleView.current()!=null && (SkyBattleView.current().restored()
+                        || SkyBattleView.current().action()==Action.RESTART),60);
+                if (client.computeOnClient(mc->SkyBattleView.current().restored())) break;
+                client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+                client.waitTicks(8);
+                execute(client,server,()->System.out.println("[realmfall-client] restart response "
+                        +GameManager.skyBattle().frame(host)));
+            }
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().restored(),40);
             for (int age:new int[]{34,94,131,162,206}) {
                 client.waitFor(mc->SkyBattleView.current()!=null
                         && SkyBattleView.current().tick()-SkyBattleView.current().restoredAt()>=age,100);
