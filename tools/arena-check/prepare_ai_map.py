@@ -225,6 +225,11 @@ def prepare(world, inspect=False):
     run = secrets.token_hex(6)
     directory = base / f"map-{run}"
     directory.mkdir(parents=True, exist_ok=False)
+    if (ROOT / ".git").is_file():
+        import sys
+        sys.path.insert(0, str(ROOT / "tools/fabric"))
+        from task_tree import register_run
+        register_run(ROOT, directory, run)
     meta.update(runId=run, runDir=directory.relative_to(ROOT).as_posix())
     hashes = {}
     for rel, data in files.items():

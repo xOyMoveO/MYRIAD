@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import uuid
 from unittest.mock import Mock, patch
 
 import session_capacity as capacity
@@ -172,6 +173,83 @@ class CapacityTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse(list(self.other.iterdir()))
         self.assertEqual(capacity.status()["sessionId"], self.sid)
+
+
+
+
+class QueueTests(unittest.TestCase):
+    def test_fifo_cancel_and_revision(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            env = dict(MYRIAD_CAPACITY_DIR=str(root / "slots"), MYRIAD_CAPACITY_WAIT="20",
+                       CODEX_THREAD_ID="test-thread", MYRIAD_TASK_OWNER="a")
+            self.enterContext(patch.dict(os.environ, env))
+            code = ("import session_capacity as c,sys; from pathlib import Path; "
+                    "r=Path(sys.argv[1]); c.acquire(r, 'queued', sys.argv[2]); "
+                    "(r/'order').open('a').write(sys.argv[2][0]); c.release(r,sys.argv[2])")
+            capacity.acquire(root, "hold", "0" * 32)
+            children = []
+            try:
+                for letter in "abc":
+                    child = subprocess.Popen([sys.executable, "-B", "-c", code, str(root), letter * 32],
+                                             cwd=TOOLS, text=True, stderr=subprocess.PIPE)
+                    children.append(child)
+                    self.assertIn("position=", child.stderr.readline())
+                rows = capacity.queue_status()["waiting"]
+                self.assertEqual(len(rows), 3)
+                with patch.dict(os.environ, MYRIAD_TASK_OWNER="b"), self.assertRaises(SystemExit):
+                    capacity.queue_status(rows[1]["ticket"])
+                capacity.queue_status(rows[1]["ticket"])
+                capacity.release(root, "0" * 32)
+                for index, child in enumerate(children):
+                    _, err = child.communicate(timeout=10)
+                    if index == 1:
+                        self.assertIn("not started", err)
+                    else:
+                        self.assertEqual(child.returncode, 0, err)
+                self.assertEqual((root / "order").read_text(), "ac")
+                self.assertFalse(capacity.queue_status()["waiting"])
+            finally:
+                for child in children:
+                    if child.poll() is None:
+                        child.terminate()
+                        child.wait(timeout=5)
+
+    def test_changed_plan_cannot_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            with patch.dict(os.environ, MYRIAD_CAPACITY_DIR=str(root / "shared")), \
+                    patch.object(capacity, "_inputs", side_effect=["old", "new"]), \
+                    patch.object(capacity.time, "sleep", side_effect=lambda _: capacity.release(root, "a"*32)):
+                path = capacity._record()
+                path.parent.mkdir()
+                capacity._write(path, dict(pid=os.getppid(), sessionId="a"*32, task="busy", checkout=str(root)))
+                with self.assertRaisesRegex(SystemExit, "plan changed"):
+                    capacity.acquire(root, "new", "b"*32)
+                self.assertEqual(capacity.status(), {})
+
+
+class RetentionTests(unittest.TestCase):
+    def test_retain_baseline_failures_and_reference(self):
+        import retention
+        with tempfile.TemporaryDirectory() as tmp, patch.dict(os.environ, MYRIAD_KEEP_RAW="0"):
+            root = Path(tmp).resolve()
+            for status, keep in (("passed", "1"), ("failed", "0"), ("passed", "0")):
+                cid = str(uuid.uuid4())
+                folder = root / "outputs" / cid
+                src = root / "screenshots/myriad" / cid / "frame-000.png"
+                dst = folder / "copy.png"
+                src.parent.mkdir(parents=True)
+                folder.mkdir(parents=True)
+                src.write_bytes(b"frame")
+                dst.write_bytes(b"frame")
+                (folder / "index.html").write_text('<img src="copy.png">')
+                with patch.dict(os.environ, MYRIAD_KEEP_RAW=keep):
+                    result = retention.finish(folder, "test", status, [(src, dst, root, cid)], references=["index.html"])
+                self.assertEqual(src.exists(), keep == "1" or status == "failed")
+                self.assertEqual(result["reclaimed"], 0 if src.exists() else 5)
+                self.assertEqual(dst.read_bytes(), b"frame")
+                self.assertTrue((folder / "index.html").is_file())
 
 
 if __name__ == "__main__":

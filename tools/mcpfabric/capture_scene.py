@@ -2,6 +2,7 @@
 import json
 from pathlib import Path
 import shutil
+import retention
 import sys
 import time
 from uuid import uuid4
@@ -232,6 +233,8 @@ def collect(folder, clients, config, case, report, performance):
                 for i, f in enumerate(status["frames"]):
                     out = f"{role}/{i:02}.png"
                     shutil.copyfile(f["path"], folder / out)
+                    report.setdefault("_spool", []).append((Path(f["path"]), folder / out,
+                                                            clients[role].run_dir, capture_id))
                     track.append(dict(path=out, worldTick=f["worldTick"], clientTick=f["clientTick"]))
                     if (role == "pilot" and "input" in report
                             and f["clientTick"] >= report["input"]["clientTick"]):
@@ -347,9 +350,12 @@ def run(config, performance, state, clients, command, lobby_action, progress, ou
                 reason=report.get("error", ""),
                 extra={"outcome": report.get("outcome"), "mode": report["mode"], "distance": config["distance"]},
             )
+            spool = report.pop("_spool", [])
             report["evidence"] = rec
             records.append(rec)
             (path / "report.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
             manifest = {"schema": evidence.SCHEMA, "run_id": run_id, "provenance": prov, "records": records}
             (folder / "evidence.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
+            retention.finish(path, "capture-scene", report["status"], spool,
+                             references=["report.json", "../evidence.json"])
     return int(failed)

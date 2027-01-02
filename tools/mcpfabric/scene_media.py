@@ -1,6 +1,7 @@
 """Capture exporters. All video here is silent; sound submissions remain separate events."""
 import io
 import shutil
+import retention
 import subprocess
 
 from session_control import process_options
@@ -68,3 +69,4 @@ def export(folder, report, config):
         if not shutil.which("ffmpeg"):
             raise RuntimeError("Install ffmpeg to export MP4. PNGs retained.")
         encode_pngs(folder / "duo.mp4", frames())
+        retention.verify_video(folder / "duo.mp4", len(line))

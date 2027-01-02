@@ -3,6 +3,7 @@ from pathlib import Path
 import csv
 import json
 import re
+import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 D = ROOT / 'docs/design/realmfall'
@@ -151,3 +152,8 @@ data = dict(worlds=worlds,decisions=ledger,work=work,status=status,issues=issues
 template = Path(__file__).with_name('overview.in.html').read_text(encoding='utf8')
 save(D/'overview.html',template.replace('/*RECORDS*/',json.dumps(data, ensure_ascii=False).replace('</','<\\/')))
 print(f'{len(ledger)} decisions, {len(hero)-1} matchups, {len(assets)-1} planned assets, {len(modules)-1} modules, {len(issues)} published issues')
+
+# Check hand-authored observations against the regenerated decision index.
+sys.path.insert(0, str(ROOT / "tools/fabric"))
+from phase_checks import requirements
+print("Acceptance observations:", len(list(requirements())))

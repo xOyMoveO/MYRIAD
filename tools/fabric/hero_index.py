@@ -142,6 +142,34 @@ def skill_bindings(directory, hero):
                      for i, name in targets.items()}
 
 
+def relations(hero):
+    """Distinguish explicit identifiers from naming hints. Never imply complete dynamic coverage."""
+    direct = re.compile(r'\b' + hero.upper() + r'\b|"' + hero + r'"|\b' + hero.capitalize() + r'Rework\b')
+    locale = json.loads((ROOT / "src/main/resources/assets/myriad/lang/zh_cn.json").read_text(encoding="utf-8"))
+    names = re.split("[·、]", locale.get("character.myriad." + hero, ""))
+    names = [name for name in names if len(name) >= 2]
+    groups = {"AI": [], "构筑": [], "表现": [], "文案": [], "证据": []}
+    for folder, group in ((JAVA / "game/ai", "AI"), (JAVA / "character", "构筑"),
+                          (JAVA / "client", "表现"), (ROOT / "docs/verification", "证据"),
+                          (ROOT / "src/main/resources/assets/myriad/lang", "文案")):
+        for path in sorted(folder.rglob("*")):
+            if path.suffix not in {".md", ".java", ".json"} or not path.is_file():
+                continue
+            if group == "构筑" and path.parent != folder:
+                continue
+            text = path.read_text(encoding="utf-8")
+            hit = direct.search(text) if group != "文案" else re.search(r'\b' + hero + r'[._"]', text)
+            relative = path.relative_to(ROOT).as_posix()
+            if group == "证据" and not hit and names:
+                hit = re.search("|".join(map(re.escape, names)), text)
+            if hit:
+                priority = 0 if any(k in relative for k in ("tactics/", "firstperson/", "HeroProgression")) else 1
+                groups[group].append((priority, f"直接引用 {relative}:{text.count(chr(10), 0, hit.start()) + 1}"))
+            elif hero in path.stem.lower():
+                groups[group].append((2, "命名推断 " + relative))
+    return groups
+
+
 def describe(hero):
     group, line = roster()[hero]
     directory = JAVA / "character/skills" / hero
@@ -164,6 +192,11 @@ def describe(hero):
     payloads = [p.name for p in sorted((JAVA / "network/payload").glob("*.java"))
                 if p.stem in references or p.stem.lower().startswith(hero)]
     print("网络 network/payload/（直接引用或同名前缀）", ", ".join(payloads) or "检查共享同步入口")
+    for group, rows in relations(hero).items():
+        print(group, f"({len(rows)})", "；".join(r for _, r in sorted(rows)[:6]) or "未知")
+    print("动态注册需沿 bind 与共享运行时核对。证据目录 build/reports/fabric-ci/runs、outputs/scenes")
+    if hero == "huzuo":
+        print("双生共用 huzuo，另核对 TwinState、PartnerRoute 与 OperaPoseTracker。")
     print("专项与关联检查")
     for name, reason in test_reasons(hero, instances()).items():
         locations = check_sources(name) or ("待核对注册入口",)

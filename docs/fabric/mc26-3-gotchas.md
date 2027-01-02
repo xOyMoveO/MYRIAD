@@ -71,7 +71,7 @@ git config core.hooksPath .githooks
 
 ## 8. Java 大文件 AST 导航与 MC 26.3 类/源码速查
 
-已知文件可给出相对当前目录的路径或绝对路径。`outline`、`symbol` 和 `batch` 也接受类名，按 `src/` 下同名 Java 文件定位。重名会列出候选路径。查询中有文件或符号未命中时返回非零，其他命中结果仍可用。
+已知文件可给出相对当前目录的路径或绝对路径。`outline`、`symbol` 和 `batch` 也接受类名，按 `src/` 与 `tools/` 中的 Java 文件定位，可用 `com.myriad.client.duel.DuelLobby`、`client-adapter:MyriadInputBridge`、`Outer$Inner`。内部声明按文本定位所在文件，符号以 AST 为准。重名会列出候选路径。查询中有文件或符号未命中时返回非零，其他命中结果仍可用。
 
 ```sh
 # 查看多个类的骨架与行号。加 --fields 同时列出字段。
@@ -85,6 +85,8 @@ uv run tools/fabric/code-nav.py find tick src/main/java/com/myriad/game --kind m
 uv run tools/fabric/code-nav.py mc MouseHandler --find
 uv run tools/fabric/code-nav.py mc MouseHandler --member turnPlayer --code
 ```
+
+统一入口 `python -B tools/fabric/code-nav.py doctor` 报告当前解释器、解析器和 nbtlib。AST 命令缺依赖时尝试 NAV_PYTHON 或离线 uv。原版内部类用 `mc 'ChunkMap$TrackedEntity' --find`。角色关系区分直接引用和命名推断，动态绑定仍要核实。
 
 ### 缓存只读或未安装 uv
 

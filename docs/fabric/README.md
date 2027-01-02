@@ -64,7 +64,7 @@ bash ./gradlew runServer
 PR 和推送到 `main` 时，`.github/workflows/build.yml` 并行运行两个任务。同一 PR 有新运行时自动取消旧运行，`main` 上的运行互不取消。
 
 - `build` 使用 JDK 25 执行 `bash ./gradlew build`，保留 Gradle 默认检查和 GameTest 编译，不启动测试服。
-- `Quick Checks` 检查模型、物品、粒子、音效引用、语言键和技能命名参数。未解析的字段会报错，合法的双语字段差异仅列入复核。离线测试覆盖角色索引、测试证据、协议、导航、工作树、交付、堆叠 PR、玩家操作及本机调度。文档失败只告警。
+- `Quick Checks` 对 PR 合并候选和主线运行全量共面检测，并检查模型、物品、粒子、音效引用、语言键和技能命名参数。未解析的字段会报错，合法的双语字段差异仅列入复核。离线测试覆盖角色索引、测试证据、协议、导航、工作树、交付、堆叠 PR、玩家操作及本机调度。文档失败只告警。
 - PR 以 GitHub 合并候选的两个父提交核对目标和头提交，再用 `verify-fast.py --protocol-only --base <目标提交>` 比较目标到候选 HEAD 的 Play 注册与编解码。缺少基准或必要的版本递增时失败。此入口不读取未提交的源码。
 
 本地提交前可通过仓库自带的 `.githooks/pre-commit` 自动执行约 3–4 秒的 `python3 tools/fabric/verify-fast.py`：

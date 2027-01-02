@@ -23,6 +23,8 @@ Read-only navigation without uv or third-party modules:
 from __future__ import annotations
 
 import argparse
+import importlib.util
+import shutil
 import os
 import re
 import subprocess
@@ -77,8 +79,8 @@ def repo_root() -> Path:
 def java_paths(root: Path) -> dict[str, list[Path]]:
     # Built once per CLI invocation, including multi-class outlines and batches.
     paths: dict[str, list[Path]] = {}
-    for path in sorted((root / "src").rglob("*.java")):
-        if path.is_file():
+    for path in sorted(file for base in ("src", "tools") for file in (root / base).rglob("*.java")):
+        if path.is_file() and not path.is_symlink() and "build" not in path.relative_to(root).parts:
             paths.setdefault(path.stem, []).append(path)
     return paths
 
@@ -87,8 +89,25 @@ def resolve_java_file(raw: str) -> Path | None:
     explicit = Path(raw)
     if explicit.is_file():
         return explicit
-    if re.fullmatch(r"[A-Za-z_$][\w$]*", raw):
-        matches = java_paths(repo_root()).get(raw, [])
+    if re.fullmatch(r"(?:[\w.-]+:)?[\w.$]+", raw):
+        scope, _, query = raw.rpartition(":")
+        files = java_paths(repo_root())
+        outer, _, nested = query.partition("$")
+        stem = outer.rsplit(".", 1)[-1]
+        matches = files.get(stem, [])
+        if not matches and not nested:
+            # Literal fallback for package-private and nested declarations. AST remains explicit.
+            nested = stem
+            matches = [file for group in files.values() for file in group]
+        if scope:
+            matches = [f for f in matches if scope in f.relative_to(repo_root()).parts]
+        if "." in outer:
+            package = re.escape(outer.rsplit(".", 1)[0])
+            matches = [f for f in matches if re.search(r"(?m)^\s*package\s+" + package + r"\s*;",
+                                                       f.read_text(encoding="utf-8"))]
+        if nested:
+            pattern = re.compile(r"\b(?:class|interface|enum|record)\s+" + re.escape(nested.split("$")[-1]) + r"\b")
+            matches = [f for f in matches if pattern.search(f.read_text(encoding="utf-8"))]
         if len(matches) > 1:
             choices = ", ".join(str(p.relative_to(repo_root())) for p in matches)
             print(f"[ambiguous] {raw}: {choices}. Specify the file path.", file=sys.stderr)
@@ -428,10 +447,13 @@ def list_jar_classes(jar_path: Path, query: str) -> list[str]:
     matches = []
     with zipfile.ZipFile(jar_path, "r") as zf:
         for name in zf.namelist():
-            if not name.endswith(".class") or "$" in name:
+            if not name.endswith((".class", ".java")):
                 continue
-            if q in name.lower():
-                matches.append(name[:-6].replace("/", "."))
+            bare = name.rsplit(".", 1)[0]
+            if "$" in bare and "$" not in q and not bare.lower().endswith("$" + q):
+                continue
+            if q in bare.lower():
+                matches.append(bare.replace("/", "."))
     matches.sort(key=lambda c: (not c.lower().endswith(f".{query.lower()}"), len(c), c))
     return matches
 
@@ -505,7 +527,7 @@ def cmd_mc(args: argparse.Namespace) -> int:
     fqcn = query
     if "." not in query:
         classes = list_jar_classes(search_jar, query)
-        exact = [c for c in classes if c.rsplit(".", 1)[-1] == query]
+        exact = [c for c in classes if c.rsplit(".", 1)[-1] == query or c.endswith("$" + query)]
         if len(exact) == 1:
             fqcn = exact[0]
         elif len(exact) > 1:
@@ -570,7 +592,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = p.add_subparsers(dest="command", required=True)
 
-    target_help = "Java class name under src/ or explicit file path."
+    sub.add_parser("doctor", help="Inspect interpreter dependencies without installing.").set_defaults(func=doctor)
+    target_help = "Class, package.Class, Outer$Inner, source-set:Class or explicit file."
     locate = sub.add_parser("locate", help="Resolve class names to paths without AST dependencies.")
     locate.add_argument("files", nargs="+", help=target_help)
     locate.set_defaults(func=cmd_locate)
@@ -625,9 +648,32 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def doctor(_):
+    print("python", sys.executable, "uv", shutil.which("uv"), "NAV_PYTHON", os.getenv("NAV_PYTHON"))
+    for module in ("tree_sitter", "tree_sitter_java", "nbtlib"):
+        print(module, "available" if importlib.util.find_spec(module) else "missing in current interpreter")
+    print("AST: configure NAV_PYTHON or uv run --offline tools/fabric/code-nav.py doctor")
+    print("Map: uv run --offline --with nbtlib==2.0.4 python -B tools/fabric/code-nav.py doctor")
+    print("No AST: python -B tools/fabric/code-nav.py locate CLASS or text CLASS WORD")
+    return 0
+
+
 def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
+    if (args.command in {"outline", "symbol", "find", "batch"} or
+            args.command == "mc" and args.member) and not os.getenv("MYRIAD_NAV_REEXEC"):
+        if not all(importlib.util.find_spec(m) for m in ("tree_sitter_java", "tree_sitter")):
+            env = dict(os.environ, MYRIAD_NAV_REEXEC="1")
+            executable = os.getenv("NAV_PYTHON")
+            if executable and Path(executable).is_file():
+                os.execve(executable, [executable, "-B", *sys.argv], env)
+            if shutil.which("uv"):
+                probe = subprocess.run(["uv", "run", "--offline", "--script", str(Path(__file__).resolve()),
+                                        "doctor"], capture_output=True, env=env)
+                if not probe.returncode:
+                    os.execvpe("uv", ["uv", "run", "--offline", "--script", *sys.argv], env)
+                print(probe.stderr.decode(errors="replace").strip(), file=sys.stderr)
     return args.func(args)
 
 

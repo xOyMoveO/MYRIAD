@@ -56,6 +56,8 @@ class TemporaryTrees(unittest.TestCase):
         self.invoke("borrow", self.tree, owner="b", ok=False)
         self.assertIn("borrowed", self.invoke("finish", self.tree, ok=False))
         self.invoke("release", self.tree, owner="b")
+        self.assertFalse(self.tree.exists())
+        self.add("--branch", "task2")
         self.assertIn("current directory", self.invoke("finish", self.tree, cwd=self.tree, ok=False))
         self.git("worktree", "lock", str(self.tree))
         self.assertIn("locked", self.invoke("finish", self.tree, ok=False))
@@ -66,6 +68,96 @@ class TemporaryTrees(unittest.TestCase):
         self.assertFalse(self.tree.exists())
         self.assertTrue(other.exists())
         self.git("rev-parse", "--verify", "refs/heads/task")
+
+    def test_append_failure_and_css(self):
+        self.add()
+        build = self.tree / "build"
+        build.mkdir()
+        report = build / "a.html"
+        report.write_text("<script>URL.createObjectURL(new Blob(['x']))</script>")
+        self.invoke("deliver", self.tree, "--out", self.root / "first", "--include", "build")
+        more = build / "more.html"
+        args = ("close", self.tree, "--out", self.root / "second", "--include", "build", "--discard", "build")
+        for text in ('<style>p{background:url(pic.png)}</style>', '<p style="background:url(pic.png)">'):
+            more.write_text(text)
+            self.assertIn("dependency", self.invoke(*args, ok=False))
+            self.assertIn("pending", self.invoke("finish", self.tree, "--discard", "build", ok=False))
+            self.invoke("sweep", owner="b")
+            self.assertTrue(report.exists())
+        (build / "pic.png").write_bytes(b"test")
+        self.invoke(*args)
+        self.assertFalse(self.tree.exists())
+        self.invoke("verify", self.root / "second")
+
+    def test_cross_session_sweep_and_sharing(self):
+        self.add()
+        self.assertIn("current directory", self.invoke("finish", self.tree, cwd=self.tree, ok=False))
+        self.assertIn("eligible", self.invoke("sweep", "--dry-run", owner="new"))
+        self.assertTrue(self.tree.exists())
+        other = self.root / "another"
+        self.invoke("add", "--purpose", "next", other, owner="new")
+        self.assertFalse(self.tree.exists())
+        self.assertTrue(other.exists())
+        self.invoke("checkpoint", other, "--state", "retained", "--reason", "user request",
+                    "--next", "keep", owner="new")
+        self.invoke("sweep")
+        self.assertTrue(other.exists())
+
+    def test_recover_publication_before_registry_save(self):
+        self.add()
+        build = self.tree / "build"
+        build.mkdir()
+        (build / "x").write_text("ok")
+        target = self.root / "bundle"
+        reg = task_tree.Registry(self.main)
+        reg.load()
+        rec, info = reg.identify(self.tree)
+        rec["pending"] = {str(target): dict(out=str(target), id="test", include=["build"])}
+        reg.save()
+        task_tree.delivery.export(self.tree, target, ["build"], dict(owner="a", commit=info["HEAD"],
+                                  purpose="test", dirty=False, intent="test"))
+        self.invoke("close", self.tree, "--out", target, "--include", "build")
+        self.assertFalse(self.tree.exists())
+        self.assertIn(str(target), self.invoke("space"))
+
+    def test_settings_from_fixture_creator_only(self):
+        self.add("--test-runs")
+        server = self.tree / "run-fabric-server"
+        server.mkdir()
+        task_tree.register_fixture(self.tree, server)
+        (server / "server.properties").touch()
+        self.invoke("finish", self.tree, "--discard", server.name)
+        self.assertFalse(self.tree.exists())
+
+    def test_paused_and_replaced_outputs(self):
+        self.add()
+        self.invoke("checkpoint", self.tree, "--state", "paused", "--reason", "pending", "--next", "retest")
+        self.invoke("finish", self.tree, ok=False)
+        self.assertIn("retest", self.invoke("resume", self.tree))
+        self.invoke("checkpoint", self.tree, "--state", "active", "--reason", "back", "--next", "finish")
+        self.invoke("borrow", self.tree, owner="b")
+        file = self.tree / "build/temp"
+        file.parent.mkdir()
+        file.write_text("first")
+        self.invoke("finish", self.tree, "--discard", "build", ok=False)
+        file.write_text("other")
+        self.assertIn("changed since finish", self.invoke("release", self.tree, owner="b"))
+        self.assertTrue(file.exists())
+
+    def test_reserved_nested_settings(self):
+        self.add("--test-runs")
+        folder = self.tree / "run-fabric-gametest"
+        (folder / "duel-experiment/server.properties").touch()
+        child = folder / "map-123456abcdef"
+        child.mkdir()
+        task_tree.register_run(self.tree, child, "123456abcdef")
+        (child / "server.properties").touch()
+        other = folder / "map-123456abcdee"
+        other.mkdir()
+        (other / "server.properties").touch()
+        self.invoke("finish", self.tree, "--discard", folder.name, ok=False)
+        (other / "server.properties").unlink()
+        self.invoke("finish", self.tree, "--discard", folder.name)
 
     def test_dirty_or_unreachable_detached_commit_stays(self):
         self.add()
@@ -133,6 +225,8 @@ class TemporaryTrees(unittest.TestCase):
         self.invoke("finish", self.tree, "--discard", ".env", ok=False)
         self.invoke("finish", self.tree, "--discard", "build", ok=False)
         (self.tree / ".env").unlink()
+        self.invoke("finish", self.tree, "--discard", "build", ok=False)
+        self.invoke("waive", self.tree, "--out", self.root / "outside", "--reason", "explicit test waiver")
         self.invoke("finish", self.tree, "--discard", "build")
         self.assertFalse(self.tree.exists())
 
@@ -154,8 +248,11 @@ class TemporaryTrees(unittest.TestCase):
             tree = "run-fabric-client-render-smoke"
             self.add(*(["--test-runs"] if opt_in else []))
             world = self.tree / tree / "saves/New World"
+            before = task_tree.smoke_worlds(self.tree)
             world.mkdir(parents=True)
             (world / "level.dat").write_text("synthetic")
+            self.invoke("finish", self.tree, "--discard", tree, ok=False)
+            task_tree.register_smoke(self.tree, before, "synthetic-session")
             (world.parent.parent / "options.txt").write_text("test")
             (world.parent.parent / "usercache.json").write_text("[]")
             (self.tree / "logs").mkdir()

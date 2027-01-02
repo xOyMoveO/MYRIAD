@@ -19,6 +19,9 @@ def main():
     if target.exists() and any(target.iterdir()):
         parser.error("server-dir must be new or empty; existing worlds are never overwritten")
     target.mkdir(parents=True, exist_ok=True)
+    if (SOURCE.parents[2] / ".git").is_file():
+        from task_tree import register_fixture
+        register_fixture(SOURCE.parents[2], target)
     world = target / "world"
     files = []
     for source in sorted(SOURCE.rglob("*.json")):

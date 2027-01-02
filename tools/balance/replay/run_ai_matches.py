@@ -461,7 +461,14 @@ def main(argv=None):
             metadata["forcedBuilds"] = args.builds
         print(json.dumps({**metadata, "cases": [case.record() for case in cases]}, indent=2))
         return 0
-    with session_capacity.batch(ROOT, f"ai-{args.panel}"):
+    if args.world and args.output.resolve().is_relative_to(args.world.resolve()):
+        parser.error("Place evidence outside the supplied world directory.")
+
+    def queued_plan():
+        terrain = prepare_map(args.world, inspect=True) if args.world else args.scenario
+        return [[case.record() for case in cases], terrain]
+
+    with session_capacity.batch(ROOT, f"ai-{args.panel}", plan=queued_plan):
         return run(args, cases)
 
 
