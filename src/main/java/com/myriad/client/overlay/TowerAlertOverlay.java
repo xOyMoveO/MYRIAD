@@ -28,6 +28,13 @@ public final class TowerAlertOverlay {
         startTick = Long.MIN_VALUE;
     }
 
+    public static boolean isActive() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.level == null || startTick == Long.MIN_VALUE) return false;
+        long age = minecraft.level.getGameTime() - startTick;
+        return age >= 0 && age < DURATION_TICKS;
+    }
+
     public static void render(GuiGraphicsExtractor gui, Font font, int reserved) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null || startTick == Long.MIN_VALUE) return;

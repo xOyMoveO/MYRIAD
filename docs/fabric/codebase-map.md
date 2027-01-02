@@ -46,7 +46,7 @@
 | `client/audio/` | 双语司仪与抢占规则 `InterfaceAudio`、`AudioPolicy`，界面与场景声音 `PanelAudio`、信号音与字幕 `SignalAudio`。[音频制作与验收](../../art_source/interface-audio/README.md) |
 | `client/integration/` | 次元之界客户端参与态入口与设置可见性（仅客户端环境加载） |
 | `client/hud/` | 技能分行与术语解释见 `SkillTextFormatter`、`TermHints`。战斗 HUD 与布局查 `HudOverlay`、`BattleScore`、`HurtArcs`、`TacticalBeltOverlay`、`RealmLocationHud` |
-| `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay` 与战绩 `MatchTabOverlay` |
+| `client/overlay/` | 战术地图 `TacticalMapOverlay`、信号 `SignalGuidance`、击杀播报 `KillAnnouncementOverlay`（横幅与书法标题见 `KillBannerArt`）与战绩 `MatchTabOverlay` |
 | `client/gui/` | 训练、补给、个人设置 `ClientOptionsScreen`、地图设置 `MapOptionsScreen` 与赛后结算 `MatchResultsScreen` |
 | `client/gui/astral/` | 原生界面接管、九宫格、启动与重载界面。查 `Astral`、`Opening`、`Dropdown`。单人存档与内置地图创建查 `WorldBrowser`、`WorldPresets` 和 `BundledWorld` |
 | `client/gui/polish/` | 万象面板 `PanelScreen`、确认层 `ActionReview`、控件 `PolishControls` 和 [ButtonSkin 图集](../../art_source/interface-polish/buttons/README.md) |

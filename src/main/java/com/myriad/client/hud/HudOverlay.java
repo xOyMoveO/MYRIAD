@@ -252,6 +252,7 @@ public class HudOverlay implements HudElement {
         if (!duel) {
             HudLayoutConfig.render(gui, HudLayoutConfig.Element.TAB, () -> MatchTabOverlay.render(gui, font, top));
             HudLayoutConfig.render(gui, HudLayoutConfig.Element.ANNOUNCEMENTS, () -> TowerAlertOverlay.render(gui, font, top));
+            if (KillAnnouncementOverlay.hasGrand()) KillAnnouncementOverlay.renderGrand(gui, font, top);
         }
         if (notice != null) {
             gui.pose().pushMatrix().translate(0, reserved - 35);
