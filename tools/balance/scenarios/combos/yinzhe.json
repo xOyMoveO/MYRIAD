@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "scenarioId": "yinzhe.zero_preparation",
-  "scenarioVersion": 1,
+  "scenarioVersion": 2,
   "baselineCommit": "b944c6cd",
   "role": "yinzhe",
   "applicableBuilds": "all_terminal_combinations",
@@ -76,8 +76,8 @@
     },
     "yinzhe_shixin": {
       "source": "src/main/java/com/myriad/character/skills/yinzhe/YinzheRework.java",
-      "range": 7.0,
-      "prepayWindup": "commit_windup",
+      "range": 5.0,
+      "paidWindup": "detonation_delay",
       "events": [
         {
           "kind": "yinzhe_heart",
@@ -148,21 +148,21 @@
         "damage",
         "support"
       ],
-      "reason": "子母连心 3 名母蛊向周围传播 2 层毒及多宿主同时毒发回血依赖多目标团战场景，单目标轨只体现 15 层母蛊 0.8 系数。"
+      "reason": "单目标模拟计入毒发回春、朝宗加成与母蛊毒伤的 0.8 系数。分档传毒、多人回复上限和母蛊共鸣见服务端专项 myriad:yinzhe_arts。"
     },
     "yinzhe_yugu": {
       "axes": [
         "control",
         "support"
       ],
-      "reason": "常规轨执行轻按抽取治疗；长按 0.35 秒拉回 10 层目标与潜行转移母蛊见服务端专项 myriad:yinzhe_gu。"
+      "reason": "常规轨执行轻按抽取治疗；长按 0.35 秒拉回 10 层目标与潜行转移母蛊见服务端专项 myriad:yinzhe_arts。"
     },
     "yinzhe_shixin": {
       "axes": [
         "damage",
         "support"
       ],
-      "reason": "引爆满层后孵化的战斗蛊虫后续 AI 追咬伤害未在离线轨展开，详见 myriad:yinzhe_gu。"
+      "reason": "引爆满层后孵化的战斗蛊虫后续 AI 追咬伤害未在离线轨展开，详见 myriad:yinzhe_arts。"
     }
   },
   "scripted": [

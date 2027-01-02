@@ -1230,6 +1230,19 @@ final class CombatHudRoleStatus {
     }
 
     private static List<Row> yinzhe(CombatHudState.Snapshot state) {
+        var main = yinzhePower();
+        var passive = state.passive();
+        if (passive == null || passive.rank() <= 0 || !"yinzhe_zimu".equals(passive.skill().getId())) return List.of(main);
+        int count = ClientDataHolder.syncedCounter("yz_infected");
+        int mothers = ClientDataHolder.syncedCounter("yz_mothers");
+        String rate = java.math.BigDecimal.valueOf(ClientDataHolder.syncedCounter("yz_recovery"), 3)
+                .stripTrailingZeros().toPlainString();
+        return List.of(main, new Row(Component.translatable("hud.myriad.yinzhe.swarm", count, mothers, rate),
+                mothers > 0 ? AMBER : 0xFF64EDAA, Math.min(3, count) / 3f,
+                Component.translatable("hud.myriad.yinzhe.swarm_short", count, mothers, rate)));
+    }
+
+    private static Row yinzhePower() {
         int power = Math.clamp(ClientDataHolder.syncedCounter("yz_power"), 0, 100);
         int stage = Math.clamp(ClientDataHolder.syncedCounter("yz_stage"), 0, 3);
         int layers = Math.clamp(ClientDataHolder.syncedCounter("yz_layers"), 0, 15);
@@ -1240,7 +1253,6 @@ final class CombatHudRoleStatus {
         String status = form > 0 ? "form" : ready > 0 ? "ready" : "power";
         int mainColor = form > 0 ? 0xFFE0A4FF : ready > 0 ? AMBER : power >= 60 ? 0xFFCC80FF : 0xFF64EDAA;
         Object val = form > 0 ? secondsWithUnit(form) : ready > 0 ? secondsWithUnit(ready) : power;
-        // Keep YinZhe HUD to a single crisp pill row so it never clips into chat above or hotbar below.
         if (layers > 0) {
             int wMode = aim & 7;
             String hint = wMode == 3 ? Component.translatable("hud.myriad.yinzhe.act.transfer", skillCap(1)).getString()
@@ -1255,13 +1267,13 @@ final class CombatHudRoleStatus {
             var compact = Component.translatable("hud.myriad.yinzhe." + status + "_short", val)
                     .append(" · ").append(Component.translatable("hud.myriad.yinzhe.layers_short", layers));
             int col = layers == 15 ? AMBER : layers >= 10 ? 0xFFDC88FF : mainColor;
-            return List.of(new Row(combined, col, layers / 15f, compact));
+            return new Row(combined, col, layers / 15f, compact);
         }
-        return List.of(new Row(
+        return new Row(
                 Component.translatable("hud.myriad.yinzhe." + status, val, stage + 1),
                 mainColor,
                 power / 100f,
-                Component.translatable("hud.myriad.yinzhe." + status + "_short", val)));
+                Component.translatable("hud.myriad.yinzhe." + status + "_short", val));
     }
 
     private static List<Row> jie(CombatHudState.Snapshot state) {

@@ -11,6 +11,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 
 final class GuVisuals {
+    // Variant 1 uses trail signals 1–3 for the three venom thresholds.
+    static final int ECHO = 4, RECOVERY = 5, ORBIT = 30;
+
     static void pose(ServerPlayer p, Move move, int duration) {
         WeaponPosePayload.play(p, move, duration);
     }
@@ -24,6 +27,11 @@ final class GuVisuals {
         c.player.level().playSound(null, c.player, com.myriad.registry.ModSounds.yinzhe(name),
                 net.minecraft.sounds.SoundSource.PLAYERS, volume, pitch);
     }
+    static void link(Cast c, LivingEntity from, LivingEntity to, int signal) {
+        AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, from.getBoundingBox().getCenter(),
+                to.getBoundingBox().getCenter(), .18, signal, 8, false);
+    }
+
     static void cast(Cast c) {
         switch (c.skill.index()) {
             case 2 -> sound(c, "sweep", .64f, 1f);
