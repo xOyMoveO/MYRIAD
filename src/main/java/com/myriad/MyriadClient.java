@@ -181,6 +181,7 @@ public class MyriadClient implements net.fabricmc.api.ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client->{
             com.myriad.client.state.MatchScene.tick(client);
             com.myriad.client.render.CloudforgeOverlay.tick(client);
+            com.myriad.client.render.SkyBattleView.tickClient(client);
             com.myriad.client.gui.choice.HubBinding.tick(client);
             com.myriad.client.input.BattleControls.tick(client);
             com.myriad.client.render.TowerRangeRings.tick(client);

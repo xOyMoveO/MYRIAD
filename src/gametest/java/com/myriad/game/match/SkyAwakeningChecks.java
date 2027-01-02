@@ -23,6 +23,17 @@ final class SkyAwakeningChecks {
         float oldHp = actor.getHealth();
         var layout = SkyEncounter.layout(cherry);
         for (boolean north : new boolean[]{true, false}) {
+            // Verify statue anchor clears Cherry East Main Bridge (Z=24..28) and all strike zones sit in open air
+            var statuePos = SkyAwakening.statueAnchor(cherry, north);
+            if (cherry && north) {
+                s.check(statuePos.z < 21.0, "Cherry north statue anchor must stay well north of East Bridge Z=24..28");
+            }
+            for (int pat = 0; pat < 4; pat++) {
+                for (var z : SkyAwakening.strikeZones(cherry, north, pat)) {
+                    s.check(level.isEmptyBlock(BlockPos.containing(z)),
+                            "strike zone must not embed inside solid masonry cherry=" + cherry + " pat=" + pat + " at " + z);
+                }
+            }
             var extra = new SkyAwakening(level, s.world, UUID.randomUUID(), cherry, north);
             var startPad = extra.pads().get(north ? 0 : 2);
             var nextPad = extra.pads().get(north ? 2 : 0);
@@ -30,19 +41,35 @@ final class SkyAwakeningChecks {
             var before = BlockPos.containing(startPad).below();
             var after = BlockPos.containing(nextPad).below();
             var beforeRelay = BlockPos.containing(relayPad).below();
+            // Obstructed install must fall back cleanly without leaving sky-awakening.json on disk
+            actor.setPos(startPad);
+            actor.setOnGround(true);
+            s.check(!extra.install(0) && java.nio.file.Files.notExists(s.world.resolve("sky-awakening.json")),
+                    "obstructed awakening install must not leave orphaned sky-awakening.json");
+            actor.setPos(old);
             s.check(extra.install(0), "strong cluster install north=" + north);
             var gm = GameManager.get();
+            net.minecraft.world.entity.item.ItemEntity drop = null;
             try {
-                // Verify multi-island footprint installed (sanctum + relay/cross-span islands) and permanent entrances intact
+                // Verify multi-island footprint installed (sanctum + wing 2nd entrances + relay) and shuttle stop sync
                 s.check(RealmTerrain.supports(level, before)
                         && RealmTerrain.supports(level, beforeRelay)
-                        && level.isEmptyBlock(after), "initial cluster open and opposite cluster retracted");
+                        && level.isEmptyBlock(after)
+                        && SkyAwakening.preview(cherry, north).links().size() >= 3
+                        && !SkyAwakening.preview(cherry, north).stops().isEmpty(),
+                        "initial cluster open with dual entrances and stop preview");
                 if (!cherry) {
                     var city = SkyCity.active(level);
                     s.check(city != null && city.islands().stream().allMatch(a ->
                             a.plan(SkyApproach.Entry.INNER, false) != null
-                            && a.plan(SkyApproach.Entry.OUTER, false) != null),
-                            "all four CF-1 permanent sub-islands retain dual entrances");
+                            && a.plan(SkyApproach.Entry.OUTER, false) != null)
+                            && city.ferries().get(0).midStopEnabled() == north
+                            && city.ferries().get(1).midStopEnabled() == !north,
+                            "CF-1 permanent sub-islands retain dual entrances and shuttle mid-stops match formation");
+                } else {
+                    var ferryHost = SkyGarden.activeFerry(level);
+                    s.check(ferryHost != null && ferryHost.ferry().midStopEnabled() == !north,
+                            "Cherry ferry mid-stop activates only with south Mid-Ferry Docking Island");
                 }
                 var battle = gm.startSkyTrial();
                 battle.awaken(extra);
@@ -99,9 +126,13 @@ final class SkyAwakeningChecks {
                         && actor.hasEffect(MobEffects.SPEED),
                         "conduit attunement calmed giant statue and granted tailwind");
 
-                // 4. Warning -> shuttle hold -> occupied 3s EVACUATING grace -> safe evacuation -> rearrangement -> shuttle resume
-                actor.setPos(startPad);
-                actor.setOnGround(true);
+                // 4. Warning -> shuttle hold -> airborne/item occupant EVACUATING grace -> safe evacuation -> shift -> resume
+                actor.setPos(startPad.add(0, 1.1, 0));
+                actor.setOnGround(false);
+                drop = new net.minecraft.world.entity.item.ItemEntity(
+                        level, startPad.x, startPad.y + 0.2, startPad.z,
+                        new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.AMETHYST_SHARD));
+                level.addFreshEntity(drop);
                 extra.tick(740, s.players);
                 s.check(extra.shiftPhase() == SkyAwakening.ShiftPhase.WARNING, "8s rearrangement warning started");
                 extra.tick(865, s.players);
@@ -118,8 +149,8 @@ final class SkyAwakeningChecks {
                 s.check(extra.northOpen() == north
                         && extra.shiftPhase() == SkyAwakening.ShiftPhase.EVACUATING
                         && RealmTerrain.supports(level, before) && level.isEmptyBlock(after),
-                        "occupied island holds during 3s evacuation grace");
-                // After 3s evacuation grace, lingering player is safely relocated to permanent deck & shift completes
+                        "airborne occupant above departing island holds during 3s evacuation grace");
+                // After 3s evacuation grace, airborne player & dropped item are relocated cleanly & shift completes
                 extra.tick(900 + SkyAwakening.EVACUATE_GRACE, s.players);
                 s.check(extra.northOpen() != north
                         && extra.shiftPhase() == SkyAwakening.ShiftPhase.STABLE
@@ -127,16 +158,22 @@ final class SkyAwakeningChecks {
                         && !RealmTerrain.supports(level, before)
                         && !RealmTerrain.supports(level, beforeRelay)
                         && RealmTerrain.supports(level, after)
-                        && actor.getY() >= 102.0 && actor.position().distanceToSqr(startPad) > 9.0,
-                        "lingering player safely evacuated, cluster shifted, and shuttles resumed");
+                        && actor.getY() >= 102.0 && actor.position().distanceToSqr(startPad) > 9.0
+                        && drop.position().distanceToSqr(startPad) > 4.0,
+                        "airborne player & item safely evacuated, cluster shifted, and shuttles resumed");
+                drop.discard();
+                drop = null;
                 if (!cherry) {
                     var city = SkyCity.active(level);
-                    s.check(city != null && city.ferries().stream().noneMatch(SkyShuttle::shiftHeld),
-                            "CF-1 ferries resumed after post-shift verification");
+                    s.check(city != null && city.ferries().stream().noneMatch(SkyShuttle::shiftHeld)
+                            && city.ferries().get(0).midStopEnabled() == !north
+                            && city.ferries().get(1).midStopEnabled() == north,
+                            "CF-1 ferries resumed with updated mid-stop schedule after post-shift verification");
                 } else {
                     var ferryHost = SkyGarden.activeFerry(level);
-                    s.check(ferryHost != null && !ferryHost.ferry().shiftHeld(),
-                            "Cherry ferry resumed after post-shift verification");
+                    s.check(ferryHost != null && !ferryHost.ferry().shiftHeld()
+                            && ferryHost.ferry().midStopEnabled() == north,
+                            "Cherry ferry resumed with updated mid-stop schedule after post-shift verification");
                 }
 
                 // 5. Missed warning cannot remove deck instantaneously; full 160t notice required; zero duplicate Warden core
@@ -157,6 +194,7 @@ final class SkyAwakeningChecks {
                         && battle.snapshot().owner() == null,
                         "reverse shift complete with zero duplicate Warden core");
             } finally {
+                if (drop != null) drop.discard();
                 gm.stopSkyTrial();
                 actor.removeEffect(MobEffects.SPEED);
                 actor.setPos(old);
@@ -168,6 +206,15 @@ final class SkyAwakeningChecks {
                 s.check(extra.restore() && level.isEmptyBlock(before) && level.isEmptyBlock(after)
                         && level.isEmptyBlock(beforeRelay) && !extra.shuttleHeld(),
                         "retract both dynamic clusters cleanly");
+                if (!cherry) {
+                    var city = SkyCity.active(level);
+                    s.check(city == null || city.ferries().stream().noneMatch(SkyShuttle::midStopEnabled),
+                            "CF-1 ferry mid-stop reset on restore");
+                } else {
+                    var ferryHost = SkyGarden.activeFerry(level);
+                    s.check(ferryHost == null || !ferryHost.ferry().midStopEnabled(),
+                            "Cherry ferry mid-stop reset on restore");
+                }
                 s.check(s.server.saveEverything(true, true, true), "save awakening restore");
                 extra.releaseAfterSave();
             }

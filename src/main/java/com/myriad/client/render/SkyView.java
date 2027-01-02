@@ -2,6 +2,7 @@ package com.myriad.client.render;
 
 import com.myriad.game.realm.SkyApproach;
 import com.myriad.game.realm.SkyAwakening;
+import com.myriad.game.realm.SkyAwakeningState;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.game.realm.SkyEncounter;
@@ -119,12 +120,13 @@ public final class SkyView {
 
     /** Render the twin Awakened Giant Celestial Statues overlooking the North & South formations. */
     private void submitStatues(LevelRenderContext context, Vec3 camera, SkyBattlePayload battle) {
-        if (statueModel == null) return;
+        if (statueModel == null || quality == 0) return;
         var mc = Minecraft.getInstance();
-        int packed = battle.awakening();
-        boolean northActive = SkyAwakening.unpackNorth(packed);
-        var state = SkyAwakening.unpackStatueState(packed);
-        var shift = SkyAwakening.unpackShiftPhase(packed);
+        var awaken = SkyAwakeningState.unpack(battle.awakening());
+        if (!awaken.enabled()) return;
+        boolean northActive = awaken.northOpen();
+        var state = awaken.statueState();
+        var shift = awaken.shiftPhase();
         float partial = reduced ? 0f : context.levelState().worldPartialTicks;
         float baseAge = (level.getGameTime() % 2400) + partial;
         statueParts = statueModel.prepare(mc.getItemModelResolver(), mc.player, statueParts);
@@ -142,7 +144,7 @@ public final class SkyView {
             if (!awakened || reduced) {
                 clipTime = 0f;
             } else if (clip == statueModel.attack) {
-                int left = Math.max(0, SkyAwakening.unpackStatueTicks(packed) - SkyBattleView.age());
+                int left = Math.max(0, awaken.statueTicks() - SkyBattleView.age());
                 clipTime = Math.clamp(statueModel.attack.duration() - left - partial, 0f, statueModel.attack.duration() - 0.01f);
             } else {
                 clipTime = (baseAge * (clip == statueModel.move ? 1.0f : 0.7f)) % clip.duration();
@@ -166,24 +168,26 @@ public final class SkyView {
         float partial = reduced ? 0f : context.levelState().worldPartialTicks;
         float age = reduced ? 0f : ((level.getGameTime() % 1200) + partial);
         stoneParts = stoneModel.prepare(mc.getItemModelResolver(), mc.player, stoneParts);
-        var sites = new java.util.ArrayList<Vec3>(2);
+        var awaken = SkyAwakeningState.unpack(battle.awakening());
+        record StoneSite(Vec3 pos, float scale) {}
+        var sites = new java.util.ArrayList<StoneSite>(2);
         // Sculpted floating starstone crowning the temple/altar sanctuary
         if (battle.phase() != SkyEncounter.Phase.RINGS && battle.phase() != SkyEncounter.Phase.WARDEN) {
-            sites.add(top.add(0, 6.2, 0));
+            sites.add(new StoneSite(top.add(0, 6.2, 0), 2.6f));
         }
-        if (SkyAwakening.unpackEnabled(battle.awakening())) {
-            sites.add(SkyAwakening.conduitPos(battle.cherry(), SkyAwakening.unpackNorth(battle.awakening())).add(0, 2.6, 0));
+        // Keep conduit starstone suspended well above the lower resonance crystal (+1.05) with zero overlap
+        if (awaken.enabled()) {
+            sites.add(new StoneSite(SkyAwakening.conduitPos(battle.cherry(), awaken.northOpen()).add(0, 3.85, 0), 1.85f));
         }
-        for (int i = 0; i < sites.size(); i++) {
-            var pos = sites.get(i).subtract(camera);
+        for (var site : sites) {
+            var pos = site.pos().subtract(camera);
             if (pos.lengthSqr() > 88 * 88) continue;
-            float scale = i == 0 && sites.size() > 1 ? 2.6f : 2.2f;
             var pose = context.poseStack();
             pose.pushPose();
             try {
                 pose.translate(pos.x, pos.y, pos.z);
                 pose.rotate(com.mojang.math.Axis.YP, (float) (-Math.PI / 2));
-                pose.scale(scale, scale, scale);
+                pose.scale(site.scale(), site.scale(), site.scale());
                 stoneModel.submit(stoneModel.idle, age % stoneModel.idle.duration(), stoneParts, pose,
                         context.submitNodeCollector(), 0x00f000f0, OverlayTexture.NO_OVERLAY, 0);
             } finally { pose.popPose(); }

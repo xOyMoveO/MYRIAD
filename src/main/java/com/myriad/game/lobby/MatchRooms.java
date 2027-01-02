@@ -244,7 +244,7 @@ public final class MatchRooms {
             case REALMFALL -> {
                 if (room.duel) return "invalid";
                 if (r.from() == 2) {
-                    if (!room.realmfall || !Set.of("", "sky_normal", "sky_strong").contains(r.value())) return "invalid";
+                    if (!room.realmfall || com.myriad.game.realm.RealmWorldChoice.parse(r.value()) == null) return "invalid";
                     if (room.realmfallWorld.equals(r.value())) return "";
                     room.realmfallWorld = r.value();
                     room.reset();

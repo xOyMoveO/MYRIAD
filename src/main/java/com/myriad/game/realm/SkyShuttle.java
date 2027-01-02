@@ -69,6 +69,7 @@ public final class SkyShuttle {
     private boolean wreckReserved;
     private boolean wreckActive;
     private boolean shiftHold;
+    private boolean midStopEnabled;
     private long tick = -1;
     private boolean failed;
 
@@ -76,6 +77,18 @@ public final class SkyShuttle {
     public State state() { return state; }
     public boolean shiftHeld() { return shiftHold; }
     public void setShiftHold(boolean hold) { shiftHold = hold; }
+    public boolean midStopEnabled() { return midStopEnabled; }
+    public void setMidStopEnabled(boolean enabled) {
+        if (midStopEnabled == enabled) return;
+        midStopEnabled = enabled;
+        if (enabled && state == State.DOCKED && (currentStop == Stop.WEST || currentStop == Stop.EAST)) {
+            nextStop = Stop.MID;
+            queuedStop = null;
+        } else if (!enabled && state == State.DOCKED && nextStop == Stop.MID && currentStop != Stop.MID) {
+            nextStop = currentStop == Stop.WEST ? Stop.EAST : Stop.WEST;
+            queuedStop = null;
+        }
+    }
     public Stop currentStop() { return currentStop; }
     public Stop nextStop() { return nextStop; }
     public Stop queuedStop() { return queuedStop; }
@@ -228,7 +241,13 @@ public final class SkyShuttle {
         };
     }
 
-    private static Stop defaultAfter(Stop arrival, int heading) {
+    private Stop defaultAfter(Stop arrival, int heading) {
+        if (midStopEnabled) {
+            return switch (arrival) {
+                case WEST, EAST -> Stop.MID;
+                case MID -> heading >= 0 ? Stop.EAST : Stop.WEST;
+            };
+        }
         return switch (arrival) {
             case WEST -> Stop.EAST;
             case EAST -> Stop.WEST;

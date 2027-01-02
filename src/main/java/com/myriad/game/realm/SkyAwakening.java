@@ -1,5 +1,7 @@
 package com.myriad.game.realm;
 
+import com.myriad.Myriad;
+import com.myriad.character.skills.qinuo.OrbitDevices;
 import com.myriad.combat.DamageCalc;
 import com.myriad.combat.NpcCombat;
 import com.myriad.game.ai.AiHeroPlayer;
@@ -10,8 +12,10 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -20,19 +24,21 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-import static com.myriad.game.realm.RealmTerrain.Tile.*;
-
 /** Strong Sky City (Awakening of the Gods · 诸神苏醒).
- * Rearranges a full multi-island satellite cluster with bridge connections while preserving two
- * independent entrances per island, previews connection changes before shifting, pauses and
- * resumes shuttle cruises around transitions with safe evacuation, and awakens the twin giant
- * celestial statues without ever duplicating the Warden or Celestial Core.
+ * Coordinates journaled dynamic multi-island shifts, full player/summon/twin evacuation,
+ * shuttle stop & cruise synchronization, route verification, and giant celestial statue mechanics
+ * without ever duplicating the Warden or Celestial Core.
  */
 public final class SkyAwakening {
     public static final int NOTICE = 160;
@@ -42,25 +48,31 @@ public final class SkyAwakening {
     public static final int STATUE_WARN = 60;
     public static final int STATUE_CALM_DURATION = 520;
     public static final double STATUE_STRIKE_RADIUS = 3.6;
+    private static final double EVACUATE_HEADROOM = 2.2;
+    private static final int ROUTE_VERIFY_RETRY_TICKS = 20;
+    private static final int MAX_ROUTE_VERIFY_RETRIES = 5;
 
     public enum ShiftPhase { STABLE, WARNING, EVACUATING }
     public enum StatueState { AWAKENED, RESONANT, JUDGEMENT_WARN, JUDGEMENT_STRIKE }
 
-    /** Public preview footprint of an awakening island/bridge cluster, shared by 3D preview & minimap. */
+    /** Public preview footprint of an awakening island/bridge cluster and shuttle stops, shared by 3D preview & minimap. */
     public record IslandSpec(Vec3 center, double halfX, double halfZ, boolean windPad) {}
     public record LinkSpec(Vec3 start, Vec3 end) {}
-    public record FormationPreview(List<IslandSpec> islands, List<LinkSpec> links, Vec3 conduit) {}
+    public record FormationPreview(List<IslandSpec> islands, List<LinkSpec> links, List<Vec3> stops, Vec3 conduit) {}
 
     private final ServerLevel level;
-    private final boolean cherry;
+    private final SkyAwakeningLayouts layout;
     private final RealmTerrain terrain;
     private final List<RealmTerrain.Cell> north, south;
-    private final HashSet<BlockPos> northPos = new HashSet<>(), southPos = new HashSet<>();
+    private final Set<BlockPos> northPos = new HashSet<>(), southPos = new HashSet<>();
+    private final AABB northBounds, southBounds;
     private final TerrainPatch.Surface<BlockPos, BlockState> surface;
     private final Vec3 center;
 
     private long next, last = -1;
     private long evacuateUntil = Long.MIN_VALUE;
+    private long routeRetryAt = Long.MIN_VALUE;
+    private int routeVerifyRetries;
     private long nextStatueAt = Long.MIN_VALUE;
     private long statueImpactAt = Long.MIN_VALUE;
     private long calmUntil = Long.MIN_VALUE;
@@ -73,11 +85,11 @@ public final class SkyAwakening {
 
     public SkyAwakening(ServerLevel level, Path root, UUID session, boolean cherry, boolean northFirst) {
         this.level = level;
-        this.cherry = cherry;
+        this.layout = SkyAwakeningLayouts.of(cherry);
         this.center = SkyEncounter.layout(cherry).center();
         this.northOpen = northFirst;
-        this.north = buildFormation(cherry, center, true);
-        this.south = buildFormation(cherry, center, false);
+        this.north = layout.buildFormation(center, true);
+        this.south = layout.buildFormation(center, false);
         var all = new LinkedHashMap<BlockPos, RealmTerrain.Cell>();
         for (var c : north) {
             northPos.add(c.pos());
@@ -87,215 +99,50 @@ public final class SkyAwakening {
             southPos.add(c.pos());
             if (all.putIfAbsent(c.pos(), c) != null) throw new IllegalArgumentException("Overlap in south awakening " + c);
         }
-        var allowed = HashSet.newHashSet(all.size());
+        this.northBounds = footprintBounds(north);
+        this.southBounds = footprintBounds(south);
+        var allowed = HashSet.<BlockPos>newHashSet(all.size());
         allowed.addAll(all.keySet());
         terrain = new RealmTerrain(root.resolve("sky-awakening.json"), level, session,
-                cherry ? SkyGarden.FRONTLINE : SkyApproach.CF1, List.copyOf(all.values()), allowed::contains);
+                layout.mapHash(), List.copyOf(all.values()), allowed::contains);
         surface = RealmTerrain.retractable(level, session);
     }
 
-    /** Construct the multi-island satellite cluster & bridges for one formation (north=true / south=false). */
-    private static List<RealmTerrain.Cell> buildFormation(boolean cherry, Vec3 center, boolean north) {
-        var out = new LinkedHashMap<BlockPos, RealmTerrain.Cell>();
-        var base = BlockPos.containing(center);
-        int sign = north ? -1 : 1;
-        var lightTile = cherry ? PEARL_LIGHT : GOLD_LIGHT;
-        var accentTile = cherry ? CHERRY_STONE : COPPER_CHISEL;
-
-        // 1. Central Shifting Wind Sanctum & Twin Ceremonial Stairways (clears North Ring Anchor at x=0,z=-5 & South Gate)
-        for (int z = 5; z <= 15; z++) {
-            int halfW = z >= 11 ? 4 : 2;
-            for (int x = -halfW; x <= halfW; x++) {
-                if (z <= 7 && x == 0) continue;
-                boolean edge = Math.abs(x) == halfW || z == 15;
-                var tile = (z == 14 && x == 0) ? AMETHYST
-                        : (z == 13 && Math.abs(x) == 2) ? lightTile
-                        : edge ? (z % 2 == 0 ? COPPER_OX : TEAL)
-                        : x == 0 ? CARVED
-                        : Math.abs(x) == 1 ? BRICK : CALCITE;
-                put(out, base.offset(x, Math.min(3, z - 5), sign * z), tile);
-            }
-        }
-        // Sanctum corner lanterns & conduit plinth (zero overlap with walkway)
-        for (int sx : new int[]{-4, 4}) {
-            put(out, base.offset(sx, 4, sign * 15), POST_TEAL);
-            put(out, base.offset(sx, 5, sign * 15), SPIRE);
-            put(out, base.offset(sx, 4, sign * 11), POST_GOLD);
-            put(out, base.offset(sx, 5, sign * 11), SPIRE);
-        }
-        // Sculpted underside keel for Cloudforge Sanctum (Cherry keeps Y=103..105 clear for ferry headroom)
-        if (!cherry) {
-            for (int x = -2; x <= 2; x++) for (int z = 12; z <= 14; z++) {
-                var keel = (x == 0 && z == 13) ? AMETHYST : (Math.abs(x) == 2 || z != 13) ? TEAL_SOFFIT : TEAL;
-                put(out, base.offset(x, 2, sign * z), keel);
-            }
-            put(out, base.offset(0, 1, sign * 13), PENDANT);
-        }
-
-        if (!cherry) {
-            // 2. Cloudforge West & East Shifting Relay Islands + Dual Bridges (Main Bridge <-> Relay <-> Flank Bridge)
-            // Every relay island has TWO independent entrances plus a central Wind Beacon.
-            for (int side : new int[]{-1, 1}) {
-                // 6x6 Relay Island at |X|=15..20, Z=sign*(7..12), Y=102
-                for (int ax = 15; ax <= 20; ax++) for (int az = 7; az <= 12; az++) {
-                    boolean border = ax == 15 || ax == 20 || az == 7 || az == 12;
-                    boolean core = (ax == 17 || ax == 18) && (az == 9 || az == 10);
-                    var tile = (ax == 17 && az == 9) ? GOLD_LIGHT
-                            : core ? AMETHYST
-                            : border ? ((ax + az) % 2 == 0 ? COPPER_CHISEL : TEAL)
-                            : (ax == 18 || az == 9) ? CARVED : CALCITE;
-                    put(out, new BlockPos(side * ax, 102, sign * az), tile);
-                }
-                // Tapered floating island keel under Relay Island
-                for (int ax = 16; ax <= 19; ax++) for (int az = 8; az <= 11; az++) {
-                    boolean rim = ax == 16 || ax == 19 || az == 8 || az == 11;
-                    put(out, new BlockPos(side * ax, 101, sign * az), rim ? TEAL : PRISM_BRICK);
-                }
-                for (int ax = 17; ax <= 18; ax++) for (int az = 9; az <= 10; az++)
-                    put(out, new BlockPos(side * ax, 100, sign * az), AMETHYST);
-                put(out, new BlockPos(side * 17, 99, sign * 9), PENDANT);
-                // Outer corner lantern spires (both bridge mouths stay 100% open)
-                for (int ax : new int[]{15, 20}) {
-                    put(out, new BlockPos(side * ax, 103, sign * 12), POST_TEAL);
-                    put(out, new BlockPos(side * ax, 104, sign * 12), SPIRE);
-                }
-                // Entrance 1: Main Bridge Connector (|X|=17..19, Z=sign*3 at Y=103 step over low parapet, Z=sign*(4..6) at Y=102)
-                for (int ax = 17; ax <= 19; ax++) {
-                    put(out, new BlockPos(side * ax, 103, sign * 3), ax == 18 ? CARVED : BRICK);
-                    for (int az = 4; az <= 6; az++) {
-                        put(out, new BlockPos(side * ax, 102, sign * az),
-                                ax == 18 ? (az == 5 ? COPPER_GOLD : CARVED) : CALCITE);
-                    }
-                }
-                put(out, new BlockPos(side * 18, 101, sign * 5), TEAL_SOFFIT);
-                // Entrance 2: Flank Bridge Connector (|X|=21..28, Z=sign*(8..10), Y=102 directly flush to Flank Bridge |X|=29)
-                for (int ax = 21; ax <= 28; ax++) for (int az = 8; az <= 10; az++) {
-                    var tile = az == 9 ? (ax % 3 == 0 ? COPPER_CHISEL : CARVED)
-                            : (ax % 4 == 0 ? BRICK : CALCITE);
-                    put(out, new BlockPos(side * ax, 102, sign * az), tile);
-                }
-                for (int ax : new int[]{23, 26}) put(out, new BlockPos(side * ax, 101, sign * 9), TEAL_SOFFIT);
-                put(out, new BlockPos(side * 24, 103, sign * 10), QUARTZ_CAP);
-                put(out, new BlockPos(side * 25, 103, sign * 10), QUARTZ_CAP);
-            }
-        } else {
-            // 2. Cherry Frontline Cross-Span Shifting Relay Island + Dual Skybridges (all Y>=102 for >=18 brush clearance)
-            // North Formation opens Z=12..16 cross-span; South Formation opens Z=20..24 cross-span + Mid-Ferry Pier!
-            int midZ = north ? 14 : 22;
-            // 5x5 Cross-Span Floating Island centered at (0, 102, midZ)
-            for (int x = -2; x <= 2; x++) for (int dz = -2; dz <= 2; dz++) {
-                boolean border = Math.abs(x) == 2 || Math.abs(dz) == 2;
-                var tile = (x == 0 && dz == 0) ? PEARL_LIGHT
-                        : (Math.abs(x) <= 1 && Math.abs(dz) <= 1 && (x == 0 || dz == 0)) ? AMETHYST
-                        : border ? ((x + dz) % 2 == 0 ? COPPER_OX : accentTile) : CALCITE;
-                put(out, new BlockPos(x, 102, midZ + dz), tile);
-            }
-            for (int sx : new int[]{-2, 2}) for (int sz : new int[]{-2, 2}) {
-                put(out, new BlockPos(sx, 103, midZ + sz), POST_TEAL);
-                put(out, new BlockPos(sx, 104, midZ + sz), SPIRE);
-            }
-            // Entrance 1 (West Bridge X=-7) & Entrance 2 (East Bridge X=7) through natural railing openings
-            for (int side : new int[]{-1, 1}) {
-                for (int ax = 3; ax <= 6; ax++) for (int dz = -1; dz <= 1; dz++) {
-                    var tile = dz == 0 ? (ax == 4 ? COPPER_GOLD : CARVED) : CALCITE;
-                    put(out, new BlockPos(side * ax, 102, midZ + dz), tile);
-                }
-            }
-            // South Formation also opens the Mid-Ferry Docking Island (X=12..16, Z=28..31) connecting East Bridge to Ferry MID!
-            if (!north) {
-                for (int x = 13; x <= 15; x++)
-                    put(out, new BlockPos(x, 102, 28), x == 14 ? CARVED : CALCITE);
-                for (int x = 12; x <= 16; x++) for (int z = 29; z <= 31; z++) {
-                    boolean border = x == 12 || x == 16 || z == 31;
-                    var tile = (x == 14 && z == 30) ? PEARL_LIGHT
-                            : border ? ((x + z) % 2 == 0 ? COPPER_CHISEL : TEAL) : CALCITE;
-                    put(out, new BlockPos(x, 102, z), tile);
-                }
-                for (int x : new int[]{12, 16}) {
-                    put(out, new BlockPos(x, 103, 31), POST_TEAL);
-                    put(out, new BlockPos(x, 104, 31), SPIRE);
-                }
-            }
-        }
-        return List.copyOf(out.values());
+    private static AABB footprintBounds(List<RealmTerrain.Cell> cells) {
+        var box = new AABB(cells.getFirst().pos());
+        for (var c : cells) box = box.minmax(new AABB(c.pos()));
+        return box.expandTowards(0, EVACUATE_HEADROOM, 0);
     }
 
-    private static void put(LinkedHashMap<BlockPos, RealmTerrain.Cell> out, BlockPos p, RealmTerrain.Tile tile) {
-        out.put(p, new RealmTerrain.Cell(p.getX(), p.getY(), p.getZ(), tile));
+    /** Ensure every chunk touched by either formation is loaded before install or crash recovery. */
+    public void loadChunks() {
+        for (var c : north) level.getChunkAt(c.pos());
+        for (var c : south) level.getChunkAt(c.pos());
     }
 
     /** Wind launch stations on both formations (only open blocks have solid ground to stand on). */
-    public List<Vec3> pads() {
-        var list = new ArrayList<Vec3>();
-        list.add(center.add(-2, 4, -13));
-        list.add(center.add(2, 4, -13));
-        list.add(center.add(-2, 4, 13));
-        list.add(center.add(2, 4, 13));
-        if (!cherry) {
-            list.add(new Vec3(-17.5, 103, -9.5));
-            list.add(new Vec3(17.5, 103, -9.5));
-            list.add(new Vec3(-17.5, 103, 9.5));
-            list.add(new Vec3(17.5, 103, 9.5));
-        } else {
-            list.add(new Vec3(0.5, 103, 14.5));
-            list.add(new Vec3(0.5, 103, 22.5));
-        }
-        return List.copyOf(list);
-    }
+    public List<Vec3> pads() { return layout.pads(center); }
 
     /** Monumental Giant Celestial Statue world anchor for the given bank (north or south). */
     public static Vec3 statueAnchor(boolean cherry, boolean north) {
-        var c = SkyEncounter.layout(cherry).center();
-        return c.add(0, 6.5, north ? (cherry ? -19.0 : -24.5) : (cherry ? 19.0 : 24.5));
+        return SkyAwakeningLayouts.of(cherry).statueAnchor(SkyEncounter.layout(cherry).center(), north);
     }
 
     /** Active Resonance Conduit pedestal on the currently open Sanctum Island. */
     public static Vec3 conduitPos(boolean cherry, boolean north) {
-        var c = SkyEncounter.layout(cherry).center();
-        return c.add(0, 4.0, north ? -14.0 : 14.0);
+        return SkyAwakeningLayouts.of(cherry).conduitPos(SkyEncounter.layout(cherry).center(), north);
     }
 
-    public Vec3 conduitPos() { return conduitPos(cherry, northOpen); }
+    public Vec3 conduitPos() { return layout.conduitPos(center, northOpen); }
 
-    /** Public connection & island preview for either formation, shared by 3D renderer and minimap. */
+    /** Public connection, island & shuttle-stop preview for either formation, shared by 3D renderer and minimap. */
     public static FormationPreview preview(boolean cherry, boolean north) {
-        var c = SkyEncounter.layout(cherry).center();
-        int sign = north ? -1 : 1;
-        var islands = new ArrayList<IslandSpec>();
-        var links = new ArrayList<LinkSpec>();
-        islands.add(new IslandSpec(c.add(0, 4, sign * 13.0), 4.5, 2.5, true));
-        links.add(new LinkSpec(c.add(0, 0, sign * 5.0), c.add(0, 4, sign * 11.0)));
-        if (!cherry) {
-            for (int side : new int[]{-1, 1}) {
-                Vec3 relay = new Vec3(side * 17.5, 103, sign * 9.5);
-                islands.add(new IslandSpec(relay, 3.0, 3.0, true));
-                links.add(new LinkSpec(new Vec3(side * 18.0, 103, sign * 2.5), new Vec3(side * 18.0, 103, sign * 7.0)));
-                links.add(new LinkSpec(new Vec3(side * 20.5, 103, sign * 9.0), new Vec3(side * 29.0, 103, sign * 9.0)));
-            }
-        } else {
-            double midZ = north ? 14.5 : 22.5;
-            islands.add(new IslandSpec(new Vec3(0.5, 103, midZ), 2.5, 2.5, true));
-            links.add(new LinkSpec(new Vec3(-7.0, 103, midZ), new Vec3(7.0, 103, midZ)));
-            if (!north) {
-                islands.add(new IslandSpec(new Vec3(14.5, 103, 30.0), 2.5, 1.5, false));
-                links.add(new LinkSpec(new Vec3(14.5, 103, 27.0), new Vec3(14.5, 103, 32.5)));
-            }
-        }
-        return new FormationPreview(List.copyOf(islands), List.copyOf(links), conduitPos(cherry, north));
+        return SkyAwakeningLayouts.of(cherry).preview(SkyEncounter.layout(cherry).center(), north);
     }
 
     /** Public symmetric Judgement Sweep hazard circles (never locked onto a player, identical server/client). */
     public static List<Vec3> strikeZones(boolean cherry, boolean north, int pattern) {
-        var c = SkyEncounter.layout(cherry).center();
-        int sign = north ? -1 : 1;
-        return switch (pattern & 3) {
-            case 0 -> List.of(c.add(-5.5, 0, 0), c.add(5.5, 0, 0));
-            case 1 -> List.of(c.add(-2.8, 4, sign * 13.0), c.add(2.8, 4, sign * 13.0));
-            case 2 -> cherry
-                    ? List.of(new Vec3(0.5, 103, north ? 14.5 : 22.5), c.add(0, 4, sign * 11.5))
-                    : List.of(new Vec3(-17.5, 103, sign * 9.5), new Vec3(17.5, 103, sign * 9.5));
-            default -> List.of(c.add(0, 0, sign * 6.0), c.add(0, 4, sign * 14.0));
-        };
+        return SkyAwakeningLayouts.of(cherry).strikeZones(SkyEncounter.layout(cherry).center(), north, pattern);
     }
 
     /** Install Awakened Sky City: reserve both clusters, open initial active formation, awaken statue clock. */
@@ -303,6 +150,7 @@ public final class SkyAwakening {
         if (active || !(Boolean.getBoolean("myriad.combatTests") || com.myriad.game.GameManager.isLiveRealmfall())
                 || elapsed < 0
                 || !RealmTerrain.supports(level, BlockPos.containing(center).below())) return false;
+        loadChunks();
         for (var half : List.of(north, south)) {
             for (var c : half) {
                 var p = c.pos();
@@ -312,29 +160,38 @@ public final class SkyAwakening {
         if (!terrain.reserveMoving()) return false;
         if (!toggle(northOpen ? north : south, true)) {
             if (!restore()) throw new IOException("Awakening island cluster needs recovery");
+            releaseAfterSave();
             return false;
         }
+        layout.applyFormationStops(level, northOpen);
         next = elapsed + INTERVAL;
         nextStatueAt = elapsed + STATUE_INTERVAL;
         statueImpactAt = Long.MIN_VALUE;
         calmUntil = Long.MIN_VALUE;
         evacuateUntil = Long.MIN_VALUE;
+        routeRetryAt = Long.MIN_VALUE;
+        routeVerifyRetries = 0;
         shiftPhase = ShiftPhase.STABLE;
         statueState = StatueState.AWAKENED;
         active = true;
         return true;
     }
 
+    private static boolean blocksTerrainShift(Entity entity) {
+        return !(entity instanceof Projectile) && !(entity instanceof Display);
+    }
+
     /** Atomically open or retract one full multi-tile formation with exact rollback on obstruction. */
     private boolean toggle(List<RealmTerrain.Cell> half, boolean open) {
         var air = Blocks.AIR.defaultBlockState();
+        double headroom = open ? 2.0 : EVACUATE_HEADROOM;
         for (var c : half) {
             var p = c.pos();
             if (!level.isLoaded(p) || level.getBlockEntity(p) != null) return false;
             var expected = open ? air : c.tile().state;
             if (!surface.read(p).equals(expected)) return false;
-            if (!level.getEntitiesOfClass(Entity.class, new AABB(p).expandTowards(0, open ? 2.0 : .15, 0)).isEmpty())
-                return false;
+            if (!level.getEntitiesOfClass(Entity.class, new AABB(p).expandTowards(0, headroom, 0),
+                    SkyAwakening::blocksTerrainShift).isEmpty()) return false;
         }
         var written = new ArrayList<RealmTerrain.Cell>(half.size());
         for (var c : open ? half : half.reversed()) {
@@ -356,52 +213,103 @@ public final class SkyAwakening {
     private void setShuttleHold(boolean hold) {
         if (shuttleHeld == hold) return;
         shuttleHeld = hold;
-        if (cherry) {
-            var host = SkyGarden.activeFerry(level);
-            if (host != null) host.ferry().setShiftHold(hold);
-        } else {
-            var city = SkyCity.active(level);
-            if (city != null) for (var ferry : city.ferries()) ferry.setShiftHold(hold);
-        }
+        for (var ferry : layout.shuttles(level)) ferry.setShiftHold(hold);
     }
 
-    /** Check whether any live player stands on or immediately above the given formation. */
-    private List<ServerPlayer> occupantsOf(boolean northSide, List<ServerPlayer> seats) {
-        var set = northSide ? northPos : southPos;
-        var found = new ArrayList<ServerPlayer>();
+    private static boolean occupiesCells(AABB entityBox, Set<BlockPos> cells) {
+        int minX = (int) Math.floor(entityBox.minX);
+        int maxX = (int) Math.floor(entityBox.maxX);
+        int minY = (int) Math.floor(entityBox.minY - EVACUATE_HEADROOM);
+        int maxY = (int) Math.floor(entityBox.maxY);
+        int minZ = (int) Math.floor(entityBox.minZ);
+        int maxZ = (int) Math.floor(entityBox.maxZ);
+        for (int x = minX; x <= maxX; x++) {
+            for (int y = minY; y <= maxY; y++) {
+                for (int z = minZ; z <= maxZ; z++) {
+                    if (cells.contains(new BlockPos(x, y, z))) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Evacuate players (grounded or airborne), summons, twin bodies, and drops from both shifting sides. */
+    private void evacuateAll(boolean departingNorth, List<ServerPlayer> seats) {
+        var departing = departingNorth ? northPos : southPos;
+        var arriving = departingNorth ? southPos : northPos;
+        var depBounds = departingNorth ? northBounds : southBounds;
+        var arrBounds = departingNorth ? southBounds : northBounds;
+
+        // 1. Relocate all live players occupying or hovering over either departing or arriving footprints.
         for (var p : seats) {
             if (!CloudforgeEvents.live(p) || p.level() != level) continue;
-            var below = BlockPos.containing(p.position().add(0, -0.05, 0));
-            var at = BlockPos.containing(p.position());
-            if (set.contains(below) || set.contains(at)) found.add(p);
-        }
-        return found;
-    }
-
-    /** Relocate any lingering player after full warning + evacuation grace to the nearest permanent safe deck. */
-    private void evacuateOccupants(List<ServerPlayer> occupants) {
-        Vec3 fallback = cherry ? SkyGarden.ALTAR : SkyEncounter.CENTER;
-        for (var p : occupants) {
-            Vec3 safe = fallback;
-            if (!cherry && Math.abs(p.getX()) > 12.0) {
-                safe = new Vec3(Math.copySign(18.0, p.getX()), 103.0, 0.5);
-            } else if (cherry && p.getX() < 12.0) {
-                safe = new Vec3(p.getX() < 0 ? -7.5 : 7.5, 103.0, Math.clamp(p.getZ(), 10.0, 26.0));
+            var box = p.getBoundingBox();
+            if (occupiesCells(box, departing) || occupiesCells(box, arriving)) {
+                evacuatePlayer(p);
             }
-            if (!SkyFortress.land(p, safe)) SkyFortress.land(p, fallback);
-            if (!(p instanceof AiHeroPlayer))
-                p.sendSystemMessage(Component.translatable("realmfall.sky.evacuated"), true);
+        }
+        // 2. Recall deployed Qinuo emplacements resting on the disappearing island cluster.
+        OrbitDevices.recallOver(level, departing::contains);
+
+        // 3. Relocate remaining live entities (twin bodies, summons, minions) and dropped items/XP orbs.
+        var handled = new HashSet<UUID>();
+        for (var bounds : List.of(depBounds, arrBounds)) {
+            var cells = bounds == depBounds ? departing : arriving;
+            for (var entity : level.getEntitiesOfClass(Entity.class, bounds, SkyAwakening::blocksTerrainShift)) {
+                if (!handled.add(entity.getUUID())) continue;
+                if (entity instanceof SkyCombat) continue;
+                if (entity instanceof ServerPlayer p) {
+                    if (CloudforgeEvents.live(p) && occupiesCells(p.getBoundingBox(), cells)) evacuatePlayer(p);
+                    continue;
+                }
+                if (!occupiesCells(entity.getBoundingBox(), cells)) continue;
+                if (entity instanceof LivingEntity || entity instanceof ItemEntity || entity instanceof ExperienceOrb) {
+                    relocateEntity(entity);
+                }
+            }
         }
     }
 
-    /** Verify permanent entrances & active formation support before releasing shuttle hold. */
-    private boolean verifyRoutesAndResume() {
-        if (!RealmTerrain.supports(level, BlockPos.containing(center).below())) return false;
-        if (!cherry) {
-            var city = SkyCity.active(level);
-            if (city != null) city.refresh();
+    private void evacuatePlayer(ServerPlayer p) {
+        Vec3 safe = layout.evacuationSafePoint(p.position());
+        if (!SkyFortress.land(p, safe)) SkyFortress.land(p, layout.fallbackPoint());
+        if (!(p instanceof AiHeroPlayer))
+            p.sendSystemMessage(Component.translatable("realmfall.sky.evacuated"), true);
+    }
+
+    private void relocateEntity(Entity entity) {
+        Vec3 target = findSafeLanding(entity, layout.evacuationSafePoint(entity.position()));
+        if (target == null) target = findSafeLanding(entity, layout.fallbackPoint());
+        if (target == null) target = layout.fallbackPoint();
+        entity.teleportTo(target.x, target.y, target.z);
+        entity.setDeltaMovement(Vec3.ZERO);
+        entity.resetFallDistance();
+    }
+
+    private Vec3 findSafeLanding(Entity entity, Vec3 center) {
+        for (int radius = 0; radius <= 2; radius++) {
+            for (int x = -radius; x <= radius; x++) {
+                for (int z = -radius; z <= radius; z++) {
+                    if (Math.max(Math.abs(x), Math.abs(z)) != radius) continue;
+                    var at = center.add(x, 0, z);
+                    var pos = BlockPos.containing(at);
+                    var box = entity.getBoundingBox().move(at.subtract(entity.position()));
+                    if (!level.isLoaded(pos) || !level.getWorldBorder().isWithinBounds(pos)) continue;
+                    if (center.y > 85 && !RealmTerrain.supports(level, pos.below())) continue;
+                    if (!level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)) continue;
+                    if (!level.noCollision(entity, box)) continue;
+                    return at;
+                }
+            }
         }
+        return null;
+    }
+
+    /** Verify ground & sightline passages before updating shuttle stops and releasing shuttle hold. */
+    private boolean verifyRoutesAndResume() {
+        if (!layout.verifyRoutes(level, center, northOpen)) return false;
         com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
+        layout.applyFormationStops(level, northOpen);
         setShuttleHold(false);
         return true;
     }
@@ -440,12 +348,26 @@ public final class SkyAwakening {
         if (!active || now <= last) return;
         last = now;
 
+        // 0. Retry deferred post-shift route verification if shuttles remained held after a shift.
+        if (routeRetryAt != Long.MIN_VALUE && shiftPhase == ShiftPhase.STABLE && now >= routeRetryAt) {
+            if (verifyRoutesAndResume()) {
+                routeRetryAt = Long.MIN_VALUE;
+                routeVerifyRetries = 0;
+            } else if (++routeVerifyRetries >= MAX_ROUTE_VERIFY_RETRIES) {
+                Myriad.LOGGER.error("[realmfall-awakening] post-shift route verification still failing after {} retries; resuming shuttles", routeVerifyRetries);
+                routeRetryAt = Long.MIN_VALUE;
+                routeVerifyRetries = 0;
+                layout.applyFormationStops(level, northOpen);
+                setShuttleHold(false);
+            } else {
+                routeRetryAt = now + ROUTE_VERIFY_RETRY_TICKS;
+            }
+        }
+
         // 1. Dynamic Island Cluster Rearrangement State Machine
         if (shiftPhase == ShiftPhase.STABLE && now >= next - NOTICE) {
-            // A skipped warning must never turn a delayed change into an instant drop.
             next = now + NOTICE;
             shiftPhase = ShiftPhase.WARNING;
-            // Cancel any overlapping statue sweep so players focus cleanly on island transition (Q039).
             statueImpactAt = Long.MIN_VALUE;
             statueState = now < calmUntil ? StatueState.RESONANT : StatueState.AWAKENED;
             for (var p : seats) if (p.level() == level && !(p instanceof AiHeroPlayer))
@@ -463,7 +385,6 @@ public final class SkyAwakening {
             if (tryCommitShift(before, after)) {
                 finishShift(now);
             } else {
-                // Occupant on departing island: enter 3s urgent evacuation window while keeping deck solid!
                 shiftPhase = ShiftPhase.EVACUATING;
                 evacuateUntil = now + EVACUATE_GRACE;
                 setShuttleHold(true);
@@ -476,12 +397,10 @@ public final class SkyAwakening {
             if (tryCommitShift(before, after)) {
                 finishShift(now);
             } else if (now >= evacuateUntil) {
-                var lingering = occupantsOf(northOpen, seats);
-                if (!lingering.isEmpty()) evacuateOccupants(lingering);
+                evacuateAll(northOpen, seats);
                 if (tryCommitShift(before, after)) {
                     finishShift(now);
                 } else {
-                    // External non-player obstruction: keep current deck intact, resume cruise, retry later with full notice.
                     shiftPhase = ShiftPhase.STABLE;
                     evacuateUntil = Long.MIN_VALUE;
                     setShuttleHold(false);
@@ -510,15 +429,12 @@ public final class SkyAwakening {
                 if (now >= nextStatueAt && next - now > NOTICE + STATUE_WARN + 20) {
                     statueImpactAt = now + STATUE_WARN;
                     statueState = StatueState.JUDGEMENT_WARN;
-                    var anchor = statueAnchor(cherry, northOpen);
+                    var anchor = layout.statueAnchor(center, northOpen);
                     level.playSound(null, anchor.x, anchor.y, anchor.z,
                             SoundEvents.BELL_RESONATE, SoundSource.AMBIENT, 1.4f, 0.72f);
                 }
             }
         }
-
-        // 3. Ambient & Warning World Particles (every 10 ticks)
-        if (now % 10 == 0) emitAmbientParticles(now);
     }
 
     private boolean tryCommitShift(List<RealmTerrain.Cell> before, List<RealmTerrain.Cell> after) {
@@ -537,15 +453,22 @@ public final class SkyAwakening {
         next = now + INTERVAL;
         nextStatueAt = Math.max(now + 140, calmUntil + 80);
         shiftCount++;
-        verifyRoutesAndResume();
-        var anchor = statueAnchor(cherry, northOpen);
+        if (verifyRoutesAndResume()) {
+            routeRetryAt = Long.MIN_VALUE;
+            routeVerifyRetries = 0;
+        } else {
+            Myriad.LOGGER.warn("[realmfall-awakening] post-shift route check obstructed; holding shuttles for retry");
+            routeRetryAt = now + ROUTE_VERIFY_RETRY_TICKS;
+            routeVerifyRetries = 0;
+        }
+        var anchor = layout.statueAnchor(center, northOpen);
         level.playSound(null, anchor.x, anchor.y, anchor.z,
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.AMBIENT, 1.4f, 0.9f);
     }
 
     private void resolveStatueJudgement(List<ServerPlayer> seats) {
         statueStrikes++;
-        var zones = strikeZones(cherry, northOpen, statuePattern);
+        var zones = layout.strikeZones(center, northOpen, statuePattern);
         for (var zone : zones) {
             level.sendParticles(ParticleTypes.END_ROD, zone.x, zone.y + 1.0, zone.z, 22, 1.4, 1.6, 1.4, 0.08);
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, zone.x, zone.y + 0.6, zone.z, 18, 1.6, 0.4, 1.6, 0.09);
@@ -571,33 +494,8 @@ public final class SkyAwakening {
         }
     }
 
-    private void emitAmbientParticles(long now) {
-        var activePreview = preview(cherry, northOpen);
-        for (var isl : activePreview.islands()) {
-            var p = isl.center();
-            var pt = shiftPhase == ShiftPhase.EVACUATING ? ParticleTypes.FLAME
-                    : shiftPhase == ShiftPhase.WARNING ? ParticleTypes.WAX_ON : ParticleTypes.END_ROD;
-            level.sendParticles(pt, p.x, p.y + 0.25, p.z, 6, 0.7, 0.15, 0.7, 0.02);
-        }
-        if (shiftPhase != ShiftPhase.STABLE) {
-            var targetPreview = preview(cherry, !northOpen);
-            for (var isl : targetPreview.islands()) {
-                var p = isl.center();
-                level.sendParticles(ParticleTypes.WAX_ON, p.x, p.y + 0.3, p.z, 5, 0.9, 0.15, 0.9, 0.02);
-            }
-        }
-        var conduit = conduitPos();
-        level.sendParticles(now < calmUntil ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ENCHANT,
-                conduit.x, conduit.y + 0.9, conduit.z, 5, 0.45, 0.4, 0.45, 0.03);
-        if (statueState == StatueState.JUDGEMENT_WARN) {
-            for (var z : strikeZones(cherry, northOpen, statuePattern))
-                level.sendParticles(ParticleTypes.FLAME, z.x, z.y + 0.2, z.z, 8, 1.3, 0.1, 1.3, 0.02);
-        }
-    }
-
-    /** Compact 25-bit wire summary synced inside SkyBattlePayload (0 when Awakening is inactive). */
-    public int packState(long now) {
-        if (!active) return 0;
+    public SkyAwakeningState state(long now) {
+        if (!active) return SkyAwakeningState.INACTIVE;
         int shiftCd = switch (shiftPhase) {
             case WARNING -> (int) Math.clamp(next - now, 0, 255);
             case EVACUATING -> (int) Math.clamp(evacuateUntil - now, 0, 255);
@@ -606,29 +504,22 @@ public final class SkyAwakening {
         int statueCd = statueState == StatueState.JUDGEMENT_WARN && statueImpactAt != Long.MIN_VALUE
                 ? (int) Math.clamp(statueImpactAt - now, 0, 127)
                 : statueState == StatueState.RESONANT ? (int) Math.clamp((calmUntil - now) / 5, 0, 127) : 0;
-        return 1
-                | (northOpen ? 2 : 0)
-                | ((shiftPhase.ordinal() & 3) << 2)
-                | ((shiftCd & 255) << 4)
-                | ((statueState.ordinal() & 3) << 12)
-                | ((statueCd & 127) << 14)
-                | ((statuePattern & 3) << 21)
-                | (shuttleHeld ? (1 << 23) : 0)
-                | (now < calmUntil ? (1 << 24) : 0);
+        return new SkyAwakeningState(true, northOpen, shiftPhase, shiftCd,
+                statueState, statueCd, statuePattern, shuttleHeld, now < calmUntil);
     }
 
-    public static boolean unpackEnabled(int packed) { return (packed & 1) != 0; }
-    public static boolean unpackNorth(int packed) { return (packed & 2) != 0; }
-    public static ShiftPhase unpackShiftPhase(int packed) {
-        int idx = (packed >> 2) & 3;
-        return idx < ShiftPhase.values().length ? ShiftPhase.values()[idx] : ShiftPhase.STABLE;
-    }
-    public static int unpackShiftCountdown(int packed) { return (packed >> 4) & 255; }
-    public static StatueState unpackStatueState(int packed) { return StatueState.values()[(packed >> 12) & 3]; }
-    public static int unpackStatueTicks(int packed) { return (packed >> 14) & 127; }
-    public static int unpackStatuePattern(int packed) { return (packed >> 21) & 3; }
-    public static boolean unpackShuttleHeld(int packed) { return ((packed >> 23) & 1) != 0; }
-    public static boolean unpackCalmed(int packed) { return ((packed >> 24) & 1) != 0; }
+    /** Compact 25-bit wire summary synced inside SkyBattlePayload (0 when Awakening is inactive). */
+    public int packState(long now) { return state(now).pack(); }
+
+    public static boolean unpackEnabled(int packed) { return SkyAwakeningState.unpack(packed).enabled(); }
+    public static boolean unpackNorth(int packed) { return SkyAwakeningState.unpack(packed).northOpen(); }
+    public static ShiftPhase unpackShiftPhase(int packed) { return SkyAwakeningState.unpack(packed).shiftPhase(); }
+    public static int unpackShiftCountdown(int packed) { return SkyAwakeningState.unpack(packed).shiftCountdown(); }
+    public static StatueState unpackStatueState(int packed) { return SkyAwakeningState.unpack(packed).statueState(); }
+    public static int unpackStatueTicks(int packed) { return SkyAwakeningState.unpack(packed).statueTicks(); }
+    public static int unpackStatuePattern(int packed) { return SkyAwakeningState.unpack(packed).statuePattern(); }
+    public static boolean unpackShuttleHeld(int packed) { return SkyAwakeningState.unpack(packed).shuttleHeld(); }
+    public static boolean unpackCalmed(int packed) { return SkyAwakeningState.unpack(packed).calmed(); }
 
     public boolean active() { return active; }
     public boolean northOpen() { return northOpen; }
@@ -643,11 +534,14 @@ public final class SkyAwakening {
 
     public boolean restore() throws IOException {
         setShuttleHold(false);
+        for (var ferry : layout.shuttles(level)) ferry.setMidStopEnabled(false);
         active = false;
         shiftPhase = ShiftPhase.STABLE;
         statueState = StatueState.AWAKENED;
         statueImpactAt = Long.MIN_VALUE;
         evacuateUntil = Long.MIN_VALUE;
+        routeRetryAt = Long.MIN_VALUE;
+        routeVerifyRetries = 0;
         return terrain.restore() == TerrainPatch.Result.CLEAN;
     }
 

@@ -87,19 +87,12 @@ public final class SkyLiveSession {
             gm.announceRealmfall(Component.translatable("realmfall.sky.live_unsupported"));
             return null;
         }
-        String choice = requestedWorld == null ? "" : requestedWorld;
-        Boolean fixedStrong = switch (choice) {
-            case "sky_normal" -> Boolean.FALSE;
-            case "sky_strong" -> Boolean.TRUE;
-            default -> null;
-        };
+        var choice = RealmWorldChoice.fromWireOrRandom(requestedWorld);
         boolean cherry = tempo == MatchTempo.CHERRY_V3;
-        var live = new SkyLiveSession(server, level, match, cherry, fixedStrong);
-        String msgKey = fixedStrong == null ? "realmfall.sky.live_locked"
-                : fixedStrong ? "realmfall.sky.live_locked_sky_strong" : "realmfall.sky.live_locked_sky_normal";
-        gm.announceRealmfall(Component.translatable(msgKey));
+        var live = new SkyLiveSession(server, level, match, cherry, choice.fixedStrong());
+        gm.announceRealmfall(Component.translatable(choice.lockMessageKey()));
         Myriad.LOGGER.info("[realmfall-live] armed Sky City match={} cherry={} strong={} choice={} dim={}",
-                match, cherry, live.strong, choice.isEmpty() ? "random" : choice, level.dimension().identifier());
+                match, cherry, live.strong, choice.wireId().isEmpty() ? "random" : choice.wireId(), level.dimension().identifier());
         return live;
     }
 
@@ -145,7 +138,10 @@ public final class SkyLiveSession {
             for (var c : city.cells()) level.getChunkAt(c.pos());
             cellsPerTick = Math.max(MIN_CELLS_PER_TICK, Math.ceilDiv(city.cells().size(), 96));
         }
-        if (strong) awakening = new SkyAwakening(level, root, session, cherry, northFirst);
+        if (strong) {
+            awakening = new SkyAwakening(level, root, session, cherry, northFirst);
+            awakening.loadChunks();
+        }
         gm.announceRealmfall(Component.translatable(strong ? "realmfall.sky.live_omen_strong" : "realmfall.sky.live_omen"));
     }
 
@@ -330,6 +326,7 @@ public final class SkyLiveSession {
             SkyAwakening extra = manifest.strong()
                     ? new SkyAwakening(level, root, manifest.match(), manifest.cherry(), manifest.northFirst()) : null;
             if (extra != null && Files.isRegularFile(root.resolve("sky-awakening.json"))) {
+                extra.loadChunks();
                 allClean &= extra.restore();
             }
             if (manifest.cherry()) {

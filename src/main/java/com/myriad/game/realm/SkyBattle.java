@@ -474,7 +474,7 @@ public final class SkyBattle {
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
                     && last.carrier()==(id.equals(state.owner()) && state.phase()==Phase.HELD)
-                    && last.carrierId()==carrierId && last.awakening()==awakenPacked
+                    && last.carrierId()==carrierId && SkyAwakeningState.sameDiscrete(last.awakening(),awakenPacked)
                     && !beam && (strike==null || !strike.active())) continue;
             var frame=new SkyBattlePayload(session,tick,state.phase(),state.rings().get(0),state.rings().get(1),
                     state.rings().get(2),state.health(),action,id.equals(state.channel())?state.progress():0,

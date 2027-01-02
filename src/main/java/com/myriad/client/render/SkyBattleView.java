@@ -1,7 +1,10 @@
 package com.myriad.client.render;
 
 import com.myriad.MyriadClient;
+import com.myriad.client.LobbyClient;
+import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.game.realm.SkyAwakening;
+import com.myriad.game.realm.SkyAwakeningState;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGravity;
 import com.myriad.game.realm.SkyShuttle;
@@ -19,6 +22,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
 
@@ -375,10 +380,11 @@ public final class SkyBattleView {
             int left=Math.max(1,com.myriad.game.realm.SkyTowerDefense.LOCK_TICKS-f.antiAir());
             line=line.copy().append("   ").append(text("anti_air",left));
         }
-        if (SkyAwakening.unpackEnabled(f.awakening())) {
-            var shiftPhase=SkyAwakening.unpackShiftPhase(f.awakening());
-            var statueState=SkyAwakening.unpackStatueState(f.awakening());
-            int shiftCd=Math.max(1,SkyAwakening.unpackShiftCountdown(f.awakening())-age());
+        var awaken=SkyAwakeningState.unpack(f.awakening());
+        if (awaken.enabled()) {
+            var shiftPhase=awaken.shiftPhase();
+            var statueState=awaken.statueState();
+            int shiftCd=Math.max(1,awaken.shiftCountdown()-age());
             if (shiftPhase==SkyAwakening.ShiftPhase.WARNING) {
                 danger=true;
                 line=line.copy().append("   ").append(text("awakening_shift",Math.ceilDiv(shiftCd,20)));
@@ -387,10 +393,10 @@ public final class SkyBattleView {
                 line=line.copy().append("   ").append(text("awakening_evac",Math.ceilDiv(shiftCd,20)));
             } else if (statueState==SkyAwakening.StatueState.JUDGEMENT_WARN) {
                 danger=true;
-                int sLeft=Math.max(1,SkyAwakening.unpackStatueTicks(f.awakening())-age());
+                int sLeft=Math.max(1,awaken.statueTicks()-age());
                 line=line.copy().append("   ").append(text("statue_warn",sLeft));
             }
-            if (SkyAwakening.unpackShuttleHeld(f.awakening()) && shiftPhase!=SkyAwakening.ShiftPhase.EVACUATING) {
+            if (awaken.shuttleHeld() && shiftPhase!=SkyAwakening.ShiftPhase.EVACUATING) {
                 line=line.copy().append("   ").append(text("shuttle_hold"));
             }
         }
@@ -582,13 +588,13 @@ public final class SkyBattleView {
                 marker.band(1.2,.09,0,spin*.5,48,TEAL);
                 marker.band(1.48,.05,0,-spin*.5,48,GOLD);
             }
-            // Awakened Sky City: dynamic island rearrangement previews, conduit beacon & Giant Statue judgement telegraphs.
-            if (SkyAwakening.unpackEnabled(f.awakening())) {
-                int packed=f.awakening();
-                boolean north=SkyAwakening.unpackNorth(packed);
-                var shiftPhase=SkyAwakening.unpackShiftPhase(packed);
-                var statueState=SkyAwakening.unpackStatueState(packed);
-                boolean calmed=SkyAwakening.unpackCalmed(packed);
+            // Awakened Sky City: dynamic island rearrangement previews, shuttle stop changes, conduit & statue telegraphs.
+            var awaken=SkyAwakeningState.unpack(f.awakening());
+            if (awaken.enabled()) {
+                boolean north=awaken.northOpen();
+                var shiftPhase=awaken.shiftPhase();
+                var statueState=awaken.statueState();
+                boolean calmed=awaken.calmed();
                 var currentPrev=SkyAwakening.preview(f.cherry(),north);
                 // Active conduit resonance crystal & wind beacons
                 var conduitP=currentPrev.conduit().subtract(camera);
@@ -618,7 +624,7 @@ public final class SkyBattleView {
                         wp.band(1.42,.04,0,-spin*.6,36,0xffc694ff);
                     }
                 }
-                // Incoming target island footprints & bridge link connection preview before moving!
+                // Incoming target island footprints, bridge link connections & shuttle stop previews before moving!
                 if (shiftPhase!=SkyAwakening.ShiftPhase.STABLE) {
                     var nextPrev=SkyAwakening.preview(f.cherry(),!north);
                     for (var isl : nextPrev.islands()) {
@@ -639,6 +645,13 @@ public final class SkyBattleView {
                             new SkyView.Halo(pose,buf,pt.add(0,.12,0)).band(.48,.055,0,spin,20,step%2==0?TEAL:GOLD);
                         }
                     }
+                    for (var stop : nextPrev.stops()) {
+                        var sp=stop.subtract(camera);
+                        if (sp.lengthSqr()>112*112) continue;
+                        var dock=new SkyView.Halo(pose,buf,sp.add(0,.14,0));
+                        dock.band(1.75,.095,0,spin*.6,40,GOLD);
+                        dock.band(2.15,.045,0,-spin*.6,40,TEAL);
+                    }
                 }
                 // Awakened Giant Statue Dorsal Aura & Judgement Sweep Telegraph Circles
                 var activeAnchor=SkyAwakening.statueAnchor(f.cherry(),north).subtract(camera);
@@ -650,9 +663,10 @@ public final class SkyBattleView {
                     aura.band(3.2,.08,-.20,-spin*.8,36,GOLD);
                 }
                 if (statueState==SkyAwakening.StatueState.JUDGEMENT_WARN) {
-                    int ticksLeft=Math.max(0,SkyAwakening.unpackStatueTicks(packed)-age());
-                    double fill=reduced ? 0.65 : Math.clamp(1.0-ticksLeft/(double)SkyAwakening.STATUE_WARN,0.12,1.0);
-                    for (var zone : SkyAwakening.strikeZones(f.cherry(),north,SkyAwakening.unpackStatuePattern(packed))) {
+                    int ticksLeft=Math.max(0,awaken.statueTicks()-age());
+                    double rawFill=Math.clamp(1.0-ticksLeft/(double)SkyAwakening.STATUE_WARN,0.12,1.0);
+                    double fill=reduced ? Math.ceil(rawFill*4.0)/4.0 : rawFill;
+                    for (var zone : SkyAwakening.strikeZones(f.cherry(),north,awaken.statuePattern())) {
                         var zp=zone.subtract(camera);
                         if (zp.lengthSqr()>96*96) continue;
                         var dangerRing=new SkyView.Halo(pose,buf,zp.add(0,.10,0));
@@ -767,5 +781,45 @@ public final class SkyBattleView {
                 }
             }
         });
+    }
+
+    /** Client-side ambient & warning particles for Awakened Sky City, respecting reducedMotion & quality settings. */
+    public static void tickClient(Minecraft client) {
+        if (client.level == null || client.isPaused()) return;
+        if (LobbyClient.reducedMotion() || Option.FLASH_LIMIT.on() || Option.EFFECTS.value() == 0) return;
+        var f = current();
+        if (f == null || client.level.getGameTime() % 10 != 0) return;
+        var awaken = SkyAwakeningState.unpack(f.awakening());
+        if (!awaken.enabled()) return;
+        var rng = client.level.getRandom();
+        var activePrev = SkyAwakening.preview(f.cherry(), awaken.northOpen());
+        ParticleOptions islandPt = awaken.shiftPhase() == SkyAwakening.ShiftPhase.EVACUATING ? ParticleTypes.FLAME
+                : awaken.shiftPhase() == SkyAwakening.ShiftPhase.WARNING ? ParticleTypes.WAX_ON : ParticleTypes.END_ROD;
+        for (var isl : activePrev.islands()) {
+            spawnSpread(client.level, islandPt, isl.center().add(0, 0.25, 0), 4, 0.7, 0.15, rng);
+        }
+        if (awaken.shiftPhase() != SkyAwakening.ShiftPhase.STABLE) {
+            var nextPrev = SkyAwakening.preview(f.cherry(), !awaken.northOpen());
+            for (var isl : nextPrev.islands()) {
+                spawnSpread(client.level, ParticleTypes.WAX_ON, isl.center().add(0, 0.3, 0), 3, 0.9, 0.15, rng);
+            }
+        }
+        ParticleOptions conduitPt = awaken.calmed() ? ParticleTypes.HAPPY_VILLAGER : ParticleTypes.ENCHANT;
+        spawnSpread(client.level, conduitPt, activePrev.conduit().add(0, 0.9, 0), 4, 0.45, 0.4, rng);
+        if (awaken.statueState() == SkyAwakening.StatueState.JUDGEMENT_WARN) {
+            for (var zone : SkyAwakening.strikeZones(f.cherry(), awaken.northOpen(), awaken.statuePattern())) {
+                spawnSpread(client.level, ParticleTypes.FLAME, zone.add(0, 0.2, 0), 6, 1.3, 0.1, rng);
+            }
+        }
+    }
+
+    private static void spawnSpread(ClientLevel level, ParticleOptions type, Vec3 at, int count,
+                                    double spreadXZ, double spreadY, net.minecraft.util.RandomSource rng) {
+        for (int i = 0; i < count; i++) {
+            double x = at.x + (rng.nextDouble() - 0.5) * 2.0 * spreadXZ;
+            double y = at.y + (rng.nextDouble() - 0.5) * 2.0 * spreadY;
+            double z = at.z + (rng.nextDouble() - 0.5) * 2.0 * spreadXZ;
+            level.addParticle(type, x, y, z, 0, 0.02, 0);
+        }
     }
 }

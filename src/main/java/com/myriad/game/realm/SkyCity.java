@@ -233,7 +233,7 @@ public final class SkyCity {
                 case 104,109 -> COPPER_GOLD;
                 case 110 -> CARVED;
                 case 112 -> GOLD_LIGHT;
-                case 113 -> TEAL_CAP;
+                case 113 -> TEAL;
                 default -> RIB;
             });
             b.at(x,114,z,SPIRE);

@@ -225,6 +225,18 @@ public final class RealmWireChecks {
                 && com.myriad.game.realm.SkyAwakening.unpackStatuePattern(awakenPacked)==2
                 && com.myriad.game.realm.SkyAwakening.unpackShuttleHeld(awakenPacked),
                 "awakening state bit-packing and round-trip");
+        int awakenDrifted=new com.myriad.game.realm.SkyAwakeningState(true,true,
+                com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING,119,
+                com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN,44,2,true,false).pack();
+        int awakenChanged=new com.myriad.game.realm.SkyAwakeningState(true,true,
+                com.myriad.game.realm.SkyAwakening.ShiftPhase.EVACUATING,60,
+                com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN,44,2,true,false).pack();
+        check(com.myriad.game.realm.SkyAwakeningState.sameDiscrete(awakenPacked,awakenDrifted)
+                && !com.myriad.game.realm.SkyAwakeningState.sameDiscrete(awakenPacked,awakenChanged),
+                "discrete awakening mask preserves 5Hz throttle across countdown ticks");
+        check(!com.myriad.game.realm.SkyAwakening.preview(false,true).stops().isEmpty()
+                && !com.myriad.game.realm.SkyAwakening.preview(true,false).stops().isEmpty(),
+                "awakening formation preview publishes shuttle stop changes");
         var awakenedMap=RealmProjection.of(awakened,null,a.transit());
         check(awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.ENTRY)
                 && awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.DANGER)
