@@ -143,7 +143,9 @@ public final class ArchiveDiagramChecks {
                 var expectedTerms = locale.equals("zh_cn") ? List.of("灵契") : List.of("dew", "shield");
                 h.assertTrue(com.myriad.client.hud.TermHints.matchedTerms(nameAndMechanic, fullNames).equals(expectedTerms),
                         "Complete names do not hide real mechanics in " + locale);
-                for (String key : List.of("archive.myriad.hoverDamage", "myriad.archive.welcome", "myriad.archive.focus"))
+                for (String key : List.of("archive.myriad.hoverDamage", "myriad.archive.welcome", "myriad.archive.focus",
+                        "archive.myriad.storyAll", "archive.myriad.storyOrigin", "archive.myriad.storyWeapon",
+                        "archive.myriad.storyBio", "archive.myriad.storyCraft", "archive.myriad.storyAnecdote"))
                     h.assertTrue(entries.has(key), "Hover section localization " + locale + " " + key);
                 for (String axis : HeroCatalog.AXES)
                     h.assertTrue(!entries.get("myriad.archive."+axis).getAsString().isBlank(), "Named axis " + locale + axis);
@@ -159,6 +161,11 @@ public final class ArchiveDiagramChecks {
                             && info.aliases().contains(role.getId()),"Cross-language hero aliases "+role);
                     h.assertTrue(entries.has("myriad.archive.entry."+role.getId()) && entries.has("myriad.archive.timing."+role.getId())
                             && entries.has("hero.guide."+role.getId()),"All three guide layers "+role);
+                    for (String suffix : List.of("", ".origin", ".weapon", ".quote", ".craft", ".anecdote")) {
+                        String storyKey = "archive.myriad.story." + role.getId() + suffix;
+                        h.assertTrue(entries.has(storyKey) && !entries.get(storyKey).getAsString().isBlank(),
+                                "Complete story archive " + locale + " " + storyKey);
+                    }
                     for(int axis=0;axis<6;axis++)h.assertTrue(info.band(axis)>=1 && info.band(axis)<=3
                             && FirstGroupSkills.node(role.getId(),info.source(axis))!=null,"Six sourced axes "+role);
                     for (var a : FirstGroupSkills.candidates(role.getId())) {
