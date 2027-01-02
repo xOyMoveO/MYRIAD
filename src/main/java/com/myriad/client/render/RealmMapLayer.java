@@ -12,12 +12,17 @@ import com.myriad.network.payload.SkyBattlePayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
 /** Add public links and objective markers. Enemy contacts remain exclusively in MapKnowledge. */
 public final class RealmMapLayer {
     private RealmMapLayer() {}
     private static final int GOLD=0xffffd580, TEAL=0xff78f3ea, DANGER=0xffff7450;
+    private static final Identifier SKY_PLATFORM = Identifier.fromNamespaceAndPath("myriad", "minimap/event_sky_platform");
+    private static final Identifier SKY_ENTRY = Identifier.fromNamespaceAndPath("myriad", "minimap/event_sky_entry");
+    private static final Identifier SKY_DANGER = Identifier.fromNamespaceAndPath("myriad", "minimap/event_sky_danger");
+    private static final Identifier SKY_BLOCKED = Identifier.fromNamespaceAndPath("myriad", "minimap/event_sky_blocked");
     private static RealmProjection map;
     private static Floor override;
     private static long generation;
@@ -110,6 +115,13 @@ public final class RealmMapLayer {
             var p=pixel(area,layout,pin.point());
             if (p==null) continue;
             int x=p.x(),y=p.y(),r=expanded?3:2;
+            Identifier icon = switch (pin.mark()) {
+                case BLOCKED -> SKY_BLOCKED;
+                case DANGER -> SKY_DANGER;
+                case ENTRY, HINT -> SKY_ENTRY;
+                default -> SKY_PLATFORM;
+            };
+            if (MinimapOverlay.sprite(gui, icon, x, y, expanded ? 11 : 9, 0xFFFFFFFF)) continue;
             int tint=switch (pin.mark()) {
                 case DANGER,BLOCKED -> DANGER;
                 case ENTRY,HINT -> TEAL;
