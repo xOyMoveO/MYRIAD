@@ -320,7 +320,8 @@ public final class SkyPilot {
             double d = Math.abs(feet.x - p.x);
             if (d < best) { best = d; bestPad = p; }
         }
-        if (bestPad == null) return false;
+        // The upper stair runs alongside the terraces. Only steer off an actual 5x5 pad or its neck.
+        if (bestPad == null || best > 2.5 || Math.abs(feet.z - .5) > 7.5) return false;
         // Step 1: move laterally inside the terrace to line up with the open doorway center (x=bestPad.x).
         if (Math.abs(feet.x - bestPad.x) > 0.55) {
             double safeZ = southTerrace ? Math.min(feet.z, -2.6) : Math.max(feet.z, 3.6);
