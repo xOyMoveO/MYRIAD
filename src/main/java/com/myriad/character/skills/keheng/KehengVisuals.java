@@ -36,7 +36,22 @@ public final class KehengVisuals {
         AbilityVisuals.broadcast(c.player,packet,viewer->VisionSystem.canSee(viewer,target));
     }
     static void cut(AbilityRuntime.Cast c,LivingEntity target,Vec3 from,int i,boolean echo){
-        contact(c,target,from,(echo?ECHO_CUT:CUT)+i,i==5?8:5);
+        int stage = (echo ? ECHO_CUT : CUT) + i;
+        var center = target.getBoundingBox().getCenter();
+        var launch = from.add(0, -.55, 0);
+        if (i == 5) {
+            // Freeze the victim's front at impact, even if Keheng blinked behind them.
+            launch = center.add(Vec3.directionFromRotation(0, target.getYRot()).scale(1.95));
+        } else if (i > 0) {
+            var radial = launch.subtract(center).multiply(1, 0, 1);
+            if (radial.lengthSqr() < 1e-6) radial = AbilityMeshBuilder.Z;
+            double turn = Math.toRadians(i * 144 * (echo ? -1 : 1));
+            launch = center.add(radial.normalize().yRot((float) turn).scale(1.95))
+                    .add(0, i % 2 == 0 ? .08 : .44, 0);
+        }
+        var phantom = recipe(c, TRAIL, launch, center, 2.2, stage, i == 5 ? 7 : 3, -1, 0);
+        AbilityVisuals.broadcast(c.player, phantom, viewer -> VisionSystem.canSee(viewer, target));
+        contact(c,target,launch,stage,i==5?8:5);
         KehengAudio.playAt(c.player.level(),target.getBoundingBox().getCenter(),i==5?"pierce":"hit",echo?.12f:.26f,i==5?.85f:1.1f+i*.09f);
     }
     public static void rift(AbilityRuntime.Cast c,Vec3 a,Vec3 b,int life,boolean active){

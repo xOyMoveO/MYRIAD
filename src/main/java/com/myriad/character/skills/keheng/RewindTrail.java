@@ -48,14 +48,20 @@ final class RewindTrail {
     }
 
     private static void draw(Cast c, List<Vec3> points, boolean preview) {
-        if (c.player instanceof com.myriad.game.ai.AiHeroPlayer) return;
         for (int i = 1; i < points.size(); i++) {
             var a = points.get(i - 1);
             var b = points.get(i);
-            if (a.distanceToSqr(b) > MAX_SEGMENT_SQ || preview && a.distanceToSqr(b) < 1e-6) continue;
-            AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, a.add(0, .18, 0), b.add(0, .18, 0),
-                    TRAIL_RADIUS, preview ? KehengVfx.REWIND_PREVIEW : KehengVfx.REWIND_STRIKE,
-                    preview ? 7 : 20, true);
+            double lengthSq = a.distanceToSqr(b);
+            if (lengthSq > MAX_SEGMENT_SQ || lengthSq < 1e-6 && (preview || points.size() > 2)) continue;
+            var from = a.add(0, .18, 0);
+            var to = b.add(0, .18, 0);
+            if (preview) {
+                AbilityVisuals.emit(c, AbilityVfxGeometry.TRAIL, from, to, TRAIL_RADIUS, KehengVfx.REWIND_PREVIEW, 5, true);
+            } else {
+                // The caster vanishes during the return. Gate the warning by the path itself.
+                KehengVisuals.send(c, KehengVisuals.recipe(c, AbilityVfxGeometry.TRAIL, from, to,
+                        TRAIL_RADIUS, KehengVfx.REWIND_STRIKE, 20, -1, 0));
+            }
         }
     }
 
@@ -82,7 +88,9 @@ final class RewindTrail {
             double trim = Math.min(.5, .45 * Math.min(before.length(), after.length()));
             var a = corner.add(before.normalize().scale(trim));
             var b = corner.add(after.normalize().scale(trim));
-            int steps = cosine < -.85 ? 2 : 4;
+            // Spend more samples on broad corners, keeping dense histories below the particle cap.
+            int steps = Math.min(Math.clamp(180 / turns.size(), 2, 8),
+                    Math.clamp((int) Math.ceil(trim * Math.sqrt(2 + 2 * cosine) * 10), 2, 8));
             for (int j = 0; j <= steps; j++) {
                 double t = (double) j / steps;
                 path.add(a.lerp(corner, t).lerp(corner.lerp(b, t), t));

@@ -89,8 +89,8 @@ final class AiKehengPolicy extends AiHeroPolicy {
                 &&KehengState.charges(p)>0&&(group||remaining>.28*foe.lastKnownMaxHp))
             return cast(3).move(MoveInput.NONE);
         if(c.ready(0)&&range<=6.95)return shot(0,0);
-        if(c.ready(2)&&c.majorB()&&range<9.8)
-            return aim(2,within(c,impact(c,8),9.75));
+        if(c.ready(2)&&c.majorB()&&range<FollowingSecondSkill.RANGE-.2)
+            return aim(2,within(c,impact(c,8),FollowingSecondSkill.RANGE-.25));
         if(c.ready(2)&&!c.majorB()&&range<=5.35)return shot(2,0);
         if(c.ready(1)&&!self.rooted()&&range>5.3&&range<=6.0&&KehengState.charges(p)==2
                 &&c.commit()&&c.safe(foe.lastKnownPos))return shot(1,0).move(MoveInput.NONE);

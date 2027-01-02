@@ -2,6 +2,7 @@ package com.myriad.client.particle;
 
 import com.myriad.character.ability.AbilityVisualLifetime;
 import com.myriad.character.ability.AbilityVfxGeometry;
+import com.myriad.character.skills.keheng.KehengVfx;
 import com.myriad.character.skills.qinuo.OrbitPose;
 import com.myriad.character.ability.FrostHerbLayers;
 import com.myriad.character.skills.qingluo.HerbVfxGeometry;
@@ -51,7 +52,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if(p.theme()==0)return com.myriad.character.skills.yingxiao.NightVfxGeometry.bounds(p);
         if(p.theme()==1)return com.myriad.character.skills.tianxing.ThunderVfxGeometry.bounds(p);
         if(p.theme()==2)return com.myriad.character.skills.fenjue.vfx.FlameVfxGeometry.bounds(p);
-        if(p.theme()==11)return com.myriad.character.skills.keheng.KehengVfx.bounds(p);
+        if(p.theme()==11)return KehengVfx.bounds(p);
         if(p.theme()==16&&p.kind()==AbilityVfxGeometry.PILLAR&&p.angle()>0)
             return new AABB(p.from(),p.to()).inflate(Math.max(p.radius()*2.2,3.6));
         return com.myriad.character.skills.lingyuan.HeavenSwordVfx.owns(p)
@@ -78,7 +79,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 ||com.myriad.character.skills.yike.YikeVfxGeometry.movingBody(recipe))
                 ||recipe.theme()==16&&(recipe.kind()==AbilityVfxGeometry.TRAIL
                     ||recipe.kind()==AbilityVfxGeometry.PILLAR&&recipe.angle()>0);
-        age=movingBody || (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && OperaGeometry.ropeSegment(recipe))
+        age=movingBody || KehengVfx.phantom(recipe) || (recipe.theme()==AbilityVfxPayload.HUZUO_THEME && OperaGeometry.ropeSegment(recipe))
                 ? 0 : (int)Math.clamp(level.getGameTime()-recipe.started(),0,lifetime);
         hasPhysics=false;gravity=0;xd=yd=zd=0;
         setBoundingBox(com.myriad.character.skills.fenjue.vfx.FlameStepVfx.sides(recipe)&&anchor!=null
@@ -94,6 +95,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
     public static boolean independentPosition(AbilityVfxPayload p) {
         if (p.anchor() >= 0) return false;
         return p.theme() == 12 || com.myriad.character.skills.rivet.RivetVfx.stationary(p)
+                || !p.personal() && KehengVfx.rewindRibbon(p)
                 || com.myriad.character.skills.xuanchen.InkVfxGeometry.stationaryWorld(p)
                 || OrbitPose.independent(p)
                 || p.theme() == 16 && (p.kind() == AbilityVfxGeometry.SEAL || p.kind() == AbilityVfxGeometry.PILLAR
@@ -271,7 +273,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             com.myriad.client.hud.CombatHudOverlay.wound(p.anchor(),p.variant()+1,p.started()+p.life());
         if(p.theme()==10&&p.owner()==mc.player.getId()&&p.radius()>.3f&&p.angle()==com.myriad.character.skills.shuo.ShuoSkillVfx.CONTACT)
             com.myriad.client.firstperson.blade.ShuoView.contact(p.started());
-        if(p.theme()==11&&p.owner()==mc.player.getId()&&p.kind()==AbilityVfxGeometry.BURST&&p.angle()==com.myriad.character.skills.keheng.KehengVfx.BASIC)
+        if(p.theme()==11&&p.owner()==mc.player.getId()&&p.kind()==AbilityVfxGeometry.BURST&&p.angle()==KehengVfx.BASIC)
             com.myriad.client.firstperson.ranged.KehengView.contact(p.started());
         com.myriad.client.firstperson.blade.ShuoHeldLight.receive(p);
         if(p.theme()==12&&(p.angle()==com.myriad.character.skills.yike.YikeVfx.MUZZLE
@@ -299,7 +301,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             var wake=com.myriad.character.skills.tianxing.ThunderVfxGeometry.wakeForFlight(p);
             if(wake!=null&&!AbilityVisualLifetime.expired(wake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,wake));
-            var chronometricWake=com.myriad.character.skills.keheng.KehengVfx.wakeForFlight(p);
+            var chronometricWake=KehengVfx.wakeForFlight(p);
             if(chronometricWake!=null&&!AbilityVisualLifetime.expired(chronometricWake,mc.level.getGameTime()))
                 mc.particleEngine.add(new AbilityMeshParticle(mc.level,chronometricWake));
             var rainbowWake=com.myriad.character.skills.yike.YikeVfxGeometry.wakeForFlight(p);
@@ -340,7 +342,8 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             setBoundingBox(visualBounds(recipe)
                     .move(anchor.position().subtract(anchorOrigin)));}
         if(age++>=lifetime||!ClientDataHolder.modEnabled()
-                ||!OrbitPose.independent(recipe) && !com.myriad.character.skills.rivet.RivetVfx.survivesOwner(
+                ||!OrbitPose.independent(recipe) && !(owner == null && KehengVfx.rewindRibbon(recipe) && !recipe.personal())
+                && !com.myriad.character.skills.rivet.RivetVfx.survivesOwner(
                         recipe,owner!=null,owner!=null&&owner.isAlive()))remove();
     }
     @Override public void extract(QuadParticleRenderState state,Camera camera,float partial) {
@@ -410,7 +413,7 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         if (com.myriad.character.skills.fenjue.vfx.FlameRouteVfx.owns(recipe))
             reduced |= mesh.remaining() < 192 || com.myriad.client.state.ClientPreferences.Option.EFFECTS.value() <= 1;
         boolean thunderModel=com.myriad.character.skills.tianxing.ThunderVfxGeometry.usesProjectileModel(recipe);
-        boolean rosterModel=com.myriad.character.skills.keheng.KehengVfx.usesProjectileModel(recipe)
+        boolean rosterModel=KehengVfx.usesProjectileModel(recipe)
                 ||com.myriad.character.skills.yike.YikeVfxGeometry.prismModel(recipe)
                 ||(recipe.theme()==12||recipe.theme()==14)&&recipe.kind()==AbilityVfxGeometry.FLIGHT
                 ||(recipe.theme()==4||FrostHerbLayers.owns(recipe))&&recipe.kind()==AbilityVfxGeometry.FLIGHT
@@ -427,9 +430,9 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
         }
         float near=recipe.kind()==AbilityVfxGeometry.RETICLE||recipe.kind()==AbilityVfxGeometry.INVALID?1:
                 (float)Math.clamp(distance/.9,.42,1);
-        if (recipe.theme() == com.myriad.character.skills.keheng.KehengVfx.THEME) {
+        if (recipe.theme() == KehengVfx.THEME) {
             reduced |= com.myriad.client.state.ClientPreferences.Option.EFFECTS.value()<=1 || mesh.remaining()<192;
-            near *= com.myriad.character.skills.keheng.KehengVfx.cameraOpacity(displayed, camera.position());
+            near *= KehengVfx.cameraOpacity(displayed, camera.position());
             if (near <= 0) return;
         }
         if (SwordVfxGeometry.planted(recipe)) {
@@ -631,10 +634,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
             }
             if(incoming.recipe.theme()==11||incoming.recipe.theme()==12){
                 if(particles.stream().anyMatch(old->incoming.recipe.theme()==11
-                        ?com.myriad.character.skills.keheng.KehengVfx.obsolete(incoming.recipe,old.recipe)
+                        ?KehengVfx.obsolete(incoming.recipe,old.recipe)
                         :com.myriad.character.skills.yike.YikeVfxGeometry.obsolete(incoming.recipe,old.recipe)))return false;
                 particles.removeIf(old->{boolean replace=incoming.recipe.theme()==11
-                        ?com.myriad.character.skills.keheng.KehengVfx.replaces(incoming.recipe,old.recipe)
+                        ?KehengVfx.replaces(incoming.recipe,old.recipe)
                         :com.myriad.character.skills.yike.YikeVfxGeometry.replaces(incoming.recipe,old.recipe);
                     if(replace)old.remove();return replace;});
             }
@@ -718,7 +721,10 @@ public final class AbilityMeshParticle extends SingleQuadParticle {
                 particles.removeIf(old->{
                     boolean boneRipple = incoming.recipe.theme()==16 && incoming.recipe.variant()==0
                             && incoming.recipe.kind()==AbilityVfxGeometry.SEAL;
-                    boolean same=old.recipe.personal()&&!AbilityVisualLifetime.selecting(old.recipe)&&old.recipe.owner()==incoming.recipe.owner()
+                    // KehengVfx already replaces a whole path by timestamp. Neither another
+                    // segment nor the landing silhouette may collapse it to one particle.
+                    boolean same=old.recipe.personal()&&!KehengVfx.rewindRibbon(old.recipe)
+                        &&!AbilityVisualLifetime.selecting(old.recipe)&&old.recipe.owner()==incoming.recipe.owner()
                         &&old.recipe.variant()==incoming.recipe.variant()
                         &&(!boneRipple || old.recipe.instance()==incoming.recipe.instance())
                         &&(old.recipe.kind()==incoming.recipe.kind()

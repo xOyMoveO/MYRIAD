@@ -163,7 +163,16 @@ final class KehengVfxCapture {
             captureThirdPerson(client, HOME.add(1.25, 1.62, .7), chest, "tp-ea-low", completed, frames);
             client.runOnClient(mc -> mc.options.particles().set(originalParticles));
 
-            client.waitTicks(64);
+            // Keep two turns and the landing silhouette in the same preview.
+            client.waitTicks(42);
+            for (var waypoint : List.of(HOME.add(-3, 0, 1), HOME.add(-3, 0, 6), HOME.add(2, 0, 6))) {
+                server.runOnServer(s -> s.getPlayerList().getPlayers().getFirst().connection
+                        .teleport(waypoint.x, waypoint.y, waypoint.z, 155, 20));
+                client.waitTicks(8);
+            }
+            var rewindCamera = HOME.add(6.5, 6.5, -3);
+            var rewindCenter = HOME.add(0, .5, 3);
+            captureThirdPerson(client, rewindCamera, rewindCenter, "tp-ra-preview", completed, frames);
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();
                 var data=PlayerDataProvider.get(p);
@@ -175,10 +184,10 @@ final class KehengVfxCapture {
                 if(data.getCooldown("keheng_yimiao")==0)throw new AssertionError("Rewind rejected");
             });
             client.waitTicks(3);
-            captureThirdPerson(client, HOME.add(6.5, 5.2, -3.0), HOME.add(0, 1.0, 5.0), "tp-ra-return", completed, frames);
+            captureThirdPerson(client, rewindCamera, rewindCenter, "tp-ra-return", completed, frames);
 
             client.waitTicks(10);
-            captureThirdPerson(client, HOME.add(7.5, 6.2, -4.0), HOME.add(0, 1.6, 5.0), "tp-ra-restored", completed, frames);
+            captureThirdPerson(client, rewindCamera, rewindCenter, "tp-ra-restored", completed, frames);
 
             // Switch to P-B + E-B + R-B build and capture rifts and independent time.
             server.runOnServer(s -> {
@@ -199,8 +208,16 @@ final class KehengVfxCapture {
                 AbilityRuntime.confirm(p);
                 if(data.getCooldown("keheng_suixing")==0)throw new AssertionError("Rifts rejected");
             });
-            client.waitTicks(9);
-            captureThirdPerson(client, HOME.add(4.5, 3.6, -2.5), HOME.add(0, 0.8, 0.5), "tp-eb-rifts", completed, frames);
+            var riftEye = HOME.add(5.5, 3.6, -2.5);
+            var riftCenter = HOME.add(0, .8, 3.8);
+            client.waitTicks(6);
+            captureThirdPerson(client, riftEye, riftCenter, "tp-eb-warning", completed, frames);
+            client.waitTicks(4);
+            captureThirdPerson(client, riftEye, riftCenter, "tp-eb-rifts", completed, frames);
+            client.waitTicks(4);
+            captureThirdPerson(client, riftEye, riftCenter, "tp-eb-cross", completed, frames);
+            client.waitTicks(4);
+            captureThirdPerson(client, riftEye, riftCenter, "tp-eb-last", completed, frames);
 
             server.runOnServer(s -> {
                 ServerPlayer p = s.getPlayerList().getPlayers().getFirst();

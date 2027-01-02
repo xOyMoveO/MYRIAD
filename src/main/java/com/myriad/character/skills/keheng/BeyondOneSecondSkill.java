@@ -33,7 +33,7 @@ public final class BeyondOneSecondSkill extends KehengSkill {
             var at = landing(p);
             if (at != null) {
                 var c = AbilityRuntime.context(p, FirstGroupSkills.node("keheng", 6));
-                if (now % 4 == 0) RewindTrail.preview(c, s.history, at);
+                RewindTrail.preview(c, s.history, at);
                 if (p.position().distanceToSqr(at) > 16) {
                     var heading=Vec3.directionFromRotation(0,s.history.getFirst().yaw);
                     AbilityVisuals.emit(c,AbilityVfxGeometry.TRAIL,at,at.add(heading),2.2,
