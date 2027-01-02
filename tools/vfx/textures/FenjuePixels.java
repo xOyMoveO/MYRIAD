@@ -160,18 +160,16 @@ public final class FenjuePixels {
         for(int row=0;row<NAMES.length;row++){
             String name=NAMES[row];
             int grid=name.startsWith("ground")||name.equals("crisp_slash")?64:32;
-            int size=grid*8;
-            var atlas=new BufferedImage(size*4,size*2,BufferedImage.TYPE_INT_ARGB);
+            var atlas=new BufferedImage(grid*4,grid*2,BufferedImage.TYPE_INT_ARGB);
             for(int f=0;f<8;f++){
                 for(int y=0;y<grid;y++) for(int x=0;x<grid;x++){
                     int margin=grid==32?3:4;
                     if(x<margin||y<margin||x>=grid-margin||y>=grid-margin) continue;
                     int ink=INK[pixel(name,x,y,f)];
-                    for(int dy=0;dy<8;dy++) for(int dx=0;dx<8;dx++)
-                        atlas.setRGB(f%4*size+x*8+dx,f/4*size+y*8+dy,ink);
+                    atlas.setRGB(f%4*grid+x,f/4*grid+y,ink);
                 }
                 for(int y=0;y<96;y++)for(int x=0;x<96;x++){
-                    int ink=atlas.getRGB(f%4*size+x*size/96,f/4*size+y*size/96);
+                    int ink=atlas.getRGB(f%4*grid+x*grid/96,f/4*grid+y*grid/96);
                     review.setRGB(f*96+x,row*96+y,ink==0?((row+f)%2==0?0x22272d:0x30383e):ink);
                 }
             }

@@ -6,12 +6,13 @@ edge, raised bevel and spine. The remaining faces are packed by physical size.
 from collections import defaultdict
 from io import BytesIO
 from itertools import count
-from math import atan2, cos, degrees, hypot, pi, sin
+from math import atan2, ceil, cos, degrees, floor, hypot, pi, sin
 from random import Random
 import sys
 from uuid import uuid5, NAMESPACE_URL
 
 from PIL import Image, ImageDraw
+from atlas_pack import maxrects_pack
 from build_qinuo import ROOT, ASSET, write, render
 import generate_bbmodel as compiler
 
@@ -236,40 +237,86 @@ def steel(style,atlas):
 
 
 def unwrap(style,parts):
-    # Fixed texel density across fittings and all six faces, with margins for mipmaps.
-    atlas=Image.new("RGB",(1024,1024),"#1b1922")
-    steel(style,atlas)
+    # Fixed texel density across fittings and all six faces, packed into a tight 512x1024 POT atlas.
+    full_blade=Image.new("RGB",(384,900),"#1b1922")
+    steel(style,full_blade)
     wanted={}
+    blade_faces=[]
+    bxs,bys=[],[]
     for p in parts:
         for side,(i,j,view) in FACES.items():
             if p["group"]=="blade" and view=="flat":
                 x,y,_=p["pos"]
                 w,h,_=p["size"]
                 uv=[*blade_uv(x,y+h),*blade_uv(x+w,y)]
-                p["faces"][side]=dict(uv=[round(f,6) for f in uv])
+                bxs.extend((uv[0],uv[2])); bys.extend((uv[1],uv[3]))
+                blade_faces.append((p,side,uv))
             else:
                 density=29 if p["group"]=="blade" else 46
                 wanted[p["id"],side]=(p["material"],view,*[max(2,round(p["size"][k]*density)) for k in (i,j)])
-    x,y,rh=390,2,0
+    ox=max(0,floor(min(bxs))-4)
+    oy=max(0,floor(min(bys))-4)
+    bw=min(384,ceil(max(bxs))+4)-ox
+    bh=min(900,ceil(max(bys))+4)-oy
+    uniq=sorted(set(wanted.values()),key=lambda k:(-k[3],-k[2],k[:2]))
+    if style==0:
+        # Pack red_thread (reused directly by OPERA_STEEL VFX via VfxSheetLayers) as 1024x512 by splitting its
+        # 524px-tall blade UV into two <=270px bands side-by-side so no 1024px-tall sprite sits in particles atlas.
+        v_mid=(min(bys)+max(bys))/2
+        top_bf=[(p,s,uv) for p,s,uv in blade_faces if (uv[1]+uv[3])/2<v_mid]
+        bot_bf=[(p,s,uv) for p,s,uv in blade_faces if (uv[1]+uv[3])/2>=v_mid]
+        bands=[]
+        cur_x=0
+        for group in (top_bf,bot_bf):
+            gxs=[v for _,_,uv in group for v in (uv[0],uv[2])]
+            gys=[v for _,_,uv in group for v in (uv[1],uv[3])]
+            gox=max(0,floor(min(gxs))-4); goy=max(0,floor(min(gys))-4)
+            gbw=min(384,ceil(max(gxs))+4)-gox; gbh=min(900,ceil(max(gys))+4)-goy
+            bands.append((group,gox,goy,gbw,gbh,cur_x,0))
+            for p,side,uv in group:
+                p["faces"][side]=dict(uv=[round(cur_x+uv[0]-gox,6),round(uv[1]-goy,6),round(cur_x+uv[2]-gox,6),round(uv[3]-goy,6)])
+            cur_x+=gbw+4
+        reserved=tuple((dx,dy,gbw+2,gbh+2) for _,_,_,gbw,gbh,dx,dy in bands)
+        width,height,pad=1024,512,2
+        placed=maxrects_pack([(k,k[2]+2*pad,k[3]+2*pad) for k in uniq],width,height,reserved=reserved)
+        if placed is None:
+            pad=1
+            placed=maxrects_pack([(k,k[2]+2*pad,k[3]+2*pad) for k in uniq],width,height,reserved=reserved)
+        if placed is None:
+            raise RuntimeError("red_thread failed to pack into 1024x512")
+        atlas=Image.new("RGB",(width,height),"#1b1922")
+        for _,gox,goy,gbw,gbh,dx,dy in bands:
+            atlas.paste(full_blade.crop((gox,goy,gox+gbw,goy+gbh)),(dx,dy))
+    else:
+        for p,side,uv in blade_faces:
+            p["faces"][side]=dict(uv=[round(uv[0]-ox,6),round(uv[1]-oy,6),round(uv[2]-ox,6),round(uv[3]-oy,6)])
+        width,height=512,1024
+        pad=2
+        placed=maxrects_pack([(k,k[2]+2*pad,k[3]+2*pad) for k in uniq],width,height,reserved=((0,0,bw+2,bh+2),))
+        if placed is None:
+            pad=1
+            placed=maxrects_pack([(k,k[2]+2*pad,k[3]+2*pad) for k in uniq],width,height,reserved=((0,0,bw+2,bh+2),))
+        if placed is None:
+            width,height,pad=1024,1024,2
+            placed=maxrects_pack([(k,k[2]+2*pad,k[3]+2*pad) for k in uniq],width,height,reserved=((0,0,bw+2,bh+2),))
+        atlas=Image.new("RGB",(width,height),"#1b1922")
+        atlas.paste(full_blade.crop((ox,oy,ox+bw,oy+bh)),(0,0))
     boxes={}
-    for key in sorted(set(wanted.values()),key=lambda k:(-k[3],-k[2],k[:2])):
+    for key in uniq:
         material,view,w,h=key
-        if x+w+4>1024: x,y,rh=390,y+rh,0
-        if y+h+4>1024: raise ValueError(f"Atlas overflow at {key}")
+        x,y,_,_=placed[key]
         tile=tile_image(material,view,w,h)
-        # A two-texel extruded border avoids sampling an unrelated fitting.
-        for dx,dy in ((-2,-2),(-2,2),(2,-2),(2,2),(0,0)):
-            atlas.paste(tile,(x+2+dx,y+2+dy))
-        boxes[key]=[x+2,y+2,x+2+w,y+2+h]
-        rh=max(rh,h+4)
-        x+=w+4
+        # Extruded border avoids sampling an unrelated fitting.
+        for dx,dy in ((-pad,-pad),(-pad,pad),(pad,-pad),(pad,pad),(0,0)):
+            atlas.paste(tile,(x+pad+dx,y+pad+dy))
+        boxes[key]=[x+pad,y+pad,x+pad+w,y+pad+h]
     for p in parts:
         for side in FACES:
             if side not in p["faces"]:
                 p["faces"][side]=dict(uv=boxes[wanted[p["id"],side]])
     out=BytesIO()
     atlas.save(out,format="PNG")
-    return out.getvalue()
+    return out.getvalue(),width,height
 
 
 def build():
@@ -278,9 +325,9 @@ def build():
         forge(parts,style)
         guard(parts,style)
         handle(parts,style)
-        png=unwrap(style,parts)
+        png,aw,ah=unwrap(style,parts)
         spec=dict(meta=dict(name=name,schema_version=1,description="Opera weapons / +Y blade / pivot at grip"),
-                  target="item",atlas=dict(width=1024,height=1024,regions=[]),parts=parts,face_details=[])
+                  target="item",atlas=dict(width=aw,height=ah,regions=[]),parts=parts,face_details=[])
         write(ART/(name+".spec.json"),spec)
         compiler.validate_schema(spec)
         issues=compiler.validate_geometry(spec)
@@ -288,7 +335,7 @@ def build():
         original=compiler._uuid
         try:
             compiler._uuid=lambda:str(uuid5(NAMESPACE_URL,f"myriad:{name}/{next(serial)}"))
-            model=compiler.build_bbmodel(spec,1024,1024,png,name+".png",preserve_subgrid=True)
+            model=compiler.build_bbmodel(spec,aw,ah,png,name+".png",preserve_subgrid=True)
             groups=defaultdict(list)
             for p,e in zip(parts,model["elements"]):
                 groups[p["group"]].append(e["uuid"])
@@ -300,7 +347,7 @@ def build():
         if issues: raise ValueError(issues)
         path=ART/(name+".bbmodel")
         write(path,model)
-        print(name, len(parts), "cuboids", len(set(tuple(f["uv"]) for p in parts for f in p["faces"].values())), "UV islands")
+        print(name, len(parts), "cuboids", len(set(tuple(f["uv"]) for p in parts for f in p["faces"].values())), "UV islands", f"{aw}x{ah}")
         render(path,ROOT/f"build/twins/{name}.png",view="rear",size=(440,780),background="#1b2632",ambient=1.14)
         render(path,ROOT/f"build/twins/{name}-iso.png",view="isometric",size=(440,780),background="#1b2632")
         elements=[]
@@ -309,7 +356,7 @@ def build():
             part["name"]=e["name"]
             if e["rotation"][2]:
                 part["rotation"]=dict(origin=[v+8 for v in e["origin"]],x=0,y=0,z=e["rotation"][2],rescale=False)
-            part["faces"]={side:dict(texture="#0",uv=[round(v/64,8) for v in f["uv"]]) for side,f in e["faces"].items()}
+            part["faces"]={side:dict(texture="#0",uv=[round(v*16/(aw if idx%2==0 else ah),8) for idx,v in enumerate(f["uv"])]) for side,f in e["faces"].items()}
             elements.append(part)
         runtime=dict(textures={"0":"myriad:item/"+name,"particle":"myriad:item/"+name},
                      elements=elements,ambientocclusion=False,gui_light="front",
@@ -317,5 +364,3 @@ def build():
         write(ASSET/f"models/item/{name}.json",runtime)
         write(ASSET/f"items/{name}.json",dict(model=dict(type="minecraft:model",model="myriad:item/"+name)))
         (ASSET/f"textures/item/{name}.png").write_bytes(png)
-        if style==0:
-            (ASSET/"textures/particle/vfx/opera_steel.png").write_bytes(png)

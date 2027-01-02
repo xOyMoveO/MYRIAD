@@ -16,7 +16,7 @@ public final class ThunderPixelVfxChecks {
         int frames=0;
         try{
             for(String name:new String[]{"slash","bolt","impact","seal","corona","pillar"}){
-                try(var in=ThunderPixelVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/thunder_pixel_"+name+".png")){
+                try(var in=ThunderPixelVfxChecks.class.getResourceAsStream("/assets/myriad/textures/vfx/thunder_pixel_"+name+".png")){
                     h.assertTrue(in!=null,"New thunder atlas is packaged: "+name);var image=ImageIO.read(in);
                     int cell=ThunderFlipbook.CELL,pad=ThunderFlipbook.PADDING;
                     h.assertTrue(cell==256&&image.getWidth()==ThunderFlipbook.WIDTH&&image.getHeight()==ThunderFlipbook.HEIGHT&&image.getColorModel().hasAlpha(),"Native HD 4x2 RGBA sprite atlas");

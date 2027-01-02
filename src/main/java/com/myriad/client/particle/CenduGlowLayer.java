@@ -18,11 +18,15 @@ import static com.mojang.renderpearl.api.pipeline.BlendFactor.*;
 
 /** Soft additive light still depth-tests against terrain and entities. */
 final class CenduGlowLayer {
-    static final SingleQuadParticle.Layer LAYER = new SingleQuadParticle.Layer(true,
-            TextureAtlas.LOCATION_PARTICLES, new Pipeline(RenderPipelines.TRANSLUCENT_PARTICLE),
-            SingleQuadParticle.Layer.TRANSLUCENT.oitPipelineSet());
+    private static final RenderPipeline PIPELINE = new Pipeline(RenderPipelines.TRANSLUCENT_PARTICLE);
+    static final SingleQuadParticle.Layer LAYER = forTexture(TextureAtlas.LOCATION_PARTICLES);
 
     private CenduGlowLayer() {}
+
+    static SingleQuadParticle.Layer forTexture(Identifier texture) {
+        return new SingleQuadParticle.Layer(true, texture, PIPELINE,
+                SingleQuadParticle.Layer.TRANSLUCENT.oitPipelineSet());
+    }
 
     private static final class Pipeline extends RenderPipeline {
         private Pipeline(RenderPipeline base) {

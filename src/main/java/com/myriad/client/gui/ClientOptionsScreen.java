@@ -747,7 +747,7 @@ public final class ClientOptionsScreen extends PanelScreen {
             for (var entry : CharacterType.values()) {
                 var choose = entry;
                 int x = dx + 8 + i % columns * cell, y = dy + 25 + i / columns * step;
-                var portrait = Identifier.parse("myriad:textures/gui/sprites/portraits/" + entry.getId() + ".png");
+                var portrait = Identifier.parse("myriad:textures/gui/portraits/" + entry.getId() + ".png");
                 place("hero." + entry.getId(), ui.card(x, y, cell - 2, step - 2, heroName(entry),
                         Component.empty(), portrait, () -> {
                             hero = choose;

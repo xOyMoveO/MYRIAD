@@ -7,7 +7,7 @@ ROOT=Path(__file__).resolve().parents[3]
 SRC=Path(os.environ.get('MYRIAD_SHUO_SOURCE_DIR','art_source/shuo/generated_images'))
 ART=Path(os.environ.get('MYRIAD_SHUO_ART_DIR','art_source/shuo/art'));ART.mkdir(parents=True,exist_ok=True)
 RES=ROOT/'src/main/resources/assets/myriad'
-ICON=RES/'textures/gui/sprites/skill_icons/generated/shuo';ICON.mkdir(parents=True,exist_ok=True)
+ICON=RES/'textures/gui/skill_icons/generated/shuo';ICON.mkdir(parents=True,exist_ok=True)
 sources={'slash':'exec-05dcb7ac-dd03-4104-a72f-b90627db2c81.png','primary':'exec-b6393e83-c278-4188-95d3-9851b3f04b5c.png','alternate':'exec-7d3cd558-1318-4f50-ab09-528bf043e8ab.png'}
 for name,file in sources.items():shutil.copy2(SRC/file,ART/(name+'_source.png'))
 im=Image.open(ART/'slash_source.png');assert im.mode=='RGBA' and im.size==(1774,887)

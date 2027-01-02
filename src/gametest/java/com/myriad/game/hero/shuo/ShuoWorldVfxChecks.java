@@ -133,10 +133,12 @@ public final class ShuoWorldVfxChecks {
         }
         for(String name:List.of("shuo_guard_hd","shuo_stream_hd","shuo_impact_hd"))try(var in=ShuoWorldVfxChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/"+name+".png")){
             var image=ImageIO.read(in);int expectedW=name.equals("shuo_stream_hd")?1024:512;
-            h.assertTrue(image.getColorModel().hasAlpha()&&image.getWidth()==expectedW&&image.getHeight()==512,"Power-of-two HD alpha atlases");
+            int expectedH=name.equals("shuo_impact_hd")?512:256;
+            int marginY=expectedH==512?40:24;
+            h.assertTrue(image.getColorModel().hasAlpha()&&image.getWidth()==expectedW&&image.getHeight()==expectedH,"Power-of-two HD alpha atlases");
             long lit=0;for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++){
                 int argb=image.getRGB(x,y),a=argb>>>24;
-                if(x<40||y<40||x>=image.getWidth()-40||y>=image.getHeight()-40)h.assertTrue(a==0,"Transparent padding prevents filtering seams");
+                if(x<40||y<marginY||x>=image.getWidth()-40||y>=image.getHeight()-marginY)h.assertTrue(a==0,"Transparent padding prevents filtering seams");
                 if(a>200&&(argb>>16&255)>200)lit++;
             }h.assertTrue(lit>200,"Readable bright core survives compositing");
         }catch(Exception e){throw new IllegalStateException(name,e);}

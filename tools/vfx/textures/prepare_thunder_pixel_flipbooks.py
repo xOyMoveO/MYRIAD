@@ -4,7 +4,7 @@ from PIL import Image,ImageDraw
 import hashlib,json
 from draw_thunder_pixel_frames import SIZE,PADDING,PALETTE,ART
 
-OUT=Path(__file__).resolve().parents[3]/'src/main/resources/assets/myriad/textures/particle/vfx'
+OUT=Path(__file__).resolve().parents[3]/'src/main/resources/assets/myriad/textures/vfx'
 NAMES=('slash','bolt','impact','seal','corona','pillar')
 
 def main():

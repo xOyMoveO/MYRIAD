@@ -91,7 +91,7 @@ public final class FlameDaoHeat {
     }
 
     // Bright core texel of frame zero. A full stretched stream leaves gaps in the narrow cutting edge.
-    private static final float U = 132f / FlameFlipbook.WIDTH, V = 132f / FlameFlipbook.HEIGHT;
+    private static final float U = 16.5f / FlameFlipbook.WIDTH, V = 16.5f / FlameFlipbook.HEIGHT;
 
     private static void strip(List<Quad> out, Matrix4f m, float x, float y, float tx, float ty,
                               float z, float width, int color, float alpha) {

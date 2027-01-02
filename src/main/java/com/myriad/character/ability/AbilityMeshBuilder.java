@@ -64,8 +64,15 @@ public final class AbilityMeshBuilder {
     private void atlasFace(Vec3 a,Vec3 b,Vec3 c,Vec3 d,int material,int frame,int tint,double alpha){
         if(out.size()+2>limit||alpha<=0||fade<=0)return;
         float opacity=(float)Math.clamp(alpha*fade,0,1);
-        float u0=(Math.floorMod(frame,4)*128+.5f)/512,u1=u0+127f/512;
-        float v0=.5f/128,v1=1-v0;
+        int cell=Math.floorMod(frame,4);
+        float u0,u1,v0,v1;
+        if(AbilityVfxMaterials.warGrid2x2(material)){
+            u0=(cell%2)*.5f+.5f/1024;u1=u0+.5f-1f/1024;
+            v0=(cell/2)*.5f+.5f/256;v1=v0+.5f-1f/256;
+        }else{
+            u0=(cell*128+.5f)/512;u1=u0+127f/512;
+            v0=.5f/128;v1=1-v0;
+        }
         out.add(new Quad(a,b,c,d,tint,opacity,material,false,u0,u1,v0,v1));
         out.add(new Quad(d,c,b,a,tint,opacity,material,true,u0,u1,v0,v1));
     }

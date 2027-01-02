@@ -7,25 +7,24 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
-/** Atlas sprite identifiers only. Missing sprites fall back until the next resource reload. */
+/** Standalone portrait textures only. Missing files fall back until the next resource reload. */
 public final class CharacterPortrait {
-    private static final EnumMap<CharacterType, Identifier> sprites = new EnumMap<>(CharacterType.class);
+    private static final EnumMap<CharacterType, Identifier> textures = new EnumMap<>(CharacterType.class);
 
     private CharacterPortrait() {}
 
-    public static void invalidate() { sprites.clear(); }
+    public static void invalidate() { textures.clear(); }
 
     public static boolean draw(GuiGraphicsExtractor gui, CharacterType type, int x, int y, int size, float alpha) {
         if (type == null || size <= 0) return false;
-        if (!sprites.containsKey(type)) {
-            var sprite = Identifier.fromNamespaceAndPath("myriad", "portraits/" + type.getId());
-            var texture = sprite.withPath("textures/gui/sprites/" + sprite.getPath() + ".png");
-            sprites.put(type, Minecraft.getInstance().getResourceManager().getResource(texture).isPresent() ? sprite : null);
+        if (!textures.containsKey(type)) {
+            var texture = Identifier.fromNamespaceAndPath("myriad", "textures/gui/portraits/" + type.getId() + ".png");
+            textures.put(type, Minecraft.getInstance().getResourceManager().getResource(texture).isPresent() ? texture : null);
         }
-        var sprite = sprites.get(type);
-        if (sprite == null) return false;
+        var texture = textures.get(type);
+        if (texture == null) return false;
         int color = (Math.round(Math.clamp(alpha, 0, 1)*255) << 24) | 0xFFFFFF;
-        gui.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, size, size, color);
+        gui.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0, 0, size, size, size, size, color);
         return true;
     }
 }

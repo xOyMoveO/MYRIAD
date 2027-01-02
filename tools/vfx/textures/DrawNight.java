@@ -117,9 +117,10 @@ class DrawNight {
     }
     public static void main(String[] args)throws Exception{
         for(String name:new String[]{"blade","slash","wake","smoke","seal","impact"}){
-            var atlas=new BufferedImage(1024,512,BufferedImage.TYPE_INT_ARGB);
+            int ch=name.equals("blade")?80:name.equals("wake")?128:256;
+            var atlas=new BufferedImage(1024,ch*2,BufferedImage.TYPE_INT_ARGB);
             for(int i=0;i<8;i++){
-                g=atlas.createGraphics();g.translate(128+256*(i%4),128+256*(i/4));
+                g=atlas.createGraphics();g.translate(128+256*(i%4),ch/2+ch*(i/4));
                 double a=i*PI/4;
                 switch(name){
                     case "blade" -> blade(a);
@@ -139,7 +140,7 @@ class DrawNight {
                 for(int c:palette)if(abs(c-v)<abs(best-v))best=c;
                 atlas.setRGB(x,y,(argb&0xff000000)|best*0x10101);
             }
-            ImageIO.write(atlas,"png",new File("src/main/resources/assets/myriad/textures/particle/vfx/night_gray_"+name+".png"));
+            ImageIO.write(atlas,"png",new File("src/main/resources/assets/myriad/textures/vfx/night_gray_"+name+".png"));
         }
     }
 }

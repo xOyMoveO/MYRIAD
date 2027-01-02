@@ -67,7 +67,9 @@ public final class SkillChoicePreview {
         text(label,b.x()+(b.w()-graphics.getFontMetrics().stringWidth(label))/2,b.y()+(b.h()-9)/2,b.w()-8,GOLD);
     }
     private static void png(String path,Box b)throws Exception{
-        var image=ImageIO.read(assets.resolve("textures/gui/sprites/"+path+".png").toFile());
+        Path file=assets.resolve("textures/gui/"+path+".png");
+        if(!Files.exists(file))file=assets.resolve("textures/gui/sprites/"+path+".png");
+        var image=ImageIO.read(file.toFile());
         graphics.drawImage(image,b.x(),b.y(),b.w(),b.h(),null);
     }
     private static void navigation(Box b,int index){

@@ -57,7 +57,12 @@ final class WarLayers {
         int steps = low ? 10 : 18;
         double yaw = atan2(forward.z, forward.x);
         Vec3 lastInner = null, lastOuter = null;
-        float left = (floorMod(cell, 4) * 512 + .5f) / 2048;
+        int slot = floorMod(cell, 4);
+        boolean grid2x2 = warGrid2x2(material);
+        float left = grid2x2 ? (slot % 2) * .5f + .5f / 1024 : (slot * 512 + .5f) / 2048;
+        float spanU = grid2x2 ? 511f / 1024 : 511f / 2048;
+        float v0 = grid2x2 ? (slot / 2) * .5f + .002f : .004f;
+        float v1 = grid2x2 ? v0 + .496f : .996f;
         float u0 = left;
         for (int i = 0; i <= steps; i++) {
             double u = (double) i / steps;
@@ -66,11 +71,11 @@ final class WarLayers {
             double y = slope * (u - .5);
             Vec3 outer = circle(origin, radius, a, y + rise * taper);
             Vec3 inner = circle(origin, max(0, radius - width * taper), a, y - rise * taper);
-            float u1 = left + (float) (511 * u / 2048);
+            float u1 = left + (float) (spanU * u);
             if (i > 0) {
                 double alpha = opacity * mesh.fade;
-                mesh.modelFace(lastInner, inner, outer, lastOuter, material, 0xFFFFFF, alpha, u0, u1, .004f, .996f, false);
-                mesh.modelFace(lastOuter, outer, inner, lastInner, material, 0xFFFFFF, alpha, u0, u1, .004f, .996f, true);
+                mesh.modelFace(lastInner, inner, outer, lastOuter, material, 0xFFFFFF, alpha, u0, u1, v0, v1, false);
+                mesh.modelFace(lastOuter, outer, inner, lastInner, material, 0xFFFFFF, alpha, u0, u1, v0, v1, true);
             }
             lastInner = inner;
             lastOuter = outer;

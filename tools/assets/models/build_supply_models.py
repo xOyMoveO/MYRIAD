@@ -32,8 +32,9 @@ TEX_OUT = ASSETS / "textures/item/supply_3d_atlas.png"
 MODELS_DIR = ASSETS / "models/item"
 ITEMS_DIR = ASSETS / "items"
 
-ATLAS = 256
-TILE_PX = 32  # 8x8 grid of 32x32 pixel-art material tiles -> each tile is 2x2 in MC 0..16 UV units
+ATLAS_W = 256
+ATLAS_H = 64
+TILE_PX = 32  # 8x2 grid of 32x32 pixel-art material tiles -> 2x8 in MC 0..16 UV units
 
 TILES: dict[str, tuple[int, int]] = {
     "stone": (0, 0),
@@ -57,15 +58,18 @@ TILES: dict[str, tuple[int, int]] = {
 
 def tile_uv(name: str, inset: float = 0.06) -> list[float]:
     gx, gy = TILES[name]
-    u0 = gx * 2.0 + inset
-    v0 = gy * 2.0 + inset
-    u1 = (gx + 1) * 2.0 - inset
-    v1 = (gy + 1) * 2.0 - inset
+    u_step = 16.0 * TILE_PX / ATLAS_W
+    v_step = 16.0 * TILE_PX / ATLAS_H
+    v_inset = inset * (ATLAS_W / ATLAS_H)
+    u0 = gx * u_step + inset
+    v0 = gy * v_step + v_inset
+    u1 = (gx + 1) * u_step - inset
+    v1 = (gy + 1) * v_step - v_inset
     return [round(u0, 3), round(v0, 3), round(u1, 3), round(v1, 3)]
 
 
 def paint_atlas() -> Image.Image:
-    img = Image.new("RGBA", (ATLAS, ATLAS), (0, 0, 0, 0))
+    img = Image.new("RGBA", (ATLAS_W, ATLAS_H), (0, 0, 0, 0))
     px = img.load()
 
     def fill_tile(name: str, fn) -> None:
@@ -624,8 +628,13 @@ def export_spec_and_bbmodel(item_id: str, elements: list[dict], atlas_png_b64: s
         pos = [round(fx - 8.0, 3), round(fy, 3), round(fz - 8.0, 3)]
         faces_px = {}
         for fname, fdata in el["faces"].items():
-            # Convert MC 0..16 UV to 0..ATLAS pixel UV for Blockbench
-            faces_px[fname] = {"uv": [round(v * (ATLAS / 16.0), 3) for v in fdata["uv"]]}
+            # Convert MC 0..16 UV to 0..ATLAS_W/H pixel UV for Blockbench
+            faces_px[fname] = {
+                "uv": [
+                    round(v * ((ATLAS_W if i % 2 == 0 else ATLAS_H) / 16.0), 3)
+                    for i, v in enumerate(fdata["uv"])
+                ]
+            }
         part: dict = {
             "id": f"part_{idx:02d}",
             "size": size,
@@ -650,7 +659,7 @@ def export_spec_and_bbmodel(item_id: str, elements: list[dict], atlas_png_b64: s
     spec = {
         "meta": {"name": item_id},
         "target": "item",
-        "atlas": {"width": ATLAS, "height": ATLAS},
+        "atlas": {"width": ATLAS_W, "height": ATLAS_H},
         "parts": parts,
     }
     spec_path = ART_DIR / f"{item_id}.spec.json"
@@ -673,10 +682,10 @@ def export_spec_and_bbmodel(item_id: str, elements: list[dict], atlas_png_b64: s
             "mode": "bitmap",
             "saved": False,
             "internal": True,
-            "width": ATLAS,
-            "height": ATLAS,
-            "uv_width": ATLAS,
-            "uv_height": ATLAS,
+            "width": ATLAS_W,
+            "height": ATLAS_H,
+            "uv_width": ATLAS_W,
+            "uv_height": ATLAS_H,
             "source": f"data:image/png;base64,{atlas_png_b64}",
         }
     ]
@@ -698,7 +707,7 @@ def main() -> None:
         elements = builder()
         export_spec_and_bbmodel(item_id, elements, atlas_b64)
         model = {
-            "texture_size": [ATLAS, ATLAS],
+            "texture_size": [ATLAS_W, ATLAS_H],
             "textures": {
                 "0": "myriad:item/supply_3d_atlas",
                 "particle": f"myriad:item/{item_id}",

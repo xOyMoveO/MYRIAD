@@ -130,7 +130,7 @@ record ResultCard(Format format, int edge, String result, String match, String a
 
     private static void portrait(Graphics2D g, String role, int x, int y, int size) {
         if (!role.matches("[a-z0-9_]+")) return;
-        String file = "tianxing".equals(role) ? "astral/thunder" : "sprites/portraits/" + role;
+        String file = "tianxing".equals(role) ? "astral/thunder" : "portraits/" + role;
         try (var in = ResultCard.class.getResourceAsStream("/assets/myriad/textures/gui/"+file+".png")) {
             if (in == null) return;
             BufferedImage art = ImageIO.read(in);

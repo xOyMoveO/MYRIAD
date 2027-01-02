@@ -5,7 +5,7 @@
   "target": "item",
   "atlas": {
     "width": 256,
-    "height": 256
+    "height": 64
   },
   "parts": [
     {

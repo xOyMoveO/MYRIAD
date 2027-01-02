@@ -126,4 +126,48 @@ uv run tools/fabric/mod_size.py optimize-ogg src/main/resources/assets/myriad/so
 | 量化 `sky_helios.png`、`yike_hd_*`、`jie_*` | `alpha==0` 边缘像素 P95 RGB 为 121–255 | 属于刻意溢色防双线性黑边贴图，强制保持纯无损 |
 | 重编码 `export_astral.py` 的 50 张小 SVG 导出图 | 总体积仅 0.57 MiB，重压预计仅省 ~60 KiB | 保持 `python tools/ui/export_astral.py --check` 零额外依赖逐字节通过 |
 | 缩小 `loading_crystal.png`（1408×1408） | PNG8 已压缩至 292 KiB（-80%） | 保留原生 1408px 清晰度，避免高分屏大尺寸晶徽变糊 |
-| 合并跨图集重复文件（如 `item/red_thread.png` 与 `particle/vfx/opera_steel.png`） | 量化后单份仅 254 KiB | 分属物品图集与粒子图集（`ability_mesh.json` 独立加载），跨目录复用需额外改写图集配置，维护成本高于 254 KiB 收益 |
+| 合并跨图集重复文件（如 `item/red_thread.png` 与 `particle/vfx/opera_steel.png`） | 首批未改；第二批通过 `VfxSheetLayers` 解决 | 首批未引入独立粒子层；第二批改为粒子直接按需复用 `textures/item/` 原图后已无重复副本 |
+
+---
+
+## 4. 第二批优化：模型、材质图集与运行时 GPU 显存（Issue #654 D）
+
+### 4.1 关键工程约束与常用工具
+
+1. **MC 26.3 `Stitcher` 填充与二次幂扩容**：MC 26.3 即使在 `mipLevel = 0` 下也固定为每张图集精灵四周加 `padding = 1`（宽高各 `+2 px`），且容器严格按二次幂扩容。大量精确二次幂尺寸（`256×256`、`512×512`、`1024×512`）进入全局图集会因 `+2 px` 边框产生严重碎片与翻倍扩容。
+2. **全局图集 vs 独立懒加载**：
+   - 高频复用的小控件保留在 `textures/gui/sprites/`，大型按需界面资源（`textures/gui/portraits/`、`textures/gui/skill_icons/`、`textures/gui/skill_choice/tooltip/scene/`、`textures/gui/xianxia/pick_background.png`）与大型角色专属 VFX 翻书（`textures/vfx/*.png`，经 `AbilityVfxMaterials.standaloneTexture` + `VfxSheetLayers` 渲染）使用独立按需贴图，不常驻全局图集。
+   - 同时作用于手持模型与粒子网格的贴图（如 `red_thread.png`、`orbit_drones.png`、`opera_silk.png`）通过 `VfxSheetLayers` 直接复用 `textures/item/` 原图，避免双份打包与双重上传。
+3. **3D 模型图集打包与隐藏面剔除**：
+   - 多模型共享或高留白 3D 贴图生成器统一复用 [atlas_pack.py](../../tools/assets/models/atlas_pack.py) 的 MaxRects 二次幂紧排算法，并同步更新 `.spec.json`、`.bbmodel` 与运行时 JSON。
+   - [separate_surfaces.py](../../tools/model-check/separate_surfaces.py) 已内置精确二维不透明并集遮挡隐藏面剔除（同时覆盖方块/物品 JSON 与烘焙 `vfx/*.json` 网格），并接入 `compile_roster_projectiles.py` 与单元测试 [test_surfaces.py](../../tools/model-check/test_surfaces.py)。
+4. **实机显存与音频解码基准采样**：
+
+```sh
+# 在真实 MC 26.3 客户端采集图集 VRAM、热重载耗时、VFX 面数与 JOrbisAudioStream 解码指标
+bash ./gradlew --offline -x downloadAssets runGameTestClient \
+  -PmyriadGameTests -PmyriadClientChecksOnly \
+  -PmyriadResourceAuditFull \
+  -PmyriadResourceAuditOut=build/reports/resource-audit.json
+```
+
+### 4.2 实机前后实测对照（相对首批后 `origin/main` 基线）
+
+| 指标 | 优化前 | 优化后 | 变化 | 说明 |
+| --- | ---: | ---: | ---: | --- |
+| **全局 GPU 图集常驻显存** | **540.03 MiB** | **164.03 MiB** | **-376.00 MiB（-69.63%）** | 实机 MC 26.3 `TextureManager` 实测（含全部 12 张全局图集） |
+| `minecraft:particles` 图集 | 8192×8192×1（256.00 MiB） | 4096×4096×1（64.00 MiB） | **-192.00 MiB** | 焚诀 8× 整倍像素表与岑渡 4× 整倍像素表还原原生尺寸、去除 8 张废弃 `frost_hd_*`、战魂 4×1 改 2×2、7 张对称全透明边带裁剪（配合 `vTrimScale`）、33 张大型角色翻书改 `VfxSheetLayers` 独立懒加载、3 份重复模型粒子贴图直接复用 `item/` 原图 |
+| `minecraft:gui` 图集 | 8192×4096×1（128.00 MiB） | 2048×1024×1（8.00 MiB） | **-120.00 MiB** | 190 技能图标、20 头像、20 悬停场景与 `pick_background` 迁出 `gui/sprites/` 为独立按需纹理；清理 14 张废弃 UI 切图；`combat_hud.png` 裁掉全透明空白区（`1024×1024 → 768×320`） |
+| `minecraft:items` 图集 | 8192×4096×1（128.00 MiB） | 4096×4096×1（64.00 MiB） | **-64.00 MiB** | 奇诺 4 态步枪+弹匣共用 1 张 `512×512` 贴图；双生 `red_thread` 拆带重排至 `1024×512`（零像素差）；云铸峡/天都 18 模型去重紧排；补给 3D 图集缩至 `256×64`；4 把高留白经典武器缩至 `256×256` |
+| 热资源重载耗时 | 3,425.12 ms | 3,069.91 ms | **-355.21 ms（-10.4%）** | 实机 `reloadResourcePacks()` 实测 |
+| 烘焙 VFX 网格面数 | 14,357 quads | 13,348 quads | **-1,009（-7.03%）** | 精确对向不透明遮挡剔除（JSON 模型面数 `83,751 → 83,714`，零共面重叠） |
+| 发行包 `6_myriad.jar` | 61.33 MiB（753 PNG） | 61.18 MiB（723 PNG） | **-0.15 MiB（-30 PNG）** | 清理废弃与跨目录重复贴图后包体继续微降 |
+| 音频加载与解码 | 698 静态 + 16 流式 | 698 静态 + 16 流式 | 核验通过 | 0 孤儿/0 缺损；MC 26.3 `SoundBufferLibrary` 在后台 IO 线程池按需异步解码（静态 P50 `0.82 ms` / P95 `2.31 ms`，流式首块 P50 `0.43 ms`，启动仅缓存 1 份 `151 KiB`） |
+
+### 4.3 本批经实验放弃或刻意保留的项
+
+| 候选项 | 实测结论 | 放弃 / 保留原因 |
+| --- | --- | --- |
+| 将经典武器与樱隙蟹等 10 张 `512×512` 物品贴图缩至非二次幂 `508×508` 以冲刺 `items` `4096×2048` | 可再省 32 MiB | 会破坏既有经典武器与怪物贴图二次幂分辨率及 UV 精度，且 `items` 在严格二次幂下已实现 -64 MiB |
+| 将 `duel_stands`（5.30s）或双语角色语音改为 `stream: true` | 可减少进入决斗时 ~497 KiB 静态缓冲 | `PanelAudioChecks` 与 `prepare_interface.py` 明确锁定为 `stream: false` 以避免长期占用 OpenAL 稀缺流式通道，且静态缓冲本身在后台线程异步按需解码 |
+| 删除 `gui/minimap/maps/` 下 `_v1` / `_v3` / `_gates` 历史底图 | 可省 1.64 MiB | 已发布旧版樱隙地图存档仍通过 `myriad_minimap.json` 读取对应修订底图，且不进入全局图集（0 常驻 VRAM） |

@@ -13,6 +13,7 @@ from random import Random
 from uuid import uuid5, NAMESPACE_URL
 
 from PIL import Image, ImageDraw
+from atlas_pack import pack_smallest_pot
 import generate_bbmodel as compiler
 from render_bbmodel import render, VIEWS
 from compile_roster_projectiles import compile_models
@@ -70,23 +71,24 @@ def paint(material,w,h):
 
 
 def atlas(groups,density,reserve=False):
-    image=Image.new("RGB",(1024,1024),"#121826")
-    # The unchanged fortress core and bullets still occupy the original 128 x 64 tile.
-    if reserve:
-        with Image.open(ART/"qinuo_metal.png") as old:
-            assert old.size==(128,64)
-            image.paste(old,(0,0))
     keys={}
     for parts in groups:
         for p in parts:
             for side,(i,j) in SIDES.items():
                 keys[id(p),side]=(p["material"],*[max(3,round(p["size"][k]*density)) for k in (i,j)])
+    unique=sorted(set(keys.values()),key=lambda k:(-k[2],-k[1],k[0]))
+    reserved=((0,0,128,68),) if reserve else ()
+    width,height,placed=pack_smallest_pot([(k,k[1]+4,k[2]+4) for k in unique],reserved=reserved)
+    image=Image.new("RGB",(width,height),"#121826")
+    # The unchanged fortress core and bullets still occupy the original 128 x 64 tile.
+    if reserve:
+        with Image.open(ART/"qinuo_metal.png") as old:
+            assert old.size==(128,64)
+            image.paste(old,(0,0))
     rects={}
-    x,y,row=0,68 if reserve else 0,0
-    for key in sorted(set(keys.values()),key=lambda k:(-k[2],-k[1],k[0])):
+    for key in unique:
         m,w,h=key
-        if x+w+4>1024: x,y,row=0,y+row,0
-        if y+h+4>1024: raise ValueError(f"UVs exceed atlas at {key} ({density} texels/unit)")
+        x,y,_,_=placed[key]
         tile=paint(m,w,h)
         image.paste(tile,(x+2,y+2))
         for k in (0,1):
@@ -96,14 +98,12 @@ def atlas(groups,density,reserve=False):
             image.paste(image.crop((x,y+2,x+w+4,y+3)),(x,y+k))
             image.paste(image.crop((x,y+h+1,x+w+4,y+h+2)),(x,y+h+2+k))
         rects[key]=[x+2,y+2,x+2+w,y+2+h]
-        x+=w+4
-        row=max(row,h+4)
     for parts in groups:
         for p in parts:
             p["faces"]={s:dict(uv=rects[keys[id(p),s]]) for s in SIDES}
     buf=BytesIO()
     image.save(buf,format="PNG")
-    return buf.getvalue()
+    return buf.getvalue(),width,height
 
 
 class Kit:
@@ -330,9 +330,9 @@ def write(path,data):
     path.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n")
 
 
-def source(name,parts,png,texture):
+def source(name,parts,png,texture,width=1024,height=1024):
     spec=dict(meta=dict(name=name,schema_version=1),target="item",
-              atlas=dict(width=1024,height=1024,regions=[]),parts=parts,face_details=[])
+              atlas=dict(width=width,height=height,regions=[]),parts=parts,face_details=[])
     write(ART/f"{name}.spec.json",spec)
     compiler.validate_schema(spec)
     errors=compiler.validate_geometry(spec)
@@ -341,7 +341,7 @@ def source(name,parts,png,texture):
     previous=compiler._uuid
     try:
         compiler._uuid=new_id
-        bb=compiler.build_bbmodel(spec,1024,1024,png,texture+".png",preserve_subgrid=True)
+        bb=compiler.build_bbmodel(spec,width,height,png,texture+".png",preserve_subgrid=True)
     finally:
         compiler._uuid=previous
     groups=defaultdict(list)
@@ -354,6 +354,7 @@ def source(name,parts,png,texture):
 
 
 def as_item(name,bb,texture,aircraft=False):
+    aw,ah=bb["resolution"]["width"],bb["resolution"]["height"]
     elements=[]
     for e in bb["elements"]:
         lo,hi,origin,rot=e["from"],e["to"],e["origin"],e["rotation"]
@@ -367,7 +368,7 @@ def as_item(name,bb,texture,aircraft=False):
         item=dict(name=e["name"], **{"from":[round(x+8,5) for x in lo],"to":[round(x+8,5) for x in hi]})
         if any(rot):
             item["rotation"]=dict(origin=[round(v+8,5) for v in origin],x=rot[0],y=rot[1],z=rot[2],rescale=False)
-        item["faces"]={f:dict(texture="#0",uv=[v/64 for v in data["uv"]],
+        item["faces"]={f:dict(texture="#0",uv=[round(v*16/(aw if idx%2==0 else ah),8) for idx,v in enumerate(data["uv"])],
                               **({"rotation":90 if f=="east" else 270} if aircraft and f in ("east","west") else {}))
                        for f,data in faces.items()}
         elements.append(item)
@@ -396,21 +397,24 @@ def build():
     # Rifle muzzle points to screen left. Drone camera faces the chin-mounted sensors.
     VIEWS["port"]=((.42,0,.907),(-.274,.953,.127),(.864,.302,-.4))
     VIEWS["flight"]=((.9,-.436,0),(-.179,-.37,.912),(.398,.821,.411))
-    for i,name in enumerate((*FORMS,"orbit_mag")):
-        parts=rifle(i) if i<4 else magazine()
-        png=atlas([parts],14)
-        (ASSET/f"textures/item/{name}.png").write_bytes(png)
-        model=source(name,parts,png,name)
-        as_item(name,model,name)
+    rifle_names=(*FORMS,"orbit_mag")
+    rifle_groups=[rifle(i) if i<4 else magazine() for i in range(len(rifle_names))]
+    png,rw,rh=atlas(rifle_groups,14)
+    (ASSET/"textures/item/orbit_rifle.png").write_bytes(png)
+    for stale in (*FORMS[1:],"orbit_mag"):
+        stale_png=ASSET/f"textures/item/{stale}.png"
+        if stale_png.exists(): stale_png.unlink()
+    for name,parts in zip(rifle_names,rifle_groups):
+        model=source(name,parts,png,"orbit_rifle",rw,rh)
+        as_item(name,model,"orbit_rifle")
         render(model,PREVIEW/f"{name}.png",view="port",size=(900,390),ambient=1.09)
-        print(name,len(parts))
+        print(name,len(parts),f"{rw}x{rh}")
     drones=[drone(False),drone(True)]
-    png=atlas(drones,8,reserve=True)
-    (ASSET/"textures/particle/vfx/qinuo_metal.png").write_bytes(png)
+    png,dw,dh=atlas(drones,8,reserve=True)
     (ASSET/"textures/item/orbit_drones.png").write_bytes(png)
     meshes={}
     for name,parts in zip(("falcon","chongming"),drones):
-        model=source(name,parts,png,"orbit_drones")
+        model=source(name,parts,png,"orbit_drones",dw,dh)
         as_item("orbit_"+name,model,"orbit_drones",True)
         render(model,PREVIEW/f"{name}.png",view="flight",size=(720,540),ambient=1.13)
         meshes[name]=ART/f"{name}.bbmodel"
@@ -418,12 +422,12 @@ def build():
         reduced=PREVIEW/f"{name}_far.bbmodel"
         write(reduced,dict(model,elements=far,outliner=[e["uuid"] for e in far]))
         meshes[name+"_far"]=reduced
-        print(name,len(parts),"far",len(far))
+        print(name,len(parts),"far",len(far),f"{dw}x{dh}")
     path=ASSET/"vfx/qinuo_mesh.json"
     result=compile_models(meshes,path,source_length=16)
     props=compile_models({k:ART/f"{k}.bbmodel" for k in ("core","slug")},PREVIEW/"props.json",source_length=16)
     for k,m in props["meshes"].items():
         for f in m["faces"]:
-            f[12:16]=[f[12]/8,f[13]/16,f[14]/8,f[15]/16]
+            f[12:16]=[f[12]*128/dw,f[13]*64/dh,f[14]*128/dw,f[15]*64/dh]
         result["meshes"][k]=m
     write(path,result)

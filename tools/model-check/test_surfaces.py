@@ -3,7 +3,7 @@ import unittest
 from unittest.mock import patch
 
 from check_coplanar import FACES, _cuboid_faces, face_overlaps, find_coplanar_overlaps, mesh_faces
-from separate_surfaces import cull_hidden, separate_boxes, separate_mesh
+from separate_surfaces import cull_hidden, cull_mesh_hidden, separate_boxes, separate_mesh
 
 
 def box(start=0, **rotation):
@@ -65,6 +65,31 @@ class SurfaceTests(unittest.TestCase):
         self.assertIn("east", a["faces"])
         self.assertNotIn("west", b["faces"])
         self.assertIn("up", a["faces"])
+
+    @patch("separate_surfaces._opaque", return_value=True)
+    def test_opposite_coplanar_union_occlusion(self, _):
+        # Box A's east wall is sealed by the union of two stacked opaque cubes B (bottom) and C (top).
+        a = box(0)
+        b = {"from": [2, 0, 0], "to": [4, 1, 2], "faces": {name: {"texture": "#skin"} for _, _, name in FACES}}
+        c = {"from": [2, 1, 0], "to": [4, 2, 2], "faces": {name: {"texture": "#skin"} for _, _, name in FACES}}
+        cull_hidden({"elements": [a, b, c], "textures": {}})
+        self.assertNotIn("east", a["faces"])
+        self.assertNotIn("west", b["faces"])
+        self.assertNotIn("west", c["faces"])
+        self.assertNotIn("up", b["faces"])
+        self.assertNotIn("down", c["faces"])
+        self.assertIn("west", a["faces"])
+
+    def test_mesh_hidden_cull_and_idempotency(self):
+        rows = [[v for point in quad for v in point] + [0, 0, 1, 1, 255]
+                for el in [box(0), box(2)] for _, _, quad in _cuboid_faces(0, el)]
+        mesh = {"parts": 2, "tip_y": 2.0, "faces": rows}
+        cull_mesh_hidden(mesh)
+        self.assertEqual(mesh["parts"], 2)
+        self.assertEqual(len(mesh["faces"]), 10)  # touching east + west culled
+        before = list(mesh["faces"])
+        cull_mesh_hidden(mesh)
+        self.assertEqual(mesh["faces"], before)
 
 
 if __name__ == "__main__":

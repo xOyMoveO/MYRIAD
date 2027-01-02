@@ -15,8 +15,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art_source" / "frost-herb-weapons"
 FACES = ("north", "south", "west", "east", "up", "down")
 UPRIGHT_FACES = FACES[:4]
-ATLAS_SIZE = 512
-MIP_GUTTER = 16
+ATLAS_SIZE = 256
+MIP_GUTTER = 2
 PALETTES = {
     "steel": ("#2c3c57", "#6b86a3", "#1b2941"),
     "silver": ("#a1bbce", "#e1f1f6", "#5e7895"),

@@ -205,5 +205,4 @@ if __name__=="__main__":
     write(flight,source)
     meshes["red_thread"]=flight
     compile_models(meshes,ASSET/"vfx/opera_mesh.json",source_length=16)
-    (ASSET/"textures/particle/vfx/opera_silk.png").write_bytes((ASSET/"textures/item/opera_silk.png").read_bytes())
     preview()

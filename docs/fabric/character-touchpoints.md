@@ -26,7 +26,7 @@
 | 11 | 平衡注册覆盖 | `tools/balance/java/com/myriad/game/SkillEffects.java` | 新增角色必须有显式效果导出覆盖（由 `verify-fast.py` 校验） |
 | 12 | 公开文档与阵容同步 | `README.md`、`docs/协作开发与内部命名.md`、`RosterRetirementChecks.java` | 同步现役名单、简要特性和独立的保留角色测试样本。运行 `validate_docs.py` 和 `python tools/fabric/check_retired_roster.py`，同时检查发行包时追加 `--jar <jar>` |
 
-每个候选技能用自身 ID 作为 `iconAlias`，在 `SkillIcon` 直接映射至独立的 256×256 PNG。二段与拔刀状态保留独立路径。运行 `python tools/ui/check_skill_icons.py` 核对。
+每个候选技能用自身 ID 作为 `iconAlias`，在 `SkillIcon` 直接映射至 `textures/gui/skill_icons/` 下独立的 256×256 PNG（与 `textures/gui/portraits/` 头像及 `textures/vfx/` 大型角色翻书一致，独立按需加载、不进入全局图集）。二段与拔刀状态保留独立路径。运行 `python tools/ui/check_skill_icons.py` 核对。
 
 ### 刻衡的延迟伤害
 

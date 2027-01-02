@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory=$true)][string]$PickSource,
     [Parameter(Mandatory=$true)][string]$TabSource,
     [string]$OutputDirectory='E:/mod/策划文件/UI素材_2026-09-26'
@@ -45,13 +45,14 @@ public static class MyriadUiPixels {
 '@
 $project=Split-Path $PSScriptRoot -Parent
 $runtime=Join-Path $project 'src/main/resources/assets/myriad/textures/gui/sprites/xianxia'
+$standalone=Join-Path $project 'src/main/resources/assets/myriad/textures/gui/xianxia'
 $originals=Join-Path $OutputDirectory '高清原图'
 $pixels=Join-Path $OutputDirectory '游戏用像素素材'
-New-Item -ItemType Directory -Force -Path $runtime,$originals,$pixels | Out-Null
+New-Item -ItemType Directory -Force -Path $runtime,$standalone,$originals,$pixels | Out-Null
 Copy-Item -LiteralPath $PickSource -Destination (Join-Path $originals '选角界面背景.png')
 Copy-Item -LiteralPath $TabSource -Destination (Join-Path $originals 'Tab战绩面板.png')
 [MyriadUiPixels]::Convert($PickSource,(Join-Path $pixels 'pick_background.png'),512,288)
 [MyriadUiPixels]::Convert($TabSource,(Join-Path $pixels 'tab_panel.png'),512,256)
-Copy-Item -LiteralPath (Join-Path $pixels 'pick_background.png') -Destination $runtime
+Copy-Item -LiteralPath (Join-Path $pixels 'pick_background.png') -Destination $standalone
 Copy-Item -LiteralPath (Join-Path $pixels 'tab_panel.png') -Destination $runtime
 Write-Output "Packaged UI artwork: $OutputDirectory"

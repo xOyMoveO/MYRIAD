@@ -10,6 +10,7 @@ sys.path[:0] = [str(ROOT / ".agents/skills/minecraft-ai-generate-bbmodel/scripts
 import generate_bbmodel as generator
 import export_cherry_rift_animations as export
 import render_bbmodel as preview
+from atlas_pack import pack_smallest_pot
 
 SRC = ROOT/"art_source/cloudforge"
 ASSETS = export.ASSETS
@@ -25,10 +26,15 @@ def chased_metal(spec, width, height):
     import io
     atlas=Image.new("RGBA",(width,height))
     draw=ImageDraw.Draw(atlas)
+    painted=set()
     for i,part in enumerate(spec["parts"]):
         tint=part["material"]
         color=bytes.fromhex(COLORS[tint])
         for side,face in part["faces"].items():
+            uv_key=tuple(face["uv"])
+            if uv_key in painted:
+                continue
+            painted.add(uv_key)
             x,y,r,b=face["uv"]
             w,h=r-x,b-y
             def shade(k):
@@ -82,22 +88,40 @@ def chased_metal(spec, width, height):
     return buf.getvalue()
 
 
-def unwrap(parts):
-    x=y=row=0
-    for p in parts:
-        p["uv_mode"]="per_face"
-        w,h,d=[max(2,round(n*2)) for n in p["size"]]
-        p["faces"]={}
+def _face_pattern_key(part, style):
+    tint = part["material"]
+    if style == "enamel":
+        return tint
+    name = part["id"].lower()
+    return (
+        tint,
+        "plume" in name,
+        any(s in name for s in ("vent","stack","joint","piston","kiln","mantle","pipe","leg","hinge")),
+    )
+
+
+def unwrap(parts, style="chased_metal"):
+    """Deduplicate bit-identical material faces and pack into the smallest POT atlas."""
+    face_keys = {}
+    unique = {}
+    for idx, p in enumerate(parts):
+        p["uv_mode"] = "per_face"
+        w, h, d = [max(2, round(n * 2)) for n in p["size"]]
+        pat = _face_pattern_key(p, style)
         for side in ("north","south","east","west","up","down"):
-            a,b=(w,h) if side in ("north","south") else (d,h) if side in ("east","west") else (w,d)
-            if x+a+2>512:
-                x=0
-                y+=row
-                row=0
-            p["faces"][side]={"uv":[x+1,y+1,x+1+a,y+1+b]}
-            x+=a+2
-            row=max(row,b+2)
-    return 1<<(y+row-1).bit_length()
+            a, b = (w, h) if side in ("north","south") else (d, h) if side in ("east","west") else (w, d)
+            key = (pat, a, b)
+            face_keys[idx, side] = key
+            unique[key] = (a, b)
+    width, height, placed = pack_smallest_pot([(k, a + 2, b + 2) for k, (a, b) in unique.items()])
+    for idx, p in enumerate(parts):
+        p["faces"] = {}
+        for side in ("north","south","east","west","up","down"):
+            key = face_keys[idx, side]
+            a, b = unique[key]
+            px, py, _, _ = placed[key]
+            p["faces"][side] = {"uv": [px + 1, py + 1, px + 1 + a, py + 1 + b]}
+    return width, height
 
 
 class Sculpt:
@@ -172,8 +196,9 @@ class Sculpt:
                     value=key["data_points"][0]
                     value[axis]=str(float(value[axis])*(0 if "leg" in bone.lower() or "back" in bone or "front" in bone else .48))
         self.tracks["idle"]=idle
+        aw, ah = unwrap(self.parts, style)
         spec = dict(meta=dict(name=self.name),target="entity",parts=self.parts,
-                    atlas=dict(width=512,height=unwrap(self.parts),regions=[],style=style),
+                    atlas=dict(width=aw,height=ah,regions=[],style=style),
                     face_details=[dict(id="detail_"+p["id"],kind="geometry",part=p["id"]) for p in self.parts],
                     animation=dict(tracks=self.tracks,hit=self.hit,duration=self.duration))
         src = source/(self.name+".spec.json")

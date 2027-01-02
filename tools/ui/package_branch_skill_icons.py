@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parents[2]
 ROLES = {"yingxiao": "夜影", "tianxing": "天刑", "fenjue": "焚诀", "chixiao": "赤霄", "yunsheng": "云笙"}
 ORDER = ["P-A", "P-B", "N1", "N2", "M-A", "M-B", "U-A", "U-B"]
-ASSET = "assets/myriad/textures/gui/sprites/skill_icons/generated"
+ASSET = "assets/myriad/textures/gui/skill_icons/generated"
 
 
 def definitions():

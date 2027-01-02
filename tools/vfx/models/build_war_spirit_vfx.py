@@ -164,7 +164,10 @@ def main():
     for i,(name,parts,colors,key) in enumerate(models):
         source=ART/(name+".spec.json"); edit=ART/(name+".bbmodel")
         source.write_text(json.dumps(spec(name,parts,colors),indent=2)+"\n",encoding="utf-8")
-        subprocess.run([sys.executable,str(args.generator),str(source),"-o",str(edit),"--png",str(TEX/(name+".png"))],check=True)
+        cmd=[sys.executable,str(args.generator),str(source),"-o",str(edit)]
+        if name!="spirit_hd_beacon_model":
+            cmd.extend(["--png",str(TEX/(name+".png"))])
+        subprocess.run(cmd,check=True)
         model=json.loads(edit.read_text(encoding="utf-8")); data=[]
         for el in model["elements"]:
             uvs={tuple(f["uv"]) for f in el["faces"].values()}

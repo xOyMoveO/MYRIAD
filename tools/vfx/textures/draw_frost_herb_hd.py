@@ -182,13 +182,6 @@ def grove(draw, frame):
 
 
 DRAW = {
-    "frost_hd_fissure": fissure,
-    "frost_hd_rim": lambda d,f: perimeter(d,f,False),
-    "frost_hd_stream": lambda d,f: wisp(d,f,False),
-    "frost_hd_shiver": lambda d,f: stalk(d,f,False),
-    "frost_hd_shard": lambda d,f: flakes(d,f,False,"shard"),
-    "frost_hd_plate": lambda d,f: plate_or_leaf(d,f,False),
-    "frost_hd_mist": lambda d,f: wisp(d,f,False,mist=True),
     "herb_hd_vine": lambda d,f: stalk(d,f,True),
     "herb_hd_rim": lambda d,f: perimeter(d,f,True),
     "herb_hd_thread": lambda d,f: wisp(d,f,True),

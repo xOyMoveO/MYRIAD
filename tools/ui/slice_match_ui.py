@@ -21,14 +21,6 @@ COMPONENTS = [
     ('match/destruction', (340, 650, 683, 1024), (24, 24), None),
     ('match/lock', (683, 650, 1024, 1024), (16, 16), None),
 ]
-BORDERS = [
-    ('match/guardian_frame', (0, 0, 512, 500), (32, 32), 6),
-    ('match/destruction_frame', (512, 0, 1024, 500), (32, 32), 6),
-    ('match/guardian_light', (55, 604, 455, 634), (24, 2), 0),
-    ('match/destruction_light', (571, 604, 968, 634), (24, 2), 0),
-    ('match/guardian_corner', (0, 710, 512, 1024), (12, 12), None),
-    ('match/destruction_corner', (512, 710, 1024, 1024), (12, 12), None),
-]
 
 
 def export(source, entries):
@@ -53,4 +45,3 @@ def export(source, entries):
 
 if __name__ == '__main__':
     export('components.png', COMPONENTS)
-    export('faction_borders.png', BORDERS)

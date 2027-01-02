@@ -82,11 +82,11 @@ def garb():
             kit.box(name,materials[material],center,size,materials[material])
         kits[name]=kit.parts
     texture="qinuo_garb"
-    png=atlas(kits.values(),8)
+    png,gw,gh=atlas(kits.values(),8)
     (ASSET/f"textures/item/{texture}.png").write_bytes(png)
     for suffix,parts in kits.items():
         name="qinuo_garb_"+suffix
-        model=source(name,parts,png,texture)
+        model=source(name,parts,png,texture,gw,gh)
         as_item(name,model,texture)
         write(ASSET/f"items/{name}.json",dict(model=dict(type="minecraft:model",model="myriad:item/"+name)))
         render(model, ROOT/f"build/qinuo/{name}.png",view="isometric",size=(480,420),background="#142330")

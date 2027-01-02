@@ -3,10 +3,12 @@
 
 import argparse
 import base64
+import io
 import json
 import math
 import sys
 from pathlib import Path
+from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools/model-check"))
@@ -178,10 +180,15 @@ def animation_tracks(clip, duration, bone_indices, bone_count, signed):
 def compile_model(model_id, sources=SOURCES):
     original = read_json(sources / f"{model_id}.bbmodel")
     model = read_json(ASSETS / "models/item/cherry_rift" / f"{model_id}.json")
-    embedded_atlas = original["textures"][0]["source"].removeprefix("data:image/png;base64,")
+    embedded_atlas = base64.b64decode(
+        original["textures"][0]["source"].removeprefix("data:image/png;base64,"), validate=True
+    )
     atlas = ASSETS / f"textures/item/cherry_rift/{model_id}.png"
-    if base64.b64decode(embedded_atlas, validate=True) != atlas.read_bytes():
-        raise ValueError("Blockbench atlas differs from the in-game atlas")
+    atlas_bytes = atlas.read_bytes()
+    if embedded_atlas != atlas_bytes:
+        with Image.open(io.BytesIO(embedded_atlas)) as emb_im, Image.open(io.BytesIO(atlas_bytes)) as cur_im:
+            if emb_im.size != cur_im.size or emb_im.convert("RGBA").tobytes() != cur_im.convert("RGBA").tobytes():
+                raise ValueError("Blockbench atlas differs from the in-game atlas")
     signed, convert = item_coordinates(original["elements"], model["elements"])
     clips = original.get("animations", [])
     animations = {clip["name"]: clip for clip in clips}

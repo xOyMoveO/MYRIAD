@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import com.myriad.character.Skill;
 
 /**
- * 技能图标槽：渲染 assets/myriad/textures/gui/sprites/skill_icons/generated 下的角色技能图标；
+ * 技能图标槽：渲染 assets/myriad/textures/gui/skill_icons/generated 下的角色技能图标；
  * 大招（终极技能）金色边框 + 左上角「大」标记。
  */
 public class SkillIcon {
@@ -252,15 +252,15 @@ public class SkillIcon {
         return ability == null ? null : GENERATED_ICON_PATHS.get(ability.iconAlias());
     }
 
-    /** 技能图标以 GUI sprite 渲染；sprite 文件指向 generated 目录中的图标。 */
+    /** 技能图标以独立 GUI 纹理按需加载；文件位于 textures/gui/skill_icons/generated。 */
     public static boolean hasIcon(String skillId) {
         String path = iconPath(skillId);
-        return path != null && hasResource("textures/gui/sprites/skill_icons/generated/" + path + ".png");
+        return path != null && hasResource("textures/gui/skill_icons/generated/" + path + ".png");
     }
 
-    private static Identifier iconSprite(String skillId) {
+    private static Identifier iconTexture(String skillId) {
         return Identifier.fromNamespaceAndPath("myriad",
-                "skill_icons/generated/" + iconPath(skillId));
+                "textures/gui/skill_icons/generated/" + iconPath(skillId) + ".png");
     }
 
     /** 二段技能与动态状态在服务器同步窗口内切换为独立图标。 */
@@ -299,8 +299,8 @@ public class SkillIcon {
     public static void drawArtwork(GuiGraphicsExtractor gui, Font font, int x, int y, int size, Skill skill) {
         String displayedId = displayedSkillId(skill.getId());
         if (hasIcon(displayedId)) {
-            gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconSprite(displayedId),
-                    x, y, size, size);
+            gui.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconTexture(displayedId),
+                    x, y, 0, 0, size, size, size, size);
         } else {
             String name = net.minecraft.network.chat.Component.translatable("skill.myriad." + skill.getId()).getString();
             gui.text(font, name.isEmpty() ? "?" : name.substring(0, 1), x, y, 0xFFE8CE90);
@@ -317,8 +317,8 @@ public class SkillIcon {
         gui.fill(x - 1, y - 1, x + size + 1, y + size + 1, FRAME_OUTER);
         String displayedId = displayedSkillId(skill.getId());
         if (hasIcon(displayedId)) {
-            gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconSprite(displayedId),
-                    x, y, size, size);
+            gui.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconTexture(displayedId),
+                    x, y, 0, 0, size, size, size, size);
         } else if (ultimate) {
             gui.text(font, "大", x + (size - font.width("大")) / 2,
                     y + (size - font.lineHeight) / 2, ACCENT_ULTIMATE);
@@ -351,8 +351,8 @@ public class SkillIcon {
     public static void drawBuff(GuiGraphicsExtractor gui, Font font, int x, int y, int size, Skill skill) {
         gui.fill(x - 1, y - 1, x + size + 1, y + size + 1, FRAME_OUTER);
         if (hasIcon(skill.getId())) {
-            gui.blitSprite(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconSprite(skill.getId()),
-                    x, y, size, size);
+            gui.blit(net.minecraft.client.renderer.RenderPipelines.GUI_TEXTURED, iconTexture(skill.getId()),
+                    x, y, 0, 0, size, size, size, size);
         } else {
             String name = net.minecraft.network.chat.Component.translatable("skill.myriad." + skill.getId()).getString();
             String mark = name.isEmpty() ? "◆" : name.substring(0, 1);

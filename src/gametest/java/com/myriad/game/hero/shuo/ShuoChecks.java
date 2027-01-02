@@ -189,15 +189,15 @@ public final class ShuoChecks {
                 }
             }
             for(String name:List.of("passive","shuo_jianqie","shuo_nadao","shuo_qiaofan","shuo_qiaofan_2","shuo_yishan","shuo_duanliu","shuo_wusheng","shuo_canyue","shuo_canyue_2")){
-                try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/gui/sprites/skill_icons/generated/shuo/"+name+".png")){
+                try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/gui/skill_icons/generated/shuo/"+name+".png")){
                     h.assertTrue(in!=null,"Packaged icon "+name);var im=ImageIO.read(in);h.assertTrue(im.getWidth()==256&&im.getHeight()==256&&!im.getColorModel().hasAlpha(),"Opaque 256px complete icon");
                 }
             }
             try(var in=ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/shuo_basic_hd.png")){
-                var im=ImageIO.read(in);h.assertTrue(im.getWidth()==512&&im.getHeight()==512&&im.getColorModel().hasAlpha(),"Power-of-two HD atlas in transparent padded canvas");
+                var im=ImageIO.read(in);h.assertTrue(im.getWidth()==512&&im.getHeight()==256&&im.getColorModel().hasAlpha(),"Power-of-two HD atlas in transparent padded canvas");
                 int bright=0;for(int y=0;y<im.getHeight();y++)for(int x=0;x<im.getWidth();x++){
                     int rgb=im.getRGB(x,y),a=rgb>>>24;
-                    if(x<40||y<40||x>=472||y>=472)h.assertTrue(a==0,"Safe transparent border, no clipped/cross-cell artwork");
+                    if(x<40||y<24||x>=472||y>=232)h.assertTrue(a==0,"Safe transparent border, no clipped/cross-cell artwork");
                     if(a>180&&((rgb>>16)&255)>220&&((rgb>>8)&255)>220&&(rgb&255)>220)bright++;
                 }h.assertTrue(bright>1000,"Substantial bright core readable against daylight");
                 h.assertTrue(ShuoChecks.class.getResourceAsStream("/assets/myriad/textures/particle/vfx/shuo_slash.png")==null,"Retired atlas not packaged");

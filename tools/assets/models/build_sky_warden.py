@@ -10,6 +10,7 @@ SOURCE = ROOT / "art_source/realms/skycity/boss/sky-boss-001"
 def enamel(spec, width, height):
     atlas = Image.new("RGBA", (width, height))
     draw = ImageDraw.Draw(atlas)
+    painted = set()
     for part in spec["parts"]:
         base = bytes.fromhex(COLORS[part["material"]])
 
@@ -17,6 +18,10 @@ def enamel(spec, width, height):
             return tuple(min(255, round(c * scale)) for c in base) + (255,)
 
         for face in part["faces"].values():
+            uv_key = tuple(face["uv"])
+            if uv_key in painted:
+                continue
+            painted.add(uv_key)
             x, y, r, b = face["uv"]
             w, h = r - x, b - y
             draw.rectangle((x-1, y-1, r, b), fill=tint(.75))
