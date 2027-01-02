@@ -482,6 +482,13 @@ public final class MonsterManager {
                 Map.Entry<BlockPos, PendingRespawn> entry = it.next();
                 PendingRespawn pending = entry.getValue();
                 if (now >= pending.at()) {
+                    if (pending.type() == MonsterType.CHERRY_RIFT_CRAB
+                            && skyCrabHandoffActive(Math.max(0, now - activeMatchStart))) {
+                        ArmorStand stand = RESPAWN_DISPLAY.remove(entry.getKey());
+                        if (stand != null) stand.discard();
+                        it.remove();
+                        continue;
+                    }
                     SpawnPoint point = pending.pointId() == null ? null : SPAWN_POINTS.get(pending.pointId());
                     if (point != null) {
                         boolean spawned = spawnConfigured(level, point, pending.type(), false);
@@ -539,6 +546,7 @@ public final class MonsterManager {
                     && isPointFree(pit.id()) && spawnInternal(level,pit.pos(),MonsterType.CLOUDFORGE_YOUNG_CRAB,pit.id(),false,0))
                 INITIAL_SPAWNED_POINTS.add("young");
             if (elapsed >= 4800) withdrawYoung();
+            if (skyCrabHandoffActive(elapsed)) withdrawIdleAdultCrab();
         }
         spawnInitialConfiguredMonsters(level, elapsed);
         if (banks) return;
@@ -551,6 +559,35 @@ public final class MonsterManager {
         for (var state : List.copyOf(STATES.values())) if (state.type == MonsterType.CLOUDFORGE_YOUNG_CRAB) {
             STATES.remove(state.entity.getUUID());
             state.entity.discard();
+        }
+    }
+
+    /** Q84: Once Sky City reaches FULL (Warden awakens), retire unengaged CF-1 Rift Crabs and block respawns.
+     * An actively contested crab finishes its fight, then retires without double major-objective rewards. */
+    private static boolean skyCrabHandoffActive(long elapsed) {
+        return GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1
+                && elapsed >= com.myriad.game.realm.SkyEncounter.AWAKEN
+                && (GameManager.skyBattle() != null || GameManager.skyCamps() != null);
+    }
+
+    static void withdrawIdleAdultCrab() {
+        var battle = GameManager.skyBattle();
+        boolean coreTaken = battle != null && battle.coreClaimed();
+        for (var state : List.copyOf(STATES.values())) {
+            if (state.type != MonsterType.CHERRY_RIFT_CRAB) continue;
+            if (coreTaken || state.damageTable.isEmpty()) {
+                STATES.remove(state.entity.getUUID());
+                endCherryStrike(state);
+                state.entity.discard();
+            }
+        }
+        var it = RESPAWN.entrySet().iterator();
+        while (it.hasNext()) {
+            var e = it.next();
+            if (e.getValue().type() != MonsterType.CHERRY_RIFT_CRAB) continue;
+            ArmorStand stand = RESPAWN_DISPLAY.remove(e.getKey());
+            if (stand != null) stand.discard();
+            it.remove();
         }
     }
 
@@ -571,6 +608,7 @@ public final class MonsterManager {
         for (SpawnPoint point : SPAWN_POINTS.values()) {
             MonsterType type = point.type();
             if (point.largeRandom() || type == null || INITIAL_SPAWNED_POINTS.contains(point.id())) continue;
+            if (type == MonsterType.CHERRY_RIFT_CRAB && skyCrabHandoffActive(elapsed)) continue;
             long firstSpawnAt = firstSpawnDelay(type);
             if (elapsed < firstSpawnAt || !isPointFree(point.id())) continue;
             if (spawnConfigured(level, point, type, false)) INITIAL_SPAWNED_POINTS.add(point.id());
@@ -1266,7 +1304,18 @@ public final class MonsterManager {
                 MatchMessages.send(killer, MatchMessages.Tone.SUCCESS,
                         Component.translatable("message.myriad.buff_beast"));
             } else {
-                grantTeamBossBuff(killer, type, now + (event != null && type == MonsterType.CHERRY_RIFT_CRAB ? CloudforgeEvents.SIEGE_TICKS : BOSS_BUFF_TICKS));
+                var battle = GameManager.skyBattle();
+                Faction killerTeam = GameManager.get() == null ? null : GameManager.get().factionOf(killer);
+                boolean skipDualMajor = type == MonsterType.CHERRY_RIFT_CRAB
+                        && GameManager.combatTempo() == MatchTempo.CLOUDFORGE_V1
+                        && battle != null && battle.coreClaimedBy(killerTeam);
+                if (!skipDualMajor) {
+                    if (type == MonsterType.CHERRY_RIFT_CRAB && battle != null
+                            && GameManager.get().getMatchElapsedTicks(now) >= com.myriad.game.realm.SkyEncounter.AWAKEN) {
+                        battle.recordCrabHandoff(killerTeam);
+                    }
+                    grantTeamBossBuff(killer, type, now + (event != null && type == MonsterType.CHERRY_RIFT_CRAB ? CloudforgeEvents.SIEGE_TICKS : BOSS_BUFF_TICKS));
+                }
             }
         }
         PlayerDataProvider.syncToClient(killer);

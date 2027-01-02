@@ -14,7 +14,76 @@ import static com.myriad.game.realm.RealmTerrain.Tile.*;
 public final class SkyGarden {
     public static final String FRONTLINE="28944c8891348900c1e58f1fe5f9ecf77601d9048c30b959d85d760c8273fe6c";
     public static final Vec3 ALTAR=feet(29,103,46);
+    private static final java.util.Map<net.minecraft.server.level.ServerLevel,FerryHost> ACTIVE_FERRY=new java.util.IdentityHashMap<>();
     private final LinkedHashMap<BlockPos,RealmTerrain.Cell> blocks=new LinkedHashMap<>();
+
+    /** Live Cherry cross-span shuttle registry, mirroring SkyCity's ferry lifecycle. */
+    public static final class FerryHost {
+        private final net.minecraft.server.level.ServerLevel level;
+        private final SkyShuttle ferry;
+        private final java.util.Map<java.util.UUID,SkyShuttle.Seat> absent=new java.util.HashMap<>();
+        private boolean active;
+
+        private FerryHost(net.minecraft.server.level.ServerLevel level, SkyShuttle ferry) {
+            this.level=level;
+            this.ferry=ferry;
+        }
+
+        public SkyShuttle ferry() { return ferry; }
+
+        public boolean begin() throws java.io.IOException {
+            if (active || !ferry.begin()) return false;
+            ACTIVE_FERRY.put(level,this);
+            active=true;
+            return true;
+        }
+
+        void disconnect(net.minecraft.server.level.ServerPlayer p) {
+            var seat=ferry.disconnect(p);
+            if (seat!=null && p.isAlive() && !p.isSpectator() && ferry.carries(p.position()))
+                absent.put(p.getUUID(),seat);
+        }
+
+        void sail(List<net.minecraft.server.level.ServerPlayer> players) {
+            if (!active) return;
+            for (var p:players) {
+                var old=absent.remove(p.getUUID());
+                if (old!=null) ferry.resume(old,p);
+                if (!ferry.riding(p) && p.getDeltaMovement().y<=.08) ferry.board(p);
+            }
+            if (!ferry.unobstructed()) return;
+            if (!ferry.step(ferry.tick()+1)) {
+                active=false;
+                com.myriad.Myriad.LOGGER.error("[realmfall-garden] ferry cell blocked or unauthorized, route stopped");
+            }
+        }
+
+        boolean nearFerry(Vec3 feet) {
+            return active && ferry.state()!=SkyShuttle.State.CRASHED && Math.abs(feet.y-103)<=2
+                    && ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16;
+        }
+
+        public boolean cleanup() throws java.io.IOException {
+            active=false;
+            absent.clear();
+            ACTIVE_FERRY.remove(level,this);
+            return ferry.cleanup()==TerrainPatch.Result.CLEAN;
+        }
+
+        public void releaseAfterSave() throws java.io.IOException {
+            if (active) throw new java.io.IOException("Garden ferry still active");
+            ferry.releaseAfterSave();
+        }
+    }
+
+    public static FerryHost createFerry(java.nio.file.Path root, net.minecraft.server.level.ServerLevel level,
+                                        java.util.UUID match) {
+        return new FerryHost(level, SkyShuttle.gardenFerry(root, level, match));
+    }
+
+    public static FerryHost activeFerry(net.minecraft.server.level.ServerLevel level) {
+        return ACTIVE_FERRY.get(level);
+    }
 
     public SkyGarden() {
         for (int s:new int[]{-1,1}) {
@@ -22,6 +91,11 @@ public final class SkyGarden {
             var path=route(s);
             for (int j=3;j<path.size();j++) bridge(path.get(j-1),path.get(j));
             campDecks(s);
+        }
+        // Open both Z=32..36 ferry dock entries (west span X=-6, east span X=35) for the Cherry shuttle.
+        for (int z=32;z<=36;z++) for (int y=102;y<=104;y++) {
+            blocks.remove(new BlockPos(-6,y,z));
+            blocks.remove(new BlockPos(35,y,z));
         }
         // The long western leg runs parallel to the Guardian tower. Shade that face only.
         for (int z=10;z<=44;z++) {

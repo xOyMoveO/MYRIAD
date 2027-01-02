@@ -50,6 +50,11 @@ public final class RealmWire {
     }
 
     public static void publish(ServerPlayer player,SkyBattlePayload frame,SkyCity city) {
+        publish(player,frame,city,null);
+    }
+
+    public static void publish(ServerPlayer player,SkyBattlePayload frame,SkyCity city,
+                               com.myriad.game.realm.SkyGarden.FerryHost gardenFerry) {
         if (player instanceof AiHeroPlayer) return;
         Transit transit=null;
         if (!frame.cherry() && city!=null) {
@@ -62,6 +67,9 @@ public final class RealmWire {
             transit=new Transit(mask,(float)boats.getFirst().world(Vec3.ZERO).x,
                     (float)boats.getLast().world(Vec3.ZERO).x,
                     boats.getFirst().packState(),boats.getLast().packState());
+        } else if (frame.cherry() && gardenFerry!=null) {
+            var boat=gardenFerry.ferry();
+            transit=new Transit(3,(float)boat.world(Vec3.ZERO).x,0f,boat.packState(),0);
         }
         send(player,stream(player,frame.session()).update(frame.tick(),frame,null,transit));
     }

@@ -89,13 +89,16 @@ public final class SkyBattleView {
     // cancel movement input, or pull a jumping player back to the surface.
     private static void carry(Minecraft mc,RealmFramePayload.Transit before,RealmFramePayload.Transit after) {
         var p=mc.player;
-        if (after==null || p.isPassenger() || Math.abs(p.getY()-99)>.01 || p.getDeltaMovement().y>.08) return;
-        boolean north=p.getZ()<0;
+        var f=stream.sky();
+        if (after==null || f==null || p.isPassenger() || p.getDeltaMovement().y>.08) return;
+        double deckY=f.cherry() ? 103 : 99;
+        if (Math.abs(p.getY()-deckY)>.01) return;
+        boolean north=f.cherry() || p.getZ()<0;
         var shipState=SkyShuttle.unpackState(north ? after.northState() : after.southState());
         if (shipState==SkyShuttle.State.CRASHED || shipState==SkyShuttle.State.FALLING) return;
-        double z=north?-17.5:18.5;
-        double x=north?before.north():before.south();
-        double delta=(north?after.north():after.south())-x;
+        double z=f.cherry() ? 34.5 : north ? -17.5 : 18.5;
+        double x=north ? before.north() : before.south();
+        double delta=(north ? after.north() : after.south())-x;
         if (Math.abs(p.getX()-x)>1.5 || Math.abs(p.getZ()-z)>1.5 || Math.abs(delta)>.201 || delta==0
                 || !mc.level.getBlockState(p.blockPosition().below()).is(net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK))
             return;
@@ -250,6 +253,11 @@ public final class SkyBattleView {
             danger=true;
             line=line.copy().append("   ").append(text("ferry_fall",Math.ceilDiv(ferryWarn,20)));
         }
+        if (f.antiAir()>0) {
+            danger=true;
+            int left=Math.max(1,com.myriad.game.realm.SkyTowerDefense.LOCK_TICKS-f.antiAir());
+            line=line.copy().append("   ").append(text("anti_air",left));
+        }
         if (f.action()!=Action.NONE) {
             var caption=switch (f.action()) {
                 case SPRING -> site(f,Site.SPRING);
@@ -258,7 +266,8 @@ public final class SkyBattleView {
                     var base=label(f.action());
                     if (transit!=null) {
                         var mc=Minecraft.getInstance();
-                        int packed=mc.player!=null && mc.player.getZ()<0 ? transit.northState() : transit.southState();
+                        int packed=f.cherry() || mc.player!=null && mc.player.getZ()<0
+                                ? transit.northState() : transit.southState();
                         var nextStop=SkyShuttle.unpackNextStop(packed);
                         String stopKey=switch (nextStop) {
                             case WEST -> "stop_west";
@@ -313,27 +322,19 @@ public final class SkyBattleView {
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
             var map=layout(f.cherry());
             var transit=stream.transit();
-            if (!f.cherry() && transit!=null) {
-                for (boolean north : new boolean[]{true,false}) {
-                    double z=north ? -17.5 : 18.5;
-                    int packed=north ? transit.northState() : transit.southState();
+            if (transit!=null) {
+                if (f.cherry()) {
+                    int packed=transit.northState();
                     var shipState=SkyShuttle.unpackState(packed);
-                    Vec3 deck=new Vec3(north ? transit.north() : transit.south(),99,z);
-                    Vec3 drop=new Vec3(.5,81,z);
+                    Vec3 deck=new Vec3(transit.north(),103,34.5);
                     if (shipState==SkyShuttle.State.FALLING) {
-                        // Q65: Show danger outlines at both the aerial shuttle and ground drop zone.
-                        for (var at : java.util.List.of(deck, drop)) {
-                            var p=at.subtract(camera);
-                            if (p.lengthSqr()>80*80) continue;
+                        var p=deck.subtract(camera);
+                        if (p.lengthSqr()<=80*80) {
                             var warn=new SkyView.Halo(pose,buf,p.add(0,.1,0));
                             warn.band(2.8,.11,0,0,48,DANGER);
                             warn.band(1.6,.06,0,0,36,GOLD);
                         }
-                    } else if (shipState==SkyShuttle.State.CRASHED) {
-                        var p=drop.subtract(camera);
-                        if (p.lengthSqr()<=80*80)
-                            new SkyView.Halo(pose,buf,p.add(0,.1,0)).band(2.2,.08,0,0,40,GOLD);
-                    } else {
+                    } else if (shipState!=SkyShuttle.State.CRASHED) {
                         var p=deck.add(0,1.4,0).subtract(camera);
                         if (p.lengthSqr()<=64*64) {
                             var core=new SkyView.Halo(pose,buf,p);
@@ -341,6 +342,51 @@ public final class SkyBattleView {
                             core.band(.55,.04,0,0,28,TEAL);
                         }
                     }
+                } else {
+                    for (boolean north : new boolean[]{true,false}) {
+                        double z=north ? -17.5 : 18.5;
+                        int packed=north ? transit.northState() : transit.southState();
+                        var shipState=SkyShuttle.unpackState(packed);
+                        Vec3 deck=new Vec3(north ? transit.north() : transit.south(),99,z);
+                        Vec3 drop=new Vec3(.5,81,z);
+                        if (shipState==SkyShuttle.State.FALLING) {
+                            // Q65: Show danger outlines at both the aerial shuttle and ground drop zone.
+                            for (var at : java.util.List.of(deck, drop)) {
+                                var p=at.subtract(camera);
+                                if (p.lengthSqr()>80*80) continue;
+                                var warn=new SkyView.Halo(pose,buf,p.add(0,.1,0));
+                                warn.band(2.8,.11,0,0,48,DANGER);
+                                warn.band(1.6,.06,0,0,36,GOLD);
+                            }
+                        } else if (shipState==SkyShuttle.State.CRASHED) {
+                            var p=drop.subtract(camera);
+                            if (p.lengthSqr()<=80*80)
+                                new SkyView.Halo(pose,buf,p.add(0,.1,0)).band(2.2,.08,0,0,40,GOLD);
+                        } else {
+                            var p=deck.add(0,1.4,0).subtract(camera);
+                            if (p.lengthSqr()<=64*64) {
+                                var core=new SkyView.Halo(pose,buf,p);
+                                core.crystal(.26,.48,.16);
+                                core.band(.55,.04,0,0,28,TEAL);
+                            }
+                        }
+                    }
+                }
+            }
+            // Q77: Deep-stage celestial anti-air halo over living lane defense towers.
+            var mc=Minecraft.getInstance();
+            if (f.tick()>=com.myriad.game.realm.SkyTowerDefense.ACTIVE_TICK && mc.level!=null && mc.player!=null) {
+                for (var tower : mc.level.getEntitiesOfClass(com.myriad.game.lane.DefenseTowerEntity.class,
+                        mc.player.getBoundingBox().inflate(56))) {
+                    if (!tower.isAlive()) continue;
+                    var top=tower.position().add(0,tower.getBbHeight()+1.2,0).subtract(camera);
+                    if (top.lengthSqr()>64*64) continue;
+                    boolean alert=f.antiAir()>0
+                            && mc.player.position().subtract(tower.position()).horizontalDistanceSqr()
+                               <= com.myriad.game.realm.SkyTowerDefense.RANGE*com.myriad.game.realm.SkyTowerDefense.RANGE;
+                    var halo=new SkyView.Halo(pose,buf,top);
+                    halo.band(2.4,.08,0,0,40,alert ? DANGER : TEAL);
+                    halo.band(1.7,.04,0,0,32,alert ? DANGER : GOLD);
                 }
             }
             for (var station:map.stations()) {

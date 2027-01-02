@@ -37,6 +37,7 @@ public final class RealmMatchTrial {
     private RealmScene scene;
     private RealmTrial trial;
     private RealmTerrain garden;
+    private SkyGarden.FerryHost gardenFerry;
     private SkyEncounter.Phase observed;
     private boolean installed;
     private int refused;
@@ -125,6 +126,7 @@ public final class RealmMatchTrial {
                 for (var c : cells) level.getChunkAt(c.pos());
                 garden = new RealmTerrain(suite.world.resolve("sky-garden.json"), level, session,
                         SkyGarden.FRONTLINE, cells, SkyGarden::authorized);
+                gardenFerry = SkyGarden.createFerry(suite.world, level, session);
             } else {
                 city = new SkyCity(suite.world, level, session);
                 for (var c : city.cells()) level.getChunkAt(c.pos());
@@ -137,6 +139,7 @@ public final class RealmMatchTrial {
         if (scene==null) {
             if (cherry ? garden.install()!=APPLIED : !city.install()) return false;
             installed = true;
+            if (cherry && gardenFerry!=null && !gardenFerry.begin()) throw new IOException("Obstructed garden ferry");
             if (awakening!=null && !awakening.install(elapsed)) throw new IOException("Obstructed extra terrace");
             gm.startSkyCamps((seed & 1) == 0);
             var battle=gm.startSkyTrial(false);
@@ -213,6 +216,7 @@ public final class RealmMatchTrial {
         suite.check(GameManager.realmTrial() == null && GameManager.skyBattle() == null, "stopped scene");
         if (awakening != null) suite.check(awakening.restore(), "extra terrace recovery");
         if (city != null) suite.check(city.cleanup(), "city recovery");
+        if (gardenFerry != null) suite.check(gardenFerry.cleanup(), "garden ferry recovery");
         if (garden != null) suite.check(SkyFortress.recover(suite.world,level,session,true,false)
                 && garden.restore() == CLEAN, "garden recovery");
         if (ground != null) suite.check(ground.restore() && ground.cells().stream()
@@ -220,6 +224,7 @@ public final class RealmMatchTrial {
         suite.check(suite.server.saveEverything(true,true,true), "persist restored arena");
         if (awakening != null) awakening.releaseAfterSave();
         if (city != null) city.releaseAfterSave();
+        if (gardenFerry != null) gardenFerry.releaseAfterSave();
         if (garden != null) {
             SkyFortress.recover(suite.world,level,session,true,true);
             garden.releaseAfterSave();

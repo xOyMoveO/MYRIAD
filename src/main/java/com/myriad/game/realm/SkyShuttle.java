@@ -23,14 +23,14 @@ import net.minecraft.world.phys.Vec3;
 public final class SkyShuttle {
     public enum Stop {
         WEST, MID, EAST;
-        int x(int extent) {
+        int x(int west, int east) {
             return switch (this) {
-                case WEST -> -extent;
-                case MID -> 0;
-                case EAST -> extent;
+                case WEST -> west;
+                case MID -> (west + east) / 2;
+                case EAST -> east;
             };
         }
-        int units(int extent) { return x(extent) * 5; }
+        int units(int west, int east) { return x(west, east) * 5; }
     }
 
     public enum State { DOCKED, SAILING, FALLING, CRASHED }
@@ -43,7 +43,7 @@ public final class SkyShuttle {
     public record Seat(UUID match, UUID actor, Vec3 local) {}
     private record Boarding(Seat seat, long resolve) {}
 
-    private final int y, centerZ, west, east, extent;
+    private final int y, centerZ, west, east;
     private final UUID match;
     private final Path journal;
     private final Path wreckJournal;
@@ -120,28 +120,34 @@ public final class SkyShuttle {
     public boolean riding(Entity entity) { return attached.get(entity.getUUID()) == entity; }
 
     public SkyShuttle(Path journal, ServerLevel level, UUID match) {
-        this(journal, null, level, match, 96, -40, 19, false, null);
+        this(journal, null, level, match, SkyApproach.CF1, 96, -40, -19, 19, false, null);
     }
 
     static SkyShuttle ferry(Path journal, ServerLevel level, UUID match, boolean north) {
         int z = north ? -18 : 18;
         Path wreck = journal.resolveSibling(north ? "sky-north-wreck.json" : "sky-south-wreck.json");
-        return new SkyShuttle(journal, wreck, level, match, 98, z, 25, !north, new BlockPos(0, 81, z));
+        return new SkyShuttle(journal, wreck, level, match, SkyApproach.CF1, 98, z, -25, 25, !north, new BlockPos(0, 81, z));
     }
 
-    private SkyShuttle(Path journal, Path wreckJournal, ServerLevel level, UUID match,
-                       int y, int centerZ, int extent, boolean reverse, BlockPos wreckOrigin) {
+    /** Q83: Cherry Frontline cross-span ferry linking the west bridge (X=-6) and east bridge (X=35) at Z=34, Y=102.
+     * Leaves the underlying river/water untouched (no dry ground wreck). */
+    public static SkyShuttle gardenFerry(Path root, ServerLevel level, UUID match) {
+        return new SkyShuttle(root.resolve("garden-ferry.json"), null, level, match,
+                SkyGarden.FRONTLINE, 102, 34, -4, 33, false, null);
+    }
+
+    private SkyShuttle(Path journal, Path wreckJournal, ServerLevel level, UUID match, String mapHash,
+                       int y, int centerZ, int west, int east, boolean reverse, BlockPos wreckOrigin) {
         this.journal = journal;
         this.wreckJournal = wreckJournal;
         this.wreckOrigin = wreckOrigin;
         this.y = y;
         this.centerZ = centerZ;
-        this.extent = extent;
-        this.west = -extent;
-        this.east = extent;
+        this.west = west;
+        this.east = east;
         this.currentStop = reverse ? Stop.EAST : Stop.WEST;
         this.nextStop = reverse ? Stop.WEST : Stop.EAST;
-        this.posUnits = currentStop.units(extent);
+        this.posUnits = currentStop.units(west, east);
         this.lastDirection = reverse ? -1 : 1;
         this.level = level;
         this.match = match;
@@ -149,7 +155,7 @@ public final class SkyShuttle {
         for (int x = west - 2; x <= east + 2; x++)
             for (int z = centerZ - 2; z <= centerZ + 2; z++)
                 cells.add(new RealmTerrain.Cell(x, y, z, RealmTerrain.Tile.MARBLE));
-        terrain = new RealmTerrain(journal, level, match, SkyApproach.CF1, cells,
+        terrain = new RealmTerrain(journal, level, match, mapHash, cells,
                 p -> p.getY() == y && Math.abs(p.getZ() - centerZ) <= 2 && p.getX() >= west - 2 && p.getX() <= east + 2);
         if (wreckJournal != null && wreckOrigin != null) {
             int wx = wreckOrigin.getX(), wy = wreckOrigin.getY(), wz = wreckOrigin.getZ();
@@ -162,7 +168,7 @@ public final class SkyShuttle {
                     new RealmTerrain.Cell(wx, wy + 1, wz, RealmTerrain.Tile.INLAY),
                     new RealmTerrain.Cell(wx - 1, wy + 1, wz, RealmTerrain.Tile.TEAL),
                     new RealmTerrain.Cell(wx + 1, wy + 1, wz, RealmTerrain.Tile.TEAL));
-            wreckTerrain = new RealmTerrain(wreckJournal, level, match, SkyApproach.CF1, wreckCells,
+            wreckTerrain = new RealmTerrain(wreckJournal, level, match, mapHash, wreckCells,
                     p -> Math.abs(p.getX() - wx) <= 1 && Math.abs(p.getZ() - wz) <= 1
                             && p.getY() >= wy && p.getY() <= wy + 1);
         } else {
@@ -178,10 +184,10 @@ public final class SkyShuttle {
     private int plannedDeltaUnits() {
         if (state == State.DOCKED) {
             if (stateTicks < DOCK_TICKS) return 0;
-            return Integer.compare(nextStop.units(extent), posUnits);
+            return Integer.compare(nextStop.units(west, east), posUnits);
         }
         if (state == State.SAILING) {
-            return Integer.compare(nextStop.units(extent), posUnits);
+            return Integer.compare(nextStop.units(west, east), posUnits);
         }
         return 0;
     }
@@ -427,9 +433,9 @@ public final class SkyShuttle {
         }
         if (state == State.CRASHED) {
             if (++stateTicks >= WRECK_TICKS) {
-                int dockCol = currentStop.x(extent);
+                int dockCol = currentStop.x(west, east);
                 if (tryRetractWreck() && deployDeckAt(dockCol)) {
-                    posUnits = currentStop.units(extent);
+                    posUnits = currentStop.units(west, east);
                     coreHealth = MAX_CORE;
                     state = State.DOCKED;
                     stateTicks = 0;
@@ -481,7 +487,7 @@ public final class SkyShuttle {
         if (direction != 0 && !column(x - 2 * direction, false)) return fail();
         posUnits = nextPosUnits;
         tick = next;
-        if (posUnits == nextStop.units(extent)) {
+        if (posUnits == nextStop.units(west, east)) {
             currentStop = nextStop;
             state = State.DOCKED;
             stateTicks = 0;

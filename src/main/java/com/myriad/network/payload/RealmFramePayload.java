@@ -24,11 +24,11 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
     }
     public record Scope(UUID session, UUID viewer, long view, String dimension, long version) {}
     public enum Kind { SKY, HINT, CLOCK, HIDE, CLEAR }
-    /** CF-1 north/south ferry X and 16-bit route/warning/core status. Fixed Z and deck height are shared with calibrated routes. */
+    /** CF-1 north/south ferry X (or Cherry cross-span ferry X in north) and 16-bit route/warning/core status. */
     public record Transit(int open, float north, float south, int northState, int southState) {
         public Transit(int open, float north, float south) { this(open, north, south, 0, 0); }
         public Transit {
-            if ((open&~255)!=0 || !(Math.abs(north)<=26 && Math.abs(south)<=26)
+            if ((open&~255)!=0 || !(Math.abs(north)<=40 && Math.abs(south)<=40)
                     || (northState&~0xffff)!=0 || (southState&~0xffff)!=0)
                 throw new IllegalArgumentException("Invalid ferry projection");
         }
@@ -40,7 +40,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
     public RealmFramePayload {
         if (scope.view<=0 || scope.version<0 || sequence<=0 || tick<0 || (kind==Kind.SKY)!=(sky!=null)
                 || (kind==Kind.HINT)!=(hint!=null) || sky!=null && (!sky.session().equals(scope.session) || tick!=sky.tick())
-                || transit!=null && (kind!=Kind.SKY && kind!=Kind.CLOCK || sky!=null && sky.cherry())
+                || transit!=null && (kind!=Kind.SKY && kind!=Kind.CLOCK)
                 || water!=null && (transit!=null || kind!=Kind.HINT && kind!=Kind.CLOCK
                         || hint!=null && !hint.key().startsWith("whale."))
                 || window!=null && (transit!=null || water!=null || kind!=Kind.HINT && kind!=Kind.CLOCK

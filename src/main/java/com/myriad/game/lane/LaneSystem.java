@@ -123,6 +123,35 @@ public final class LaneSystem {
 
     public record TowerKey(Faction faction, Lane lane, int tier) {}
 
+    /** Read-only snapshot of live lane towers for Sky City anti-air defense (Q77). */
+    public record ActiveTower(Mob entity, Faction faction, Lane lane, int tier, Vec3 position) {}
+
+    public static List<ActiveTower> activeTowers(ServerLevel level) {
+        var out = new ArrayList<ActiveTower>();
+        for (var state : UNITS.values()) {
+            if (state.kind == Kind.TOWER && state.entity != null && state.entity.isAlive()
+                    && state.entity.level() == level && state.health > 0) {
+                out.add(new ActiveTower(state.entity, state.faction, state.lane, state.towerTier, state.entity.position()));
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    /** Q76: Clear all isolated Sky Winged minion states on SkyBattle teardown. */
+    public static void clearSkyWinged() {
+        for (var state : UNITS.values()) {
+            if (!state.skyWinged) continue;
+            state.skyWinged = false;
+            state.skyEscort = null;
+            state.skyEscortIndex = 0;
+            if (state.entity instanceof LaneMinionEntity m) {
+                m.setSkyWinged(false);
+                m.setAirborne(false);
+                updateName(m, state);
+            }
+        }
+    }
+
     public record LayoutLine(String text) {}
 
     /** 供小地图读取的兵线单位只读快照；kind 与网络小地图图标编号一致。 */
@@ -144,6 +173,9 @@ public final class LaneSystem {
         float maxHealth;
         float attackDamage;
         boolean forged;
+        boolean skyWinged;
+        transient List<Vec3> skyEscort;
+        transient int skyEscortIndex;
         long lastAttackTick;
         double attackRecovery = 36;
         transient long lastRecoveryTick = Long.MIN_VALUE;
@@ -745,12 +777,128 @@ public final class LaneSystem {
                     Kind kind = siegeWave && i < MAX_SIEGE_PER_LANE_WAVE ? Kind.SIEGE : Kind.MELEE;
                     spawnMinion(level, faction, lane, path, kind, i, forged);
                 }
+                var skyBattle = GameManager.skyBattle();
+                boolean skyWave = skyBattle != null && waveNumber % 3 == 0 && skyBattle.isArrivalStage();
                 for (int i = 0; i < RANGED_PER_WAVE; i++) {
-                    spawnMinion(level, faction, lane, path,
+                    var unit = spawnMinionUnit(level, faction, lane, path,
                             waveNumber % MAGIC_WAVE_PERIOD == 0 && i == 1 ? Kind.MAGIC : Kind.RANGED, 2.0 + i, forged);
+                    if (skyWave && i == 0 && unit != null) {
+                        attachSkyWinged(level, unit, skyBattle.snapshot().cherry(), skyBattle.isDeepStage());
+                    }
                 }
             }
         }
+    }
+
+    /** Q76: Mark a wave-3 ranged minion as a Sky Winged minion without inflating wave size. */
+    private static void attachSkyWinged(ServerLevel level, UnitState unit, boolean cherry, boolean deep) {
+        unit.skyWinged = true;
+        if (unit.entity instanceof LaneMinionEntity m) {
+            m.setSkyWinged(true);
+            m.setAirborne(true);
+            updateName(m, unit);
+        }
+        if (!deep) return;
+        List<Vec3> route = skyEscortRoute(unit.faction, cherry);
+        if (route != null && !route.isEmpty() && skyEscortSupported(level, route)) {
+            unit.skyEscort = route;
+            unit.skyEscortIndex = 0;
+        }
+    }
+
+    /** Escort routes traverse elevated sky spans and rejoin mid lane strictly BEFORE the enemy outer tower. */
+    public static List<Vec3> skyEscortRoute(Faction faction, boolean cherry) {
+        boolean guardian = faction == Faction.GUARDIAN;
+        if (cherry) {
+            var west = com.myriad.game.realm.SkyGarden.route(-1);
+            var east = com.myriad.game.realm.SkyGarden.route(1);
+            var route = new ArrayList<Vec3>();
+            if (guardian) {
+                route.add(west.get(0));
+                route.add(west.get(1));
+                route.add(west.get(2));
+                route.add(west.get(3));
+                route.add(east.get(3));
+                route.add(east.get(2));
+                route.add(east.get(1));
+                route.add(east.get(0));
+                // Rejoin mid strictly ahead of Destruction T1 (46, 83, -35).
+                route.add(new Vec3(24.5, 81, -22.5));
+            } else {
+                route.add(east.get(0));
+                route.add(east.get(1));
+                route.add(east.get(2));
+                route.add(east.get(3));
+                route.add(west.get(3));
+                route.add(west.get(2));
+                route.add(west.get(1));
+                route.add(west.get(0));
+                // Rejoin mid strictly ahead of Guardian T1 (-46, 83, 35).
+                route.add(new Vec3(-24.5, 81, 22.5));
+            }
+            return List.copyOf(route);
+        }
+        if (guardian) {
+            return List.of(
+                    new Vec3(-45.5, 83, -27.5),
+                    new Vec3(-29.5, 95, -27.5),
+                    new Vec3(-29.5, 103, 0.5),
+                    new Vec3(0.5, 103, 0.5),
+                    new Vec3(30.5, 103, 0.5),
+                    new Vec3(30.5, 95, -27.5),
+                    new Vec3(12.5, 81, -27.5),
+                    // Rejoin mid strictly before Destruction T1 (51, 81, 0).
+                    new Vec3(36.5, 81, 0.5));
+        }
+        return List.of(
+                new Vec3(46.5, 83, -27.5),
+                new Vec3(30.5, 95, -27.5),
+                new Vec3(30.5, 103, 0.5),
+                new Vec3(0.5, 103, 0.5),
+                new Vec3(-29.5, 103, 0.5),
+                new Vec3(-29.5, 95, -27.5),
+                new Vec3(-11.5, 81, -27.5),
+                // Rejoin mid strictly before Guardian T1 (-51, 81, 0).
+                new Vec3(-35.5, 81, 0.5));
+    }
+
+    private static boolean skyEscortSupported(ServerLevel level, List<Vec3> route) {
+        for (var p : route) {
+            if (p.y < 90) continue;
+            var below = BlockPos.containing(p).below();
+            if (!level.isLoaded(below) || !com.myriad.game.realm.RealmTerrain.supports(level, below)) return false;
+        }
+        return true;
+    }
+
+    private static UnitState spawnMinionUnit(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
+            Kind kind, double formationIndex, boolean forged) {
+        Vec3 start = Vec3.atBottomCenterOf(path.getFirst());
+        Vec3 direction = Vec3.atBottomCenterOf(path.get(1)).subtract(start).multiply(1, 0, 1);
+        Vec3 forward = direction.horizontalDistanceSqr() < 1.0E-6
+                ? new Vec3(0, 0, 1) : direction.normalize();
+        double offset = usesManualPath(lane)
+                ? Math.min(start.subtract(Vec3.atBottomCenterOf(path.get(1))).horizontalDistance() * .8,
+                        (3.0 - formationIndex) * 1.8)
+                : -formationIndex * 1.8;
+        var unit = spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
+        if (forged && unit != null) {
+            unit.forged = true;
+            scaleMinion(unit.entity, unit, level.getGameTime());
+            updateName(unit.entity, unit);
+        }
+        return unit;
+    }
+
+    /** Isolated test helper for spawning one regular wave at the requested wave counter. */
+    public static int spawnSkyTestWave(ServerLevel level, int wave) {
+        int previous = waveNumber;
+        waveNumber = wave;
+        int before = UNITS.size();
+        spawnWave(level);
+        int created = UNITS.size() - before;
+        waveNumber = Math.max(previous, wave);
+        return created;
     }
 
     private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
@@ -760,22 +908,7 @@ public final class LaneSystem {
 
     private static void spawnMinion(ServerLevel level, Faction faction, Lane lane, List<BlockPos> path,
             Kind kind, double formationIndex, boolean forged) {
-        Vec3 start = Vec3.atBottomCenterOf(path.getFirst());
-        Vec3 direction = Vec3.atBottomCenterOf(path.get(1)).subtract(start).multiply(1, 0, 1);
-        Vec3 forward = direction.horizontalDistanceSqr() < 1.0E-6
-                ? new Vec3(0, 0, 1) : direction.normalize();
-        // A hand-authored corridor begins on traversable ground; keep the entire
-        // formation in that verified corridor instead of behind it in a pedestal.
-        double offset = usesManualPath(lane)
-                ? Math.min(start.subtract(Vec3.atBottomCenterOf(path.get(1))).horizontalDistance() * .8,
-                        (3.0 - formationIndex) * 1.8)
-                : -formationIndex * 1.8;
-        var unit = spawnMinionAt(level, faction, lane, path, kind, start.add(forward.scale(offset)), 0);
-        if (forged && unit != null) {
-            unit.forged = true;
-            scaleMinion(unit.entity,unit,level.getGameTime());
-            updateName(unit.entity,unit);
-        }
+        spawnMinionUnit(level, faction, lane, path, kind, formationIndex, forged);
     }
 
     // Entity tracking starts inside addFreshEntity. Preview and restored units must
@@ -1041,9 +1174,40 @@ public final class LaneSystem {
         if (!state.awaitingTracking) NpcNavigation.separate(level, (LaneMinionEntity) minion, state.navigation);
         // Old checkpoints may contain a pending retreat. Resume forward instead.
         state.returning = false;
+        if (state.skyWinged && minion instanceof LaneMinionEntity winged) {
+            boolean enemyClose = state.chaseTarget != null
+                    || nearestEnemyPlayer(level, minion, state.faction, 6.0, null) != null
+                    || nearestLaneEnemy(level, minion, state) != null
+                    || nearestVulnerableTower(level, minion, state, minionAttackRange(state.kind) + 2.0) != null;
+            winged.setAirborne(!enemyClose);
+            if (!enemyClose && now % 10 == 0) {
+                level.sendParticles(ParticleTypes.END_ROD, minion.getX(), minion.getY() + 1.1, minion.getZ(),
+                        2, .22, .12, .22, .01);
+            }
+            if (state.skyEscort != null) {
+                if (GameManager.skyBattle() == null || !skyEscortSupported(level, state.skyEscort)) {
+                    state.skyEscort = null;
+                } else if (!enemyClose) {
+                    Vec3 nextPoint = state.skyEscort.get(state.skyEscortIndex);
+                    if (minion.position().distanceToSqr(nextPoint) <= 2.25) {
+                        state.skyEscortIndex++;
+                        if (state.skyEscortIndex >= state.skyEscort.size()) {
+                            state.skyEscort = null;
+                            alignWaypointBeforeEnemyTower(minion, state);
+                        } else {
+                            moveToward(level, minion, state.skyEscort.get(state.skyEscortIndex), .32);
+                            return;
+                        }
+                    } else {
+                        moveToward(level, minion, nextPoint, .32);
+                        return;
+                    }
+                }
+            }
+        }
         advanceLaneProgress(minion, state);
         Vec3 laneReturn = laneReturnPoint(minion, state);
-        double offLane = laneReturn == null ? 0 : minion.position().subtract(laneReturn).horizontalDistanceSqr();
+        double offLane = laneReturn == null || state.skyEscort != null ? 0 : minion.position().subtract(laneReturn).horizontalDistanceSqr();
         if (offLane > 100) {
             if (state.chaseTarget != null || !state.navigation.flatLane()) state.navigation.clear();
             state.chaseTarget = null;
@@ -1876,11 +2040,34 @@ public final class LaneSystem {
         }
     }
 
+    /** Clamp a rejoining Sky Winged minion's lane waypoint so it can never bypass a living enemy outer tower. */
+    private static void alignWaypointBeforeEnemyTower(Mob minion, UnitState state) {
+        if (state.path == null || state.path.size() < 2) return;
+        int best = 1;
+        double bestDist = Double.MAX_VALUE;
+        for (int i = 1; i < state.path.size(); i++) {
+            double d = minion.position().distanceToSqr(Vec3.atBottomCenterOf(state.path.get(i)));
+            if (d < bestDist) { bestDist = d; best = i; }
+        }
+        Faction enemy = state.faction == Faction.GUARDIAN ? Faction.DESTRUCTION : Faction.GUARDIAN;
+        BlockPos outer = layout.towers.get(new TowerKey(enemy, state.lane, 1));
+        if (outer != null && !DESTROYED_TOWERS.contains(towerId(enemy, state.lane, 1))) {
+            int outerIdx = state.path.indexOf(outer);
+            if (outerIdx > 0) best = Math.min(best, outerIdx);
+        }
+        state.waypointIndex = Math.clamp(best, 1, state.path.size() - 1);
+    }
+
     private static void updateName(LivingEntity entity, UnitState state) {
         if (entity instanceof LaneMinionEntity minion) {
             minion.setDisplayHealth(state.health, state.maxHealth);
-            minion.setCustomName(state.forged ? Component.translatable("cloudforge.forged").withStyle(ChatFormatting.GOLD) : null);
-            minion.setCustomNameVisible(state.forged);
+            if (state.skyWinged) {
+                minion.setCustomName(Component.translatable("realmfall.sky.winged_minion").withStyle(ChatFormatting.AQUA));
+                minion.setCustomNameVisible(true);
+            } else {
+                minion.setCustomName(state.forged ? Component.translatable("cloudforge.forged").withStyle(ChatFormatting.GOLD) : null);
+                minion.setCustomNameVisible(state.forged);
+            }
             return;
         }
         if(state.kind==Kind.CRYSTAL){entity.setCustomName(Component.translatable("entity.myriad.base_crystal",state.faction.displayName(),Math.round(state.health),Math.round(state.maxHealth)));entity.setCustomNameVisible(true);return;}

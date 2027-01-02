@@ -45,6 +45,14 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                 pins.add(new Pin(path.getFirst(),Floor.GROUND,Mark.ENTRY));
                 for (int i=1;i<path.size();i++) spans.add(new Span(path.get(i-1),path.get(i),false));
             }
+            if (transit!=null) {
+                var shipState=SkyShuttle.unpackState(transit.northState());
+                if (shipState!=SkyShuttle.State.CRASHED) {
+                    var mark=shipState==SkyShuttle.State.FALLING ? Mark.DANGER : Mark.PLATFORM;
+                    pins.add(new Pin(new Vec3(transit.north(),103,34.5),Floor.SKY,mark));
+                    spans.add(new Span(new Vec3(-3.5,103,34.5),new Vec3(33.5,103,34.5),true));
+                }
+            }
         } else if (transit!=null) {
             int bit=1;
             for (var ramp:APPROACHES) {

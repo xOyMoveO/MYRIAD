@@ -73,7 +73,9 @@ public final class SkyCombat extends Pig {
 
     static void sync(SkyBattle battle,ServerLevel level,Layout map,Snapshot state,Map<Integer,SkyCombat> bodies) {
         var city=state.cherry() ? null : SkyCity.active(level);
-        var ferries=city==null ? java.util.List.<SkyShuttle>of() : city.ferries();
+        var gardenFerry=state.cherry() ? SkyGarden.activeFerry(level) : null;
+        var ferries=city!=null ? city.ferries()
+                : gardenFerry!=null ? java.util.List.of(gardenFerry.ferry()) : java.util.List.<SkyShuttle>of();
         for (int i=0;i<=7;i++) {
             Vec3 at=switch (i) {
                 case 0,1,2 -> state.phase()==Phase.RINGS && state.rings().get(i)>0 ? map.anchors().get(i) : null;

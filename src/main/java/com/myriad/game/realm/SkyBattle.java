@@ -44,8 +44,10 @@ public final class SkyBattle {
     private final Set<UUID> claiming=new HashSet<>();
     private final SkyDescent descent=new SkyDescent();
     private final SkyGravity gravity=new SkyGravity();
+    private final SkyTowerDefense towerDefense=new SkyTowerDefense();
     private final Map<UUID,SkyWind> wind=new HashMap<>();
     private final Map<UUID,SkyPilot> pilots=new HashMap<>();
+    private com.myriad.game.Faction crabHandoffFaction;
     private long tick=-1;
 
     public SkyBattle(List<Seat> roster,long start) { this(roster,start,false); }
@@ -80,6 +82,23 @@ public final class SkyBattle {
     }
 
     public Snapshot snapshot() { return encounter.snapshot(); }
+    public long clockTick() { return tick; }
+    public boolean isArrivalStage() { return tick >= RealmClock.Stage.ARRIVAL.tick; }
+    public boolean isDeepStage() { return tick >= RealmClock.Stage.DEEP.tick; }
+    public boolean coreClaimed() {
+        var p = snapshot().phase();
+        return p == Phase.HELD || p == Phase.WARNING || p == Phase.FORTRESS || p == Phase.SPENT;
+    }
+    public boolean coreClaimedBy(com.myriad.game.Faction faction) {
+        return faction != null && coreClaimed() && snapshot().team() == faction;
+    }
+    /** Q84: Track a team that finished an in-progress Rift Crab after Warden awakening so it cannot stack dual major boss rewards. */
+    public void recordCrabHandoff(com.myriad.game.Faction faction) {
+        if (crabHandoffFaction == null && faction != null) crabHandoffFaction = faction;
+    }
+    public boolean crabHandoffClaimedBy(com.myriad.game.Faction faction) {
+        return faction != null && crabHandoffFaction == faction;
+    }
     public SkyBattlePayload frame(UUID id) { return frames.get(id); }
 
     public static void request(ServerPlayer player,SkyAction req) {
@@ -121,10 +140,12 @@ public final class SkyBattle {
 
     public SkyGravity.Tier gravityTier(ServerPlayer player) { return gravity.tier(player); }
     public SkyGravity.Tide gravityTide() { return SkyGravity.tide(tick); }
+    public SkyTowerDefense towerDefense() { return towerDefense; }
 
     public void handoff(ServerPlayer player) {
         if (GameManager.skyBattle()!=this) return;
         gravity.clear(player);
+        towerDefense.clearPlayer(player.getUUID());
         interrupt(player);
         pilots.remove(player.getUUID());
         RealmWire.clear(player,session,Math.max(0,tick));
@@ -133,7 +154,10 @@ public final class SkyBattle {
     public void disconnect(ServerPlayer player) {
         var city=SkyCity.active(player.level());
         if (city!=null && player.level()==arena) city.disconnect(player);
+        var gardenFerry=SkyGarden.activeFerry(player.level());
+        if (gardenFerry!=null && player.level()==arena) gardenFerry.disconnect(player);
         gravity.clear(player);
+        towerDefense.clearPlayer(player.getUUID());
         descent.forget(player.getUUID());
         interrupt(player);
         impacts.remove(player.getUUID());
@@ -200,12 +224,11 @@ public final class SkyBattle {
         }
         var feet=actor.feet();
         if (!actor.interrupted()) {
-            var city=state.cherry() || arena==null ? null : SkyCity.active(arena);
-            if (city!=null) {
-                var ferry=city.ferryAt(feet);
-                if (ferry!=null && (ferry.state()==SkyShuttle.State.DOCKED || ferry.state()==SkyShuttle.State.SAILING))
-                    return Action.REROUTE;
-            }
+            var ferry=activeFerryAt(state.cherry(),feet);
+            if (ferry!=null && (ferry.state()==SkyShuttle.State.DOCKED || ferry.state()==SkyShuttle.State.SAILING))
+                return Action.REROUTE;
+            if (arena!=null && towerDefense.canJam(arena,player,GameManager.get().queueFaction(id),tick))
+                return Action.JAM;
             if (stone(state,feet)>=0) return Action.STONE;
             if (state.opened() && feet.distanceToSqr(map.gate())<=1) return Action.ENTER;
             if (state.opened() && state.lit()==15 && state.health()==0 && !state.restored()
@@ -253,11 +276,15 @@ public final class SkyBattle {
         }
         tick=now;
         var city=SkyCity.active(level);
+        var gardenFerry=SkyGarden.activeFerry(level);
         var gm=GameManager.get();
+        var livePlayers=seats.stream().map(s->gm.participantPlayer(s.id()))
+                .filter(p->CloudforgeEvents.live(p) && p.level()==level).toList();
         if (city!=null && !snapshot().cherry()) {
             if (tick%20==0) city.refresh();
-            city.sail(seats.stream().map(s->gm.participantPlayer(s.id()))
-                    .filter(p->CloudforgeEvents.live(p) && p.level()==level).toList());
+            city.sail(livePlayers);
+        } else if (gardenFerry!=null && snapshot().cherry()) {
+            gardenFerry.sail(livePlayers);
         }
         var actors=new HashMap<UUID,Actor>();
         var players=new HashMap<UUID,ServerPlayer>();
@@ -274,6 +301,7 @@ public final class SkyBattle {
                 wind.remove(id);
                 descent.forget(id);
                 gravity.clear(p);
+                towerDefense.clearPlayer(id);
                 pilots.remove(id);
                 continue;
             }
@@ -311,6 +339,10 @@ public final class SkyBattle {
             }
             descent.observe(p,tick,launched);
             gravity.observe(level,p,tick,launched,flight.active(tick),descent.source(p,tick)!=null);
+            if (towerDefense.tickPlayer(level,p,seat.team(),tick,flight.active(tick))) {
+                if (GameManager.skyBattle()!=this) return;
+                flight.stop();
+            }
             // A live carrier retains the core through stuns and ability channels, but cannot deploy.
             var input=pending.get(id);
             boolean using=input!=null && (input.action()==Action.STONE || input.action()==Action.RESTART);
@@ -345,9 +377,15 @@ public final class SkyBattle {
             if (GameManager.skyBattle()!=this) return;
             var target=impacts.get(id);
             if (target!=null && target.accepts(p)) {
-                boolean hit=target.node()>=6 ? city!=null && target.node()-6<city.ferries().size()
-                        && city.ferries().get(target.node()-6).damageCore(tick)
-                        : encounter.impact(id,tick,target.node());
+                boolean hit;
+                if (target.node()>=6) {
+                    int idx=target.node()-6;
+                    var ship=!before.cherry() && city!=null && idx<city.ferries().size() ? city.ferries().get(idx)
+                            : before.cherry() && gardenFerry!=null && idx==0 ? gardenFerry.ferry() : null;
+                    hit=ship!=null && ship.damageCore(tick);
+                } else {
+                    hit=encounter.impact(id,tick,target.node());
+                }
                 if (hit) {
                     ready.put(id,tick+16);
                     continue;
@@ -368,9 +406,10 @@ public final class SkyBattle {
                 case ASCEND -> fortress!=null && encounter.snapshot().phase()==Phase.FORTRESS && fortress.ascend(p);
                 case DESCEND -> fortress!=null && fortress.descend(p);
                 case REROUTE -> {
-                    var ferry=city==null ? null : city.ferryAt(feet);
+                    var ferry=activeFerryAt(before.cherry(),feet);
                     yield ferry!=null && ferry.reroute(tick);
                 }
+                case JAM -> towerDefense.jam(level,p,seat.team(),tick);
                 default -> false;
             };
             if (accepted) ready.put(id,tick+16);
@@ -397,8 +436,11 @@ public final class SkyBattle {
             var player=players.get(id);
             if (player==null) continue;
             var action=option(state,id,actors.get(id),player);
+            int antiAir=towerDefense.lockTicks(id);
             var last=frames.get(id);
-            if (tick%4!=0 && (city==null || !city.nearFerry(player.position()))
+            boolean nearShip=city!=null && city.nearFerry(player.position())
+                    || gardenFerry!=null && gardenFerry.nearFerry(player.position());
+            if (tick%4!=0 && !nearShip && antiAir==0 && (last==null || last.antiAir()==0)
                     && last!=null && last.action()==action && last.phase()==state.phase()
                     && last.health()==state.health() && state.rings().equals(before.rings())
                     && last.power()==state.power() && last.stones()==state.stones() && last.restored()==state.restored()
@@ -408,12 +450,22 @@ public final class SkyBattle {
                     strike==null?-1:strike.attack().ordinal(),strike==null?-1:(int)(strike.impact()-tick),
                     state.site()==null?-1:state.site().ordinal(),(int)Math.max(0,state.until()-tick),state.power(),
                     state.cherry(),state.stones(),state.lit(),state.opened(),state.restored(),
-                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team());
+                    id.equals(state.owner()) && state.phase()==Phase.HELD,seat.team()==state.team(),antiAir);
             if (last==null || action!=last.action()) offeredSince.put(id,tick);
             frames.put(id,frame);
             var participant=gm.seat(id);
-            if (participant==null || participant.isHuman()) RealmWire.publish(player,frame,city);
+            if (participant==null || participant.isHuman()) RealmWire.publish(player,frame,city,gardenFerry);
         }
+    }
+
+    private SkyShuttle activeFerryAt(boolean cherry,Vec3 feet) {
+        if (arena==null) return null;
+        if (cherry) {
+            var host=SkyGarden.activeFerry(arena);
+            return host!=null && host.ferry().carries(feet) ? host.ferry() : null;
+        }
+        var city=SkyCity.active(arena);
+        return city==null ? null : city.ferryAt(feet);
     }
 
     public void close() {
@@ -441,7 +493,10 @@ public final class SkyBattle {
         wind.values().forEach(SkyWind::close);
         wind.clear();
         gravity.clearAll();
+        towerDefense.clearAll();
         descent.clear();
+        com.myriad.game.lane.LaneSystem.clearSkyWinged();
+        crabHandoffFaction=null;
         frames.clear();
         offeredSince.clear();
         pending.clear();

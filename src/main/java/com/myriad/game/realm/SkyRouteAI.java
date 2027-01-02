@@ -100,15 +100,19 @@ public final class SkyRouteAI {
     private Vec3 detour;
     private long detourUntil;
 
-    /** On Cherry a raised stair and a walkable ground cell share an X/Z column. A hero
-     * retreating underneath the stair must step sideways before rejoining lane navigation. */
-    public boolean clearStairFoot(ServerPlayer hero,long now) {
+    /** Clear stair-foot hazards on the ground: on Cherry a raised stair shares an X/Z column with
+     * walkable ground; on Cloudforge stepping off an outer stair clears the stair apron so ground
+     * navigation toward Spring/Forge does not climb straight back onto the steps. */
+    public boolean clearStairFoot(ServerPlayer hero, long now) { return clearStairFoot(hero, true, now); }
+
+    public boolean clearStairFoot(ServerPlayer hero, boolean cherry, long now) {
         var feet=hero.position();
-        if (detour!=null && detourUntil>=now && detour.distanceToSqr(feet)>.4 && feet.y<82) {
+        if (detour!=null && detourUntil>=now && detour.distanceToSqr(feet)>.4 && feet.y<85) {
             steer(hero,detour,now);
             return true;
         }
         detour=null;
+        if (!cherry) return false;
         double side=feet.x<.5?-1:1;
         double along=(feet.x-.5)*side;
         double lateral=(feet.z-.5)*side-12;
@@ -206,16 +210,20 @@ public final class SkyRouteAI {
         }
         if (!onSpan || path==null) {
             // Rejoin after interruption, or enter a return path from inside the court.
-            path=join(hero,paths,side,up);
+            path=join(hero,paths,side,up,cherry);
             if (path==null) return false;
             onSpan=true;
+        } else if (!cherry && !up && feet.y>=97.5 && Math.abs(path.steps.getFirst().x)>30) {
+            // Prefer the inner descent from the upper span when intact so carriers exit inside the valley.
+            Path preferred=join(hero,paths,side,false,false);
+            if (preferred!=null) path=preferred;
         }
         int at=path.closest(feet);
         if (blockedDirection!=null) {
             if (blockedDirection!=up) blockedDirection=null;
             else {
                 if (now%8==index(hero)) {
-                    Path alternative=join(hero,paths,side,up);
+                    Path alternative=join(hero,paths,side,up,cherry);
                     if (alternative!=null) {
                         path=alternative;
                         at=path.closest(feet);
@@ -226,11 +234,11 @@ public final class SkyRouteAI {
             }
         }
         if (!path.clear(hero.level(),at,Math.clamp(at+(up?5:-5),0,path.steps.size()-1))) {
-            var replacement=join(hero,paths,side,up);
+            var replacement=join(hero,paths,side,up,cherry);
             if (replacement==null) {
                 // Backtrack to the last junction. Do not try the failed edge again until
                 // there is a supported route from this side of the break.
-                replacement=join(hero,paths,side,!up);
+                replacement=join(hero,paths,side,!up,cherry);
                 if (replacement==null) return MatchControl.motion(hero).submitMove(MoveInput.NONE,now);
                 blockedDirection=up;
                 up=!up;
@@ -239,6 +247,15 @@ public final class SkyRouteAI {
             at=path.closest(feet);
         }
         if (!up && at==0 && hero.onGround() && feet.distanceToSqr(path.steps.getFirst())<1) {
+            if (!cherry && Math.abs(path.steps.getFirst().x)>30) {
+                var target=new Vec3(feet.x,feet.y,path.north ? -31.5 : 32.5);
+                var below=BlockPos.containing(target).below();
+                if (hero.level().isLoaded(below)
+                        && !hero.level().getBlockState(below).getCollisionShape(hero.level(),below).isEmpty()) {
+                    detour=target;
+                    detourUntil=now+35;
+                }
+            }
             path=null;
             onSpan=false;
             blockedDirection=null;
@@ -263,7 +280,7 @@ public final class SkyRouteAI {
         return best;
     }
 
-    private Path join(ServerPlayer hero,List<Path> paths,int side,boolean up) {
+    private Path join(ServerPlayer hero,List<Path> paths,int side,boolean up,boolean cherry) {
         var feet=hero.position();
         Path best=null;
         double cost=Double.MAX_VALUE;
@@ -273,6 +290,7 @@ public final class SkyRouteAI {
             boolean court=feet.distanceToSqr(option.steps.getLast())<=42.25;
             if (!court && d>3.5 || !option.clear(hero.level(),at,up?option.steps.size()-1:0)) continue;
             if (option.side!=side) d+=80;
+            if (!cherry && !up && Math.abs(option.steps.getFirst().x)>30) d+=12;
             if (option!=path) d+=1;
             if (d<cost) { best=option; cost=d; }
         }

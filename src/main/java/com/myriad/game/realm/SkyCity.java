@@ -66,9 +66,12 @@ public final class SkyCity {
     /** Continuous attachments need support at every sub-block phase of the trip. */
     public static boolean canMount(ServerLevel level,Vec3 point) {
         var city=active(level);
-        if (city==null) return true;
-        for (var ship:city.ferries)
-            if (ship.owns(point)) return ship.carries(point);
+        if (city!=null) {
+            for (var ship:city.ferries)
+                if (ship.owns(point)) return ship.carries(point);
+        }
+        var gardenFerry=SkyGarden.activeFerry(level);
+        if (gardenFerry!=null && gardenFerry.ferry().owns(point)) return gardenFerry.ferry().carries(point);
         return true;
     }
 

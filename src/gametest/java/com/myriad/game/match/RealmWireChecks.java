@@ -206,8 +206,12 @@ public final class RealmWireChecks {
             }
         }
         var cherry=new SkyBattlePayload(SESSION,8,SkyEncounter.Phase.FORTRESS,0,0,0,0,
-                Action.COUNTER,0,-1,-1,0,211,8,true,7,7,true,false,false,false);
+                Action.JAM,0,-1,-1,0,211,8,true,7,7,true,false,false,false,18);
         roundTrip(SkyBattlePayload.CODEC,cherry);
+        var cherryWithFerry=RealmProjection.of(cherry,null,new Transit(3,14.5f,0f,0,0));
+        check(cherryWithFerry.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.PLATFORM
+                && Math.abs(p.point().x-14.5)<1e-4 && Math.abs(p.point().z-34.5)<1e-4),
+                "Cherry cross-span ferry projection");
         // Verify Q65 FALLING and CRASHED shuttle transit state projection on both floors.
         int falling=(com.myriad.game.realm.SkyShuttle.State.FALLING.ordinal())
                 |(com.myriad.game.realm.SkyShuttle.Stop.MID.ordinal()<<2)|(0<<4)|(80<<6);

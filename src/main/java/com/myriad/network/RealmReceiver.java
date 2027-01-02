@@ -62,7 +62,7 @@ public final class RealmReceiver {
             return Result.HIDDEN;
         }
         if (p.kind()==Kind.CLOCK) {
-            if (!contiguous || p.transit()!=null && (sky==null || sky.cherry())
+            if (!contiguous || p.transit()!=null && sky==null
                     || p.beast()!=null && (hint==null || !hint.key().startsWith("colossus."))
                     || p.up()!=null && (hint==null || !hint.key().startsWith("inversion."))
                     || p.window()!=null && (hint==null || !hint.key().equals("gate.beam"))

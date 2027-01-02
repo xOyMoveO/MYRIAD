@@ -317,5 +317,109 @@ final class SkyBattleChecks {
         }
         suite.check(battle.snapshot().phase()==Phase.SPENT && b.getY()==map.site(Site.MID).y,"counter and rescue");
         suite.check(a.level().isEmptyBlock(floor),"deployed footprint not restored");
+        verifyTowerDefense(a,b);
+        verifySkyWingedMinions(a,b);
+        if (!battle.snapshot().cherry()) verifyCrabHandoff(a);
+    }
+
+    /** Q77: Deep-stage tower anti-air lock + glide interruption + nearby jammer preserving live tower. */
+    private void verifyTowerDefense(ServerPlayer a,ServerPlayer b) {
+        var level=suite.server.overworld();
+        var teamA=GameManager.get().factionOf(a);
+        var enemyTower=com.myriad.game.lane.LaneSystem.activeTowers(level).stream()
+                .filter(t->t.faction()!=teamA && t.tier()==1).findFirst().orElse(null);
+        if (enemyTower==null) return;
+        var towerPos=enemyTower.position();
+        // Position attacker airborne 9 blocks from hostile T1, 6 blocks above tower base (clear LOS).
+        var hover=towerPos.add(towerPos.x>0 ? -9 : 9, 6, 0);
+        a.setPos(hover);
+        a.setOnGround(false);
+        a.setDeltaMovement(Vec3.ZERO);
+        float beforeHp=a.getHealth();
+        advance(1);
+        suite.check(battle.towerDefense().lockTicks(a.getUUID())==1
+                && battle.frame(a.getUUID()).antiAir()==1,"anti-air lock started and synced");
+        advance(com.myriad.game.realm.SkyTowerDefense.LOCK_TICKS-1);
+        suite.check(a.getHealth()<beforeHp && battle.towerDefense().lockTicks(a.getUUID())==0,
+                "anti-air strike dealt damage and reset lock");
+        a.setHealth(beforeHp);
+        // Move past the post-hit buffer, stand near the hostile tower and jam only its anti-air ring.
+        advance(com.myriad.game.realm.SkyTowerDefense.POST_HIT_COOLDOWN+1);
+        var jamSpot=towerPos.add(towerPos.x>0 ? -4 : 4, 0, 0);
+        a.setPos(jamSpot);
+        a.setOnGround(true);
+        a.setDeltaMovement(Vec3.ZERO);
+        advance(16);
+        use(a,Action.JAM);
+        suite.check(battle.towerDefense().isJammed(enemyTower.entity().getUUID(),battle.clockTick())
+                && enemyTower.entity().isAlive(),"tower anti-air jammed while regular tower remains alive");
+        a.setPos(hover);
+        a.setOnGround(false);
+        advance(10);
+        suite.check(battle.towerDefense().lockTicks(a.getUUID())==0,"jammed tower must not acquire anti-air lock");
+        a.setPos(0,180,0);
+        a.setOnGround(true);
+        advance(1);
+    }
+
+    /** Q76: Wave-3 ranged minion transforms to Skywing without wave inflation, drops altitude near enemies,
+     * and deep-stage escort route rejoins strictly ahead of the enemy outer tower. */
+    private void verifySkyWingedMinions(ServerPlayer a,ServerPlayer b) {
+        var level=suite.server.overworld();
+        boolean cherry=battle.snapshot().cherry();
+        int regularCount=com.myriad.game.lane.LaneSystem.spawnSkyTestWave(level,2);
+        var regularWinged=level.getEntitiesOfClass(com.myriad.game.lane.LaneMinionEntity.class,
+                new AABB(-160,60,-100,160,130,100),com.myriad.game.lane.LaneMinionEntity::skyWinged);
+        suite.check(regularWinged.isEmpty(),"wave 2 must not spawn skywing minions");
+        int skyCount=com.myriad.game.lane.LaneSystem.spawnSkyTestWave(level,3);
+        suite.check(skyCount==regularCount,"wave 3 inflated minion count "+skyCount+" vs "+regularCount);
+        var winged=level.getEntitiesOfClass(com.myriad.game.lane.LaneMinionEntity.class,
+                new AABB(-160,60,-100,160,130,100),com.myriad.game.lane.LaneMinionEntity::skyWinged);
+        suite.check(winged.size()==2,"expected 1 skywing per faction, got "+winged.size());
+        // Verify escort rejoin points sit strictly before the opposing T1 tower on both maps.
+        for (var f : com.myriad.game.Faction.values()) {
+            var route=com.myriad.game.lane.LaneSystem.skyEscortRoute(f,cherry);
+            suite.check(route!=null && !route.isEmpty(),"missing escort route "+f);
+            var end=route.getLast();
+            if (cherry) suite.check(Math.abs(end.x)<40,"Cherry escort overshot outer tower "+end);
+            else suite.check(Math.abs(end.x)<45,"CF-1 escort overshot outer tower "+end);
+        }
+        // Bring an opposing hero close to a Skywing minion and verify it drops to melee-reachable grounded state.
+        var sample=winged.getFirst();
+        var foe=GameManager.get().factionOf(a).ordinal()==(sample.style()>=3?1:0) ? b : a;
+        foe.setPos(sample.position().add(2.5,0,0));
+        foe.setOnGround(true);
+        com.myriad.game.lane.LaneSystem.tick(level);
+        suite.check(!sample.airborne(),"skywing minion stayed airborne near enemy");
+        foe.setPos(0,180,0);
+        // Clean up the test-spawned lane minions.
+        for (var m : level.getEntitiesOfClass(com.myriad.game.lane.LaneMinionEntity.class,
+                new AABB(-160,60,-100,160,130,100))) m.discard();
+        com.myriad.game.lane.LaneSystem.tick(level);
+    }
+
+    /** Q84: After Warden awakening (14400t) on CF-1, unengaged adult Rift Crabs retire and do not respawn. */
+    private void verifyCrabHandoff(ServerPlayer a) {
+        var level=suite.server.overworld();
+        var gm=GameManager.get();
+        long original=level.getGameTime();
+        try {
+            long fullClock=gm.getMatchStartTime()+AWAKEN+40;
+            suite.clock(fullClock);
+            com.myriad.game.arena.MonsterManager.spawn(level,new BlockPos(0,79,-58),
+                    com.myriad.game.arena.MonsterType.CHERRY_RIFT_CRAB);
+            var before=level.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                    new AABB(-10,70,-70,10,95,-45),
+                    m->m.variant()==com.myriad.game.arena.MonsterType.CHERRY_RIFT_CRAB);
+            suite.check(!before.isEmpty(),"test crab failed to spawn");
+            com.myriad.game.arena.MonsterManager.tick(level);
+            var after=level.getEntitiesOfClass(com.myriad.game.arena.CherryRiftMonsterEntity.class,
+                    new AABB(-10,70,-70,10,95,-45),
+                    m->m.variant()==com.myriad.game.arena.MonsterType.CHERRY_RIFT_CRAB);
+            suite.check(after.isEmpty(),"unengaged adult crab did not retire after Warden awakening");
+        } finally {
+            com.myriad.game.arena.MonsterManager.resetArenaRuntime(suite.server);
+            suite.clock(original);
+        }
     }
 }

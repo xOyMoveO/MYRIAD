@@ -70,7 +70,7 @@ public final class SkyPilot {
 
     public boolean tick(ServerPlayer hero,SkyBattlePayload frame,long now) {
         if (frame==null || frame.phase()==Phase.SEALED || frame.phase()==Phase.FINISHED) return false;
-        if (frame.cherry() && route.clearStairFoot(hero,now)) return true;
+        if (route.clearStairFoot(hero,frame.cherry(),now)) return true;
         if (!route.onSpan() && hero.getY()<86 && (frame.phase()==Phase.SPENT
                 || frame.friendly() && !frame.carrier() && frame.phase().ordinal()>=Phase.HELD.ordinal())) return false;
         long start=System.nanoTime();
