@@ -32,9 +32,10 @@ CASES = {
     "client": Journey((DEV, "check"), {}, ("[MYRIAD-CLIENT-CHECKS] PASS:",),
                       "Check running into attack, interrupted reload, re-entry and moving accessories in motion."),
     "editor": Journey((DEV, "smoke"), {**WORLD_UI, "MYRIAD_AI_EDITOR": "1"},
-                      tuple("[ai-editor] " + step for step in ("entry ", "done ", "cancel ", "second ",
-                                                               "parentless-done ", "PASS ")),
-                      "Draft only. Verify the two chosen seats on the server after actually starting a match."),
+                      tuple("[ai-editor] " + step + " " for step in (
+                          "entry", "invite-list", "invite-filter", "admin-search",
+                          "admin-selection", "roster", "edit", "cancel")) + ("[MYRIAD-WORLD-UI] PASS:",),
+                      "Verify seat state after starting a match. Check reconnect and late invitations separately."),
     "archive": Journey((DEV, "smoke"), {**WORLD_UI, "MYRIAD_ARCHIVE_LABELS": "1"},
                        tuple(f"[MYRIAD-WORLD-UI] guide-{locale}-{scale}-{page} "
                              for locale in ("zh_cn", "en_us") for scale in (3, 4, 2)
@@ -95,8 +96,10 @@ PATHS = {
                  "*/client/gui/lobby/VersusCard.java", "*/client/hud/MatchSceneOverlay.java"),
     ("client", "editor", "archive", "spawn"): ("*/client/MyriadClientRenderSmokeTest.java", DEV),
     ("results", "client"): ("*/MatchReport*.java", "*/MatchHistory*.java", "*/MatchResults*.java",
-                            "*/ResultArchive*.java", "*/MatchTempo.java", "*/MatchArena.java", "*/ArenaMap*.java"),
-    ("room", "client"): ("*/Room*.java", "*/MatchRoom*.java", "*/*Takeover*.java", "*/*Spectat*.java",
+                            "*/ResultArchive*.java", "*/client/gui/Result*.java", "*/ReportOutbox.java", "*/MatchTempo.java", "*/MatchArena.java", "*/ArenaMap*.java"),
+    ("room", "client", "editor"): ("*/Room*.java", "*/MatchRoom*.java", "*/WaitingRoom.java",
+                                  "*/QueueLobby.java", "*/MatchControl.java", "*/MatchSeat.java",
+                                  "*/AiEditorCapture.java", "*/*Takeover*.java", "*/*Spectat*.java",
                          "*/*Vote*.java", "*/*Invitation*.java", "*/*Restart*.java", "*/game/lobby/room/*"),
     ("realm",): ("*/game/realm/*", "*/Realm*.java", "*/Sky*.java", "tools/realmfall/*"),
     ("terrain",): ("*/game/arena/*", "maps/cloudforge/*", "*/game/physics/*", "*/game/map/*"),

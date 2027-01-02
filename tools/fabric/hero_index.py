@@ -145,6 +145,9 @@ def skill_bindings(directory, hero):
 def relations(hero):
     """Distinguish explicit identifiers from naming hints. Never imply complete dynamic coverage."""
     direct = re.compile(r'\b' + hero.upper() + r'\b|"' + hero + r'"|\b' + hero.capitalize() + r'Rework\b')
+    locale = json.loads((ROOT / "src/main/resources/assets/myriad/lang/zh_cn.json").read_text(encoding="utf-8"))
+    names = re.split("[·、]", locale.get("character.myriad." + hero, ""))
+    names = [name for name in names if len(name) >= 2]
     groups = {"AI": [], "构筑": [], "表现": [], "文案": [], "证据": []}
     for folder, group in ((JAVA / "game/ai", "AI"), (JAVA / "character", "构筑"),
                           (JAVA / "client", "表现"), (ROOT / "docs/verification", "证据"),
@@ -157,6 +160,8 @@ def relations(hero):
             text = path.read_text(encoding="utf-8")
             hit = direct.search(text) if group != "文案" else re.search(r'\b' + hero + r'[._"]', text)
             relative = path.relative_to(ROOT).as_posix()
+            if group == "证据" and not hit and names:
+                hit = re.search("|".join(map(re.escape, names)), text)
             if hit:
                 priority = 0 if any(k in relative for k in ("tactics/", "firstperson/", "HeroProgression")) else 1
                 groups[group].append((priority, f"直接引用 {relative}:{text.count(chr(10), 0, hit.start()) + 1}"))

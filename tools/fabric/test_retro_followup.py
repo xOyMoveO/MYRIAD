@@ -65,6 +65,8 @@ class SelectionTests(unittest.TestCase):
                            ("network/payload/MatchReportPayload", "results"), ("game/realm/SkyLiveSession", "realm"),
                            ("character/skills/jie/JieWallPhase", "hero-jie")):
             self.assertIn(case, journeys.select(["src/main/java/com/myriad/" + path + ".java"]))
+        for name in ("RoomScreen", "QueueLobby", "WaitingRoom", "MatchControl"):
+            self.assertIn("editor", journeys.select([f"src/main/java/com/myriad/game/{name}.java"]))
         self.assertTrue({"jie_arts", "jie_rift"}.issubset(journeys.FILTERS["hero-jie"]))
         for tests in journeys.FILTERS.values():
             self.assertTrue(set(tests).issubset(journeys.AVAILABLE))
