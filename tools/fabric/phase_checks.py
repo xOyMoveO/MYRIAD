@@ -4,6 +4,7 @@ import json
 import re
 from pathlib import Path
 
+SKY_FIRST_TICK = 6000
 DATA = Path(__file__).resolve().parents[2] / "docs/design/realmfall"
 
 
@@ -50,7 +51,7 @@ def evaluate(row, item):
         return "missing_observation"
     if row["id"].split(".")[1] == "open":
         tick = observed.get("first_open_tick")
-        if type(tick) is not int or tick < 4200:
+        if type(tick) is not int or tick < SKY_FIRST_TICK:
             return "invalid_open_tick"
     return "current"
 
@@ -69,14 +70,34 @@ def matrix(issue, index):
 def activation_ticks(text):
     """Keep the earliest observation per variant and arena, including early regressions."""
     events = {}
-    pattern = (r"\[realmfall-live\] activated Sky City [^\n]*?cherry=(true|false) strong=(true|false) at=(\d+)\b"
-               r"|\[realm-match\] scene=sky strong=(true|false) cherry=(true|false) activation=(\d+)\b")
-    for a, b, tick, strong, cherry, activation in re.findall(pattern, text):
-        variant = "强化" if (b or strong) == "true" else "常规"
-        arena = "cherry" if (a or cherry) == "true" else "cloudforge"
+    armed = {}
+    # The 'strong' flag on the first batch refers to installed moving islands,
+    # which do not exist until TEMPLE. Use the choice armed for that match.
+    for line in text.splitlines():
+        if "[realmfall-live]" in line:
+            setup = re.search(r"armed Sky City match=(\S+) cherry=(true|false) strong=(true|false)\b", line)
+            if setup:
+                match, cherry, strong = setup.groups()
+                armed[match, cherry] = strong
+                continue
+            opening = re.search(r"activated (NORTH|SOUTH|GARDENS|Sky City) match=(\S+) "
+                                r"cherry=(true|false) strong=(true|false) at=(\d+)\b", line)
+            if not opening:
+                continue
+            batch, match, cherry, strong, tick = opening.groups()
+            if batch != "Sky City":
+                strong = armed.get((match, cherry))
+                if strong is None:
+                    continue
+        else:
+            trial = re.search(r"\[realm-match\] scene=sky strong=(true|false) cherry=(true|false) activation=(\d+)\b", line)
+            if not trial:
+                continue
+            strong, cherry, tick = trial.groups()
+        variant = "强化" if strong == "true" else "常规"
+        arena = "cherry" if cherry == "true" else "cloudforge"
         key = f"P1.open.{variant}.{arena}"
-        value = int(tick or activation)
-        events[key] = min(value, events.get(key, value))
+        events[key] = min(int(tick), events.get(key, int(tick)))
     return events
 
 
@@ -92,7 +113,7 @@ def main():
     for path in args.log:
         ticks = activation_ticks(path.read_text(encoding="utf-8", errors="replace"))
         print(path, json.dumps(ticks, ensure_ascii=False))
-        failed |= not ticks or min(ticks.values()) < 4200
+        failed |= not ticks or min(ticks.values()) < SKY_FIRST_TICK
     return int(failed)
 
 

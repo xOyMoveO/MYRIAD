@@ -41,15 +41,23 @@ class PhaseTests(unittest.TestCase):
                     artifacts=["trial.log"], run_id="trial", observation={"actual": "open", "first_open_tick": 4166})
         rules = [dict(match="首次开放", evidence_ids=[key])]
         issue = dict(number=564, body="- [ ] 首次开放")
-        for tick in (4166, 4191, 4200):
+        for tick in (4166, 4191, 4200, 5999, 6000):
             item["observation"]["first_open_tick"] = tick
             change = sync_progress._evaluate_checkbox_updates(issue, {"sections": {"automated": [item]}}, rules)
-            self.assertEqual(change["changed"], tick >= 4200)
+            self.assertEqual(change["changed"], tick >= 6000)
         rows = phase_checks.matrix(564, {"P1.ramps.强化.cherry": item})
         states = {r["id"]: r["status"] for r in rows}
         self.assertEqual(states["P1.ramps.强化.cherry"], "current")
         for missing in ["P1.ramps.强化.cloudforge", "P1.islands.强化.cherry", "P1.statue.强化.cherry"]:
             self.assertEqual(states[missing], "missing")
+
+    def test_first_batch_uses_armed_variant_only(self):
+        arm = "[realmfall-live] armed Sky City match=id cherry=true strong=true"
+        start = "[realmfall-live] activated GARDENS match=id cherry=true strong=false at=6014"
+        other = start.replace("GARDENS", "TEMPLE").replace("6014", "12049")
+        self.assertEqual(phase_checks.activation_ticks(start), {})
+        self.assertEqual(phase_checks.activation_ticks(arm+"\n"+other), {})
+        self.assertEqual(phase_checks.activation_ticks(arm+"\n"+start+"\n"+other), {"P1.open.强化.cherry": 6014})
 
     def test_manual_or_skipped_not_eligible(self):
         for row in phase_checks.matrix(564, {}):

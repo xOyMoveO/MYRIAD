@@ -63,7 +63,7 @@ public final class MatchRoomChecks {
         action(s,rival,REALMFALL,-1,-1,"");
         s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
                 "non-host cannot toggle realmfall");
-        action(s,host,REALMFALL,2,-1,"sky");
+        action(s,host,REALMFALL,2,-1,"sky_normal");
         s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
                 "cannot pick realmfall world while mode is off");
         action(s,host,REALMFALL,1,-1,"");
@@ -73,17 +73,25 @@ public final class MatchRoomChecks {
                 && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
                 "host enables realmfall (default random) visible to all and resets non-host readiness");
         action(s,rival,READY,1,0,"");
-        action(s,rival,REALMFALL,2,-1,"sky");
+        action(s,rival,REALMFALL,2,-1,"sky_normal");
         s.check(MatchRooms.view(host).realmfallWorld().isEmpty(),"non-host cannot specify realmfall world");
         action(s,host,REALMFALL,2,-1,"sky");
-        s.check(MatchRooms.view(host).realmfall() && "sky".equals(MatchRooms.view(host).realmfallWorld())
-                && "sky".equals(MatchRooms.view(rival).realmfallWorld())
+        s.check(MatchRooms.view(host).realmfallWorld().isEmpty(),"ambiguous legacy sky world value rejected");
+        action(s,host,REALMFALL,2,-1,"sky_normal");
+        s.check(MatchRooms.view(host).realmfall() && "sky_normal".equals(MatchRooms.view(host).realmfallWorld())
+                && "sky_normal".equals(MatchRooms.view(rival).realmfallWorld())
                 && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
-                "host specifies sky world visible to all and resets non-host readiness");
+                "host specifies sky_normal visible to all and resets non-host readiness");
+        action(s,rival,READY,1,0,"");
+        action(s,host,REALMFALL,2,-1,"sky_strong");
+        s.check(MatchRooms.view(host).realmfall() && "sky_strong".equals(MatchRooms.view(host).realmfallWorld())
+                && "sky_strong".equals(MatchRooms.view(rival).realmfallWorld())
+                && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
+                "host specifies sky_strong visible to all and resets non-host readiness");
         action(s,host,REALMFALL,2,-1,"");
         s.check(MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
                 "host switches realmfall world back to random");
-        action(s,host,REALMFALL,2,-1,"sky");
+        action(s,host,REALMFALL,2,-1,"sky_strong");
         action(s,host,REALMFALL,0,-1,"");
         s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty()
                 && !MatchRooms.view(rival).realmfall(),

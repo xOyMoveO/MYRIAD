@@ -38,7 +38,7 @@ public final class SkyEncounter {
     public static final double SWEEP_RADIUS=5, PRESSURE_RADIUS=4.5;
     public static final double BEAM_HALF_WIDTH=1.25, BEAM_HALF_LENGTH=9;
     public static final double SHOCK_INNER=4, SHOCK_OUTER=6;
-    public static final long AWAKEN = 14400;
+    public static final long AWAKEN = SkyAccess.WARDEN_TICK;
     public static final Vec3 CENTER = new Vec3(.5,103,.5);
     public static final List<Vec3> ANCHORS = List.of(CENTER.add(-4,0,3), CENTER.add(4,0,3), CENTER.add(0,0,-5));
     /** Combat, travel, hints and aiming must agree on floor as well as horizontal position. */

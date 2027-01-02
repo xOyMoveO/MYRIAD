@@ -208,11 +208,12 @@ public final class RoomScreen extends PanelScreen {
         }).active=state.host() && state.paired() && !state.duel();
         if (!state.duel()) {
             boolean rfOn = state.realmfall();
-            boolean rfFixed = rfOn && "sky".equals(state.realmfallWorld());
-            String rfKey = !rfOn ? "realmfallOff" : rfFixed ? "realmfallOnSky" : "realmfallOnRandom";
+            var rfChoice = com.myriad.game.realm.RealmWorldChoice.fromWireOrRandom(rfOn ? state.realmfallWorld() : "");
+            String rfKey = rfOn ? rfChoice.buttonKey() : "realmfallOff";
+            String rfHint = rfOn ? rfChoice.buttonHintKey() : "realmfallOffHint";
             var rf=button(rfKey,middle,top+mapH+4,col,Kind.TAB,()->send(Op.REALMFALL,rfOn?0:1,-1,""));
             rf.active=state.host();
-            rf.setTooltip(Tooltip.create(t(!rfOn ? "realmfallOffHint" : rfFixed ? "realmfallOnSkyHint" : "realmfallOnRandomHint")));
+            rf.setTooltip(Tooltip.create(t(rfHint)));
             var bot=state.takeover();
             var b=button("takeover",middle,top+3*row-unit-3,col,Kind.TAB,()->edit(-1));
             b.setMessage(t("takeoverLevel",bot==null?t("off"):difficulty(bot.difficulty())));
@@ -344,12 +345,12 @@ public final class RoomScreen extends PanelScreen {
                 if (!state.duel()) option(state.open()?"watchOn":"watchOff",()->send(Op.WATCH)).active=
                         state.host() && state.seats().stream().anyMatch(Seat::human);
                 if (!state.duel() && state.realmfall()) {
-                    var worldIds = List.of("", "sky");
-                    var worldLabels = List.of(t("realmfallWorldRandom"), t("realmfallWorldSky"));
-                    int currentIdx = Math.max(0, worldIds.indexOf(state.realmfallWorld() == null ? "" : state.realmfallWorld()));
+                    var choices = com.myriad.game.realm.RealmWorldChoice.values();
+                    var worldLabels = java.util.Arrays.stream(choices).map(c -> t(c.settingKey())).toList();
+                    int currentIdx = com.myriad.game.realm.RealmWorldChoice.fromWireOrRandom(state.realmfallWorld()).ordinal();
                     int wide = Math.min(w - 32, 238);
                     var drop = place("realmfallWorld", ui.dropdown(mid - wide / 2, actionY, wide, unit,
-                            worldLabels, currentIdx, i -> send(Op.REALMFALL, 2, -1, worldIds.get(i))));
+                            worldLabels, currentIdx, i -> send(Op.REALMFALL, 2, -1, choices[i].wireId())));
                     drop.active = state.host();
                     drop.setTooltip(Tooltip.create(t("realmfallWorldHint")));
                     actionY += unit + 4;

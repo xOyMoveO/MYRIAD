@@ -391,25 +391,74 @@ public final class AiEncounterCapture {
         throw new AssertionError("No AI reached and attacked the temple from the ground");
     }
 
+    /** Fixed inspection points. All interactions still use the ordinary server offer and bound key. */
+    private static void seventhCourt(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        var map=SkyEncounter.layout(false);
+        for (var stone:map.stones()) {
+            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                    stone.x,stone.y,stone.z,Set.of(),0,12,true));
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.STONE,60);
+            client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()!=Action.STONE,40);
+        }
+        var gate=map.gate();
+        execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                gate.x,gate.y,gate.z,Set.of(),180,0,true));
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.ENTER,60);
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().visitUntil()>0,40);
+        client.waitTicks(8);
+        System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-archive"));
+        for (var seal:com.myriad.game.realm.SkyCourt.Seal.values()) {
+            var spot=map.court().add(seal.x,0,seal.z);
+            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                    spot.x,spot.y,spot.z,Set.of(),seal.x<0?-90:seal.x>0?90:seal.z<0?0:180,0,true));
+            client.waitFor(mc->SkyBattleView.current()!=null && (SkyBattleView.current().seals()&seal.bit())!=0,40);
+            client.waitTicks(4);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-archive-"+seal.name()));
+        }
+        client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().visitUntil()==0,60);
+    }
+
     private static void skyRings(ClientGameTestContext client,MinecraftServer server,UUID host) {
         var arena=MatchArena.arenaLevel(server);
         execute(client,server,()->GameManager.get().startSkyTrial().guideEnabled(false));
         fly(client,server,host);
+        boolean memory="1".equals(System.getenv("MYRIAD_SKY_MEMORY"));
+        if (memory) {
+            seventhCourt(client,server,host);
+            // Let the first updraft settle before placing the camera on the ring markers.
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().tick()
+                    >=SkyEncounter.AWAKEN+com.myriad.game.realm.SkyGravity.WINDOW,360);
+        }
         for (int i=0;i<3;i++) {
             var target=SkyEncounter.ANCHORS.get(i);
             var action=new Action[]{Action.WEST,Action.EAST,Action.NORTH}[i];
-            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
-                    target.x, target.y, target.z+2,Set.of(),180,28,true));
-            for (int j=0;j<3;j++) {
+            int index=i;
+            int left=3;
+            for (int attempt=0;attempt<7 && left>0;attempt++) {
+                execute(client,server,()->{
+                    var player=server.getPlayerList().getPlayer(host);
+                    player.teleportTo(arena,target.x,target.y,target.z+1,Set.of(),180,28,true);
+                    player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                });
                 client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==action,100);
-                if (i==0 && j==0) {
+                if (index==0 && attempt==0) {
                     client.waitTicks(5);
                     System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-rings"));
                 }
                 client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
-                client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()!=action,60);
-                System.out.println("[realmfall-client] confirmed K "+action+" "+(j+1));
+                client.waitTicks(8);
+                var remaining=server.submit(()->GameManager.skyBattle().snapshot().rings().get(index));
+                client.waitFor(mc->remaining.isDone(),40);
+                if (remaining.join()==left-1) {
+                    left--;
+                    System.out.println("[realmfall-client] confirmed K "+action+" "+(3-left));
+                } else if (remaining.join()!=left) throw new AssertionError("Unexpected ring health "+remaining.join());
             }
+            if (left!=0) throw new AssertionError("Ring still active "+action);
         }
         execute(client,server,()->{
             if (GameManager.skyBattle().snapshot().phase()!=SkyEncounter.Phase.WARDEN)
@@ -427,18 +476,49 @@ public final class AiEncounterCapture {
         System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-sweep"));
         execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
                 .5,103,-1.5,Set.of(),0,20,true));
-        for (int i=24;i>0;i--) {
-            int expected=i-1;
+        // A warning ending or incoming damage can invalidate an offer in transit. Retry only
+        // on a fresh offer, and check authoritative health rather than assuming a key was accepted.
+        int hits=0;
+        for (int attempt=0;attempt<36 && hits<24;attempt++) {
             client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.WARDEN
-                    && (SkyBattleView.current().impact()<0 || SkyBattleView.current().impact()>6),80);
+                    && (SkyBattleView.current().impact()<0 || SkyBattleView.current().impact()>8),100);
+            int hp=24-hits;
             client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
-            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().health()==expected,60);
+            client.waitTicks(8);
+            var reply=client.computeOnClient(mc->SkyBattleView.current());
+            if (reply==null || reply.health()<hp-1 || reply.health()>hp)
+                throw new AssertionError("Unexpected Warden response "+reply);
+            if (reply.health()==hp-1) hits++;
+            else System.out.println("[realmfall-client] Warden offer interrupted "+reply);
         }
+        if (hits!=24) throw new AssertionError("Only "+hits+" Warden hits");
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.CLAIM,80);
         client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().progress()>20,60);
         System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-core"));
         client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().phase()==SkyEncounter.Phase.HELD,80);
+        if (memory) {
+            execute(client,server,()->server.getPlayerList().getPlayer(host).teleportTo(arena,
+                    .5,103,-1.5,Set.of(),180,-44,true));
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==Action.RESTART,80);
+            client.waitTicks(5);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-inverted"));
+            for (int n=0;n<4;n++) {
+                client.waitFor(mc->SkyBattleView.current()!=null && (SkyBattleView.current().restored()
+                        || SkyBattleView.current().action()==Action.RESTART),60);
+                if (client.computeOnClient(mc->SkyBattleView.current().restored())) break;
+                client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+                client.waitTicks(8);
+                execute(client,server,()->System.out.println("[realmfall-client] restart response "
+                        +GameManager.skyBattle().frame(host)));
+            }
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().restored(),40);
+            for (int age:new int[]{34,94,131,162,206}) {
+                client.waitFor(mc->SkyBattleView.current()!=null
+                        && SkyBattleView.current().tick()-SkyBattleView.current().restoredAt()>=age,100);
+                System.out.println("[realmfall-client] "+client.takeScreenshot("realmfall-revival-"+age));
+            }
+        }
         execute(client,server,()->{
             if (!host.equals(GameManager.skyBattle().snapshot().owner())) throw new AssertionError("Wrong holder");
             server.getPlayerList().getPlayer(host).teleportTo(arena,.5,81,.5,Set.of(),0,5,true);
@@ -491,6 +571,10 @@ public final class AiEncounterCapture {
             client.waitFor(mc -> mc.player.position().distanceToSqr(start)<1
                     && mc.level.getBlockState(net.minecraft.core.BlockPos.containing(start.add(-1,0,0)))
                     .is(net.minecraft.world.level.block.Blocks.QUARTZ_STAIRS),200);
+            if ("1".equals(System.getenv("MYRIAD_SKY_EPILOGUE"))) {
+                epilogue(client,server,host);
+                return;
+            }
             for (int quality=0; quality<4; quality++) {
                 final int detail=quality;
                 client.runOnClient(mc -> {
@@ -607,25 +691,97 @@ public final class AiEncounterCapture {
         System.out.println("[realmfall-client] PASS entry, ascent, server landing, return and cleanup");
     }
 
+    private static void epilogue(ClientGameTestContext client,MinecraftServer server,UUID host) {
+        var arena=MatchArena.arenaLevel(server);
+        var map=SkyEncounter.layout(false);
+        execute(client,server,()->GameManager.get().startSkyTrial().guideEnabled(false));
+        client.waitTicks(8);
+        seventhCourt(client,server,host);
+        client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().permits()==7
+                && SkyBattleView.current().tick()>=SkyEncounter.AWAKEN+com.myriad.game.realm.SkyGravity.WINDOW,360);
+        for (var lever:com.myriad.game.realm.SkyCourt.Lever.values()) {
+            var spot=lever.at(map);
+            execute(client,server,()->{
+                var player=server.getPlayerList().getPlayer(host);
+                player.teleportTo(arena,spot.x,spot.y,spot.z,Set.of(),spot.x<0?-90:90,20,true);
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            });
+            System.out.println("[realmfall-client] checking "+lever);
+            client.waitFor(mc->SkyBattleView.current()!=null && SkyBattleView.current().action()==lever.action,100);
+            client.waitTicks(3);
+            System.out.println("[realmfall-client] "+client.takeScreenshot("sky-"+lever));
+            client.getInput().pressKey(com.myriad.MyriadClient.KEY_BATTLEFIELD);
+            client.waitFor(mc->SkyBattleView.current()!=null && (SkyBattleView.current().permits()&lever.bit())==0,60);
+        }
+        eventCards(client,server,host,true);
+        System.out.println("[realmfall-client] PASS three permits, sky and ordinary event cards");
+    }
+
+    private static void eventCards(ClientGameTestContext client,MinecraftServer server,UUID host,boolean sky) {
+        boolean supply=false, lamp=false;
+        int seen=0;
+        // Use one whole four-card deck after awakening for both appearances.
+        int first=sky ? 4 : 0;
+        for (int round=first;round<first+4 && (sky || !supply || !lamp);round++) {
+            long t=com.myriad.game.arena.CloudforgeEvents.start(round);
+            execute(client,server,()->((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData())
+                    .setGameTime(GameManager.get().getMatchStartTime()+t-40));
+            client.waitTicks(5);
+            var choice=server.submit(()->com.myriad.game.arena.MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents())
+                    .getAsJsonObject().get("card").getAsInt());
+            client.waitFor(mc->choice.isDone(),100);
+            int card=choice.join();
+            boolean lantern=card>=2;
+            if (!sky && (lantern && lamp || !lantern && supply)) continue;
+            seen|=1<<card;
+            String bank=sky ? ((card&1)==0?"-north":"-south") : "";
+            execute(client,server,()->{
+                var p=server.getPlayerList().getPlayer(host);
+                int index=(card&1)*2+1;
+                // Sample the third sweep in the inner lane. The first outer pass can
+                // put the observer inside the south staircase when Sky City is present.
+                if (sky && lantern) {
+                    var data=(net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData();
+                    data.setGameTime(GameManager.get().getMatchStartTime()+t+134);
+                }
+                var pos=lantern ? com.myriad.game.arena.CloudforgeLayout.lamp(index,sky?200:30)
+                        : net.minecraft.world.phys.Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.SUPPLY.get(index));
+                p.teleportTo(MatchArena.arenaLevel(server),pos.x-4,pos.y,pos.z,Set.of(),-90,lantern?-19:12,true);
+            });
+            client.waitTicks(66);
+            if (sky) {
+                client.waitFor(mc->SkyBattleView.current()!=null,60);
+                System.out.println("[cloudforge] "+client.takeScreenshot((lantern?"sky-beacon":"sky-pod")+bank));
+                execute(client,server,()->GameManager.get().stopSkyTrial());
+                client.waitFor(mc->SkyBattleView.current()==null,60);
+                client.waitTicks(4);
+            }
+            System.out.println("[cloudforge] "+client.takeScreenshot((lantern?"cloudforge-lantern":"cloudforge-supply")+bank));
+            if (sky) execute(client,server,()->GameManager.get().startSkyTrial(false).guideEnabled(false));
+            supply|=!lantern;
+            lamp|=lantern;
+        }
+        if (!supply || !lamp || sky && seen!=15) throw new AssertionError("Incomplete CF-1 event deck");
+    }
+
     private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {
-        client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot()!=null && com.myriad.client.LobbyClient.snapshot().switchable(),200);
         // Both maps have eight zones. Count alone cannot detect a stale map after switching.
         var original = server.submit(VisionSystem::brushInfos);
         client.waitFor(mc -> original.isDone(), 100);
         var cherryBrushes = original.join();
-        client.runOnClient(mc -> com.myriad.client.LobbyClient.openLobby());
-        client.waitTicks(15);
-        press(client,"modes");
-        press(client,"cloudforge");
-        System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-select"));
-        press(client,"enter");
-        client.waitFor(mc -> com.myriad.client.LobbyClient.snapshot().cloudforge(),240);
+        // Map selection moved into rooms. Set up this isolated match through the same map switch.
+        execute(client,server,()-> {
+            if (!MatchArena.switchLane(server,true) || !MatchArena.refreshReadiness(server))
+                throw new AssertionError("Bundled CF-1 unavailable");
+            QueueLobby.sync(server.getPlayerList().getPlayer(host));
+        });
         client.runOnClient(mc -> mc.gui.setScreen(null));
         execute(client,server,()->{
             if (!MatchArena.cloudforge() || MatchArena.arenaLevel(server)!=server.getLevel(MatchArena.ARENA_3V3_KEY)
                     || VisionSystem.brushInfos().size()!=8 || VisionSystem.brushInfos().equals(cherryBrushes))
                 throw new AssertionError("CF-1 selection");
-            draft(server,host,GROUPS.getFirst());
+            if ("1".equals(System.getenv("MYRIAD_SKY_EPILOGUE"))) draft(server,host,GROUPS.getFirst(),"yunsheng");
+            else draft(server,host,GROUPS.getFirst());
         });
         client.waitFor(mc -> ClientDataHolder.phase()==GameManager.Phase.PLAYING && mc.level.dimension()==MatchArena.ARENA_3V3_KEY,850);
         client.runOnClient(mc -> mc.gui.setScreen(null));
@@ -667,30 +823,7 @@ public final class AiEncounterCapture {
             client.waitTicks(25);
             System.out.println("[cloudforge] "+client.takeScreenshot("cloudforge-"+point));
         }
-        boolean supply=false, lamp=false;
-        for (int round=0;round<4 && !(supply && lamp);round++) {
-            long t=com.myriad.game.arena.CloudforgeEvents.start(round);
-            execute(client,server,()->((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData())
-                    .setGameTime(GameManager.get().getMatchStartTime()+t-40));
-            client.waitTicks(5);
-            var choice=server.submit(()->com.myriad.game.arena.MatchProgress.JSON.toJsonTree(GameManager.cloudforgeEvents())
-                    .getAsJsonObject().get("card").getAsInt());
-            client.waitFor(mc->choice.isDone(),100);
-            int card=choice.join();
-            boolean lantern=card>=2;
-            if (lantern && lamp || !lantern && supply) continue;
-            execute(client,server,()->{
-                var p=server.getPlayerList().getPlayer(host);
-                int index=(card&1)*2+1;
-                var pos=lantern ? com.myriad.game.arena.CloudforgeLayout.lamp(index,30)
-                        : net.minecraft.world.phys.Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.SUPPLY.get(index));
-                p.teleportTo(MatchArena.arenaLevel(server),pos.x-4,pos.y,pos.z,Set.of(),-90,lantern?-10:12,true);
-            });
-            client.waitTicks(66);
-            System.out.println("[cloudforge] "+client.takeScreenshot(lantern?"cloudforge-lantern":"cloudforge-supply"));
-            supply|=!lantern;
-            lamp|=lantern;
-        }
+        eventCards(client,server,host,false);
         // End through the normal outro so the integrated server must encode and send the report.
         execute(client, server, () -> GameManager.get().endMatch(Faction.GUARDIAN));
         client.waitFor(mc -> mc.getSingleplayerServer() == server && LobbySystem.isInBuiltinLobby(mc.level)

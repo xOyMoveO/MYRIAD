@@ -99,6 +99,26 @@ public final class SkyPilot {
             press(hero,frame,frame.action());
             return true;
         }
+        // Awakened Sky City: step out of Giant Statue Judgement Sweep circles and attune conduits when adjacent.
+        var awaken=SkyAwakeningState.unpack(frame.awakening());
+        if (awaken.enabled()) {
+            if (frame.action()==Action.STATUE && !policy.easy()) {
+                press(hero,frame,Action.STATUE);
+                return true;
+            }
+            if (awaken.statueState()==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                var zones=SkyAwakening.strikeZones(frame.cherry(),awaken.northOpen(),awaken.statuePattern());
+                double r2=(SkyAwakening.STATUE_STRIKE_RADIUS+0.5)*(SkyAwakening.STATUE_STRIKE_RADIUS+0.5);
+                for (var z : zones) {
+                    var d=feet.subtract(z);
+                    if (Math.abs(d.y)<=2.2 && d.horizontalDistanceSqr()<=r2) {
+                        var away=d.horizontalDistanceSqr()>0.04 ? d.multiply(1,0,1).normalize() : new Vec3(1,0,0);
+                        SkyRouteAI.steer(hero,z.add(away.scale(SkyAwakening.STATUE_STRIKE_RADIUS+1.5)),now);
+                        return true;
+                    }
+                }
+            }
+        }
         boolean contest=switch (frame.phase()) {
             case RINGS, WARDEN, CORE -> !policy.withdraw();
             default -> false;
@@ -225,7 +245,7 @@ public final class SkyPilot {
                 || view.visibleEnemies().stream().anyMatch(e -> e.pos().distanceToSqr(feet) <= 13 * 13);
         boolean healthy = !policy.withdraw() && hero.getHealth() >= hero.getMaxHealth() * (activePad >= 0 ? 0.38f : 0.60f);
         boolean eligible = policy.campLeader() && !policy.easy()
-                && frame.tick() >= RealmClock.Stage.ARRIVAL.tick + 200
+                && frame.tick() >= SkyAccess.FIRST_TICK + 200
                 && healthy && !baseDanger;
 
         // Abort patrol if injured, threatened, or timed out (30s cap per sky patrol).
@@ -242,7 +262,7 @@ public final class SkyPilot {
             int picked = -1;
             double bestDist = Double.MAX_VALUE;
             for (int i = 0; i < padCount; i++) {
-                if (now < padCooldown[i]) continue;
+                if (now < padCooldown[i] || !frame.cherry() && !frame.access().bank(i==0)) continue;
                 Vec3 pad = skyCampPad(frame.cherry(), side, i);
                 double d = feet.distanceToSqr(pad);
                 for (var c : view.camps()) {

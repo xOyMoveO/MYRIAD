@@ -68,11 +68,27 @@ public final class SkyShuttle {
     private boolean deckInstalled;
     private boolean wreckReserved;
     private boolean wreckActive;
+    private boolean shiftHold;
+    private boolean midStopEnabled;
     private long tick = -1;
     private boolean failed;
 
     public long tick() { return tick; }
     public State state() { return state; }
+    public boolean shiftHeld() { return shiftHold; }
+    public void setShiftHold(boolean hold) { shiftHold = hold; }
+    public boolean midStopEnabled() { return midStopEnabled; }
+    public void setMidStopEnabled(boolean enabled) {
+        if (midStopEnabled == enabled) return;
+        midStopEnabled = enabled;
+        if (enabled && state == State.DOCKED && (currentStop == Stop.WEST || currentStop == Stop.EAST)) {
+            nextStop = Stop.MID;
+            queuedStop = null;
+        } else if (!enabled && state == State.DOCKED && nextStop == Stop.MID && currentStop != Stop.MID) {
+            nextStop = currentStop == Stop.WEST ? Stop.EAST : Stop.WEST;
+            queuedStop = null;
+        }
+    }
     public Stop currentStop() { return currentStop; }
     public Stop nextStop() { return nextStop; }
     public Stop queuedStop() { return queuedStop; }
@@ -160,14 +176,14 @@ public final class SkyShuttle {
         if (wreckJournal != null && wreckOrigin != null) {
             int wx = wreckOrigin.getX(), wy = wreckOrigin.getY(), wz = wreckOrigin.getZ();
             wreckCells = List.of(
-                    new RealmTerrain.Cell(wx, wy, wz, RealmTerrain.Tile.MARBLE),
-                    new RealmTerrain.Cell(wx - 1, wy, wz, RealmTerrain.Tile.TEAL),
-                    new RealmTerrain.Cell(wx + 1, wy, wz, RealmTerrain.Tile.TEAL),
-                    new RealmTerrain.Cell(wx, wy, wz - 1, RealmTerrain.Tile.MARBLE),
-                    new RealmTerrain.Cell(wx, wy, wz + 1, RealmTerrain.Tile.MARBLE),
-                    new RealmTerrain.Cell(wx, wy + 1, wz, RealmTerrain.Tile.INLAY),
-                    new RealmTerrain.Cell(wx - 1, wy + 1, wz, RealmTerrain.Tile.TEAL),
-                    new RealmTerrain.Cell(wx + 1, wy + 1, wz, RealmTerrain.Tile.TEAL));
+                    new RealmTerrain.Cell(wx, wy, wz, RealmTerrain.Tile.COPPER_CHISEL),
+                    new RealmTerrain.Cell(wx - 1, wy, wz, RealmTerrain.Tile.PRISM_BRICK),
+                    new RealmTerrain.Cell(wx + 1, wy, wz, RealmTerrain.Tile.PRISM_BRICK),
+                    new RealmTerrain.Cell(wx, wy, wz - 1, RealmTerrain.Tile.BRICK),
+                    new RealmTerrain.Cell(wx, wy, wz + 1, RealmTerrain.Tile.BRICK),
+                    new RealmTerrain.Cell(wx, wy + 1, wz, RealmTerrain.Tile.GOLD_LIGHT),
+                    new RealmTerrain.Cell(wx - 1, wy + 1, wz, RealmTerrain.Tile.TEAL_CAP),
+                    new RealmTerrain.Cell(wx + 1, wy + 1, wz, RealmTerrain.Tile.TEAL_CAP));
             wreckTerrain = new RealmTerrain(wreckJournal, level, match, mapHash, wreckCells,
                     p -> Math.abs(p.getX() - wx) <= 1 && Math.abs(p.getZ() - wz) <= 1
                             && p.getY() >= wy && p.getY() <= wy + 1);
@@ -182,6 +198,7 @@ public final class SkyShuttle {
     private int currentColumn() { return (int) Math.floor(posUnits * .2 + .5); }
 
     private int plannedDeltaUnits() {
+        if (shiftHold) return 0;
         if (state == State.DOCKED) {
             if (stateTicks < DOCK_TICKS) return 0;
             return Integer.compare(nextStop.units(west, east), posUnits);
@@ -202,10 +219,10 @@ public final class SkyShuttle {
     }
 
     /** Q64: Claim the route console to change only the next stop. Never reverse mid-flight. */
-    public boolean reroute(long battleTick) {
+    public boolean reroute() {
         if (failed || tick < 0 || state == State.FALLING || state == State.CRASHED
-                || battleTick < rerouteReady) return false;
-        rerouteReady = battleTick + 20;
+                || tick < rerouteReady) return false;
+        rerouteReady = tick + 20;
         if (state == State.DOCKED) {
             nextStop = alternateStop(currentStop, nextStop);
             queuedStop = null;
@@ -224,7 +241,13 @@ public final class SkyShuttle {
         };
     }
 
-    private static Stop defaultAfter(Stop arrival, int heading) {
+    private Stop defaultAfter(Stop arrival, int heading) {
+        if (midStopEnabled) {
+            return switch (arrival) {
+                case WEST, EAST -> Stop.MID;
+                case MID -> heading >= 0 ? Stop.EAST : Stop.WEST;
+            };
+        }
         return switch (arrival) {
             case WEST -> Stop.EAST;
             case EAST -> Stop.WEST;

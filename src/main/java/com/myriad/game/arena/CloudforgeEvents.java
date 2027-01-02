@@ -103,6 +103,8 @@ public final class CloudforgeEvents {
         if (!apply(level,3,0,true)) Myriad.LOGGER.error("Cloudforge gate reset rejected. Check the gate blocks.");
     }
 
+    public int openGates() { return gates; }
+
     public boolean advance(ServerLevel level, long t) {
         if (t<=last) return true;
         last=t;

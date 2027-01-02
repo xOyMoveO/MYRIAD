@@ -258,6 +258,12 @@ public final class CloudforgeChecks {
             s.check(!s.server.overworld().getBlockState(c.below()).isAir(),"threshold intact");
             Vec3 eye=Vec3.atBottomCenterOf(c).add(0,2.88,0);
             boolean open=(mask&1<<(i/2))!=0;
+            var access=com.myriad.game.realm.SkyAccess.TEMPLE;
+            var lift=access.gateWell(i,mask);
+            s.check((lift!=null)==open && (!open || lift.foot().equals(Vec3.atBottomCenterOf(c))
+                    && lift.landing().equals(access.wells(false).get(i).landing())), "gate lift "+i);
+            var other=i<2?com.myriad.game.realm.SkyAccess.SOUTH:com.myriad.game.realm.SkyAccess.NORTH;
+            s.check(other.gateWell(i,mask)==null,"unbuilt gate landing");
             s.check(VisionSystem.clearSight(s.server.overworld(),eye.add(0,0,-2),eye.add(0,0,2))==open
                     && VisionSystem.clearSight(s.server.overworld(),eye.add(0,0,2),eye.add(0,0,-2))==open,
                     "jump line across pass "+i);

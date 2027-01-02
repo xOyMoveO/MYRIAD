@@ -31,6 +31,20 @@ public final class OrbitDevices {
             }
         }
     }
+
+    /** Recall any deployed Qinuo emplacement resting on or inside a retracting terrain footprint. */
+    public static void recallOver(net.minecraft.server.level.ServerLevel level,
+                                  java.util.function.Predicate<net.minecraft.core.BlockPos> region) {
+        for (var state : QinuoState.ACTIVE.values()) {
+            if (state.level != level) continue;
+            for (var gun : state.guns) {
+                if (!gun.placed()) continue;
+                var below = net.minecraft.core.BlockPos.containing(gun.pos.add(0, -1.0, 0));
+                var at = net.minecraft.core.BlockPos.containing(gun.pos);
+                if (region.test(below) || region.test(at)) gun.recall(state);
+            }
+        }
+    }
     private record Part(QinuoState s,int id,Vec3 center) {
         void hit(Object source,double amount) {
             if (!s.seen.get(id).add(source)) return;

@@ -56,7 +56,7 @@ public record RealmFramePayload(Scope scope, long sequence, long tick, Kind kind
             throw new IllegalArgumentException("Invalid realm hint");
     }
 
-    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v7"));
+    public static final Type<RealmFramePayload> TYPE=new Type<>(Identifier.parse("myriad:realm_frame_v9"));
     public static final StreamCodec<FriendlyByteBuf,RealmFramePayload> CODEC=
             StreamCodec.ofMember(RealmFramePayload::write,RealmFramePayload::read);
     @Override public Type<RealmFramePayload> type() { return TYPE; }

@@ -21,6 +21,6 @@
 
 ## 逐行为验收
 
-[行为表](../production/acceptance.tsv)先覆盖 P1。按阶段、行为、变体、地图展开，关联工作项、原始决策、已有实施说明与 GitHub 编号。新增阶段或行为后运行 `python tools/realmfall/rebuild.py`，检查派生差异。用 `python tools/fabric/phase_checks.py` 列完整 ID，附 `--log <日志>` 读取两种服务器激活标记，按地图和变体取最早一刻。空样本或早于 4200 刻返回非零。
+[行为表](../production/acceptance.tsv)先覆盖 P1。按阶段、行为、变体、地图展开，关联工作项、原始决策、已有实施说明与 GitHub 编号。新增阶段或行为后运行 `python tools/realmfall/rebuild.py`，检查派生差异。用 `python tools/fabric/phase_checks.py` 列完整 ID，附 `--log <日志>` 读取房间首批完工和整局激活标记（首批变体取同局先前的 armed 记录，缺少时不推测），按地图和变体取最早一刻。空样本或早于 6000 刻返回非零。
 
 用 evidence.py 的记录格式，每项独立填写 test_id，例如 `P1.open.强化.cherry`。保留生成时提交、运行号和原始 artifacts。extra.observation.actual 填观察结果，开放项另填整数 first_open_tick。将同一 ID 绑定到 sync_progress.py 规则的 evidence_ids。跨图或跨变体的承诺须列出所有对应 ID。预览逐项显示状态与材料，通用 realmfall 通过不能代签，跳过和手感、平衡待人工项保持开放。该表不改变人工设值和发布权限。

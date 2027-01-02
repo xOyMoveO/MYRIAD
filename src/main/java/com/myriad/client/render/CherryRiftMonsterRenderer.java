@@ -69,6 +69,9 @@ public final class CherryRiftMonsterRenderer
         MonsterType type = entity.variant();
         var sky=entity.skyForm();
         state.model = sky==null ? type.cherryModel() : sky.body();
+        // Ground guardians keep the original authoritative type, dimensions, timing and payout.
+        if (sky==null && type.guardian() && CloudforgeOverlay.skyActive())
+            sky=type==MonsterType.CLOUDFORGE_SPRING ? SkyCamps.Form.SENTINEL : SkyCamps.Form.COLOSSUS;
         state.yaw = entity.getYRot(partialTick);
         state.hurt = entity.hurtTime > 0 || entity.deathTime > 0;
         state.rig = sky == null ? rigs.get(type) : skyRigs.get(sky);

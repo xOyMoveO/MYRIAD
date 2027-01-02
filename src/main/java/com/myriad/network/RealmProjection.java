@@ -1,6 +1,9 @@
 package com.myriad.network;
 
 import com.myriad.game.realm.SkyApproach;
+import com.myriad.game.realm.SkyAccess;
+import com.myriad.game.realm.SkyAwakening;
+import com.myriad.game.realm.SkyAwakeningState;
 import com.myriad.game.realm.SkyEncounter;
 import com.myriad.game.realm.SkyGarden;
 import com.myriad.game.realm.SkyShuttle;
@@ -39,11 +42,20 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
         var pins=new ArrayList<Pin>();
         var spans=new ArrayList<Span>();
         var layout=SkyEncounter.layout(sky.cherry());
+        var access=sky.access();
         if (sky.cherry()) {
             for (int side:new int[]{-1,1}) {
                 var path=SkyGarden.route(side);
                 pins.add(new Pin(path.getFirst(),Floor.GROUND,Mark.ENTRY));
-                for (int i=1;i<path.size();i++) spans.add(new Span(path.get(i-1),path.get(i),false));
+                for (int i=1;i<path.size();i++) {
+                    var end=path.get(i);
+                    if (i>3 && !access.outer()) break;
+                    if (access==SkyAccess.OUTER && end.z>38) {
+                        spans.add(new Span(path.get(i-1),new Vec3(end.x,end.y,37.5),false));
+                        break;
+                    }
+                    spans.add(new Span(path.get(i-1),end,false));
+                }
             }
             if (transit!=null) {
                 var shipState=SkyShuttle.unpackState(transit.northState());
@@ -53,6 +65,12 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                     spans.add(new Span(new Vec3(-3.5,103,34.5),new Vec3(33.5,103,34.5),true));
                 }
             }
+        } else if (!access.outer()) {
+            for (var ramp:APPROACHES) if (access.bank(ramp.landing.z<0))
+                for (var foot:List.of(ramp.inner,ramp.outer)) {
+                    pins.add(new Pin(foot,Floor.GROUND,Mark.ENTRY));
+                    spans.add(new Span(foot,ramp.landing,false));
+                }
         } else if (transit!=null) {
             int bit=1;
             for (var ramp:APPROACHES) {
@@ -64,7 +82,7 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                 }
                 var turn=new Vec3(ramp.landing.x,layout.center().y,layout.center().z);
                 spans.add(new Span(ramp.landing,turn,false));
-                spans.add(new Span(turn,layout.center(),false));
+                if (access==SkyAccess.TEMPLE) spans.add(new Span(turn,layout.center(),false));
             }
             for (boolean north:new boolean[]{true,false}) {
                 double z=north?-17.5:18.5;
@@ -81,10 +99,15 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                 }
             }
         }
-        for (var point:layout.stations()) pins.add(new Pin(point,Floor.SKY,Mark.ENTRY));
+        for (var point:layout.stations()) if (sky.cherry() || access.bank(point.z<0))
+            pins.add(new Pin(point,Floor.SKY,Mark.ENTRY));
+        if (access!=SkyAccess.TEMPLE) return new RealmProjection(pins,spans);
         for (int i=0;i<layout.stones().size();i++) if ((sky.lit()&1<<i)==0)
             pins.add(new Pin(layout.stones().get(i),Floor.SKY,Mark.OBJECTIVE));
         pins.add(new Pin(layout.center(),Floor.SKY,sky.attack()>=0?Mark.DANGER:Mark.OBJECTIVE));
+        for (var lever:com.myriad.game.realm.SkyCourt.Lever.values())
+            if ((sky.permits()&lever.bit())!=0 || lever==com.myriad.game.realm.SkyCourt.Lever.WIND
+                    && sky.windUntil()>sky.tick()) pins.add(new Pin(lever.at(layout),Floor.SKY,Mark.ENTRY));
         if (sky.opened()) pins.add(new Pin(layout.gate(),Floor.SKY,Mark.ENTRY));
         if (sky.phase()==SkyEncounter.Phase.HELD && sky.carrier())
             for (var site:SkyEncounter.Site.values()) pins.add(new Pin(layout.site(site),Floor.GROUND,Mark.OBJECTIVE));
@@ -94,6 +117,27 @@ public record RealmProjection(List<Pin> pins,List<Span> spans) {
                     ? Mark.DANGER : Mark.OBJECTIVE;
             pins.add(new Pin(layout.site(site),Floor.GROUND,mark));
             pins.add(new Pin(layout.deck(site),Floor.SKY,mark));
+        }
+        // Awakened Sky City: project active satellite cluster, incoming rearrangement & stop previews, and statue zones.
+        var awaken=SkyAwakeningState.unpack(sky.awakening());
+        if (awaken.enabled()) {
+            boolean north=awaken.northOpen();
+            var shiftPhase=awaken.shiftPhase();
+            var activePrev=SkyAwakening.preview(sky.cherry(),north);
+            for (var link : activePrev.links()) spans.add(new Span(link.start(),link.end(),false));
+            pins.add(new Pin(activePrev.conduit(),Floor.SKY,
+                    shiftPhase!=SkyAwakening.ShiftPhase.STABLE ? Mark.DANGER : Mark.OBJECTIVE));
+            if (shiftPhase!=SkyAwakening.ShiftPhase.STABLE) {
+                var incoming=SkyAwakening.preview(sky.cherry(),!north);
+                for (var link : incoming.links()) spans.add(new Span(link.start(),link.end(),true));
+                for (var isl : incoming.islands()) pins.add(new Pin(isl.center(),Floor.SKY,Mark.ENTRY));
+                for (var stop : incoming.stops()) pins.add(new Pin(stop,Floor.SKY,Mark.ENTRY));
+                for (var isl : activePrev.islands()) pins.add(new Pin(isl.center(),Floor.SKY,Mark.DANGER));
+            }
+            if (awaken.statueState()==SkyAwakening.StatueState.JUDGEMENT_WARN) {
+                for (var zone : SkyAwakening.strikeZones(sky.cherry(),north,awaken.statuePattern()))
+                    pins.add(new Pin(zone,Floor.SKY,Mark.DANGER));
+            }
         }
         return new RealmProjection(pins,spans);
     }

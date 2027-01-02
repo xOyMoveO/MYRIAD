@@ -52,7 +52,7 @@ public final class SkyCity {
     private static boolean airspace(BlockPos p) {
         if (SkyFortress.courtSpace(SkyEncounter.layout(false).court(),p)) return true;
         int x = Math.abs(p.getX()), z = Math.abs(p.getZ()), y = p.getY();
-        if (x>35 || z>34 || y<89 || y>126) return false;
+        if (x>36 || z>34 || y<88 || y>126) return false;
         if (x<=27 && Math.abs(z-18)<=2 && y==98) return false;
         return (x>=25 && z>=3) || z<=3 || x<=10 && z<=10;
     }
@@ -99,104 +99,174 @@ public final class SkyCity {
                     boolean stairs = i>=21 || i<=14 && i>=11;
                     int y = i>=21 ? floor+start-i+1 : i>=15 ? 98 : Math.min(102,113-i);
                     for (int w=-1;w<=1;w++) b.at(x+w,y,i*bank,
-                            stairs ? bank<0 ? SOUTH : NORTH : w==0 ? CARVED : TRIM);
-                    if (i>=16 && i<=20) b.at(side*28,y,i*bank,i==18 ? LIGHT : INLAY);
+                            stairs ? bank<0 ? SOUTH : NORTH
+                                    : w==0 ? (i%4==0 ? COPPER_CHISEL : CARVED)
+                                    : (i%4==0 ? BRICK : CALCITE));
+                    // Sculpted arched bridge ribs under the flat flank spans (away from boarding deck lip)
+                    if (!stairs && i%4==0 && i<=10) {
+                        b.at(x,y-1,i*bank,TEAL);
+                        b.at(x-side,y-1,i*bank,side>0 ? TEAL_CORBEL_E : TEAL_CORBEL_W);
+                        b.at(x+side,y-1,i*bank,side>0 ? TEAL_CORBEL_W : TEAL_CORBEL_E);
+                    }
+                    // Ferry boarding bay edge with warm beacon & bronze deck inlay
+                    if (i>=16 && i<=20) b.at(side*28,y,i*bank,i==18 ? GOLD_LIGHT : i%2==0 ? COPPER_GOLD : COPPER_CHISEL);
                     if (i==7 || i==16 || i==20) {
                         b.at(side*32,y,i*bank,TEAL);
-                        b.at(side*32,y+1,i*bank,LIGHT);
+                        b.at(side*32,y+1,i*bank,GOLD_LIGHT);
                     }
                 }
-                // Taper the underside. Leave the original ground corridor and both stair mouths open.
+                // Tapered floating spire underside beneath each of the four sub-islands.
                 int center = bank<0 ? -28 : 29;
                 for (int layer=1;layer<=3;layer++) {
                     int radius=3-layer;
                     for (int i=-radius;i<=radius;i++) for (int j=-radius;j<=radius;j++) {
-                        if (Math.abs(i)+Math.abs(j)<=radius+1)
-                            b.at(x+i,floor-layer,center+j,layer==3 ? LIGHT : layer==2 ? INLAY : TEAL);
+                        int m = Math.abs(i)+Math.abs(j);
+                        if (m<=radius+1) {
+                            var tile = layer==3 ? GOLD_LIGHT
+                                    : layer==2 ? (m==0 ? AMETHYST : COPPER_CHISEL)
+                                    : (m>=radius+1 ? TEAL : PRISM_BRICK);
+                            b.at(x+i,floor-layer,center+j,tile);
+                        }
                     }
                 }
+                b.at(x,floor-4,center,PENDANT);
+                // Ornate outer parapet & slender celestial spires framing each sub-island.
                 for (int w=-2; w<=2; w++) {
-                    b.at(x+w,floor,center+4*bank,w==0 ? CARVED : TEAL);
-                    if (w!=0) b.at(x+w,floor+1,center+4*bank,Math.abs(w)==2 ? INLAY : RIB);
-                    if (Math.abs(w)==2) b.at(x+w,floor+2,center+4*bank,LIGHT);
+                    b.at(x+w,floor,center+4*bank,w==0 ? COPPER_GOLD : Math.abs(w)==2 ? COPPER_CHISEL : TEAL);
+                    if (w==0) b.at(x,floor+1,center+4*bank,QUARTZ_CAP);
+                    else if (Math.abs(w)==1) b.at(x+w,floor+1,center+4*bank,POST_TEAL);
+                    else {
+                        b.at(x+w,floor+1,center+4*bank,RIB);
+                        b.at(x+w,floor+2,center+4*bank,GOLD_LIGHT);
+                        b.at(x+w,floor+3,center+4*bank,SPIRE);
+                    }
+                }
+                // Entrance pylons cleanly framing both upper stair mouths (outside the 3-wide stairs).
+                for (int ex : new int[]{26, 34}) for (int dz : new int[]{-2, 2}) {
+                    b.at(side*ex,floor-1,center+dz,TEAL_SOFFIT);
+                    b.at(side*ex,floor,center+dz,COPPER_CHISEL);
+                    b.at(side*ex,floor+1,center+dz,RIB);
+                    b.at(side*ex,floor+2,center+dz,GOLD_LIGHT);
+                    b.at(side*ex,floor+3,center+dz,SPIRE);
                 }
             }
-            // The turn at each end used to give a direct shot down the lane at both outer towers.
-            // Solid returns face the towers. The approach and the lateral shooting windows stay open.
+            // The turn at each end shields both outer towers from direct shots down the lane.
+            // Sculpted colonnade facade keeps identical solid occlusion with layered architectural relief.
             for (int z=-21;z<=21;z++) {
                 int floor=Math.clamp(113-Math.abs(z),98,102);
+                int bay=Math.abs(z);
                 for (int y=floor;y<=floor+4;y++) {
-                    int bay=Math.abs(z);
                     if ((bay==7 || bay==16 || bay==20) && y<=floor+1) continue;
-                    b.at(side*32,y,z,y==floor ? TEAL : y==floor+4 ? (bay%4==0 ? LIGHT : INLAY)
-                            : bay%4==0 ? RIB : y==floor+2 && bay%4==2 ? CARVED : TRIM);
+                    var tile = y==floor ? (bay%4==0 ? COPPER_CHISEL : TEAL)
+                            : y==floor+4 ? (bay%4==0 ? GOLD_LIGHT : bay%2==0 ? COPPER_GOLD : BRICK)
+                            : bay%4==0 ? RIB
+                            : y==floor+2 && bay%4==2 ? CARVED
+                            : y==floor+3 ? COPPER_OX : CALCITE;
+                    b.at(side*32,y,z,tile);
                 }
+                if (bay%4==0) b.at(side*32,floor+5,z,SPIRE);
+                else if (bay%4==2) b.at(side*32,floor+5,z,QUARTZ_CAP);
             }
-            // Width three; alternating opaque parapets leave short, symmetric shooting windows.
+            // Width three central skybridges; arched underside ribs and beveled shooting-window parapets.
             for (int i=10;i<=31;i++) {
-                for (int w=-1;w<=1;w++) b.at(side*i,102,w,i%5==0 ? INLAY : w==0 ? CARVED : MARBLE);
+                for (int w=-1;w<=1;w++) {
+                    var floorTile = i%5==0 ? (w==0 ? COPPER_GOLD : COPPER_CHISEL)
+                            : w==0 ? (i%2==0 ? CARVED : BRICK) : CALCITE;
+                    b.at(side*i,102,w,floorTile);
+                }
+                if (i>=11 && i<=28) {
+                    if (i%4==0) {
+                        b.at(side*i,101,0,TEAL);
+                        b.at(side*i,101,-1,TEAL_CORBEL_S);
+                        b.at(side*i,101,1,TEAL_CORBEL_N);
+                        if (i==16 || i==24) b.at(side*i,100,0,PENDANT);
+                    } else if (i%2==0) {
+                        b.at(side*i,101,0,QUARTZ_SOFFIT);
+                    }
+                }
                 if (i<28) for (int bank : new int[]{-1,1}) {
-                    b.at(side*i,102,bank*2,TEAL);
-                    b.at(side*i,103,bank*2,i%6==0 ? LIGHT : TRIM);
-                    if (i%6>=2 && i%6<=4) b.at(side*i,104,bank*2,RIB);
+                    b.at(side*i,102,bank*2,i%6==0 ? COPPER_CHISEL : TEAL);
+                    // Preserve low parapet at |X|=17..19 (no Y104/finials) for Awakened relay bridge links.
+                    boolean relayMouth = i>=17 && i<=19;
+                    b.at(side*i,103,bank*2,i%6==0 ? (relayMouth ? BRICK : GOLD_LIGHT)
+                            : i%6==3 ? CARVED : CALCITE);
+                    if (i%6==0 && !relayMouth) b.at(side*i,104,bank*2,SPIRE);
+                    if (i%6>=2 && i%6<=4) {
+                        b.at(side*i,104,bank*2,i%6==3 ? COPPER_OX : RIB);
+                        if (i%6==3) b.at(side*i,105,bank*2,QUARTZ_CAP);
+                    }
                 }
             }
         }
-        // Three stepped rings, open east and west gates. Solid shoulders shield the lane below.
+        // Central Octagonal Acropolis Temple: compass mosaic floor, tapered crystal spire underside,
+        // four fluted sanctuary columns with corbelled capitals, and dual celestial astrolabe rings.
         for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
             int radius=Math.max(Math.max(Math.abs(x),Math.abs(z)),(Math.abs(x)+Math.abs(z)+4)/2);
             if (radius>9) continue;
             var tile = switch (radius) {
-                case 9,4 -> TEAL;
-                case 8,3 -> INLAY;
-                case 2 -> CARVED;
-                default -> x==0 || z==0 ? RIB : TRIM;
+                case 9 -> (Math.abs(x)+Math.abs(z))%2==0 ? COPPER_CHISEL : TEAL;
+                case 8 -> Math.abs(x)==Math.abs(z) ? GOLD_LIGHT : COPPER_OX;
+                case 4 -> PRISM_BRICK;
+                case 3 -> x==0 || z==0 ? COPPER_GOLD : CARVED_SAND;
+                case 2 -> AMETHYST;
+                case 0 -> GOLD_LIGHT;
+                default -> x==0 || z==0 ? (Math.abs(x+z)%2==0 ? CARVED : BRICK) : CALCITE;
             };
             b.at(x,102,z,tile);
             if (radius==9 && Math.abs(z)>1 && !(Math.abs(x)==4 && Math.abs(z)==8)) {
-                b.at(x,103,z,TRIM);
-                b.at(x,104,z,Math.abs(x)%4==0 ? LIGHT : TEAL);
+                b.at(x,103,z,Math.abs(x)%2==0 ? BRICK : CALCITE);
+                b.at(x,104,z,Math.abs(x)%4==0 ? GOLD_LIGHT : Math.abs(x)%2==0 ? COPPER_CHISEL : TEAL);
+                // Keep |x|<=2, |z|=9 clear above Y=104 for Awakened ceremonial causeway clearance.
+                if (Math.abs(x)>2 && Math.abs(x)%4==0) b.at(x,105,z,SPIRE);
+                else if (Math.abs(x)>2 && Math.abs(x)%2==0) b.at(x,105,z,QUARTZ_CAP);
             }
-            if (radius<=7 && radius>=6) b.at(x,101,z,TEAL);
-            if (radius<=5 && radius>=4) b.at(x,100,z,SAND);
+            if (radius<=7 && radius>=6) b.at(x,101,z,radius==7 ? TEAL : PRISM_BRICK);
+            if (radius<=5 && radius>=4) b.at(x,100,z,radius==5 ? COPPER_OX : SMOOTH_SAND);
+            if (radius<=3 && radius>=2) b.at(x,99,z,radius==3 ? TEAL : AMETHYST);
+            if (radius<=1) b.at(x,98,z,radius==0 ? GOLD_LIGHT : COPPER_CHISEL);
         }
+        b.at(0,97,0,PENDANT);
         for (int side : new int[]{-1,1}) for (int bank : new int[]{-1,1}) {
             int x=4*side,z=8*bank;
             for (int y=103;y<=113;y++) b.at(x,y,z,switch(y) {
-                case 103,109 -> INLAY;
-                case 104,110 -> CARVED;
-                case 112 -> LIGHT;
+                case 103 -> COPPER_CHISEL;
+                case 104,109 -> COPPER_GOLD;
+                case 110 -> CARVED;
+                case 112 -> GOLD_LIGHT;
                 case 113 -> TEAL;
                 default -> RIB;
             });
+            b.at(x,114,z,SPIRE);
             for (int w=-1;w<=1;w++) for (int v=-1;v<=1;v++) {
                 if (w==0 && v==0) continue;
-                b.at(x+w,110,z+v,TEAL);
-                b.at(x+w,111,z+v,Math.abs(w)+Math.abs(v)==2 ? INLAY : TRIM);
+                boolean corner = Math.abs(w)+Math.abs(v)==2;
+                b.at(x+w,110,z+v,corner ? TEAL_SOFFIT : (w<0 ? TEAL_CORBEL_E : w>0 ? TEAL_CORBEL_W
+                        : v<0 ? TEAL_CORBEL_S : TEAL_CORBEL_N));
+                b.at(x+w,111,z+v,corner ? COPPER_GOLD : BRICK);
+                if (corner) b.at(x+w,112,z+v,QUARTZ_CAP);
             }
         }
         for (int x=-9;x<=9;x++) for (int z=-9;z<=9;z++) {
             double r=Math.hypot(x,z);
-            if (r>=7.55 && r<8.55) b.at(x,123,z,Math.abs(x)==Math.abs(z) ? LIGHT : INLAY);
-            if (r>=4.5 && r<5.5) b.at(x,125,z,x*z==0 ? LIGHT : TEAL);
+            if (r>=7.55 && r<8.55) {
+                boolean diag = Math.abs(x)==Math.abs(z);
+                b.at(x,123,z,diag ? GOLD_LIGHT : (Math.abs(x)+Math.abs(z))%3==0 ? AMETHYST : COPPER_GOLD);
+                if (diag) b.at(x,124,z,SPIRE);
+            }
+            if (r>=4.5 && r<5.5) b.at(x,125,z,x*z==0 ? LIGHT : (Math.abs(x)+Math.abs(z))%2==0 ? COPPER_CHISEL : TEAL);
         }
     }
 
     /** Start bottom-to-top progressive installation for smooth live-match arrival without single-tick stutter. */
-    public boolean beginProgressive() throws IOException {
+    boolean beginProgressive(java.util.function.Predicate<RealmTerrain.Cell> batch) throws IOException {
         if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
             return false;
-        if (!masonry.beginProgressive()) return false;
+        if (!masonry.beginProgressive(batch)) return false;
         owned = true;
         return true;
     }
 
-    public float buildProgress() { return masonry.progress(); }
-    public BlockPos lastPlacedPos() { return masonry.lastPlacedPos(); }
-
-    public RealmTerrain.Step stepProgressive(int budget) {
-        return masonry.stepProgressive(budget);
-    }
+    RealmTerrain terrain() { return masonry; }
 
     public boolean install() throws IOException {
         if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))

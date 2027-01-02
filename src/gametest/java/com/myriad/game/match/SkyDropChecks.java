@@ -3,6 +3,7 @@ package com.myriad.game.match;
 import com.myriad.Myriad;
 import com.myriad.combat.effect.KnockbackBuffer;
 import com.myriad.game.GameManager;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.HeroRespawnSystem;
 import com.myriad.game.arena.MatchAssists;
 import com.myriad.game.realm.SkyEncounter;
@@ -36,7 +37,7 @@ final class SkyDropChecks {
             var enemy=s.opponent(p);
             var start=SkyEncounter.layout(cherry).center().add(2,0,0);
             double baseGravity=p.getAttributeValue(Attributes.GRAVITY);
-            long elapsed=4200;
+            long elapsed=SkyAccess.FIRST_TICK;
             s.clock(gm.getMatchStartTime()+elapsed);
             var sky=gm.startSkyTrial(false);
             // Q70: Standing on ground directly beneath the elevated court must remain 100% gravity.
@@ -55,6 +56,18 @@ final class SkyDropChecks {
             s.check(sky.gravityTier(p)==SkyGravity.Tier.TEMPLE
                     && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*0.7)<1e-6,
                     "temple 70% gravity");
+            var arrow=new net.minecraft.world.entity.projectile.arrow.Arrow(level,start.x,start.y+1,start.z,
+                    new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ARROW),null);
+            arrow.setOwner(p);
+            double regular=arrow.getGravity();
+            s.check(level.addFreshEntity(arrow) && regular>0 && Math.abs(arrow.getGravity()-.7*regular)<1e-7,
+                    "temple launch gravity");
+            var ball=net.minecraft.world.entity.EntityTypes.SNOWBALL.create(level,net.minecraft.world.entity.EntitySpawnReason.MOB_SUMMONED);
+            ball.setOwner(p);
+            ball.setPos(start.add(0,1,0));
+            double thrown=ball.getGravity();
+            s.check(level.addFreshEntity(ball) && thrown>0 && Math.abs(ball.getGravity()-.7*thrown)<1e-7,
+                    "thrown projectile shares launch gravity");
             // Q71: Verify full-stage gravity tide phases (charge -> weightless -> settle protection).
             long tideStart=SkyEncounter.AWAKEN;
             sky.tick(level,tideStart);
@@ -71,6 +84,12 @@ final class SkyDropChecks {
                     && Math.abs(p.getAttributeValue(Attributes.GRAVITY)-baseGravity*SkyGravity.WEIGHTLESS_FACTOR)<1e-6
                     && p.getDeltaMovement().y>-0.3,
                     "tide weightless gravity and updraft");
+            s.check(Math.abs(arrow.getGravity()-.35*regular)<1e-7 && Math.abs(ball.getGravity()-.35*thrown)<1e-7,
+                    "airborne shot follows tide");
+            arrow.setNoGravity(true);
+            s.check(arrow.getGravity()==0,"no-gravity retained");
+            arrow.discard();
+            ball.discard();
             s.check(SkyGravity.freeTravel(p) && SkyGravity.updraft(.42)==.42,
                     "free flight must not cap a stronger launch");
             KnockbackBuffer.clear(p.getUUID());

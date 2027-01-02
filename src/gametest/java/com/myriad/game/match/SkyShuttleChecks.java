@@ -75,17 +75,19 @@ final class SkyShuttleChecks {
                     && shuttle.nextStop() == SkyShuttle.Stop.EAST,
                     "expected docked at WEST on t=700, got " + shuttle.state() + " " + shuttle.currentStop());
             // Q64: Docked reroute toggles between MID and EAST (set to EAST, depart, then reroute mid-flight).
-            s.check(shuttle.reroute(700) && !shuttle.reroute(705)
-                    && shuttle.nextStop() == SkyShuttle.Stop.MID
-                    && shuttle.reroute(720) && shuttle.nextStop() == SkyShuttle.Stop.EAST,
-                    "docked reroute toggle and cooldown");
             long now = shuttle.tick();
+            s.check(shuttle.reroute() && shuttle.nextStop() == SkyShuttle.Stop.MID,"docked reroute");
+            for (int i=1; i<=20; i++) {
+                s.check(shuttle.step(++now),"dock wait");
+                if (i<20) s.check(!shuttle.reroute(),"early reroute " + i);
+            }
+            s.check(shuttle.reroute() && shuttle.nextStop() == SkyShuttle.Stop.EAST,"reroute toggle");
             // Wait out dock and depart eastbound.
-            for (int i = 0; i < SkyShuttle.DOCK_TICKS + 20; i++) s.check(shuttle.step(++now), "depart east " + now);
+            for (int i = 0; i < SkyShuttle.DOCK_TICKS; i++) s.check(shuttle.step(++now), "depart east " + now);
             s.check(shuttle.state() == SkyShuttle.State.SAILING && shuttle.nextStop() == SkyShuttle.Stop.EAST,
                     "expected eastbound sailing");
             // Q64: Mid-flight reroute never reverses current leg; queues MID for after arrival at EAST.
-            s.check(shuttle.reroute(now)
+            s.check(shuttle.reroute()
                     && shuttle.nextStop() == SkyShuttle.Stop.EAST
                     && shuttle.queuedStop() == SkyShuttle.Stop.MID
                     && shuttle.publishedNextStop() == SkyShuttle.Stop.MID,

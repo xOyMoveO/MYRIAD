@@ -1,6 +1,8 @@
 package com.myriad.client.render;
 
 import com.myriad.game.realm.SkyApproach;
+import com.myriad.game.realm.SkyAwakening;
+import com.myriad.game.realm.SkyAwakeningState;
 import com.myriad.client.LobbyClient;
 import com.myriad.client.state.ClientPreferences.Option;
 import com.myriad.game.realm.SkyEncounter;
@@ -23,13 +25,17 @@ import net.minecraft.world.phys.Vec3;
 public final class SkyView {
     public enum Layer { GROUND, SKY }
     private static SkyView current,live;
-    private static CherryRiftAnimation wardenModel;
+    private static CherryRiftAnimation wardenModel, statueModel, stoneModel;
     private static final int QUALITY=Math.clamp(Integer.getInteger("myriad.realmQuality",3),0,3);
 
     static void reload(net.minecraft.server.packs.resources.ResourceManager resources) {
+        SkyMemoryView.reload(resources);
         wardenModel=CherryRiftAnimation.load(resources,"cloudforge_sky_warden");
+        statueModel=CherryRiftAnimation.load(resources,"cloudforge_sky_colossus_statue");
+        stoneModel=CherryRiftAnimation.load(resources,"cloudforge_sky_stone");
         live=null;
     }
+    private final SkyMemoryView memory=new SkyMemoryView();
     private CherryRiftAnimation warden;
     private SkyCamps.Form display;
     private SkyCamps.Form submitted;
@@ -40,6 +46,8 @@ public final class SkyView {
     }
     private CherryRiftAnimation creature;
     private ItemStackRenderState[] parts = new ItemStackRenderState[0];
+    private ItemStackRenderState[] statueParts = new ItemStackRenderState[0];
+    private ItemStackRenderState[] stoneParts = new ItemStackRenderState[0];
 
     /** Inspect one specimen at a time in the temporary world. No fake contact in the combat map. */
     public static void specimen(SkyCamps.Form form) {
@@ -91,12 +99,20 @@ public final class SkyView {
         var mc=Minecraft.getInstance();
         var battle=SkyBattleView.current();
         var position=(battle==null ? new Vec3(.5,112,.5) : top.add(0,9,0)).subtract(camera);
+        boolean projection=battle!=null && battle.phase()==SkyEncounter.Phase.FORTRESS && battle.remaining()>=300;
+        if (projection) position=SkyEncounter.layout(battle.cherry()).deck(SkyEncounter.Site.values()[battle.site()])
+                .add(0,5,0).subtract(camera);
         if (position.lengthSqr()>96*96) return;
         float time=level.getGameTime()-wardenStart+context.levelState().worldPartialTicks;
         if (battle!=null) {
             float partial=reduced ? 0 : context.levelState().worldPartialTicks;
             time=battle.attack()<0 ? reduced ? 0 : (battle.tick()%40+partial)%40
                     : reduced ? 40 : 100-Math.max(0,battle.impact()-SkyBattleView.age()-partial);
+        }
+        if (projection) {
+            int left=battle.remaining()-SkyBattleView.age();
+            int impact=left>=460 ? 460 : left>=390 ? 390 : 320;
+            time=reduced ? 0 : 100-Math.max(0,left-impact);
         }
         boolean attacking=time>=40 && time<40+warden.attack.duration();
         var clip=attacking ? warden.attack : warden.idle;
@@ -105,11 +121,88 @@ public final class SkyView {
         try {
             pose.translate(position.x,position.y,position.z);
             pose.rotate(com.mojang.math.Axis.YP,(float)(-Math.PI/2));
-            pose.scale(12,12,12);
+            float size=projection?5.2f:12;
+            pose.scale(size,size,size);
             parts=warden.prepare(mc.getItemModelResolver(),mc.player,parts);
             warden.submit(clip,attacking ? time-40 : time%clip.duration(),parts,pose,context.submitNodeCollector(),
                     0x00f000f0,OverlayTexture.NO_OVERLAY,0);
         } finally { pose.popPose(); }
+    }
+
+    /** Render the twin Awakened Giant Celestial Statues overlooking the North & South formations. */
+    private void submitStatues(LevelRenderContext context, Vec3 camera, SkyBattlePayload battle) {
+        if (statueModel == null || quality == 0) return;
+        var mc = Minecraft.getInstance();
+        var awaken = SkyAwakeningState.unpack(battle.awakening());
+        if (!awaken.enabled()) return;
+        boolean northActive = awaken.northOpen();
+        var state = awaken.statueState();
+        var shift = awaken.shiftPhase();
+        float partial = reduced ? 0f : context.levelState().worldPartialTicks;
+        float baseAge = (level.getGameTime() % 2400) + partial;
+        statueParts = statueModel.prepare(mc.getItemModelResolver(), mc.player, statueParts);
+        for (boolean north : new boolean[]{true, false}) {
+            boolean awakened = (north == northActive);
+            var anchor = SkyAwakening.statueAnchor(battle.cherry(), north).subtract(camera);
+            if (anchor.lengthSqr() > 140 * 140) continue;
+            float scale = awakened ? 10.5f : 8.6f;
+            float yaw = north ? 0f : (float) Math.PI;
+            var clip = !awakened ? statueModel.idle
+                    : (state == SkyAwakening.StatueState.JUDGEMENT_WARN || state == SkyAwakening.StatueState.JUDGEMENT_STRIKE)
+                            ? statueModel.attack
+                    : shift != SkyAwakening.ShiftPhase.STABLE ? statueModel.move : statueModel.idle;
+            float clipTime;
+            if (!awakened || reduced) {
+                clipTime = 0f;
+            } else if (clip == statueModel.attack) {
+                int left = Math.max(0, awaken.statueTicks() - SkyBattleView.age());
+                clipTime = Math.clamp(statueModel.attack.duration() - left - partial, 0f, statueModel.attack.duration() - 0.01f);
+            } else {
+                clipTime = (baseAge * (clip == statueModel.move ? 1.0f : 0.7f)) % clip.duration();
+            }
+            var pose = context.poseStack();
+            pose.pushPose();
+            try {
+                pose.translate(anchor.x, anchor.y, anchor.z);
+                pose.rotate(com.mojang.math.Axis.YP, yaw);
+                pose.scale(scale, scale, scale);
+                statueModel.submit(clip, clipTime, statueParts, pose, context.submitNodeCollector(),
+                        0x00f000f0, OverlayTexture.NO_OVERLAY, 0);
+            } finally { pose.popPose(); }
+        }
+    }
+
+    /** Render animated 3D Floating Starstones in live Sky City (temple crown & Awakened Conduit). */
+    private void submitLiveStones(LevelRenderContext context, Vec3 camera, SkyBattlePayload battle) {
+        if (stoneModel == null || quality == 0) return;
+        var mc = Minecraft.getInstance();
+        float partial = reduced ? 0f : context.levelState().worldPartialTicks;
+        float age = reduced ? 0f : ((level.getGameTime() % 1200) + partial);
+        stoneParts = stoneModel.prepare(mc.getItemModelResolver(), mc.player, stoneParts);
+        var awaken = SkyAwakeningState.unpack(battle.awakening());
+        record StoneSite(Vec3 pos, float scale) {}
+        var sites = new java.util.ArrayList<StoneSite>(2);
+        // Sculpted floating starstone crowning the temple/altar sanctuary
+        if (battle.phase() != SkyEncounter.Phase.RINGS && battle.phase() != SkyEncounter.Phase.WARDEN) {
+            sites.add(new StoneSite(top.add(0, 6.2, 0), 2.6f));
+        }
+        // Keep conduit starstone suspended well above the lower resonance crystal (+1.05) with zero overlap
+        if (awaken.enabled()) {
+            sites.add(new StoneSite(SkyAwakening.conduitPos(battle.cherry(), awaken.northOpen()).add(0, 3.85, 0), 1.85f));
+        }
+        for (var site : sites) {
+            var pos = site.pos().subtract(camera);
+            if (pos.lengthSqr() > 88 * 88) continue;
+            var pose = context.poseStack();
+            pose.pushPose();
+            try {
+                pose.translate(pos.x, pos.y, pos.z);
+                pose.rotate(com.mojang.math.Axis.YP, (float) (-Math.PI / 2));
+                pose.scale(site.scale(), site.scale(), site.scale());
+                stoneModel.submit(stoneModel.idle, age % stoneModel.idle.duration(), stoneParts, pose,
+                        context.submitNodeCollector(), 0x00f000f0, OverlayTexture.NO_OVERLAY, 0);
+            } finally { pose.popPose(); }
+        }
     }
 
     private final ClientLevel level;
@@ -220,9 +313,14 @@ public final class SkyView {
                     || live.quality!=quality || live.reduced!=reduced)
                 live=new SkyView(level,center,quality,reduced);
             SkyBattleView.collect(context,camera,battle,reduced);
-            if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN)
+            if (battle.phase()==SkyEncounter.Phase.RINGS || battle.phase()==SkyEncounter.Phase.WARDEN
+                    || battle.phase()==SkyEncounter.Phase.FORTRESS && battle.remaining()>=300)
                 live.submitWarden(context,camera);
+            if (SkyAwakening.unpackEnabled(battle.awakening()))
+                live.submitStatues(context,camera,battle);
+            live.submitLiveStones(context,camera,battle);
             live.skyline(context,camera,battle);
+            live.memory.collect(context,camera,battle,quality,reduced);
             return;
         }
         live=null;
@@ -266,12 +364,12 @@ public final class SkyView {
         if (center.lengthSqr()>128*128) return;
         int detail=center.lengthSqr()>72*72 ? 0 : center.lengthSqr()>48*48 ? Math.min(1,quality) : quality;
         int stage=switch (battle.phase()) {
-            case SEALED -> 0;
+            case SEALED -> battle.tick()>=com.myriad.game.realm.SkyAccess.CHARGE_TICK ? 1 : 0;
             case RINGS -> 1;
             case WARDEN, WARNING, FORTRESS -> 3;
             default -> 2;
         };
-        int rim=battle.restored()?0xff70fddd:stage==3?0xffffae68:0xffffda80;
+        int rim=battle.restored()?0xff70fddd:SkyAwakening.unpackEnabled(battle.awakening())?0xffd6a6ff:stage==3?0xffffae68:0xffffda80;
         int segments=32+16*detail;
         double age=battle.tick()%1800+SkyBattleView.age();
         // Quantise the slow distant components only. Never quantise a hitbox or camera pose.
@@ -296,10 +394,14 @@ public final class SkyView {
                 var shard=new Halo(pose,buf,center.add(15*Math.cos(angle),drift-2,15*Math.sin(angle)));
                 shard.crystal(.40,.95,angle);
             }
-            if (stage==3 || battle.restored()) {
+            if (stage==3 || battle.restored() || SkyAwakening.unpackEnabled(battle.awakening())) {
                 var crown=new Halo(pose,buf,center.add(0,6,0));
                 crown.band(18,.14,.19,-phase,segments,rim);
                 if (detail>1) crown.band(18.6,.08,.19,-phase,segments,0xfffff1bd);
+                if (detail>1) for (int i=0;i<8;i++) {
+                    double a=-phase+i*Math.TAU/8;
+                    crown.diamond(18.3,a,1.25,.38,0xff7ef3eb);
+                }
             }
         });
     }
@@ -400,32 +502,56 @@ public final class SkyView {
             buf.addVertex(pose,bx,by,bz).setColor(sideX);
             buf.addVertex(pose,bx,ay,bz).setColor(sideX);
         }
-        /** Smoothly-interpolated 5x5 celestial shuttle deck (marble slab, gold rim, teal core & thruster ring). */
+        /** Sculpted winged 5x5 celestial airship-island deck: stepped marble slab, bronze fins,
+         * prismarine-amethyst tapered keel, glowing compass inlay, twin thruster halos & corner spires. */
         void deck(double halfX,double halfZ,double spin,boolean falling) {
-            int top=falling ? 0xfff7c3ad : 0xfff0eadc;
+            int top=falling ? 0xfff7c3ad : 0xfff2ede0;
             int sideZ=falling ? 0xffd87c62 : 0xffd5cfc1;
-            int sideX=falling ? 0xffc0644d : 0xffbfb9aa;
-            int keel=falling ? 0xff7f2d22 : 0xff19586d;
+            int sideX=falling ? 0xffc0644d : 0xffc3bdb0;
+            int bronze=falling ? 0xffb84a32 : 0xffc49347;
+            int keel=falling ? 0xff7f2d22 : 0xff195c6f;
+            int deepKeel=falling ? 0xff5a1e17 : 0xff103b4a;
+            int violet=falling ? 0xffd9534f : 0xff8d6ad4;
             int trim=falling ? 0xffff7450 : 0xffeec15a;
             int accent=falling ? 0xffff9675 : 0xff62e8df;
-            // Upper gold-trimmed slab + lower prismarine keel
-            box(-halfX,halfX,-.52,-.012,-halfZ,halfZ,top,sideX,sideZ,keel);
-            box(-halfX+.12,halfX-.12,-.74,-.52,-halfZ+.12,halfZ-.12,keel,keel,keel,0xff103b4a);
-            // Gold top perimeter inlays & glowing teal center medallion (slight lift above top to avoid z-fighting)
+            // Upper dressed marble deck + bronze girdle + two-tier tapered prismarine/amethyst keel
+            box(-halfX,halfX,-.44,-.012,-halfZ,halfZ,top,sideX,sideZ,keel);
+            box(-halfX-.06,halfX+.06,-.54,-.38,-halfZ-.06,halfZ+.06,bronze,bronze,bronze,deepKeel);
+            box(-halfX+.36,halfX-.36,-.84,-.54,-halfZ+.36,halfZ-.36,keel,keel,keel,deepKeel);
+            box(-1.05,1.05,-1.16,-.84,-1.05,1.05,violet,keel,keel,deepKeel);
+            // Swept prow & stern wing-struts along X and Z flanks
+            for (int s : new int[]{-1, 1}) {
+                double sx = s * (halfX + .14);
+                box(Math.min(sx, s*(halfX+.42)), Math.max(sx, s*(halfX+.42)), -.36, -.16, -.95, .95,
+                        trim, bronze, bronze, keel);
+                double sz = s * (halfZ + .14);
+                box(-.95, .95, -.36, -.16, Math.min(sz, s*(halfZ+.42)), Math.max(sz, s*(halfZ+.42)),
+                        trim, bronze, bronze, keel);
+            }
+            // Gold perimeter inlays, cardinal compass arms & recessed teal-gold center medallion
             var rim=new Halo(pose,buf,center.add(0,-.006,0));
-            rim.strip(-halfX+.06,halfX-.06,-halfZ+.06,-halfZ+.22,trim);
-            rim.strip(-halfX+.06,halfX-.06,halfZ-.22,halfZ-.06,trim);
-            rim.strip(-halfX+.06,-halfX+.22,-halfZ+.22,halfZ-.22,trim);
-            rim.strip(halfX-.22,halfX-.06,-halfZ+.22,halfZ-.22,trim);
+            rim.strip(-halfX+.08,halfX-.08,-halfZ+.08,-halfZ+.24,trim);
+            rim.strip(-halfX+.08,halfX-.08,halfZ-.24,halfZ-.08,trim);
+            rim.strip(-halfX+.08,-halfX+.24,-halfZ+.24,halfZ-.24,trim);
+            rim.strip(halfX-.24,halfX-.08,-halfZ+.24,halfZ-.24,trim);
+            rim.strip(-1.95,1.95,-.14,.14,bronze);
+            rim.strip(-.14,.14,-1.95,1.95,bronze);
             rim.strip(-1.05,1.05,-1.05,1.05,accent);
             var inner=new Halo(pose,buf,center.add(0,-.002,0));
-            inner.strip(-.68,.68,-.68,.68,top);
-            // Underside levitation halo & 4 corner crystal beacons
-            var beneath=new Halo(pose,buf,center.add(0,-.82,0));
-            beneath.band(1.85,.12,0,spin,36,accent);
-            beneath.band(1.15,.07,0,-spin,28,trim);
-            var corners=new Halo(pose,buf,center.add(0,.28,0));
-            for (int i=0;i<4;i++) corners.diamond(2.95,Math.PI/4+i*Math.PI/2,.24,.10,trim);
+            inner.strip(-.66,.66,-.66,.66,top);
+            inner.strip(-.32,.32,-.32,.32,trim);
+            // Four sculpted bronze corner pylons with floating crystal finials (never obstruct walking)
+            for (int sx : new int[]{-1, 1}) for (int sz : new int[]{-1, 1}) {
+                double cx = sx * (halfX - .14), cz = sz * (halfZ - .14);
+                box(cx-.14, cx+.14, -.02, .42, cz-.14, cz+.14, trim, bronze, bronze, keel);
+                new Halo(pose, buf, center.add(cx, .62, cz)).crystal(.12, .24, spin);
+            }
+            // Underside nadir crystal + twin counter-rotating astrolabe levitation halos
+            new Halo(pose,buf,center.add(0,-1.42,0)).crystal(.22,.36,-spin);
+            var beneath=new Halo(pose,buf,center.add(0,-.92,0));
+            beneath.band(2.05,.12,0,spin,40,accent);
+            beneath.band(1.32,.07,0,-spin,32,trim);
+            beneath.band(2.45,.04,.12,spin*.6,36,violet);
         }
     }
 

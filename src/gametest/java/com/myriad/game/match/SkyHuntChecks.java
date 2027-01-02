@@ -3,6 +3,7 @@ package com.myriad.game.match;
 import com.myriad.Myriad;
 import com.myriad.combat.DamageCalc;
 import com.myriad.game.GameManager;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.arena.CherryRiftMonsterEntity;
 import com.myriad.game.arena.MonsterManager;
 import com.myriad.game.realm.SkyBattle;
@@ -41,21 +42,21 @@ final class SkyHuntChecks {
         var rider = s.players.getFirst();
         var tempo = GameManager.combatTempo();
         var old = new SkyCamps(MonsterManager.spawnPointInfos(), tempo, true, 0);
-        var stale = old.spawn(spriteId, 0, 4200);
+        var stale = old.spawn(spriteId, 0, SkyAccess.FIRST_TICK);
         old.close();
         gm.startSkyCamps(true);
         var camps = GameManager.skyCamps();
-        var current = camps.spawn(spriteId, 0, 4200);
+        var current = camps.spawn(spriteId, 0, SkyAccess.FIRST_TICK);
         s.check(stale.equals(current) && camps.finish(stale) == null && camps.owns(current), "foreign receipt");
         camps.abort(current);
         // An occupied arrival pad keeps the original ground life. Vacating it must not clone that life.
         rider.setPos(current.feet());
-        s.clock(gm.getMatchStartTime()+4200);
+        s.clock(gm.getMatchStartTime()+SkyAccess.FIRST_TICK);
         MonsterManager.tick(level);
         var spawned = bodies(s);
         s.check(spawned.size() == 3 && !spawned.containsKey(spriteId), "occupied arrival " + spawned);
         rider.setPos(0,180,0);
-        s.clock(gm.getMatchStartTime()+9600);
+        s.clock(gm.getMatchStartTime()+SkyAccess.TEMPLE_TICK);
         MonsterManager.tick(level);
         s.check(spawned.equals(bodies(s)), "deep stage duplicated a live camp");
         var bird = spawned.get(birdId);
@@ -67,7 +68,7 @@ final class SkyHuntChecks {
                 && bird.position().equals(MonsterManager.campMarker(birdId,Vec3.ZERO))
                 && MonsterManager.modHealth(bird) == hp, "survivor did not return to ground");
         MonsterManager.resetArenaRuntime(s.server);
-        s.check(camps.spawn(spriteId,1,9600) == null && GameManager.skyCamps() == null, "trial not closed");
+        s.check(camps.spawn(spriteId,1,SkyAccess.TEMPLE_TICK) == null && GameManager.skyCamps() == null, "trial not closed");
     }
 
     private static long flight(ArenaFixtureChecks.Suite s, CherryRiftMonsterEntity bird, long now) {
@@ -226,7 +227,21 @@ final class SkyHuntChecks {
             var next = bodies(s);
             var drake = next.get(birdId);
             s.check(next.size() == 6 && drake.skyForm() == DRAKE, "next drake");
-            flight(s,drake,now);
+            now=flight(s,drake,now);
+            var perch=drake.position();
+            rider.setPos(perch.add(0,0,cherry?-5:5));
+            s.clock(now+70);
+            MonsterManager.tick(level);
+            MonsterManager.onAttacked(drake,rider,1);
+            for (int i=71;i<=120;i++) {
+                s.clock(now+i);
+                MonsterManager.tick(level);
+                if (i==94) {
+                    s.check(drake.position().subtract(perch).horizontalDistanceSqr()>2.25,"no drake pursuit "+drake.position()+" "+perch);
+                    rider.setPos(0,180,0);
+                }
+            }
+            s.check(drake.position().equals(perch) && !drake.isNoGravity(),"drake failed to land");
             var sentinel = next.get(spriteId);
             var colossus = next.get(colossusId);
             var actual = next.get(eastSpriteId);

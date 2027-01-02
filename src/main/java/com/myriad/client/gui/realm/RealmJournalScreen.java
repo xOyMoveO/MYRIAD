@@ -165,7 +165,7 @@ public final class RealmJournalScreen extends PanelScreen {
         if (view == 0) {
             line("guide");
             line("rule"+selected);
-            line("clock");
+            line(world()==World.SKY ? "clock_sky" : "clock");
             for (int i = 0; i < 6; i++) field(i);
         } else {
             field(6);

@@ -29,10 +29,10 @@ import static com.myriad.game.realm.TerrainPatch.Result.CLEAN;
  * and persists a minimal recovery manifest so an abrupt JVM crash cleans up on next startup.
  */
 public final class SkyLiveSession {
-    public static final long ARRIVE_TICKS = RealmClock.Stage.ARRIVAL.tick;
+    public static final long ARRIVE_TICKS = SkyAccess.FIRST_TICK;
     private static final long PREPARE_LEAD_TICKS = 600L;
     public static final long BUILD_LEAD_TICKS = 120L;
-    private static final int CELLS_PER_TICK = 28;
+    private static final int MIN_CELLS_PER_TICK = 28;
     private static final String MANIFEST = "realmfall-live.json";
 
     private record LiveManifest(int version, UUID match, String dimension, boolean cherry,
@@ -47,7 +47,9 @@ public final class SkyLiveSession {
     private final boolean northFirst;
     private boolean prepared;
     private boolean building;
-    private boolean terrainReady;
+    private SkyAccess batch;
+    private SkyBattle battle;
+    private boolean charged;
     private boolean ownsManifest;
     private long lastStep = Long.MIN_VALUE;
     private boolean installed;
@@ -56,19 +58,22 @@ public final class SkyLiveSession {
     private boolean aborted;
     private int refused;
     private int buildTicks;
+    private int cellsPerTick = MIN_CELLS_PER_TICK;
     private SkyCity city;
     private RealmTerrain garden;
     private SkyGarden.FerryHost gardenFerry;
     private SkyAwakening awakening;
 
-    private SkyLiveSession(MinecraftServer server, ServerLevel level, UUID session, boolean cherry) {
+    private SkyLiveSession(MinecraftServer server, ServerLevel level, UUID session, boolean cherry, Boolean fixedStrong) {
         this.server = server;
         this.level = level;
         this.root = server.getWorldPath(LevelResource.ROOT);
         this.session = session;
         this.cherry = cherry;
         long seed = session.getLeastSignificantBits();
-        this.strong = Math.floorMod(seed, 100) < 25;
+        // When the host specifies standard or strong explicitly, lock that variant with zero RNG.
+        // Random selection uses the normalized 70:24 standard:strong ratio from Q017.
+        this.strong = fixedStrong != null ? fixedStrong : Math.floorMod(seed, 94) < 24;
         this.northFirst = (seed & 1L) == 0L;
     }
 
@@ -84,12 +89,12 @@ public final class SkyLiveSession {
             gm.announceRealmfall(Component.translatable("realmfall.sky.live_unsupported"));
             return null;
         }
-        boolean specified = "sky".equals(requestedWorld);
+        var choice = RealmWorldChoice.fromWireOrRandom(requestedWorld);
         boolean cherry = tempo == MatchTempo.CHERRY_V3;
-        var live = new SkyLiveSession(server, level, match, cherry);
-        gm.announceRealmfall(Component.translatable(specified ? "realmfall.sky.live_locked_fixed" : "realmfall.sky.live_locked"));
-        Myriad.LOGGER.info("[realmfall-live] armed Sky City match={} cherry={} strong={} specified={} dim={}",
-                match, cherry, live.strong, specified, level.dimension().identifier());
+        var live = new SkyLiveSession(server, level, match, cherry, choice.fixedStrong());
+        gm.announceRealmfall(Component.translatable(choice.lockMessageKey()));
+        Myriad.LOGGER.info("[realmfall-live] armed Sky City match={} cherry={} strong={} choice={} dim={}",
+                match, cherry, live.strong, choice.wireId().isEmpty() ? "random" : choice.wireId(), level.dimension().identifier());
         return live;
     }
 
@@ -99,7 +104,7 @@ public final class SkyLiveSession {
     public UUID session() { return session; }
 
     public void tick(GameManager gm, ServerLevel activeLevel, long elapsed) {
-        if (closed || aborted || installed || activeLevel != level || elapsed <= lastStep
+        if (closed || aborted || activeLevel != level || elapsed <= lastStep
                 || gm.getPhase() != GameManager.Phase.PLAYING) return;
         lastStep = elapsed;
         if (elapsed >= ARRIVE_TICKS - PREPARE_LEAD_TICKS && !prepared) {
@@ -107,6 +112,22 @@ public final class SkyLiveSession {
         }
         long buildStart = ARRIVE_TICKS - BUILD_LEAD_TICKS;
         if (elapsed < buildStart) return;
+        if (installed && !building) {
+            if (batch == SkyAccess.TEMPLE) {
+                if (!charged && elapsed >= SkyAccess.CHARGE_TICK) {
+                    charged = true;
+                    if (elapsed < SkyEncounter.AWAKEN)
+                        gm.announceRealmfall(Component.translatable("realmfall.sky.live_charging"));
+                }
+                return;
+            }
+            var next = batch.outer() ? SkyAccess.TEMPLE : SkyAccess.OUTER;
+            if (elapsed < (next == SkyAccess.OUTER ? SkyAccess.OUTER_TICK : SkyAccess.TEMPLE_TICK)) return;
+            batch = next;
+            terrain().stage(this::inBatch);
+            building = true;
+            buildTicks = 0;
+        }
         if (building) {
             stepMaterializing(gm, elapsed);
             return;
@@ -116,9 +137,19 @@ public final class SkyLiveSession {
 
     private void abort(GameManager gm) {
         aborted = true;
+        if (battle != null && GameManager.skyBattle() == battle) {
+            gm.stopSkyTrial();
+            gm.stopSkyCamps();
+        }
         if (ownsManifest) restoreOwned(server);
         gm.announceRealmfall(Component.translatable("realmfall.sky.live_obstructed"));
         Myriad.LOGGER.warn("[realmfall-live] Sky City arrival aborted; continuing classic match");
+    }
+
+    private RealmTerrain terrain() { return cherry ? garden : city.terrain(); }
+
+    private boolean inBatch(RealmTerrain.Cell cell) {
+        return SkyAccess.batch(cell, cherry, northFirst) == batch;
     }
 
     private void prepare(GameManager gm) {
@@ -129,12 +160,17 @@ public final class SkyLiveSession {
             garden = new RealmTerrain(root.resolve("sky-garden.json"), level, session,
                     SkyGarden.FRONTLINE, cells, SkyGarden::authorized);
             gardenFerry = SkyGarden.createFerry(root, level, session);
+            cellsPerTick = Math.max(MIN_CELLS_PER_TICK, Math.ceilDiv(cells.size(), 96));
         } else {
             city = new SkyCity(root, level, session);
             for (var c : city.cells()) level.getChunkAt(c.pos());
+            cellsPerTick = Math.max(MIN_CELLS_PER_TICK, Math.ceilDiv(city.cells().size(), 96));
         }
-        if (strong) awakening = new SkyAwakening(level, root, session, cherry, northFirst);
-        gm.announceRealmfall(Component.translatable("realmfall.sky.live_omen"));
+        if (strong) {
+            awakening = new SkyAwakening(level, root, session, cherry, northFirst);
+            awakening.loadChunks();
+        }
+        gm.announceRealmfall(Component.translatable(strong ? "realmfall.sky.live_omen_strong" : "realmfall.sky.live_omen"));
     }
 
     /** Begin bottom-to-top progressive Sky City manifestation over ~5-6 seconds so the map never stutters. */
@@ -146,7 +182,8 @@ public final class SkyLiveSession {
                     cherry, strong, northFirst);
             RealmFile.write(root.resolve(MANIFEST), manifest);
             ownsManifest = true;
-            boolean started = cherry ? garden.beginProgressive() : city.beginProgressive();
+            batch = cherry ? SkyAccess.GARDENS : northFirst ? SkyAccess.NORTH : SkyAccess.SOUTH;
+            boolean started = cherry ? garden.beginProgressive(this::inBatch) : city.beginProgressive(this::inBatch);
             if (!started) {
                 Files.deleteIfExists(root.resolve(MANIFEST));
                 ownsManifest = false;
@@ -169,21 +206,25 @@ public final class SkyLiveSession {
 
     private void stepMaterializing(GameManager gm, long elapsed) {
         try {
-            if (!terrainReady) {
-                buildTicks++;
-                var step = cherry ? garden.stepProgressive(CELLS_PER_TICK) : city.stepProgressive(CELLS_PER_TICK);
-                if (step == RealmTerrain.Step.WORKING) {
-                    emitRisingFx();
-                    return;
+            // Reserve and preview during the lead-in. No climbable stairs before first contact.
+            if (elapsed < ARRIVE_TICKS) {
+                if (elapsed%10==0) for (var pad : SkyEncounter.layout(cherry).stations()) {
+                    if (cherry || batch.bank(pad.z<0))
+                        level.sendParticles(ParticleTypes.END_ROD,pad.x,pad.y,pad.z,12,1.6,.35,1.6,.025);
                 }
-                if (step == RealmTerrain.Step.FAILED) {
-                    abort(gm);
-                    return;
-                }
-                terrainReady = true;
+                return;
             }
-            if (elapsed < ARRIVE_TICKS) return;
-            if (!(cherry ? gardenFerry.begin() : city.activate())) {
+            buildTicks++;
+            var step = terrain().stepProgressive(cellsPerTick);
+            if (step == RealmTerrain.Step.WORKING) {
+                emitRisingFx();
+                return;
+            }
+            if (step == RealmTerrain.Step.FAILED) {
+                abort(gm);
+                return;
+            }
+            if (batch == SkyAccess.OUTER && !(cherry ? gardenFerry.begin() : city.activate())) {
                 abort(gm);
                 return;
             }
@@ -197,8 +238,8 @@ public final class SkyLiveSession {
     }
 
     private void emitRisingFx() {
-        BlockPos pos = cherry ? garden.lastPlacedPos() : city.lastPlacedPos();
-        float progress = cherry ? garden.progress() : city.buildProgress();
+        BlockPos pos = terrain().lastPlacedPos();
+        float progress = terrain().progress();
         if (pos != null && buildTicks % 4 == 0) {
             level.sendParticles(ParticleTypes.END_ROD, pos.getX() + .5, pos.getY() + .6, pos.getZ() + .5,
                     6, 2.6, .35, 2.6, .03);
@@ -213,23 +254,37 @@ public final class SkyLiveSession {
     }
 
     private void finishActivation(GameManager gm, long elapsed) throws IOException {
-        if (cherry) com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
-        if (awakening != null) {
-            awakeningActive = awakening.install(elapsed);
-            if (!awakeningActive) {
-                Myriad.LOGGER.warn("[realmfall-live] SkyAwakening terrace obstructed; continuing standard Sky City");
-            }
+        if (!installed) {
+            var camps = new SkyCamps(MonsterManager.spawnPointInfos(),
+                    cherry ? MatchTempo.CHERRY_V3 : MatchTempo.CLOUDFORGE_V1, northFirst, 0);
+            battle = new SkyBattle(gm.liveSeats(), elapsed, cherry, false);
+            gm.attachLiveSky(camps, battle);
         }
-        var camps = new SkyCamps(MonsterManager.spawnPointInfos(),
-                cherry ? MatchTempo.CHERRY_V3 : MatchTempo.CLOUDFORGE_V1, northFirst, 0);
-        var battle = new SkyBattle(gm.liveSeats(), elapsed, cherry, false);
-        if (awakeningActive) battle.awaken(awakening);
-        gm.attachLiveSky(camps, battle);
+        if (batch == SkyAccess.TEMPLE && awakening != null) {
+            awakeningActive = awakening.install(elapsed);
+            if (awakeningActive) battle.awaken(awakening);
+            else Myriad.LOGGER.warn("[realmfall-live] SkyAwakening terrace obstructed; continuing standard Sky City");
+        }
+        // The ordinary timetable adds the temple interchange only once the landing exists.
+        // In the awakened variant the current island layout controls the stops instead.
+        if (batch==SkyAccess.TEMPLE && !awakeningActive) {
+            if (cherry) gardenFerry.ferry().setMidStopEnabled(true);
+            else city.ferries().forEach(ship->ship.setMidStopEnabled(true));
+        }
+        battle.access(batch);
+        com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
         var center = SkyEncounter.layout(cherry).center();
         level.playSound(null, center.x, center.y, center.z, SoundEvents.BEACON_ACTIVATE, SoundSource.AMBIENT, 1.6f, 1.25f);
-        gm.announceRealmfall(Component.translatable("realmfall.sky.live_arrived"));
-        Myriad.LOGGER.info("[realmfall-live] activated Sky City match={} cherry={} strong={} at={} buildTicks={}",
-                session, cherry, awakeningActive, elapsed, buildTicks);
+        String message = switch (batch) {
+            case NORTH -> "live_north";
+            case SOUTH -> "live_south";
+            case GARDENS -> "live_gardens";
+            case OUTER -> "live_outer";
+            case TEMPLE -> awakeningActive ? "live_arrived_strong" : "live_arrived";
+        };
+        gm.announceRealmfall(Component.translatable("realmfall.sky." + message));
+        Myriad.LOGGER.info("[realmfall-live] activated {} match={} cherry={} strong={} at={} buildTicks={}",
+                batch, session, cherry, awakeningActive, elapsed, buildTicks);
     }
 
     /** Evacuate any remaining live participants from elevated sky terrain before restoring blocks. */
@@ -318,6 +373,7 @@ public final class SkyLiveSession {
             SkyAwakening extra = manifest.strong()
                     ? new SkyAwakening(level, root, manifest.match(), manifest.cherry(), manifest.northFirst()) : null;
             if (extra != null && Files.isRegularFile(root.resolve("sky-awakening.json"))) {
+                extra.loadChunks();
                 allClean &= extra.restore();
             }
             if (manifest.cherry()) {

@@ -2,6 +2,7 @@ package com.myriad.game.match;
 
 import com.myriad.Myriad;
 import com.myriad.game.realm.SkyEncounter;
+import com.myriad.game.realm.SkyAccess;
 import com.myriad.game.realm.TideBasin;
 import com.myriad.game.realm.worlds.RealmScene.Hint;
 import com.myriad.network.RealmReceiver;
@@ -177,6 +178,26 @@ public final class RealmWireChecks {
     }
 
     private static void projection(RealmFramePayload a,RealmFramePayload b) {
+        for (var access:SkyAccess.values()) for (boolean cherry:new boolean[]{true,false}) {
+            if (!access.outer() && (access==SkyAccess.GARDENS)!=cherry) continue;
+            var f=new SkyBattlePayload(SESSION,6200,SkyEncounter.Phase.SEALED,3,3,3,24,Action.NONE,
+                    0,-1,-1,-1,0,12,cherry,0,0,false,false,false,false,0,-1,0,access,0,0,0,0,0);
+            roundTrip(SkyBattlePayload.CODEC,f);
+            var view=RealmProjection.of(f,null,access.outer()?a.transit():null);
+            var center=SkyEncounter.layout(cherry).center();
+            check(view.spans().stream().anyMatch(span->span.end().equals(center))==(access==SkyAccess.TEMPLE),
+                    "temple appears only after commit "+access);
+            check(view.spans().stream().anyMatch(RealmProjection.Span::ferry)==access.outer(),
+                    "no premature ferry "+access);
+            if (!cherry && !access.outer()) check(view.spans().size()==4 && view.spans().stream()
+                    .allMatch(span->access.bank(span.end().z<0)), "both entrances only on first bank");
+        }
+        var visit=new SkyBattlePayload(SESSION,49000,SkyEncounter.Phase.SPENT,0,0,0,0,Action.EXIT,
+                0,-1,-1,-1,0,0,true,0,15,true,true,false,false,0,-1,0,SkyAccess.TEMPLE,28000,7,49200,5,49100);
+        roundTrip(SkyBattlePayload.CODEC,visit);
+        check(visit.at(49004,0,-1,0).permits()==5 && visit.at(49004,0,-1,0).windUntil()==49100
+                && visit.at(49004,0,-1,0).restoredAt()==28000 && visit.at(49004,0,-1,0).visitUntil()==49200,
+                "clock updates cannot replay the wonder or extend a visit");
         // CF-1 contract corners centred exactly as in the actual minimap snapshot.
         var map=MinimapProjection.of(-139.5,-69.5,140.5,-69.5,140.5,54.5,-139.5,54.5);
         var before=RealmProjection.of(a.sky(),null,a.transit());
@@ -209,6 +230,39 @@ public final class RealmWireChecks {
                 Action.JAM,0,-1,-1,0,211,8,true,7,7,true,false,false,false,18,77);
         roundTrip(SkyBattlePayload.CODEC,cherry);
         check(cherry.carrierId()==77 && cherry.at(9,0,-1,210).carrierId()==77,"carrier id survives payload round-trip");
+        int awakenPacked=1 | 2 | (com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING.ordinal()<<2) | (120<<4)
+                | (com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN.ordinal()<<12) | (45<<14)
+                | (2<<21) | (1<<23);
+        var awakened=new SkyBattlePayload(SESSION,12,SkyEncounter.Phase.WARDEN,0,0,0,8,
+                Action.STATUE,0,-1,-1,-1,0,0,false,0,0,false,false,false,false,0,-1,awakenPacked,SkyAccess.TEMPLE,0,0,0,0,0);
+        roundTrip(SkyBattlePayload.CODEC,awakened);
+        check(awakened.awakening()==awakenPacked && awakened.at(13,0,-1,0).awakening()==awakenPacked
+                && com.myriad.game.realm.SkyAwakening.unpackEnabled(awakenPacked)
+                && com.myriad.game.realm.SkyAwakening.unpackNorth(awakenPacked)
+                && com.myriad.game.realm.SkyAwakening.unpackShiftPhase(awakenPacked)==com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING
+                && com.myriad.game.realm.SkyAwakening.unpackShiftCountdown(awakenPacked)==120
+                && com.myriad.game.realm.SkyAwakening.unpackStatueState(awakenPacked)==com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN
+                && com.myriad.game.realm.SkyAwakening.unpackStatueTicks(awakenPacked)==45
+                && com.myriad.game.realm.SkyAwakening.unpackStatuePattern(awakenPacked)==2
+                && com.myriad.game.realm.SkyAwakening.unpackShuttleHeld(awakenPacked),
+                "awakening state bit-packing and round-trip");
+        int awakenDrifted=new com.myriad.game.realm.SkyAwakeningState(true,true,
+                com.myriad.game.realm.SkyAwakening.ShiftPhase.WARNING,119,
+                com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN,44,2,true,false).pack();
+        int awakenChanged=new com.myriad.game.realm.SkyAwakeningState(true,true,
+                com.myriad.game.realm.SkyAwakening.ShiftPhase.EVACUATING,60,
+                com.myriad.game.realm.SkyAwakening.StatueState.JUDGEMENT_WARN,44,2,true,false).pack();
+        check(com.myriad.game.realm.SkyAwakeningState.sameDiscrete(awakenPacked,awakenDrifted)
+                && !com.myriad.game.realm.SkyAwakeningState.sameDiscrete(awakenPacked,awakenChanged),
+                "discrete awakening mask preserves 5Hz throttle across countdown ticks");
+        check(!com.myriad.game.realm.SkyAwakening.preview(false,true).stops().isEmpty()
+                && !com.myriad.game.realm.SkyAwakening.preview(true,false).stops().isEmpty(),
+                "awakening formation preview publishes shuttle stop changes");
+        var awakenedMap=RealmProjection.of(awakened,null,a.transit());
+        check(awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.ENTRY)
+                && awakenedMap.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.DANGER)
+                && awakenedMap.spans().size()>before.spans().size(),
+                "awakening shift preview and statue danger pins projected on tactical map");
         var cherryWithFerry=RealmProjection.of(cherry,null,new Transit(3,14.5f,0f,0,0));
         check(cherryWithFerry.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.PLATFORM
                 && Math.abs(p.point().x-14.5)<1e-4 && Math.abs(p.point().z-34.5)<1e-4),
