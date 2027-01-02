@@ -21,6 +21,7 @@ class YinzheReplay(Replay):
         self.venom = int(self.conditions.get("yinzheVenom", 0))
         self.venom_pulse = 20 if self.venom > 0 else 0
         self.mother_until = 120 if self.venom >= 15 else 0
+        self.locked_venom = 0
         self.strike_count = 0
         self.basic_step = 0
         self.q_recast_until = 0
@@ -100,8 +101,12 @@ class YinzheReplay(Replay):
             hit = self.damage(enemy, raw, "magic", self.selected_passive(), label=f"venom_{self.venom}")
             if hit and self.is_swarm() and self.distance(enemy) <= 8:
                 missing = self.caster.stats["health"] - self.caster.hp
-                rate = 0.0075 + 0.0025 * self.ranks[ZIMU]
-                self.heal(self.caster, missing * rate * (1.25 if self.tick < self.hive_until else 1), ZIMU)
+                rules = effect(self.skills[ZIMU], "venom")
+                if "recovery_per_hero" in rules:
+                    rate = rules["recovery_per_hero"][self.ranks[ZIMU] - 1]
+                    if self.tick < self.hive_until:
+                        rate *= rules["hive_recovery_multiplier"]
+                    self.heal(self.caster, missing * rate, ZIMU)
         if self.tick < self.hive_until and enemy.hp > 0 and self.tick % 20 == 0:
             radius = effect(self.skills[CHAOZONG], "venom")["radius"][self.ranks[CHAOZONG] - 1]
             if self.distance(enemy) <= radius:
@@ -165,14 +170,23 @@ class YinzheReplay(Replay):
                     return False
             if skill == SHIXIN:
                 # Wait for deep/mature stacks (>=10) when still in close reach, or detonate before target escapes range.
-                min_stacks = 5 if (self.execution["type"] == "scripted" or self.tick >= self.end - 24 or self.distance() >= 5.5) else 10
-                if self.venom < min_stacks:
+                min_stacks = 5 if (self.execution["type"] == "scripted" or self.tick >= self.end - 24 or self.distance() >= 4.5) else 10
+                if self.venom < min_stacks or self.distance() > 5:
                     return False
             if skill == GUXING:
                 max_range = 7.0 if self.venom >= 10 else 5.0
                 if self.distance() > max_range:
                     return False
         return super().execute(step)
+
+    def start_windup(self, skill, step, work, paid):
+        if skill == SHIXIN and paid:
+            # Older exports stored the same nine action ticks under commit_windup.
+            if not any(e["id"] == f"{skill}.{work}" for e in self.skills[skill]["effects"]):
+                work = "commit_windup"
+            self.locked_venom, self.venom = self.venom, 0
+            self.mother_until = 0
+        super().start_windup(skill, step, work, paid)
 
     def apply(self, skill, row, token, elapsed, label):
         enemy = self.enemies[0]
@@ -227,18 +241,15 @@ class YinzheReplay(Replay):
             self.shield(self.caster, size, dur, TUIKE)
             return
         if kind == "yinzhe_heart":
-            if self.venom >= 5 and self.distance(enemy) <= 7.0 + self.initial["targetCollisionDistanceAllowance"]:
-                n = self.venom
+            n, self.locked_venom = self.locked_venom, 0
+            if n >= 5 and enemy.hp > 0:
                 rank = self.ranks[SHIXIN]
                 raw = amount(effect(self.skills[SHIXIN], "yinzhe_heart"), rank, self.stats) + n * (3.0 + 2.0 * rank)
                 if n >= 15:
                     missing = enemy.stats["health"] - enemy.hp
                     raw += (0.06 + 0.02 * rank) * missing
-                self.venom = 0
-                self.mother_until = 0
-                before = enemy.hp
                 self.damage(enemy, raw, "magic", SHIXIN, label="devour_heart")
-                if before > 0 and enemy.hp <= 0:
+                if n == 15 and enemy.hp <= 0:
                     self.heal(self.caster, 0.15 * (self.caster.stats["health"] - self.caster.hp), SHIXIN)
             return
         if kind == "yinzhe_hive":
