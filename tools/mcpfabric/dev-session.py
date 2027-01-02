@@ -1147,6 +1147,14 @@ def run_managed(args):
         else:
             cmd = [sys.executable, str(TOOLS_DIR / f"{args.subcommand}.py"), *args.options]
         stage(sid, args.subcommand)
+        if args.subcommand == "smoke" and (ROOT / ".git").is_file():
+            sys.path.insert(0, str(ROOT / "tools/fabric"))
+            import task_tree
+            before = task_tree.smoke_worlds(ROOT)
+            try:
+                return run_bound(sid, cmd, env)
+            finally:
+                task_tree.register_smoke(ROOT, before, sid)
         return run_bound(sid, cmd, env)
     finally:
         if not keep and load_state().get("sessionId") == sid:

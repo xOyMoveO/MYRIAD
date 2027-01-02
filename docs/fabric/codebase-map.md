@@ -26,7 +26,7 @@
 | `game/realm/worlds/` | 诸界隔离场景契约 RealmScene，TrialGround 安装双图场地，RealmTrial 校验席位、交互与实体跟踪权限，TrialPilot 处理导航，鲸海至归墟各自实现机关。WorldbearerCrossing 处理苍夔前足的原比例接触、升降和背城交接。入口见[试验记录](../design/realmfall/verification/trials.md) |
 | `game/realm/exploration/` | 个人图鉴进度 RealmJournal 与本地文件 JournalFile |
 | `client/gui/realm/` | 标题与大厅可开的 RealmJournalScreen、星图 RealmChart、试验见闻 RealmJournalClient |
-| `game/realm/` | 诸界降临运行时与倒悬天都实局接入。SkyLiveSession 托管 3v3 房间开启诸界降临（默认关闭）后的 3:00 预热、3:24 分帧施工、3:30 起按完工状态开放、返厅/停服复原及崩溃启动自愈；RealmPlan 按池抽取、RealmClock 阶段、RealmRun 锁局与权益、RealmFile 边界保存、RealmCleanup 清理责任、RealmChannel 观察数据与 RealmSchedule 事件调度、TerrainPatch 内存模板、RealmTerrain 受控地形与复原、SkyCamps 双图五野营地预算、SkyGravity 分层重力与重力潮汐、SkyTowerDefense 塔顶防空圆环与近处干扰、SkyWind 风场与 SkyDescent 坠落归因、SkyGarden 樱隙双桥/栖台/横渡巡天岛与祭坛、SkyCity 云铸峡七岛、SkyAwakening 强化风台、SkyCombat 受击代理、SkyFortress 堡垒与天庭、SkyEncounter 守望者与争核、SkyBattle 实局与隔离对局交互命中、SkyPilot 殿内决策、SkyApproach 双梯、IslandRoute 与 SkyShuttle 双图巡航/改站/坠落复航、SkyGlide 与 SkyWind 滑翔。空间试验见 RealmFrame、RealmGate、RealmTransit，世界原型见 TideBasin、CrewControl、Worldbearer 和 EraBridge（其余世界保持隔离） |
+| `game/realm/` | 诸界降临运行时、倒悬天都实局与恢复，入口 `SkyLiveSession`。分阶段时序与双图回归见[验证手册](../design/realmfall/verification/trials.md) |
 | `game/arena/` | `MapSight` 与 `MapFog` 分别负责战术地图收件权限和地形采样。云铸峡地形契约 `CloudforgeLayout`、开山与事件 `CloudforgeEvents`。战区配置、地图/设施编辑、区块管理、视野、野怪、补给、防御塔视野与建筑方块 |
 | `game/lane/` | 兵线与防御塔 `LaneSystem`、实体区块 `CombatChunks`、寻路 `NpcNavigation`、视野 `VisionSystem` 和 `BrushSight` |
 | `game/lobby/` | 房间服务 `MatchRooms`、席位及请求 `WaitingRoom`、房主资格 `RoomPolicy`、大厅导航和选角同步 `QueueLobby`、观战与返回大厅（`MatchSpectators`）、分模式回城引导（`RecallSystem`）、安全区、大厅实体/星盘、早退重开与全量重置 |
@@ -124,6 +124,7 @@
 
 ### 按任务查工程工具
 
+- 术语和文档同步提示用 [doc_scope.py](../../tools/fabric/doc_scope.py)，阶段证据用 [phase_checks.py](../../tools/fabric/phase_checks.py)，PR 写前核对用 [pr_guard.py](../../tools/fabric/pr_guard.py)。
 - 按改动选择实机场景用 [journeys.py](../../tools/fabric/journeys.py)。
 - 核对[堆叠 PR](../agents/issue-tracker.md#堆叠-pr-合入核对)用 `pr_stack.py`。
 - 回收工作树用 [task_tree.py](../../tools/fabric/task_tree.py)，保全交付文件用 [delivery.py](../../tools/fabric/delivery.py)。

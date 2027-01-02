@@ -26,6 +26,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import phase_checks
 from evidence import KINDS, KIND_LABELS, ROOT, compare_evidence, load_records
 
 DEFAULT_REPO = "xOyMoveO/MYRIAD"
@@ -305,6 +306,7 @@ def _evaluate_checkbox_updates(
     ev_idx = _evidence_index(diff_report) if diff_report else {}
     issue_num = int(issue["number"])
 
+    observations = {r["id"]: r for r in phase_checks.matrix(issue_num, ev_idx)}
     applicable = [r for r in rules if int(r.get("issue", issue_num)) == issue_num]
     changes: list[dict[str, Any]] = []
     held_back: list[dict[str, Any]] = []
@@ -341,7 +343,12 @@ def _evaluate_checkbox_updates(
                 break
 
             blockers: list[str] = []
+            if observations and not set(req_ids).issubset(observations):
+                blockers.append("unbound_phase_observation")
             for eid in req_ids:
+                if eid in observations and observations[eid]["status"] != "current":
+                    blockers.append(f"{eid}:{observations[eid]['status']}")
+                    continue
                 ev = ev_idx.get(eid)
                 if ev is None:
                     blockers.append(f"{eid}:missing")
@@ -537,6 +544,7 @@ def build_plan(
             "original_body": issue.get("body", ""),
             "updated_at": issue.get("updated_at", ""),
             "open_blockers": open_blockers,
+            "observations": phase_checks.matrix(num, _evidence_index(diff_report or {})),
             "body_changed": checkbox_eval["changed"],
             "checkbox_changes": checkbox_eval["changes"],
             "held_back": checkbox_eval["held_back"],
@@ -581,6 +589,10 @@ def render_preview(plan: dict[str, Any]) -> str:
 
     lines.append("### 议题状态与待更新项")
     for key, ip in plan["issues"].items():
+        for row in ip.get("observations", []):
+            lines.append(f"- #{key} {row['id']} {row['decision']} [{row['category']}] "
+                         f"{row['trigger']} → {row['expected']} · {row['status']} "
+                         f"{row['commit']} {' '.join(row['artifacts'])}")
         role = "父票" if ip["is_parent"] else "子票"
         blockers = ", ".join(f"#{b['number']}" for b in ip["open_blockers"]) or "无"
         lines.append(

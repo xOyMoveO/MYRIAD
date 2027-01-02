@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import secrets
 import socket
+import subprocess
 import sys
 import time
 
@@ -85,8 +86,52 @@ def select_ports(bridges, server=None, explicit=False):
     return ports
 
 
-def acquire(root, task, sid, *, bridges=None, server=None, explicit=False):
+def _owner():
+    return os.getenv("CODEX_THREAD_ID", "") + ":" + os.getenv("MYRIAD_TASK_OWNER", "")
+
+
+def _inputs(root, plan):
+    """Detect ref, source, fixture and command changes while waiting."""
+    import hashlib
+    digest = hashlib.sha256(json.dumps(plan, sort_keys=True).encode())
+    if (root / ".git").exists():
+        def git(*args):
+            return subprocess.check_output(["git", *args], cwd=root)
+        digest.update(git("rev-parse", "HEAD"))
+        digest.update(git("diff", "--no-ext-diff", "--binary", "HEAD", "--"))
+        for name in git("ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
+            if name:
+                file = root / os.fsdecode(name)
+                digest.update(name)
+                if file.is_file() and not file.is_symlink():
+                    digest.update(file.read_bytes())
+    return digest.hexdigest()
+
+
+def _waiting(path):
+    return [r for r in _read(path).get("waiting", []) if pid_alive(r["pid"])
+            and time.time() - r["heartbeat"] < 90]
+
+
+def queue_status(cancel=None):
     path = _record()
+    queue = path.with_name("queue.json")
+    with lifecycle_lock(path.parent / "guard"):
+        rows = _waiting(queue)
+        if cancel:
+            item = next((r for r in rows if r["ticket"] == cancel), None)
+            if not item or _owner() == ":" or item["owner"] != _owner():
+                raise SystemExit("No matching waiting ticket owned by this task")
+            rows.remove(item)
+            _write(queue, {"waiting": rows})
+        active = _read(path)
+        return {"active": active if _active(active) else {}, "waiting": rows,
+                "next": rows[0]["ticket"] if rows else None}
+
+
+def acquire(root, task, sid, *, bridges=None, server=None, explicit=False, plan=None):
+    path = _record()
+    queue = path.with_name("queue.json")
     try:
         wait = float(os.environ.get("MYRIAD_CAPACITY_WAIT", "120"))
         if not math.isfinite(wait) or wait < 0:
@@ -94,24 +139,57 @@ def acquire(root, task, sid, *, bridges=None, server=None, explicit=False):
     except ValueError:
         raise SystemExit("MYRIAD_CAPACITY_WAIT must be a nonnegative number of seconds")
     deadline = time.monotonic() + wait
+    ticket = secrets.token_hex(10)
+
+    def fingerprint():
+        try:
+            value = plan() if callable(plan) else plan
+            return _inputs(root, [task, value, bridges, server, explicit, sys.argv[1:]])
+        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            raise SystemExit(f"MYRIAD not started: cannot check queued inputs: {exc}") from exc
+
+    request = dict(ticket=ticket, owner=_owner(), task=task, checkout=str(root.resolve()),
+                   pid=os.getpid(), submitted=time.time())
     previous = None
-    while True:
+    try:
+        while True:
+            with lifecycle_lock(path.parent / "guard"):
+                owner = _read(path)
+                rows = _waiting(queue)
+                ids = [r["ticket"] for r in rows]
+                if previous is not None and ticket not in ids:
+                    raise SystemExit(f"MYRIAD not started: ticket {ticket} cancelled or expired")
+                if ticket not in ids:
+                    rows.append(request)
+                pos = next(i for i, r in enumerate(rows) if r["ticket"] == ticket)
+                rows[pos]["heartbeat"] = time.time()
+                occupied = _active(owner)
+                if not occupied and pos == 0:
+                    if previous is not None and request["inputs"] != fingerprint():
+                        raise SystemExit("MYRIAD not started: checkout or plan changed while queued")
+                    ports = select_ports(bridges or {}, server, explicit)
+                    _write(path, dict(request, sessionId=sid, started=time.time(), ports=ports))
+                    _write(queue, {"waiting": rows[1:]})
+                    return ports
+                if previous is None:
+                    request["inputs"] = fingerprint()
+                _write(queue, {"waiting": rows})
+                holder = owner if occupied else rows[0]
+                message = (f"MYRIAD validation busy: {holder['task']} at {holder['checkout']} "
+                           f"(pid {holder['pid']}); ticket={ticket} position={pos + 1}")
+                if (holder.get("sessionId") in (os.environ.get("MYRIAD_CAPACITY_ID", ""),
+                                               os.environ.get("MYRIAD_SESSION_ID", ""))
+                        or holder["pid"] == os.getpid() or time.monotonic() >= deadline):
+                    raise SystemExit(f"MYRIAD not started: {message}")
+                if previous != message:
+                    print(f"{message}. Waiting up to {wait:g}s.", file=sys.stderr, flush=True)
+                    previous = message
+            time.sleep(min(.5, max(0, deadline - time.monotonic())))
+    finally:
         with lifecycle_lock(path.parent / "guard"):
-            owner = _read(path)
-            if not _active(owner):
-                ports = select_ports(bridges or {}, server, explicit)
-                _write(path, dict(task=task, sessionId=sid, checkout=str(root.resolve()),
-                                  started=time.time(), pid=os.getpid(), ports=ports))
-                return ports
-        message = (f"MYRIAD validation busy: {owner['task']} at {owner['checkout']} "
-                   f"(pid {owner['pid']}, session {owner['sessionId']}, ports {owner['ports']})")
-        if (owner["sessionId"] in (os.environ.get("MYRIAD_CAPACITY_ID"), os.environ.get("MYRIAD_SESSION_ID"))
-                or owner["pid"] == os.getpid() or time.monotonic() >= deadline):
-            raise SystemExit(message)
-        if previous != owner["sessionId"]:
-            print(f"{message}. Waiting up to {wait:g}s.", file=sys.stderr, flush=True)
-            previous = owner["sessionId"]
-        time.sleep(min(1, max(0, deadline - time.monotonic())))
+            rows = _waiting(queue)
+            if any(r["ticket"] == ticket for r in rows):
+                _write(queue, {"waiting": [r for r in rows if r["ticket"] != ticket]})
 
 
 def _change(root, sid, watcher_pid):
@@ -138,7 +216,7 @@ def release(root, sid):
 
 
 @contextmanager
-def batch(root, task):
+def batch(root, task, *, plan=None):
     """Hold the whole comparison batch, including inter-run gaps and result archival."""
     parent = os.environ.get("MYRIAD_CAPACITY_ID")
     if parent:
@@ -147,7 +225,7 @@ def batch(root, task):
             yield  # Synchronous nested command. Only its parent may release the slot.
             return
     sid = secrets.token_hex(16)
-    acquire(root, task, sid)
+    acquire(root, task, sid, plan=plan)
     os.environ["MYRIAD_CAPACITY_ID"] = sid
     try:
         yield
@@ -162,3 +240,9 @@ def batch(root, task):
             _change(root, sid, 0)
         else:
             release(root, sid)
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description="Show FIFO queue or cancel a waiting ticket of this task")
+    parser.add_argument("--cancel")
+    print(json.dumps(queue_status(parser.parse_args().cancel), ensure_ascii=False, indent=2))

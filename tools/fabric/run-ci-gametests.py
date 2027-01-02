@@ -151,7 +151,7 @@ def main():
             why = ", ".join(f"{h} {r}" for h, r in reasons.get(name, {}).items())
             print(name + ("  # " + why if why else ""))
         return 0
-    with session_capacity.batch(ROOT, "gametests"):
+    with session_capacity.batch(ROOT, "gametests", plan=[selected, args.repeat]):
         return run_selected(args, selected)
 
 
@@ -170,6 +170,11 @@ def run_selected(args, selected):
                 "planned_tests": ["myriad:" + test for test in selected], "repeat": args.repeat}
 
     def save_manifest():
+        failed = next((row for row in results if not row["passed"]), None)
+        manifest["progress"] = {"completed": len(results), "total": len(selected) * args.repeat,
+                                "first_failure": None if not failed else {
+                                    "test": failed["filter"], "log": failed["archive_log"],
+                                    "reason": failed["problems"][:1]}}
         text = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         (run_dir / "evidence.json").write_text(text, encoding="utf-8")
         (output / "evidence-latest.json").write_text(text, encoding="utf-8")

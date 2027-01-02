@@ -236,6 +236,10 @@ def _matches_record(record, changed_files):
     kind = record.get("kind")
     known = roster()
     heroes = {h.strip() for h in (record.get("hero") or "").split(",") if h.strip() in known}
+    if test_id.startswith("P") and test_id.count(".") == 3:
+        return [path for path in changed_files if path.startswith((
+            "src/", "maps/", "tools/realmfall/", "docs/design/realmfall/production/acceptance.tsv",
+            "docs/design/realmfall/realms/", "docs/design/realmfall/decisions/"))]
     sources = ()
     prefixes = SHARED_RUNTIME_PREFIXES
     if kind == "automated":
@@ -358,6 +362,8 @@ def compare_evidence(records, *, target_rev="HEAD", expected=None, include_workt
             "audio_source": rec.get("audio_source"),
             "result": result,
             "evidence_commit": ev_commit[:8] if ev_commit else "",
+            "artifacts": rec.get("artifacts", []),
+            "observation": rec.get("extra", {}).get("observation", {}),
             "evidence_dirty": ev_dirty,
             "build_id": prov.get("build_id", ""),
             "status": status,
