@@ -719,9 +719,10 @@ public final class AiEncounterCapture {
 
     private static void eventCards(ClientGameTestContext client,MinecraftServer server,UUID host,boolean sky) {
         boolean supply=false, lamp=false;
+        int seen=0;
         // Use one whole four-card deck after awakening for both appearances.
         int first=sky ? 4 : 0;
-        for (int round=first;round<first+4 && !(supply && lamp);round++) {
+        for (int round=first;round<first+4 && (sky || !supply || !lamp);round++) {
             long t=com.myriad.game.arena.CloudforgeEvents.start(round);
             execute(client,server,()->((net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData())
                     .setGameTime(GameManager.get().getMatchStartTime()+t-40));
@@ -731,28 +732,36 @@ public final class AiEncounterCapture {
             client.waitFor(mc->choice.isDone(),100);
             int card=choice.join();
             boolean lantern=card>=2;
-            if (lantern && lamp || !lantern && supply) continue;
+            if (!sky && (lantern && lamp || !lantern && supply)) continue;
+            seen|=1<<card;
+            String bank=sky ? ((card&1)==0?"-north":"-south") : "";
             execute(client,server,()->{
                 var p=server.getPlayerList().getPlayer(host);
                 int index=(card&1)*2+1;
-                var pos=lantern ? com.myriad.game.arena.CloudforgeLayout.lamp(index,30)
+                // Sample the third sweep in the inner lane. The first outer pass can
+                // put the observer inside the south staircase when Sky City is present.
+                if (sky && lantern) {
+                    var data=(net.minecraft.world.level.storage.ServerLevelData)server.overworld().getLevelData();
+                    data.setGameTime(GameManager.get().getMatchStartTime()+t+134);
+                }
+                var pos=lantern ? com.myriad.game.arena.CloudforgeLayout.lamp(index,sky?200:30)
                         : net.minecraft.world.phys.Vec3.atBottomCenterOf(com.myriad.game.arena.CloudforgeLayout.SUPPLY.get(index));
                 p.teleportTo(MatchArena.arenaLevel(server),pos.x-4,pos.y,pos.z,Set.of(),-90,lantern?-19:12,true);
             });
             client.waitTicks(66);
             if (sky) {
                 client.waitFor(mc->SkyBattleView.current()!=null,60);
-                System.out.println("[cloudforge] "+client.takeScreenshot(lantern?"sky-beacon":"sky-pod"));
+                System.out.println("[cloudforge] "+client.takeScreenshot((lantern?"sky-beacon":"sky-pod")+bank));
                 execute(client,server,()->GameManager.get().stopSkyTrial());
                 client.waitFor(mc->SkyBattleView.current()==null,60);
                 client.waitTicks(4);
             }
-            System.out.println("[cloudforge] "+client.takeScreenshot(lantern?"cloudforge-lantern":"cloudforge-supply"));
+            System.out.println("[cloudforge] "+client.takeScreenshot((lantern?"cloudforge-lantern":"cloudforge-supply")+bank));
             if (sky) execute(client,server,()->GameManager.get().startSkyTrial(false).guideEnabled(false));
             supply|=!lantern;
             lamp|=lantern;
         }
-        if (!supply || !lamp) throw new AssertionError("Incomplete CF-1 event deck");
+        if (!supply || !lamp || sky && seen!=15) throw new AssertionError("Incomplete CF-1 event deck");
     }
 
     private static void cloudforge(ClientGameTestContext client, MinecraftServer server, UUID host) {

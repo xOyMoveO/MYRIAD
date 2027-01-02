@@ -35,7 +35,7 @@ python tools/mcpfabric/dev-session.py down
 - `MYRIAD_AI_ENCOUNTERS=1 MYRIAD_REALMFALL=cherry python tools/mcpfabric/dev-session.py smoke` 在内置樱隙前线检查两侧登岛、蟹岛上层双桥与复原。
 - `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 python tools/mcpfabric/dev-session.py smoke` 在新建的内置场地运行[诸界降临登岛专项](../../docs/design/realmfall/verification/p0.md)，核对前进输入、服务端脚点、风场起飞和收翼落地、三环各三次战场交互、翼扫预警、破壳、争核、中路部署、五野实体现身、AI 从梯脚进入神殿和返厅复原。启动前还检查标题页万界之门的六个页签。追加 `MYRIAD_SKY_MEMORY=1` 可检查天庭、返回、复苏与堡垒。通过场地切换接口配置云铸峡，固定站位采集，使用战场键点碑、入殿、返回和重启。
 - 在上述两条诸界命令前附加 `MYRIAD_REALMFALL_SCENE=all` 可在所选地图依次进入其余十界试验。也可将 `all` 换成 `convergence,whalesea` 等名称列表。可选 `MYRIAD_REALMFALL_EN=1` 使用英文。详见[隔离场景与证据边界](../../docs/design/realmfall/verification/trials.md)。
-- `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 MYRIAD_SKY_EPILOGUE=1 python tools/mcpfabric/dev-session.py smoke` 以云笙在云铸峡固定站位，用战场键点碑、入庭、解封、改站、开风场和返岛。跳时到完整一轮事件牌组，在同一张牌上关闭试验对比两套外观。脚本复原地图并返厅。
+- `MYRIAD_CLOUDFORGE=1 MYRIAD_REALMFALL=1 MYRIAD_SKY_EPILOGUE=1 python tools/mcpfabric/dev-session.py smoke` 以云笙在云铸峡固定站位，用战场键点碑、入庭、解封、改站、开风场和返岛。跳时到完整一轮事件牌组，逐张核对南北岸的箱灯。巡灯取经过外梯后的第三次扫掠，在同一张牌上关闭试验对比两套外观。脚本复原地图并返厅。
 - `MYRIAD_AI_ENCOUNTERS=1 MYRIAD_REALMFALL=cherry MYRIAD_REALMFALL_ROLES=all python tools/mcpfabric/dev-session.py smoke` 按阵容依次重开，使用真实选角与客户端按键，逐人交替左右主手。设为逗号分隔的角色内部 ID 可单独重现。只在樱隙运行，每人使用一个指定试验场景。
 - `MYRIAD_DUEL_CAPTURE=1 python tools/mcpfabric/dev-session.py smoke` 验证星穹斗场。使用隔离空白世界，放置同版结构。经过 H 面板、约战、挑战 AI、盲选、重配与撤销、视野、认输和结算。换成 `MYRIAD_DUEL_PHASES=1` 走镜像约战，完整观察 90 秒交锋、星环扣血、换边与场景全景。约战对手为合成席位。默认简体中文，可追加 `MYRIAD_DUEL_LANG=en_us`。画面在 `run-fabric-client-render-smoke/screenshots/*_duel-*.png`，核对日志 `[MYRIAD-DUEL] PASS`。
 - `MYRIAD_PANEL_GALLERY=1 python tools/mcpfabric/dev-session.py smoke` 采集控件样张，覆盖中文 4:3、英文低配减动 32:9、资源重载、焦点返回、键鼠切换。仅 GameTest 包含样张。
