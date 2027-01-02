@@ -182,6 +182,41 @@ public final class SkyCity {
         }
     }
 
+    /** Start bottom-to-top progressive installation for smooth live-match arrival without single-tick stutter. */
+    public boolean beginProgressive() throws IOException {
+        if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
+            return false;
+        if (!masonry.beginProgressive()) return false;
+        owned = true;
+        return true;
+    }
+
+    public float buildProgress() { return masonry.progress(); }
+    public BlockPos lastPlacedPos() { return masonry.lastPlacedPos(); }
+
+    public RealmTerrain.Step stepProgressive(int budget) throws IOException {
+        var step = masonry.stepProgressive(budget);
+        if (step == RealmTerrain.Step.WORKING) return step;
+        if (step == RealmTerrain.Step.FAILED) {
+            cleanup();
+            return RealmTerrain.Step.FAILED;
+        }
+        boolean complete = false;
+        try {
+            for (var ferry : ferries) {
+                if (!ferry.begin()) return RealmTerrain.Step.FAILED;
+            }
+            refresh();
+            ACTIVE.put(level, this);
+            active = true;
+            complete = true;
+            com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
+            return RealmTerrain.Step.DONE;
+        } finally {
+            if (!complete) cleanup();
+        }
+    }
+
     public boolean install() throws IOException {
         if (owned || Files.exists(root.resolve("sky-north.json")) || Files.exists(root.resolve("sky-south.json")))
             return false;
@@ -196,6 +231,7 @@ public final class SkyCity {
             ACTIVE.put(level,this);
             active = true;
             complete = true;
+            com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
             return true;
         } finally {
             if (!complete) cleanup();
@@ -230,9 +266,13 @@ public final class SkyCity {
     }
 
     boolean nearFerry(Vec3 feet) {
-        if (!active || Math.abs(feet.y-99)>2) return false;
-        for (var ferry:ferries)
-            if (ferry.state()!=SkyShuttle.State.CRASHED && ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16) return true;
+        if (!active) return false;
+        for (var ferry:ferries) {
+            if (ferry.state()==SkyShuttle.State.CRASHED) continue;
+            double d2=ferry.world(Vec3.ZERO).distanceToSqr(feet);
+            if (ferry.state()==SkyShuttle.State.SAILING && d2<=72*72) return true;
+            if (Math.abs(feet.y-99)<=3 && d2<=36) return true;
+        }
         return false;
     }
 
@@ -257,7 +297,9 @@ public final class SkyCity {
             var wreck = root.resolve(i==0 ? "sky-north-wreck.json" : "sky-south-wreck.json");
             if (!Files.notExists(file) || !Files.notExists(wreck)) clean &= ferries.get(i).cleanup()==CLEAN;
         }
-        return masonry.restore()==CLEAN && clean;
+        boolean restored = masonry.restore()==CLEAN && clean;
+        com.myriad.game.ai.engine.AiArenaNavGrid.skyTerrainChanged(level);
+        return restored;
     }
 
     public void releaseAfterSave() throws IOException {

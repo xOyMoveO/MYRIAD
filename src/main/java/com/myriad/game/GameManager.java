@@ -90,6 +90,7 @@ public class GameManager {
     private int destructionScore = 0;
     private CloudforgeEvents cloudforge;
     private boolean realmfallRequested = false;
+    private String realmfallWorldRequested = "";
     private transient com.myriad.game.realm.SkyLiveSession skyLive;
     private transient com.myriad.game.realm.SkyBattle sky;
     private transient com.myriad.game.realm.SkyCamps skyCamps;
@@ -100,6 +101,10 @@ public class GameManager {
 
     public boolean isRealmfallRequested() {
         return realmfallRequested;
+    }
+
+    public String realmfallWorldRequested() {
+        return realmfallWorldRequested == null ? "" : realmfallWorldRequested;
     }
 
     public void announceRealmfall(Component message) {
@@ -206,7 +211,7 @@ public class GameManager {
         if (cloudforgeEvents()!=null) cloudforge.settle(level,elapsed,queueRoster);
         if (phase == Phase.PLAYING && realmfallRequested && skyLive == null && sky == null && trial == null && server != null) {
             skyLive = com.myriad.game.realm.SkyLiveSession.open(this, server, level,
-                    queueRound != null ? queueRound : UUID.randomUUID(), tempo);
+                    queueRound != null ? queueRound : UUID.randomUUID(), tempo, realmfallWorldRequested);
             if (skyLive == null) realmfallRequested = false;
         }
         if (skyLive != null) skyLive.tick(this, level, elapsed);
@@ -1136,11 +1141,16 @@ public class GameManager {
      */
     public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
             List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs) {
-        return startSeatedMatch(server, humans, seatSpecs, false);
+        return startSeatedMatch(server, humans, seatSpecs, false, "");
     }
 
     public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
             List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs, boolean realmfall) {
+        return startSeatedMatch(server, humans, seatSpecs, realmfall, "");
+    }
+
+    public boolean startSeatedMatch(MinecraftServer server, List<ServerPlayer> humans,
+            List<com.myriad.game.ai.MatchSeat.Spec> seatSpecs, boolean realmfall, String realmfallWorld) {
         if (server == null || humans == null || seatSpecs == null) return false;
         MatchArena.Mode mode = MatchArena.active();
         if (phase != Phase.WAITING || !ModState.isEnabled() || mode != MatchArena.Mode.DUEL) return false;
@@ -1257,6 +1267,7 @@ public class GameManager {
         destructionScore = 0;
         winner = null;
         realmfallRequested = realmfall;
+        realmfallWorldRequested = realmfall && realmfallWorld != null ? realmfallWorld : "";
         resetMatchObjectives();
         beginPicking(server);
         return true;
@@ -1758,7 +1769,7 @@ public class GameManager {
         cloudforge = tempo == MatchTempo.CLOUDFORGE_V1 ? new CloudforgeEvents() : null;
         if (realmfallRequested && skyLive == null && sky == null && trial == null) {
             skyLive = com.myriad.game.realm.SkyLiveSession.open(this, server, MatchArena.arenaLevel(server),
-                    queueRound != null ? queueRound : UUID.randomUUID(), tempo);
+                    queueRound != null ? queueRound : UUID.randomUUID(), tempo, realmfallWorldRequested);
             if (skyLive == null) realmfallRequested = false;
         }
         economySamples.clear();
@@ -1766,6 +1777,7 @@ public class GameManager {
         firstTowerTick = -1;
         crystalTick = -1;
         matchStartTime = server.overworld().getGameTime();
+        com.myriad.game.ai.engine.AiArenaNavGrid.finishWarmup(MatchArena.arenaLevel(server), matchStartTime);
         report = new MatchReport();
         report.begin(matchStartTime);
         sequence.clear();
@@ -2557,6 +2569,7 @@ public class GameManager {
         if (cloudforge != null && arena != null) CloudforgeEvents.close(arena);
         closeLiveRealmfall(server);
         realmfallRequested = false;
+        realmfallWorldRequested = "";
         attachRealmTrial(null);
         cloudforge = null;
         if (arena != null) VisionSystem.tick(arena);

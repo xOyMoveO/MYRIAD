@@ -312,6 +312,8 @@ public final class MonsterManager {
             }
         }
         if (matchStart != Long.MIN_VALUE) {
+            var skyCamps = GameManager.skyCamps();
+            long elapsed = Math.max(0L, level.getGameTime() - matchStart);
             for (SpawnPoint point : SPAWN_POINTS.values()) {
                 if (point.largeRandom() || point.type == null) continue;
                 if (reportedPointIds.contains(point.id)) continue;
@@ -320,8 +322,10 @@ public final class MonsterManager {
                 // Do not branch on INITIAL_SPAWNED_POINTS here. A hidden live monster and a
                 // hidden recently cleared camp must yield exactly the same map marker.
                 if (spawnAt <= level.getGameTime()) spawnAt = -1L;
+                Vec3 sitePos = skyCamps != null ? skyCamps.publicSitePos(point.id, elapsed) : null;
+                if (sitePos == null) sitePos = Vec3.atBottomCenterOf(point.pos);
                 out.add(new CampSnapshot(null, point.id, point.type.getId(), crab,
-                        Vec3.atBottomCenterOf(point.pos), false, 0f, 0f, spawnAt));
+                        sitePos, false, 0f, 0f, spawnAt));
             }
         }
         return List.copyOf(out);

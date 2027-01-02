@@ -59,8 +59,10 @@ public final class SkyGarden {
         }
 
         boolean nearFerry(Vec3 feet) {
-            return active && ferry.state()!=SkyShuttle.State.CRASHED && Math.abs(feet.y-103)<=2
-                    && ferry.world(Vec3.ZERO).distanceToSqr(feet)<=16;
+            if (!active || ferry.state()==SkyShuttle.State.CRASHED) return false;
+            double d2=ferry.world(Vec3.ZERO).distanceToSqr(feet);
+            return (ferry.state()==SkyShuttle.State.SAILING && d2<=72*72)
+                    || (Math.abs(feet.y-103)<=3 && d2<=36);
         }
 
         public boolean cleanup() throws java.io.IOException {

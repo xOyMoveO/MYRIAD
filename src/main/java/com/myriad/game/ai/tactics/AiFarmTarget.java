@@ -20,7 +20,7 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
     /** Refresh a committed shot from this seat's delayed reports only. A site marker
      * without a visible occupant is insufficient, even if another monster took its place. */
     Vec3 releasedAim(AiObservation obs, Directive directive, String raidSite) {
-        if (targetId == null || kind == Kind.CAMP && directive != Directive.CLEAR_WING_CAMP) return null;
+        if (targetId == null || kind == Kind.CAMP && directive != Directive.CLEAR_WING_CAMP && obs.self().pos().y < 90.0) return null;
         if (kind == Kind.MINION) {
             for (var unit : obs.objectives()) {
                 if (targetId.equals(unit.id()) && unit.isMinion() && unit.health() > 0) {
@@ -154,7 +154,13 @@ public record AiFarmTarget(Kind kind, Vec3 aim, double distance, boolean waveCle
                 bestScore = score;
             }
         }
-        if (best == null) return structure;
+        if (best == null) {
+            if (from.y >= 90.0 && heroDistance > 9.0) {
+                var skyCamp = chooseCamp(obs, basicRange, clearRange, Directive.CLEAR_WING_CAMP, clearSight, null);
+                if (skyCamp != null) return skyCamp;
+            }
+            return structure;
+        }
         double d = from.distanceTo(best.pos());
         boolean waveClear = false;
         if (d <= clearRange && best.hpRatio() > .20f) {

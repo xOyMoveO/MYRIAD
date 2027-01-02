@@ -176,6 +176,11 @@ public final class LaneSystem {
         boolean skyWinged;
         transient List<Vec3> skyEscort;
         transient int skyEscortIndex;
+        transient boolean skyEscortActive;
+        transient int skyEscortStallTicks;
+        transient Vec3 skyEscortLastPos;
+        transient int offLaneStallTicks;
+        transient Vec3 offLaneLastPos;
         long lastAttackTick;
         double attackRecovery = 36;
         transient long lastRecoveryTick = Long.MIN_VALUE;
@@ -814,25 +819,14 @@ public final class LaneSystem {
             var east = com.myriad.game.realm.SkyGarden.route(1);
             var route = new ArrayList<Vec3>();
             if (guardian) {
-                route.add(west.get(0));
-                route.add(west.get(1));
-                route.add(west.get(2));
-                route.add(west.get(3));
-                route.add(east.get(3));
-                route.add(east.get(2));
-                route.add(east.get(1));
-                route.add(east.get(0));
+                // Traverse the continuous solid west bridge -> central altar -> east bridge (zero air gaps).
+                route.addAll(west);
+                for (int i = east.size() - 2; i >= 0; i--) route.add(east.get(i));
                 // Rejoin mid strictly ahead of Destruction T1 (46, 83, -35).
                 route.add(new Vec3(24.5, 81, -22.5));
             } else {
-                route.add(east.get(0));
-                route.add(east.get(1));
-                route.add(east.get(2));
-                route.add(east.get(3));
-                route.add(west.get(3));
-                route.add(west.get(2));
-                route.add(west.get(1));
-                route.add(west.get(0));
+                route.addAll(east);
+                for (int i = west.size() - 2; i >= 0; i--) route.add(west.get(i));
                 // Rejoin mid strictly ahead of Guardian T1 (-46, 83, 35).
                 route.add(new Vec3(-24.5, 81, 22.5));
             }
@@ -1187,12 +1181,36 @@ public final class LaneSystem {
             if (state.skyEscort != null) {
                 if (GameManager.skyBattle() == null || !skyEscortSupported(level, state.skyEscort)) {
                     state.skyEscort = null;
+                    state.skyEscortActive = false;
+                } else if (!state.skyEscortActive) {
+                    // March normally down mid lane until close to the own stair foot so minions never
+                    // cut across jungle cliffs outside the lane.
+                    if (!enemyClose && minion.position().distanceToSqr(state.skyEscort.getFirst()) <= 20.0 * 20.0) {
+                        state.skyEscortActive = true;
+                        state.skyEscortIndex = 0;
+                        state.skyEscortStallTicks = 0;
+                        state.skyEscortLastPos = minion.position();
+                    }
                 } else if (!enemyClose) {
                     Vec3 nextPoint = state.skyEscort.get(state.skyEscortIndex);
-                    if (minion.position().distanceToSqr(nextPoint) <= 2.25) {
+                    boolean droppedOffSpan = state.skyEscortIndex >= 2 && nextPoint.y >= 90.0 && minion.getY() < 86.0;
+                    if (state.skyEscortLastPos == null || minion.position().distanceToSqr(state.skyEscortLastPos) > 0.25) {
+                        state.skyEscortLastPos = minion.position();
+                        state.skyEscortStallTicks = 0;
+                    } else {
+                        state.skyEscortStallTicks++;
+                    }
+                    if (droppedOffSpan || state.skyEscortStallTicks >= 50) {
+                        state.skyEscort = null;
+                        state.skyEscortActive = false;
+                        alignWaypointBeforeEnemyTower(minion, state);
+                    } else if (minion.position().distanceToSqr(nextPoint) <= 2.25) {
                         state.skyEscortIndex++;
+                        state.skyEscortStallTicks = 0;
+                        state.skyEscortLastPos = minion.position();
                         if (state.skyEscortIndex >= state.skyEscort.size()) {
                             state.skyEscort = null;
+                            state.skyEscortActive = false;
                             alignWaypointBeforeEnemyTower(minion, state);
                         } else {
                             moveToward(level, minion, state.skyEscort.get(state.skyEscortIndex), .32);
@@ -1207,15 +1225,30 @@ public final class LaneSystem {
         }
         advanceLaneProgress(minion, state);
         Vec3 laneReturn = laneReturnPoint(minion, state);
-        double offLane = laneReturn == null || state.skyEscort != null ? 0 : minion.position().subtract(laneReturn).horizontalDistanceSqr();
+        double offLane = laneReturn == null || (state.skyEscort != null && state.skyEscortActive)
+                ? 0 : minion.position().subtract(laneReturn).horizontalDistanceSqr();
         if (offLane > 100) {
             if (state.chaseTarget != null || !state.navigation.flatLane()) state.navigation.clear();
             state.chaseTarget = null;
             state.defendedAgainst = null;
             state.chaseOrigin = null;
+            if (state.offLaneLastPos == null || minion.position().distanceToSqr(state.offLaneLastPos) > 0.25) {
+                state.offLaneLastPos = minion.position();
+                state.offLaneStallTicks = 0;
+            } else if (++state.offLaneStallTicks >= 60) {
+                // Rescue any minion physically wedged behind jungle terrain back onto the clear mid-lane return point.
+                minion.teleportTo(laneReturn.x, laneReturn.y + 0.1, laneReturn.z);
+                minion.setDeltaMovement(Vec3.ZERO);
+                state.navigation.clear();
+                state.offLaneStallTicks = 0;
+                state.offLaneLastPos = laneReturn;
+                return;
+            }
             moveToward(level, minion, laneReturn, .28);
             return;
         }
+        state.offLaneStallTicks = 0;
+        state.offLaneLastPos = null;
         LivingEntity target = state.chaseTarget == null ? null
                 : level.getEntity(state.chaseTarget) instanceof LivingEntity living ? living : null;
         UnitState tracked = target == null ? null : UNITS.get(target.getUUID());

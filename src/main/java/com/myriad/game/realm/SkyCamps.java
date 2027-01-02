@@ -92,6 +92,12 @@ public final class SkyCamps {
         return id.startsWith("w_") || id.startsWith("e_");
     }
 
+    /** Public static site position for a camp id at the current public match clock (zero fog-of-war leakage). */
+    public Vec3 publicSitePos(String id, long elapsed) {
+        if (closed || id == null || !sources.containsKey(id) || elapsed < 0) return null;
+        return resolve(id, 0, elapsed).feet();
+    }
+
     private Spawn resolve(String id, long generation, long elapsed) {
         var p = sources.get(id);
         if (p == null || generation < 0 || elapsed < 0) throw new IllegalArgumentException("Invalid spawn");

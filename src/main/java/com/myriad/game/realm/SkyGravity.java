@@ -88,14 +88,15 @@ public final class SkyGravity {
         double targetFactor = factor(battleTick, entry.tier);
         double targetDelta = targetFactor - 1.0;
         applyModifier(player, entry, targetDelta);
-        if (tide(battleTick) == Tide.WEIGHTLESS && !gliding && !forcedFall
-                && !player.onGround() && !player.isShiftKeyDown()) {
+        // Q71: Gentle updraft cushioning during weightless tide. Never set syncVelocity=true on human
+        // ServerPlayers (whose server-side horizontal deltaMovement is 0), which would wipe client X/Z speed;
+        // human clients apply the identical vertical cushion locally in LocalLeapTravelMixin.
+        if (tide(battleTick) == Tide.WEIGHTLESS && !player.onGround() && !gliding && !forcedFall) {
             Vec3 v = player.getDeltaMovement();
-            // Gentle updraft cushioning during the 6-second weightless window without overriding
-            // wind-wing gliding or hostile knockback trajectories.
-            if (v.y < -0.14) {
-                player.setDeltaMovement(v.x, Math.min(0.12, v.y + 0.04), v.z);
-                player.syncVelocity = true;
+            double nextY = Math.min(0.18, v.y + 0.045);
+            if (nextY > v.y + 1e-4) {
+                player.setDeltaMovement(v.x, nextY, v.z);
+                if (player instanceof com.myriad.game.ai.AiHeroPlayer) player.syncVelocity = true;
             }
         }
     }

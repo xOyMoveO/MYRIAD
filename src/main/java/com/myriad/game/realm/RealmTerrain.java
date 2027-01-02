@@ -33,6 +33,7 @@ public final class RealmTerrain {
         LAPIS(Blocks.LAPIS_BLOCK), TEAL(Blocks.DARK_PRISMARINE), SAND(Blocks.CUT_SANDSTONE),
         CYAN(Blocks.CONCRETE.cyan()), INDIGO(Blocks.CONCRETE.blue()),
         TRIM(Blocks.SMOOTH_QUARTZ), CARVED(Blocks.CHISELED_QUARTZ_BLOCK),
+        DECK(Blocks.BARRIER),
         NORTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.NORTH)),
         SOUTH(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.SOUTH)),
         WEST(Blocks.QUARTZ_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.WEST)),
@@ -108,6 +109,16 @@ public final class RealmTerrain {
     private final Intent expected;
     private final Predicate<BlockPos> authorized;
     private final AABB bounds;
+
+    public enum Step { WORKING, DONE, FAILED }
+
+    private List<Cell> staged;
+    private final java.util.ArrayDeque<Cell> deferred = new java.util.ArrayDeque<>();
+    private int cursor;
+    private int placedCount;
+    private int stallTicks;
+    private boolean staging;
+    private BlockPos lastPlaced;
 
     public RealmTerrain(Path path, ServerLevel level, UUID match, String map, List<Cell> cells,
                         Predicate<BlockPos> authorized) {
@@ -191,6 +202,90 @@ public final class RealmTerrain {
         return true;
     }
 
+    /** Reserve all cells and prepare bottom-to-top progressive installation to avoid single-tick map stutter. */
+    public boolean beginProgressive() throws IOException {
+        if (staging || !reserve()) return false;
+        staged = expected.cells.stream()
+                .sorted(java.util.Comparator.comparingInt(Cell::y)
+                        .thenComparingInt(c -> c.x() * c.x() + c.z() * c.z()))
+                .toList();
+        deferred.clear();
+        cursor = 0;
+        placedCount = 0;
+        stallTicks = 0;
+        lastPlaced = null;
+        staging = true;
+        return true;
+    }
+
+    public float progress() {
+        return expected.cells.isEmpty() ? 1f : Math.clamp(placedCount / (float) expected.cells.size(), 0f, 1f);
+    }
+
+    public BlockPos lastPlacedPos() { return lastPlaced; }
+
+    /** Place up to {@code budget} cells in ascending Y order (bottom-to-top). Any cell momentarily occupied
+     * by a live entity is deferred without burying the entity and retried on subsequent ticks. */
+    public Step stepProgressive(int budget) {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("Off-thread terrain change");
+        if (!staging) return Step.DONE;
+        int limit = Math.max(1, budget);
+        var deck = ACTIVE.computeIfAbsent(level, ignored -> new HashMap<>());
+        int doneThisTick = 0;
+        int deferredToCheck = deferred.size();
+        for (int i = 0; i < deferredToCheck && doneThisTick < limit; i++) {
+            Cell cell = deferred.pollFirst();
+            if (cell == null) break;
+            if (!writable(cell.pos()) || !original(cell)) {
+                return abortProgressive();
+            }
+            if (!level.getEntitiesOfClass(Entity.class, new AABB(cell.pos()).expandTowards(0, .1, 0)).isEmpty()) {
+                deferred.addLast(cell);
+                continue;
+            }
+            if (!place(level, cell.pos(), cell.tile.state) || !placed(cell)) return abortProgressive();
+            deck.put(cell.pos(), new Support(path, expected.match, cell.tile, false));
+            lastPlaced = cell.pos();
+            placedCount++;
+            doneThisTick++;
+        }
+        while (cursor < staged.size() && doneThisTick < limit) {
+            Cell cell = staged.get(cursor++);
+            if (!writable(cell.pos()) || !original(cell)) {
+                return abortProgressive();
+            }
+            if (!level.getEntitiesOfClass(Entity.class, new AABB(cell.pos()).expandTowards(0, .1, 0)).isEmpty()) {
+                deferred.addLast(cell);
+                continue;
+            }
+            if (!place(level, cell.pos(), cell.tile.state) || !placed(cell)) return abortProgressive();
+            deck.put(cell.pos(), new Support(path, expected.match, cell.tile, false));
+            lastPlaced = cell.pos();
+            placedCount++;
+            doneThisTick++;
+        }
+        if (doneThisTick == 0 && !deferred.isEmpty()) {
+            if (++stallTicks > 200) return abortProgressive();
+        } else if (doneThisTick > 0) {
+            stallTicks = 0;
+        }
+        if (cursor >= staged.size() && deferred.isEmpty()) {
+            if (!expected.cells.stream().allMatch(this::placed)) return abortProgressive();
+            staging = false;
+            staged = null;
+            return Step.DONE;
+        }
+        return Step.WORKING;
+    }
+
+    private Step abortProgressive() {
+        staging = false;
+        staged = null;
+        deferred.clear();
+        try { restore(); } catch (IOException ignored) {}
+        return Step.FAILED;
+    }
+
     public TerrainPatch.Result install() throws IOException {
         if (!reserve()) return REJECTED;
         try {
@@ -214,6 +309,9 @@ public final class RealmTerrain {
 
     /** Idempotent even when chunk writes reached disk in a different order from the intent. */
     public TerrainPatch.Result restore() throws IOException {
+        staging = false;
+        staged = null;
+        deferred.clear();
         withdraw();
         if (Files.notExists(path)) {
             return clear() && expected.cells.stream().allMatch(this::original) ? CLEAN : QUARANTINED;

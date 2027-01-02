@@ -61,13 +61,33 @@ public final class MatchRoomChecks {
         s.check(MatchRooms.view(host).seats().stream().allMatch(v->v.ready() && (v.human()
                 || !v.bot().differs(AiDifficulty.EASY))),"full override preserves humans");
         action(s,rival,REALMFALL,-1,-1,"");
-        s.check(!MatchRooms.view(host).realmfall(),"non-host cannot toggle realmfall");
-        action(s,host,REALMFALL,-1,-1,"");
-        s.check(MatchRooms.view(host).realmfall() && "realmfall".equals(MatchRooms.view(host).event())
+        s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
+                "non-host cannot toggle realmfall");
+        action(s,host,REALMFALL,2,-1,"sky");
+        s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
+                "cannot pick realmfall world while mode is off");
+        action(s,host,REALMFALL,1,-1,"");
+        s.check(MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty()
+                && MatchRooms.view(rival).realmfall() && MatchRooms.view(rival).realmfallWorld().isEmpty()
+                && "realmfall".equals(MatchRooms.view(host).event())
                 && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
-                "host toggles realmfall on and resets non-host readiness");
+                "host enables realmfall (default random) visible to all and resets non-host readiness");
+        action(s,rival,READY,1,0,"");
+        action(s,rival,REALMFALL,2,-1,"sky");
+        s.check(MatchRooms.view(host).realmfallWorld().isEmpty(),"non-host cannot specify realmfall world");
+        action(s,host,REALMFALL,2,-1,"sky");
+        s.check(MatchRooms.view(host).realmfall() && "sky".equals(MatchRooms.view(host).realmfallWorld())
+                && "sky".equals(MatchRooms.view(rival).realmfallWorld())
+                && !MatchRooms.view(rival).self(rival.getUUID()).ready(),
+                "host specifies sky world visible to all and resets non-host readiness");
+        action(s,host,REALMFALL,2,-1,"");
+        s.check(MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty(),
+                "host switches realmfall world back to random");
+        action(s,host,REALMFALL,2,-1,"sky");
         action(s,host,REALMFALL,0,-1,"");
-        s.check(!MatchRooms.view(host).realmfall(),"host toggles realmfall back off");
+        s.check(!MatchRooms.view(host).realmfall() && MatchRooms.view(host).realmfallWorld().isEmpty()
+                && !MatchRooms.view(rival).realmfall(),
+                "host disables realmfall and clears specified world");
         action(s,rival,READY,1,0,"");
         action(s,third,READY,1,0,"");
         action(s,rival,START,0,0,"");

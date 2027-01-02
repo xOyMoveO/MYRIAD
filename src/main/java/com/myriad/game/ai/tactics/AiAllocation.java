@@ -300,6 +300,7 @@ final class AiAllocation {
             var personal = forMember(obs, self);
             if (economic && !hardAlarm && !push && jungle.invaded()) {
                 for (var c : obs.camps()) {
+                    if (c.pos().y >= 90.0 && Math.abs(c.pos().y - m.pos().y) > 4.0) continue;
                     var point = c.spawnPointId();
                     if (jungle.threat(point) == null) continue;
                     var bid = jungle.contest(personal, c, m, team, tiers.get(m.id()), now,
@@ -319,6 +320,7 @@ final class AiAllocation {
                     ? obs.camps().stream().filter(c -> old.bid().site().equals(c.spawnPointId())).findFirst().orElse(null)
                     : null;
             for (var c : sites.values()) {
+                if (c.pos().y >= 90.0 && Math.abs(c.pos().y - m.pos().y) > 4.0) continue;
                 if (c.riftCrab()) {
                     boolean coveredWave = wave != null && team.stream().anyMatch(ally -> !ally.id().equals(m.id())
                             && !ally.immobilized() && ally.hpRatio() >= .35

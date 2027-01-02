@@ -294,14 +294,52 @@ public final class SkyRouteAI {
             if (option!=path) d+=1;
             if (d<cost) { best=option; cost=d; }
         }
+        // Fallback for elevated heroes pushed onto an altar edge or standing on a sky camp terrace
+        // slightly outside the tight 3.5 sq-block centerline tolerance so they never become stranded.
+        if (best==null && feet.y>=88.0) {
+            for (var option:paths) {
+                int at=option.closest(feet);
+                var step=option.steps.get(at);
+                double d=step.distanceToSqr(feet);
+                if (Math.abs(step.y-feet.y)>3.5 || d>22*22
+                        || !option.clear(hero.level(),at,up?option.steps.size()-1:0)) continue;
+                if (option.side!=side) d+=80;
+                if (!cherry && !up && Math.abs(option.steps.getFirst().x)>30) d+=12;
+                if (d<cost) { best=option; cost=d; }
+            }
+        }
         return best;
+    }
+
+    /** If a ground-fighting AI accidentally climbs onto the lower steps of a sky staircase,
+     * steer it directly back off the stair foot so it never spins in circles on the first flight. */
+    public boolean recoverFromStair(ServerPlayer hero, boolean cherry, long now) {
+        if (onSpan) return false;
+        var feet = hero.position();
+        if (feet.y < 81.4 || feet.y >= 93.5) return false;
+        var below = BlockPos.containing(feet.add(0, -0.05, 0));
+        var atFeet = BlockPos.containing(feet);
+        if (!RealmTerrain.supports(hero.level(), below) && !RealmTerrain.supports(hero.level(), atFeet)) return false;
+        var paths = trialPaths != null ? trialPaths : cherry ? GARDEN : CITY;
+        Vec3 nearestFoot = null;
+        double best = Double.MAX_VALUE;
+        for (var option : paths) {
+            var foot = option.steps.getFirst();
+            double d = foot.distanceToSqr(feet);
+            if (d < best) { best = d; nearestFoot = foot; }
+        }
+        if (nearestFoot == null || best > 22 * 22) return false;
+        steer(hero, nearestFoot, now);
+        return true;
     }
 
     public static void steer(ServerPlayer hero,Vec3 goal,long now) {
         var d=goal.subtract(hero.position());
-        float speed=(float)Math.min(1,d.horizontalDistance()*.8);
+        double horiz = d.horizontalDistance();
+        float speed = horiz < 0.2 ? 0f : horiz < 1.2 ? (float) Math.max(0.45, horiz * 0.8) : 1.0f;
+        boolean sprint = speed >= 0.85f && horiz > 2.2 && Math.abs(d.y) <= 1.5;
         float yaw=(float)Math.toDegrees(Math.atan2(-d.x,d.z));
         if (speed>=.16) turn(hero,yaw,now);
-        MatchControl.motion(hero).submitNavigation(new MoveInput(speed<.16?0:speed,0,false,false,false),yaw,now);
+        MatchControl.motion(hero).submitNavigation(new MoveInput(speed<.16?0:speed,0,false,sprint,false),yaw,now);
     }
 }

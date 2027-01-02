@@ -268,6 +268,9 @@ final class SkyBattleChecks {
         use(a,Action.CLAIM);
         advance(59);
         suite.check(a.getUUID().equals(battle.snapshot().owner()),"unique award");
+        suite.check(battle.frame(a.getUUID())!=null && battle.frame(a.getUUID()).carrierId()==a.getId()
+                && battle.frame(b.getUUID())!=null && battle.frame(b.getUUID()).carrierId()==a.getId(),
+                "carrier entity id broadcast to both teams during HELD");
         use(a,Action.RESTART);
         suite.check(battle.snapshot().restored(),"restarted city");
         advance(16);

@@ -28,12 +28,56 @@ public final class SkyBattleView {
     private static RealmReceiver stream=new RealmReceiver();
     private static ClientLevel level;
     private static long requested=-10;
-    private static final int GOLD=0xffffd580, TEAL=0xff78f3ea, DANGER=0xffff7450;
+    private static final int GOLD=0xffffd580, TEAL=0xff78f3ea, DANGER=0xffff7450, FLASH=0xffffffff;
+    private record Pulse(Vec3 pos,long startTick,int color,double maxRadius) {}
+    private static final java.util.ArrayDeque<Pulse> PULSES=new java.util.ArrayDeque<>();
+    private static final ShuttleTrack NORTH_TRACK=new ShuttleTrack(), SOUTH_TRACK=new ShuttleTrack();
+
+    private static final class ShuttleTrack {
+        double prevX, currX;
+        long serverTick=Long.MIN_VALUE;
+        long recvTime=Long.MIN_VALUE;
+        int span=1;
+        boolean valid;
+
+        void reset() { valid=false; serverTick=Long.MIN_VALUE; recvTime=Long.MIN_VALUE; span=1; }
+
+        void accept(double nextX,long nextServerTick,long clientGameTime,boolean snap) {
+            if (!valid || snap || nextServerTick<=serverTick || nextServerTick-serverTick>8
+                    || Math.abs(nextX-currX)>2.0) {
+                prevX=currX=nextX;
+                span=1;
+            } else {
+                prevX=sample(clientGameTime,0f);
+                currX=nextX;
+                span=(int)Math.max(1,nextServerTick-serverTick);
+            }
+            serverTick=nextServerTick;
+            recvTime=clientGameTime;
+            valid=true;
+        }
+
+        double sample(long clientGameTime,float partialTick) {
+            if (!valid) return currX;
+            double elapsed=(clientGameTime-recvTime)+partialTick;
+            double t=Math.clamp(elapsed/Math.max(1,span),0.0,1.0);
+            return prevX+(currX-prevX)*t;
+        }
+    }
+
+    private static void addPulse(Vec3 pos,long now,int color,double maxRadius) {
+        if (pos==null) return;
+        while (PULSES.size()>=16) PULSES.pollFirst();
+        PULSES.addLast(new Pulse(pos,now,color,maxRadius));
+    }
 
     public static void disconnect() {
         stream=new RealmReceiver();
         level=null;
         requested=-10;
+        PULSES.clear();
+        NORTH_TRACK.reset();
+        SOUTH_TRACK.reset();
         RealmMapLayer.reset();
         RealmJournalClient.clear();
         SkyView.clear();
@@ -57,11 +101,15 @@ public final class SkyBattleView {
         }
         long now=level.getGameTime();
         var previous=stream.scope();
+        var prevSky=stream.sky();
         var decks=stream.transit();
         long last=stream.tick();
         var result=stream.accept(next,mc.player.getUUID(),level.dimension().identifier().toString(),version(),now);
         if (result==RealmReceiver.Result.STALE) return;
         if (!next.scope().equals(previous)) {
+            PULSES.clear();
+            NORTH_TRACK.reset();
+            SOUTH_TRACK.reset();
             RealmMapLayer.reset();
             GateWindow.clear();
         }
@@ -72,14 +120,68 @@ public final class SkyBattleView {
                 Packets.sendToServer(new RealmFramePayload.Sync(next.scope().session(),next.scope().view()));
             }
         } else if (result==RealmReceiver.Result.HIDDEN) {
+            PULSES.clear();
+            NORTH_TRACK.reset();
+            SOUTH_TRACK.reset();
             RealmMapLayer.reset();
             if (next.kind()==RealmFramePayload.Kind.CLEAR) RealmJournalClient.clear();
         } else {
-            if (decks!=null && next.scope().equals(previous) && next.tick()==last+1 && visible())
-                carry(mc,decks,stream.transit());
-            RealmMapLayer.update(stream.sky(),stream.hint(),stream.transit());
-            if (stream.sky()!=null) RealmJournalClient.sky(stream.sky());
+            var nextDecks=stream.transit();
+            var currSky=stream.sky();
+            boolean sameScope=next.scope().equals(previous);
+            if (nextDecks!=null) {
+                boolean snapNorth=!sameScope || SkyShuttle.unpackState(nextDecks.northState())==SkyShuttle.State.CRASHED;
+                NORTH_TRACK.accept(nextDecks.north(),next.tick(),now,snapNorth);
+                if (currSky!=null && !currSky.cherry()) {
+                    boolean snapSouth=!sameScope || SkyShuttle.unpackState(nextDecks.southState())==SkyShuttle.State.CRASHED;
+                    SOUTH_TRACK.accept(nextDecks.south(),next.tick(),now,snapSouth);
+                } else SOUTH_TRACK.reset();
+            } else {
+                NORTH_TRACK.reset();
+                SOUTH_TRACK.reset();
+            }
+            if (sameScope && prevSky!=null && currSky!=null)
+                recordCrystalPulses(prevSky,currSky,decks,nextDecks,now);
+            if (decks!=null && sameScope && next.tick()==last+1 && visible())
+                carry(mc,decks,nextDecks);
+            RealmMapLayer.update(currSky,stream.hint(),nextDecks);
+            if (currSky!=null) RealmJournalClient.sky(currSky);
             else RealmJournalClient.hint(next.scope().session(),next.tick(),stream.hint());
+        }
+    }
+
+    private static void recordCrystalPulses(SkyBattlePayload prev,SkyBattlePayload curr,
+                                            RealmFramePayload.Transit prevDecks,RealmFramePayload.Transit currDecks,long now) {
+        var map=layout(curr.cherry());
+        int[] oldRings={prev.west(),prev.east(),prev.north()};
+        int[] newRings={curr.west(),curr.east(),curr.north()};
+        for (int i=0;i<3;i++) if (newRings[i]<oldRings[i])
+            addPulse(map.anchors().get(i).add(0,.94,0),now,newRings[i]==0?TEAL:GOLD,newRings[i]==0?2.6:1.8);
+        if (curr.health()<prev.health())
+            addPulse(map.center().add(0,1.18,0),now,curr.health()==0?TEAL:GOLD,curr.health()==0?3.6:2.3);
+        if (curr.power()<prev.power() && curr.site()>=0) {
+            var s=Site.values()[curr.site()];
+            int c=curr.power()==0?TEAL:GOLD;
+            addPulse(map.site(s).add(0,.85,0),now,c,2.5);
+            addPulse(map.deck(s).add(0,.85,0),now,c,2.5);
+        }
+        int newlyLit=(curr.lit() & ~prev.lit()) | (curr.stones() & ~prev.stones());
+        if (newlyLit!=0) {
+            for (int i=0;i<map.stones().size();i++) if ((newlyLit & 1<<i)!=0)
+                addPulse(map.stones().get(i).add(0,.65,0),now,TEAL,2.2);
+        }
+        if (prevDecks!=null && currDecks!=null) {
+            double deckY=curr.cherry() ? 103 : 99;
+            if (SkyShuttle.unpackCore(currDecks.northState())<SkyShuttle.unpackCore(prevDecks.northState())
+                    || SkyShuttle.unpackNextStop(currDecks.northState())!=SkyShuttle.unpackNextStop(prevDecks.northState())) {
+                boolean damaged=SkyShuttle.unpackCore(currDecks.northState())<SkyShuttle.unpackCore(prevDecks.northState());
+                addPulse(new Vec3(currDecks.north(),deckY+1.4,curr.cherry()?34.5:-17.5),now,damaged?DANGER:TEAL,damaged?2.2:1.6);
+            }
+            if (!curr.cherry() && (SkyShuttle.unpackCore(currDecks.southState())<SkyShuttle.unpackCore(prevDecks.southState())
+                    || SkyShuttle.unpackNextStop(currDecks.southState())!=SkyShuttle.unpackNextStop(prevDecks.southState()))) {
+                boolean damaged=SkyShuttle.unpackCore(currDecks.southState())<SkyShuttle.unpackCore(prevDecks.southState());
+                addPulse(new Vec3(currDecks.south(),deckY+1.4,18.5),now,damaged?DANGER:TEAL,damaged?2.2:1.6);
+            }
         }
     }
 
@@ -92,15 +194,17 @@ public final class SkyBattleView {
         var f=stream.sky();
         if (after==null || f==null || p.isPassenger() || p.getDeltaMovement().y>.08) return;
         double deckY=f.cherry() ? 103 : 99;
-        if (Math.abs(p.getY()-deckY)>.01) return;
+        if (Math.abs(p.getY()-deckY)>.08) return;
         boolean north=f.cherry() || p.getZ()<0;
         var shipState=SkyShuttle.unpackState(north ? after.northState() : after.southState());
         if (shipState==SkyShuttle.State.CRASHED || shipState==SkyShuttle.State.FALLING) return;
         double z=f.cherry() ? 34.5 : north ? -17.5 : 18.5;
         double x=north ? before.north() : before.south();
         double delta=(north ? after.north() : after.south())-x;
+        var below=mc.level.getBlockState(p.blockPosition().below());
         if (Math.abs(p.getX()-x)>1.5 || Math.abs(p.getZ()-z)>1.5 || Math.abs(delta)>.201 || delta==0
-                || !mc.level.getBlockState(p.blockPosition().below()).is(net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK))
+                || (!below.is(net.minecraft.world.level.block.Blocks.BARRIER)
+                    && !below.is(net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK)))
             return;
         p.move(net.minecraft.world.entity.MoverType.SELF,new Vec3(delta,0,0));
     }
@@ -139,9 +243,21 @@ public final class SkyBattleView {
         if (!visible()) return false;
         var f=stream.sky();
         var scope=stream.scope();
-        if (f!=null && f.action()!=Action.NONE)
+        if (f!=null && f.action()!=Action.NONE) {
             Packets.sendToServer(new SkyBattlePayload.SkyAction(f.session(),f.tick(),f.action(),scope.view(),stream.sequence()));
-        else if (stream.hint()!=null && stream.hint().actionable())
+            var mc=Minecraft.getInstance();
+            if (level!=null && mc.player!=null) {
+                var map=layout(f.cherry());
+                Vec3 rippleAt=switch (f.action()) {
+                    case WEST,EAST,NORTH -> map.anchors().get(f.action().ordinal()-Action.WEST.ordinal()).add(0,.94,0);
+                    case WARDEN,CLAIM,RESTART -> map.center().add(0,1.15,0);
+                    case COUNTER -> f.site()>=0 ? map.site(Site.values()[f.site()]).add(0,.85,0) : mc.player.position().add(0,1.0,0);
+                    case STONE,REROUTE,JAM -> mc.player.position().add(0,1.1,0);
+                    default -> null;
+                };
+                if (rippleAt!=null) addPulse(rippleAt,level.getGameTime(),TEAL,1.45);
+            }
+        } else if (stream.hint()!=null && stream.hint().actionable())
             Packets.sendToServer(new RealmFramePayload.Press(scope.session(),scope.view(),stream.sequence(),stream.tick()));
         else return false;
         return true;
@@ -319,6 +435,10 @@ public final class SkyBattleView {
 
     static void collect(LevelRenderContext context, Vec3 camera, SkyBattlePayload f) {
         if (f==null) return;
+        float partial=context.levelState().worldPartialTicks;
+        long now=level!=null ? level.getGameTime() : f.tick();
+        double spin=((now%3600)+partial)*.08;
+        double bob=Math.sin(spin*1.5)*.08;
         context.submitNodeCollector().submitCustomGeometry(context.poseStack(),RenderTypes.debugQuads(),(pose,buf)->{
             var map=layout(f.cherry());
             var transit=stream.transit();
@@ -326,20 +446,31 @@ public final class SkyBattleView {
                 if (f.cherry()) {
                     int packed=transit.northState();
                     var shipState=SkyShuttle.unpackState(packed);
-                    Vec3 deck=new Vec3(transit.north(),103,34.5);
+                    int coreHp=SkyShuttle.unpackCore(packed);
+                    double sx=NORTH_TRACK.valid ? NORTH_TRACK.sample(now,partial) : transit.north();
+                    Vec3 deck=new Vec3(sx,103,34.5);
+                    if (shipState!=SkyShuttle.State.CRASHED) {
+                        var dp=deck.subtract(camera);
+                        if (dp.lengthSqr()<=128*128)
+                            new SkyView.Halo(pose,buf,dp).deck(2.5,2.5,spin,shipState==SkyShuttle.State.FALLING);
+                    }
                     if (shipState==SkyShuttle.State.FALLING) {
                         var p=deck.subtract(camera);
-                        if (p.lengthSqr()<=80*80) {
-                            var warn=new SkyView.Halo(pose,buf,p.add(0,.1,0));
-                            warn.band(2.8,.11,0,0,48,DANGER);
-                            warn.band(1.6,.06,0,0,36,GOLD);
+                        if (p.lengthSqr()<=96*96) {
+                            var warn=new SkyView.Halo(pose,buf,p.add(0,.12,0));
+                            warn.band(2.8,.11,0,spin,48,DANGER);
+                            warn.band(1.6,.06,0,-spin,36,GOLD);
                         }
                     } else if (shipState!=SkyShuttle.State.CRASHED) {
-                        var p=deck.add(0,1.4,0).subtract(camera);
-                        if (p.lengthSqr()<=64*64) {
+                        var p=deck.add(0,1.4+bob,0).subtract(camera);
+                        if (p.lengthSqr()<=80*80) {
+                            boolean active=f.action()==Action.REROUTE;
                             var core=new SkyView.Halo(pose,buf,p);
-                            core.crystal(.26,.48,.16);
-                            core.band(.55,.04,0,0,28,TEAL);
+                            core.crystal(active?.30:.26,active?.54:.48,spin);
+                            core.band(.55,.045,0,spin,28,active?FLASH:TEAL);
+                            for (int h=0;h<coreHp;h++)
+                                new SkyView.Halo(pose,buf,p.add(0,-.35+.20*h,0))
+                                        .band(.52+.07*h,.038,.18,spin*(h%2==0?1:-1),32,GOLD);
                         }
                     }
                 } else {
@@ -347,27 +478,39 @@ public final class SkyBattleView {
                         double z=north ? -17.5 : 18.5;
                         int packed=north ? transit.northState() : transit.southState();
                         var shipState=SkyShuttle.unpackState(packed);
-                        Vec3 deck=new Vec3(north ? transit.north() : transit.south(),99,z);
+                        int coreHp=SkyShuttle.unpackCore(packed);
+                        var track=north ? NORTH_TRACK : SOUTH_TRACK;
+                        double sx=track.valid ? track.sample(now,partial) : (north ? transit.north() : transit.south());
+                        Vec3 deck=new Vec3(sx,99,z);
                         Vec3 drop=new Vec3(.5,81,z);
+                        if (shipState!=SkyShuttle.State.CRASHED) {
+                            var dp=deck.subtract(camera);
+                            if (dp.lengthSqr()<=128*128)
+                                new SkyView.Halo(pose,buf,dp).deck(2.5,2.5,spin,shipState==SkyShuttle.State.FALLING);
+                        }
                         if (shipState==SkyShuttle.State.FALLING) {
                             // Q65: Show danger outlines at both the aerial shuttle and ground drop zone.
                             for (var at : java.util.List.of(deck, drop)) {
                                 var p=at.subtract(camera);
-                                if (p.lengthSqr()>80*80) continue;
-                                var warn=new SkyView.Halo(pose,buf,p.add(0,.1,0));
-                                warn.band(2.8,.11,0,0,48,DANGER);
-                                warn.band(1.6,.06,0,0,36,GOLD);
+                                if (p.lengthSqr()>96*96) continue;
+                                var warn=new SkyView.Halo(pose,buf,p.add(0,.12,0));
+                                warn.band(2.8,.11,0,spin,48,DANGER);
+                                warn.band(1.6,.06,0,-spin,36,GOLD);
                             }
                         } else if (shipState==SkyShuttle.State.CRASHED) {
                             var p=drop.subtract(camera);
                             if (p.lengthSqr()<=80*80)
-                                new SkyView.Halo(pose,buf,p.add(0,.1,0)).band(2.2,.08,0,0,40,GOLD);
+                                new SkyView.Halo(pose,buf,p.add(0,.1,0)).band(2.2,.08,0,spin,40,GOLD);
                         } else {
-                            var p=deck.add(0,1.4,0).subtract(camera);
-                            if (p.lengthSqr()<=64*64) {
+                            var p=deck.add(0,1.4+bob,0).subtract(camera);
+                            if (p.lengthSqr()<=80*80) {
+                                boolean active=f.action()==Action.REROUTE;
                                 var core=new SkyView.Halo(pose,buf,p);
-                                core.crystal(.26,.48,.16);
-                                core.band(.55,.04,0,0,28,TEAL);
+                                core.crystal(active?.30:.26,active?.54:.48,spin);
+                                core.band(.55,.045,0,spin,28,active?FLASH:TEAL);
+                                for (int h=0;h<coreHp;h++)
+                                    new SkyView.Halo(pose,buf,p.add(0,-.35+.20*h,0))
+                                            .band(.52+.07*h,.038,.18,spin*(h%2==0?1:-1),32,GOLD);
                             }
                         }
                     }
@@ -385,29 +528,53 @@ public final class SkyBattleView {
                             && mc.player.position().subtract(tower.position()).horizontalDistanceSqr()
                                <= com.myriad.game.realm.SkyTowerDefense.RANGE*com.myriad.game.realm.SkyTowerDefense.RANGE;
                     var halo=new SkyView.Halo(pose,buf,top);
-                    halo.band(2.4,.08,0,0,40,alert ? DANGER : TEAL);
-                    halo.band(1.7,.04,0,0,32,alert ? DANGER : GOLD);
+                    halo.band(2.4,.08,0,spin,40,alert ? DANGER : TEAL);
+                    halo.band(1.7,.04,0,-spin,32,alert ? DANGER : GOLD);
+                }
+            }
+            // Core carrier overhead crown + ground ring so allies and enemies always spot the holder.
+            if (f.phase()==Phase.HELD && f.carrierId()>=0 && mc.level!=null) {
+                var holder=mc.level.getEntity(f.carrierId());
+                if (holder!=null && holder.isAlive() && !FogOfWarClient.hiddenActor(holder)) {
+                    Vec3 base=holder.getPosition(partial);
+                    int primary=f.friendly() ? TEAL : DANGER;
+                    var feetP=base.add(0,.08,0).subtract(camera);
+                    if (feetP.lengthSqr()<=128*128) {
+                        var ground=new SkyView.Halo(pose,buf,feetP);
+                        ground.band(.95,.075,0,spin,40,primary);
+                        ground.band(1.18,.038,0,-spin,40,GOLD);
+                        boolean hideOwnHead=holder==mc.player && mc.options.getCameraType().isFirstPerson();
+                        if (!hideOwnHead) {
+                            var headP=base.add(0,holder.getBbHeight()+.92+bob,0).subtract(camera);
+                            var crown=new SkyView.Halo(pose,buf,headP);
+                            crown.crystal(.32,.56,spin*1.25);
+                            crown.band(.66,.055,.42,spin,36,primary);
+                            crown.band(.76,.042,-.42,-spin*1.3,36,GOLD);
+                            for (int i=0;i<4;i++) crown.diamond(.86,spin+i*Math.PI/2,.24,.09,primary);
+                        }
+                    }
                 }
             }
             for (var station:map.stations()) {
                 var p=station.subtract(camera);
                 if (p.lengthSqr()>48*48) continue;
                 var marker=new SkyView.Halo(pose,buf,p.add(0,.07,0));
-                marker.band(1.2,.09,0,0,48,TEAL);
-                marker.band(1.48,.05,0,0,48,GOLD);
+                marker.band(1.2,.09,0,spin*.5,48,TEAL);
+                marker.band(1.48,.05,0,-spin*.5,48,GOLD);
             }
             if (f.phase()==Phase.RINGS) {
                 int[] counts={f.west(),f.east(),f.north()};
                 for (int i=0;i<3;i++) if (counts[i]>0) {
                     var p=map.anchors().get(i).subtract(camera);
+                    boolean active=f.action()==Action.values()[Action.WEST.ordinal()+i];
                     var ring=new SkyView.Halo(pose,buf,p.add(0,.055,0));
-                    ring.band(1.45,.085,0,0,64,GOLD);
-                    ring.band(1.68,.035,0,0,64,TEAL);
-                    var gem=new SkyView.Halo(pose,buf,p.add(0,.94,0));
-                    gem.crystal(.32,.57,.22);
+                    ring.band(1.45,.085,0,spin,64,active?FLASH:GOLD);
+                    ring.band(1.68,.035,0,-spin,64,TEAL);
+                    var gem=new SkyView.Halo(pose,buf,p.add(0,.94+bob,0));
+                    gem.crystal(active?.37:.32,active?.64:.57,spin+.22);
                     for (int j=0;j<counts[i];j++) {
                         var crown=new SkyView.Halo(pose,buf,p.add(0,.34+.19*j,0));
-                        crown.band(.59+.06*j,.042,.12,0,48,GOLD);
+                        crown.band(.59+.06*j,.042,.12,spin*(j%2==0?1:-1),48,GOLD);
                     }
                 }
             }
@@ -416,40 +583,59 @@ public final class SkyBattleView {
                 if (p.lengthSqr()>48*48) continue;
                 var stone=new SkyView.Halo(pose,buf,p.add(0,.06,0));
                 int color=(f.stones()&1<<i)!=0 ? TEAL : (f.lit()&1<<i)!=0 ? GOLD : 0xffa5bdd5;
-                stone.band(1.2,.06,0,0,32,color);
-                stone.diamond(.65,0,.45,.24,color);
-                stone.diamond(.65,Math.PI,.45,.24,color);
+                stone.band(1.2,.06,0,spin*.6,32,color);
+                stone.diamond(.65,spin*.5,.45,.24,color);
+                stone.diamond(.65,spin*.5+Math.PI,.45,.24,color);
             }
             if (f.opened()) for (var gate:java.util.List.of(map.gate(),map.court())) {
                 var p=gate.subtract(camera);
-                new SkyView.Halo(pose,buf,p.add(0,.08,0)).band(1.35,.09,0,0,40,TEAL);
+                new SkyView.Halo(pose,buf,p.add(0,.08,0)).band(1.35,.09,0,spin,40,TEAL);
             }
             var origin=map.center().subtract(camera).add(0,.06,0);
             if (f.phase()==Phase.WARDEN) {
-                var weak=new SkyView.Halo(pose,buf,origin.add(0,1.18,0));
-                weak.crystal(.64,1.12,.25);
-                weak.band(1.12,.08,.35,0,40,GOLD);
+                boolean active=f.action()==Action.WARDEN;
+                var weak=new SkyView.Halo(pose,buf,origin.add(0,1.18+bob,0));
+                weak.crystal(active?.70:.64,active?1.22:1.12,spin+.25);
+                weak.band(1.12,.08,.35,spin,40,active?FLASH:GOLD);
             }
             if (f.phase()==Phase.CORE) {
-                new SkyView.Halo(pose,buf,origin).band(3,.09,0,0,64,TEAL);
-                var gem=new SkyView.Halo(pose,buf,origin.add(0,1.15,0));
-                gem.crystal(.51,.85,.18);
-                gem.band(.87,.045,.46,0,64,GOLD);
-                gem.band(.96,.026,-.46,0,64,GOLD);
+                new SkyView.Halo(pose,buf,origin).band(3,.09,0,spin*.4,64,TEAL);
+                var gem=new SkyView.Halo(pose,buf,origin.add(0,1.15+bob,0));
+                gem.crystal(.51,.85,spin+.18);
+                gem.band(.87,.045,.46,spin,64,GOLD);
+                gem.band(.96,.026,-.46,-spin,64,GOLD);
             }
             if (f.phase()==Phase.WARNING || f.phase()==Phase.FORTRESS) {
                 var site=Site.values()[f.site()];
                 int color=f.phase()==Phase.WARNING || nextBeam(f.remaining())>=0 ? DANGER : TEAL;
                 for (var p:java.util.List.of(map.site(site),map.deck(site))) {
                     var ring=new SkyView.Halo(pose,buf,p.subtract(camera).add(0,.10,0));
-                    ring.band(6,.12,0,0,80,color);
-                    ring.band(3,.05,0,0,64,GOLD);
+                    ring.band(6,.12,0,spin*.3,80,color);
+                    ring.band(3,.05,0,-spin*.4,64,GOLD);
                     if (f.phase()==Phase.FORTRESS) {
-                        var power=new SkyView.Halo(pose,buf,p.subtract(camera).add(0,.85,0));
-                        power.crystal(.44,.82,.22);
-                        power.band(.89,.06,.2,0,36,f.friendly()?TEAL:DANGER);
+                        boolean active=f.action()==Action.COUNTER;
+                        var power=new SkyView.Halo(pose,buf,p.subtract(camera).add(0,.85+bob,0));
+                        power.crystal(active?.50:.44,active?.90:.82,spin+.22);
+                        power.band(.89,.06,.2,spin,36,active?FLASH:(f.friendly()?TEAL:DANGER));
                     }
                 }
+            }
+            // Crystal hit / activation expanding 3D shockwave pulses (12 ticks).
+            while (!PULSES.isEmpty() && now-PULSES.peekFirst().startTick()>12) PULSES.pollFirst();
+            for (var pulse : PULSES) {
+                double age=(now-pulse.startTick())+partial;
+                if (age<0 || age>12) continue;
+                double t=age/12.0;
+                var pp=pulse.pos().subtract(camera);
+                if (pp.lengthSqr()>96*96) continue;
+                double rad=.42+t*(pulse.maxRadius()-.42);
+                double w=Math.max(.025,.16*(1-t));
+                int ringColor=t<.28 ? FLASH : pulse.color();
+                var wave=new SkyView.Halo(pose,buf,pp);
+                wave.band(rad,w,0,spin*1.5,36,ringColor);
+                wave.band(rad*.72,w*.7,.35,-spin*1.5,28,pulse.color());
+                for (int i=0;i<4;i++)
+                    wave.diamond(rad*.92,spin+i*Math.PI/2,.28*(1-t),.11*(1-t*.5),ringColor);
             }
             if (f.attack()<0) return;
             var ring=new SkyView.Halo(pose,buf,origin);

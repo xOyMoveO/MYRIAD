@@ -206,8 +206,9 @@ public final class RealmWireChecks {
             }
         }
         var cherry=new SkyBattlePayload(SESSION,8,SkyEncounter.Phase.FORTRESS,0,0,0,0,
-                Action.JAM,0,-1,-1,0,211,8,true,7,7,true,false,false,false,18);
+                Action.JAM,0,-1,-1,0,211,8,true,7,7,true,false,false,false,18,77);
         roundTrip(SkyBattlePayload.CODEC,cherry);
+        check(cherry.carrierId()==77 && cherry.at(9,0,-1,210).carrierId()==77,"carrier id survives payload round-trip");
         var cherryWithFerry=RealmProjection.of(cherry,null,new Transit(3,14.5f,0f,0,0));
         check(cherryWithFerry.pins().stream().anyMatch(p->p.floor()==Floor.SKY && p.mark()==Mark.PLATFORM
                 && Math.abs(p.point().x-14.5)<1e-4 && Math.abs(p.point().z-34.5)<1e-4),

@@ -447,3 +447,25 @@ python tools/mcpfabric/dev-session.py status --passive
 - `myriad:match_rooms`：67 项房间检查全部通过（默认关闭、房主开关与重准备、非房主拒绝、1v1 单挑拒绝、接管与恢复）。
 - 双图无筛选 `myriad:realmfall`（新增 `verifyLiveRoomSession` 端到端检验从房间开关开启 → 选角开战 → 3,600 刻预热 → 4,200 刻降临安装 → 返厅复原清空 `realmfall-live.json`）：云铸峡 CF-1 `cec875a92fcc`（1/1，XML 14.533s）、樱隙 CHERRY_V3 `57cd762ab3f4`（1/1，XML 8.389s）。
 - 客户端隔离检查 `dev-session.py check`：55 项检查、364,866 条断言通过（含 `RoomProtocol.Op.REALMFALL` 与默认 `realmfall=false` 编解码校验），无残留进程。
+
+### 实局实测精修与渐进降临
+
+协议升至 102（新增 `RoomProtocol.View.realmfallWorld` 与 `SkyBattlePayload.carrierId`），针对樱隙前线实局试玩反馈完成 9 项精修：
+
+1. **AI 开局起步**：`AiArenaNavGrid` 提高预热预算、在 `GameManager.finishPicking` 补做开局一次性预热切片，并在未就绪前保持预热级切片预算，消除开战初期 5–10 秒泉水停顿。
+2. **房间开关与世界下拉分离**：房间主界面地图卡下方按钮仅开关诸界降临并向全体成员显示「关 / 开（随机）/ 开（倒悬天都）」；「房间设置」内的世界下拉框（默认随机，可选倒悬天都）仅在玩法开启时显示，所有成员同步可见。
+3. **天都小野怪清野**：`MonsterManager.campSnapshotsFor` 在迷雾下按公开时钟输出已迁至天都的公共平台坐标；`SkyPilot` 在 `SEALED/SPENT` 期派每队 1 名健康非辅助 AI 沿桥居中过门洞巡检己方半区高空平台并在真实视野下切入战斗清野，`AiAllocation` / `AiFarmTarget` 仅按高度差筛选并支持高空普攻与技能清野。
+4. **平滑巡天岛与水晶交互反馈**：`SkyShuttle` 物理承载改用不可见实心方块（`RealmTerrain.Tile.DECK`），配合 20 Hz 近距同步与 `SkyBattleView` 全帧率插值绘制 5×5 大理石鎏金甲板与推进光环；所有水晶攻击/交互节点在服务端触发粒子爆发、晶振音效与动作栏余量提示，客户端同步播放 12 刻三维扩张冲击波与目标高亮。
+5. **阶梯防转圈**：`AiArenaNavGrid` 在天都激活时排除 `Y<=93` 天都阶梯方块，并在安装/复原时刷新；`SkyRouteAI` 增加低阶梯脱离与高台同高度路径回退，防止地面交战误上第一段阶梯转圈或高台滞留。
+6. **低重力水平移速保持**：`SkyGravity` 不再对真人下发会清零客户端水平速度的 `syncVelocity` 包，改由 `LocalLeapTravelMixin` 在客户端本地同步失重抬升并保持正常地面等效水平巡航速度。
+7. **持核 AI 机动与标识**：`SkyRouteAI.steer` 放开全速与疾跑，`SkyPilot` 按敌我人数、兵线与距离动态选择部署点并允许近身自卫；`SkyBattlePayload` 广播 `carrierId`，`SkyBattleView` 在持核者头顶绘制旋转天衡核心与双层光环、脚下绘制阵营光环（严格遵守迷雾可见性）。
+8. **天翼兵与离路小兵脱困**：修正樱隙 `skyEscortRoute` 跨空气跳段为连续实心桥线，增加入梯距离门限、跌桥放弃与离路卡死自动回位保护。
+9. **自下而上分帧降临**：`RealmTerrain` / `SkyCity` / `SkyLiveSession` 新增按 `Y` 升序分帧安装（3:24 启动、每刻 28 格、约 4.3–5.6 秒自阶梯向穹顶平滑凝聚，占用单元格延迟队列重试不埋人，同步上升星光粒子与递增音高晶振，保留崩溃自愈与中途撤回复原）。
+
+协议 102 同源验证结果：
+
+- `myriad:match_rooms`：77 项房间检查全部通过（含主界面开关、设置页世界下拉默认值/权限/全员可见性及关闭复位）。
+- `myriad:ai_lobby_arbitration`、`myriad:duel_lobby`、`myriad:cherry_minion_route`：各 1/1 通过。
+- 双图无筛选 `myriad:realmfall`（含自下而上分帧降临先落底层后落圣殿地板与 `carrierId` 同步验证）：云铸峡 CF-1 `11075fba23c4`（1/1，`buildTicks=111`）、樱隙 CHERRY_V3 `47d721feea05`（1/1，`buildTicks=86`）。
+- 樱隙自然 6-AI 换边实测复核（`cherry-00-a/b`，2 局）：2/2 推晶结束、1–1 换边对称、2/2 完整天穹堡垒部署，服务器刻长 `p95 1.58–1.76 ms`、`over50=0`，实证 AI 沿天桥过门洞登台清野并顺利下楼。
+- 客户端隔离检查 `dev-session.py check`：55 项检查、364,867 条断言通过（含 `realmfallWorld` 编解码校验），无残留进程。

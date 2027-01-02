@@ -255,11 +255,25 @@ public final class RealmfallChecks {
             gm.settleCloudforge(level);
             check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor),
                     "live realmfall prepares at 3600t without early install");
-            s.clock(start + 4200);
-            gm.settleCloudforge(level);
+            long buildStart = start + com.myriad.game.realm.SkyLiveSession.ARRIVE_TICKS
+                    - com.myriad.game.realm.SkyLiveSession.BUILD_LEAD_TICKS;
+            // Tick through the first 10 ticks of progressive bottom-to-top build:
+            // lower stairs rise first while the upper altar floor (Y=102) is still unplaced.
+            for (int t = 0; t < 10; t++) {
+                s.clock(buildStart + t);
+                gm.settleCloudforge(level);
+            }
+            check(GameManager.skyBattle() == null && level.isEmptyBlock(altarFloor)
+                    && java.nio.file.Files.isRegularFile(manifest),
+                    "bottom-to-top progressive build stages lower blocks before upper altar floor");
+            for (int t = 10; t <= com.myriad.game.realm.SkyLiveSession.BUILD_LEAD_TICKS + 20
+                    && GameManager.skyBattle() == null; t++) {
+                s.clock(buildStart + t);
+                gm.settleCloudforge(level);
+            }
             check(GameManager.skyBattle() != null && GameManager.skyCamps() != null
                     && !level.isEmptyBlock(altarFloor) && java.nio.file.Files.isRegularFile(manifest),
-                    "live realmfall installs Sky City, SkyBattle, SkyCamps and manifest at 4200t");
+                    "live realmfall finishes bottom-to-top Sky City, SkyBattle, SkyCamps and manifest by 4200t");
             gm.resetToLobby(s.server, false);
             check(!GameManager.isLiveRealmfall() && !gm.isRealmfallRequested()
                     && GameManager.skyBattle() == null && GameManager.skyCamps() == null
