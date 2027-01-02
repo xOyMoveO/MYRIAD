@@ -117,7 +117,15 @@ public final class GuLayers {
             case BURST -> buildBurst(p, r);
             case RETICLE -> groundDisc(origin.add(0, 0.06, 0), r, 0, 0x4BFFB5, 0.78f, YINZHE_SIGIL);
             case CHARGE -> {
-                if (!reduced) {
+                if (p.variant() == 1 && p.angle() == GuVisuals.ORBIT) {
+                    var back = origin.add(0, 1.26, 0).subtract(forward.scale(.48));
+                    for (int i = 0; i < 3; i++) {
+                        double phase = (i + (reduced ? 0 : u)) * Math.PI * 2 / 3;
+                        var at = back.add(side.scale(.55 * Math.cos(phase))).add(0, .36 * Math.sin(phase), 0);
+                        plane(at, side.scale(.16), UP.scale(.14), 0xFFD561, .98f, YINZHE_SWARM);
+                        if (!reduced) plane(at, forward.scale(.13), UP.scale(.12), 0xFFF2A0, .8f, YINZHE_SWARM);
+                    }
+                } else if (!reduced) {
                     groundDisc(origin.add(0, 0.06, 0), r * 0.9, u * 1.4, 0xA84EF5, 0.55f, YINZHE_SIGIL);
                 }
             }
@@ -192,10 +200,27 @@ public final class GuLayers {
         boolean siphon = p.variant() == 3;
         int outerCol = devour ? 0xE64BFF : siphon ? 0xC63890 : 0xA84CF5;
         int coreCol = devour ? 0xFFD978 : siphon ? 0xFF7CA8 : 0x62FFD0;
+        int signal = p.variant() == 1 ? (int) p.angle() : 0;
+        if (signal == 1 || signal == GuVisuals.RECOVERY) {
+            outerCol = 0x14BE81;
+            coreCol = 0x8BFFD6;
+        } else if (signal == 3 || signal == GuVisuals.ECHO) {
+            outerCol = signal == 3 ? 0x41DE89 : 0xA43AFF;
+            coreCol = 0xFFE378;
+        }
+        if (signal == GuVisuals.RECOVERY) {
+            if (reduced) stroke(from, to, .025, coreCol, .7f);
+            else for (int i = 0; i < 5; i++) {
+                var at = from.lerp(to, Math.clamp(1.4 * u - .1 * i, 0, 1))
+                        .add(side.scale(.11 * Math.sin(i + 8 * u))).add(0, .12 * Math.cos(i + 8 * u), 0);
+                plane(at, side.scale(.075), UP.scale(.075), coreCol, .94f, YINZHE_SWARM);
+            }
+            return;
+        }
         ribbon(from, to, devour ? 0.28 : 0.22, outerCol, 0.92f, YINZHE_THREAD);
         ribbon(from, to, devour ? 0.13 : 0.10, coreCol, 0.98f, YINZHE_THREAD);
         if (!reduced) {
-            int bugs = devour ? 4 : 2;
+            int bugs = devour || signal == 3 ? 4 : signal == 1 ? 1 : 2;
             Vec3 diff = to.subtract(from);
             Vec3 perp = diff.cross(UP);
             perp = perp.lengthSqr() < 1e-4 ? side : perp.normalize();

@@ -73,8 +73,8 @@ public final class YinzheRework {
     }
     static final class KindredSwarm extends Art {
         KindredSwarm(Definition d) { super(d); }
-        static int interval(int rank) { return 60-5*Math.max(0,rank-1); }
-        static float recovery(int rank) { return .004f+.002f*rank; }
+        static float recovery(int rank) { return .0075f + .0025f * rank; }
+        static float resonance(int rank) { return .10f + .02f * rank; }
         @Override public void release(Cast c) {}
     }
     private static final class Rend extends Art {
@@ -244,7 +244,7 @@ public final class YinzheRework {
                 c.trail(host.getEyePosition(), c.player.getEyePosition());
                 AbilityVisuals.burst(c, point, mature ? 1.35 : 0.95);
                 pullHost(c, x, host, mature ? 3.5 : 2.5);
-                if (mature) x.spread(c, host, 2, 4, false);
+                if (mature) x.spreadFromHook(c, host);
             });
             return;
         }
@@ -257,7 +257,7 @@ public final class YinzheRework {
         GuVisuals.mark(c, t, v.layers);
         GuVisuals.sound(c, "drain", mature ? .70f : .60f, mature ? .94f : 1.05f);
         GuVisuals.pose(c.player, com.myriad.network.payload.WeaponPosePayload.Move.ECHO, 9);
-        if (c.damage(t, 5 + 10 * c.rank + .10f * n * c.totalPhysicalAttack + .15f * c.totalSpellPower, Kind.MAGIC)) {
+        if (GuState.consumingHit(c, t, 5 + 10 * c.rank + .10f * n * c.totalPhysicalAttack + .15f * c.totalSpellPower, mature, false)) {
             GuVisuals.contact(c.player, mature ? 85 : 55);
         }
         c.trail(t.getEyePosition(), c.player.getEyePosition());
@@ -418,7 +418,7 @@ public final class YinzheRework {
             c.trail(c.player.getEyePosition(), t.getEyePosition());
             AbilityVisuals.burst(c, t.position().add(0, .8, 0), n == 15 ? 2.2 : 1.65);
             GuVisuals.contact(c.player, n == 15 ? 110 : 75);
-            GuState.strike(c, t, damage, Kind.MAGIC);
+            GuState.consumingHit(c, t, damage, n == 15, true);
             if (n == 15) {
                 x.gain(x.rank("shigu") > 0 ? 20 : 15);
                 if (!GuState.alive(t)) {

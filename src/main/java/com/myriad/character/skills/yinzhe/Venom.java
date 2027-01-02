@@ -8,8 +8,20 @@ import net.minecraft.world.entity.LivingEntity;
 /** One clock per caster and host. Reapplication never postpones a damage pulse. */
 final class Venom {
     int layers;
-    long pulse, decay, expires, protectedUntil, spread, hiveSpread, received, counter;
+    long pulse, decay, expires, protectedUntil, hiveSpread, received, counter;
     int drops;
+    private final long[] spreadReady = new long[3];
+
+    boolean cross(int before, int tier, long now) {
+        int threshold = (tier + 1) * 5;
+        if (before >= threshold || layers < threshold || now < spreadReady[tier]) return false;
+        spreadReady[tier] = now + 100;
+        return true;
+    }
+
+    boolean cooling(long now) {
+        return spreadReady[0] > now || spreadReady[1] > now || spreadReady[2] > now;
+    }
     boolean mature() { return layers == 15; }
 
     void apply(long now, int count, int cap) {
@@ -20,7 +32,6 @@ final class Venom {
         refresh(now);
         if (mature()) {
             expires = now + 120;
-            spread = now;
         }
     }
 

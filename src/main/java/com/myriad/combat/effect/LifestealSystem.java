@@ -11,7 +11,8 @@ public final class LifestealSystem {
                 || actual <= 0 || type == com.myriad.client.overlay.DamageFloater.TYPE_TRUE) return;
         boolean magic = type == com.myriad.client.overlay.DamageFloater.TYPE_MAGIC;
         if (skill && !magic) return;
-        if (com.myriad.character.skills.yinzhe.GuState.residualDamage(p)) return;
+        if (com.myriad.character.skills.yinzhe.GuState.residualDamage(p)
+                || com.myriad.character.skills.yinzhe.GuState.resonating(p)) return;
         boolean poison = skill && com.myriad.character.skills.yinzhe.GuState.poisonTick(p);
         double rate = Math.clamp(p.getAttributeValue(magic ? ModAttributes.SPELL_LIFESTEAL : ModAttributes.PHYSICAL_LIFESTEAL), 0, 20) / 100;
         double efficiency = (skill ? .33 : 1) * (target instanceof ServerPlayer ? 1 : .5);

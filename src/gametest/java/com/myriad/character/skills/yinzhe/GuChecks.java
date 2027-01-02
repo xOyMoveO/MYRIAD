@@ -15,11 +15,110 @@ import com.myriad.player.PlayerDataProvider;
 import java.util.ArrayList;
 import java.util.HashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.phys.Vec3;
 
 /** Comprehensive GameTest suite for hero Yinzhe (殷蛰, #382) covering all 8 branches and §26 edge cases. */
 public final class GuChecks {
+    private static void checkSwarm(GameTestHelper h, ServerPlayer p, ServerPlayer host, ServerPlayer other) {
+        var x = GuState.of(p);
+        var c = x.cast(2);
+        x.apply(c, host, 5, true);
+        h.assertTrue(x.layers(other) == 2, "first threshold immediately infects the nearest hero");
+        GuState.cleanse(host);
+        GuState.tick(p);
+        x.apply(c, host, 5, true);
+        h.assertTrue(x.layers(other) == 2, "cleanse cannot reset the same host threshold cooldown");
+        x.apply(c, host, 5, true);
+        h.assertTrue(x.layers(other) == 5 && x.layers(host) == 10, "spread cannot propagate back");
+        x.apply(c, host, 5, true);
+        h.assertTrue(x.layers(other) == 9, "mother spreads four stacks");
+        float before = other.getHealth();
+        AbilityRuntime.hit(p, host, 100, true, "", true, 0);
+        float after = other.getHealth();
+        h.assertTrue(after < before && x.resonanceReady == x.now() + 10, "basic hit echoes to infected heroes");
+        AbilityRuntime.hit(p, host, 100, false, "yinzhe_shisui", true, 0);
+        h.assertTrue(other.getHealth() == after, "basic and Q share a resonance cooldown");
+        x.hiveRank = 3;
+        x.formUntil = x.now() + 100;
+        x.hiveNext = x.formUntil;
+        x.resonanceReady = 0;
+        AbilityRuntime.hit(p, host, 100, false, "yinzhe_shisui", true, 0);
+        h.assertTrue(x.resonanceReady == x.now() + 6, "Hive reduces resonance cooldown to six ticks");
+        x.hiveRank = 0;
+        p.setHealth(p.getMaxHealth() / 2);
+        float missing = p.getMaxHealth() - p.getHealth();
+        x.hosts.get(other).pulse = x.now();
+        GuState.tick(p);
+        h.assertTrue(Math.abs(p.getMaxHealth() - p.getHealth() - missing * .98f) < .001,
+                "one nearby poison victim heals 2% missing health, got " + p.getHealth());
+        x.hosts.get(host).pulse = x.now();
+        GuState.tick(p);
+        h.assertTrue(Math.abs(p.getMaxHealth() - p.getHealth() - missing * .98f) < .001, "heal only once per second");
+        p.setHealth(p.getMaxHealth());
+    }
+
+    private static void checkCluster(GameTestHelper h, ServerPlayer p, ServerPlayer host, ServerPlayer near) {
+        var mid = ShuoChecks.player(h, host.position().add(-3, 0, 0), new ArrayList<>());
+        var far = ShuoChecks.player(h, host.position().add(6, 0, 0), new ArrayList<>());
+        h.getLevel().addNewPlayer(mid);
+        h.getLevel().addNewPlayer(far);
+        try {
+            AbilityRuntime.clear(p);
+            var x = GuState.of(p);
+            var c = x.cast(2);
+            var wall = BlockPos.containing(host.getEyePosition()).offset(1, 0, 0);
+            var saved = h.getLevel().getBlockState(wall);
+            try {
+                h.getLevel().setBlockAndUpdate(wall, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+                x.apply(c, host, 15, true);
+                h.assertTrue(x.layers(near) == 0, "a blocked host cannot spread through a wall");
+                x.apply(c, near, 1, false);
+                float before = near.getHealth();
+                AbilityRuntime.hit(p, host, 100, true, "", true, 0);
+                h.assertTrue(near.getHealth() == before, "a wall also blocks resonance");
+            } finally {
+                h.getLevel().setBlockAndUpdate(wall, saved);
+            }
+            AbilityRuntime.clear(p);
+            x = GuState.of(p);
+            c = x.cast(2);
+            x.apply(c, host, 5, true);
+            h.assertTrue(x.layers(near) == 2 && x.layers(mid) == 0 && x.layers(far) == 0, "nearest only");
+            x.apply(c, host, 5, true);
+            h.assertTrue(x.layers(near) == 5 && x.layers(mid) == 3 && x.layers(far) == 0, "nearest two");
+            x.apply(c, mid, 10, false);
+            x.apply(c, host, 5, true);
+            h.assertTrue(x.layers(near) == 9 && x.layers(mid) == 14 && x.layers(far) == 4,
+                    "mother infects the whole group but cannot mature a secondary host");
+            AbilityRuntime.clear(p);
+            x = GuState.of(p);
+            c = x.cast(2);
+            x.transform(3, 100);
+            x.hiveNext = x.formUntil;
+            near.setPos(host.position().add(6, 0, 1));
+            mid.setPos(host.position().add(-7, 0, 0));
+            x.apply(c, host, 5, true);
+            h.assertTrue(x.layers(far) == 2, "Hive reaches six blocks on the first threshold");
+            x.apply(c, mid, 1, false);
+            x.apply(c, near, 1, false);
+            for (var v : x.hosts.values()) v.pulse = x.now();
+            p.setHealth(p.getMaxHealth() / 2);
+            float missing = p.getMaxHealth() - p.getHealth();
+            GuState.tick(p);
+            h.assertTrue(Math.abs(p.getMaxHealth() - p.getHealth() - missing * .925f) < .001,
+                    "four victims cap at three, Hive boosts 6% to 7.5%, hp=" + p.getHealth());
+            p.setHealth(p.getMaxHealth());
+        } finally {
+            AbilityRuntime.clear(mid);
+            AbilityRuntime.clear(far);
+            mid.discard();
+            far.discard();
+            near.setPos(p.position().add(2, 0, 3));
+        }
+    }
+
     public static void run(GameTestHelper h) {
         boolean enabled = ModState.isEnabled(), training = TrainingMode.isEnabled();
         ModState.setEnabled(true);
@@ -31,6 +130,7 @@ public final class GuChecks {
         var dummy = ShuoChecks.target(h, pos.add(0, 0, 3));
         var summon = h.spawn(net.minecraft.world.entity.EntityTypes.PIG, new BlockPos(31, 80, 18));
         Runnable cleanup = () -> {
+            h.getLevel().getServer().getPlayerList().getPlayersByUUID().remove(p.getUUID(), p);
             AbilityRuntime.clear(p);
             AbilityRuntime.clear(t);
             AbilityRuntime.clear(t2);
@@ -223,6 +323,13 @@ public final class GuChecks {
             // 13. Custom HD layered VFX geometry (GuLayers) produces valid finite quads across all kinds & reducedMotion.
             Vec3 a = pos, b = pos.add(0, 0, 4);
             for (boolean reduced : new boolean[]{false, true}) {
+                for (int signal : new int[]{1, 2, 3, GuVisuals.ECHO, GuVisuals.RECOVERY, GuVisuals.ORBIT}) {
+                    int kind = signal == GuVisuals.ORBIT ? AbilityVfxGeometry.CHARGE : AbilityVfxGeometry.TRAIL;
+                    var link = new AbilityVfxPayload(1, -1, 18, 1, kind, a, b, .6f, signal, 12, 0L, false, 1);
+                    var quads = GuLayers.build(link, 4f, reduced);
+                    h.assertTrue(!quads.isEmpty() && quads.stream().allMatch(q -> Double.isFinite(q.a().lengthSqr())),
+                            "swarm geometry signal=" + signal + " reduced=" + reduced);
+                }
                 for (int kind : new int[]{AbilityVfxGeometry.ARC, AbilityVfxGeometry.TRAIL, AbilityVfxGeometry.FLIGHT,
                         AbilityVfxGeometry.SHIELD, AbilityVfxGeometry.SEAL, AbilityVfxGeometry.BURST}) {
                     var pkt = new AbilityVfxPayload(1, -1, 18, kind == AbilityVfxGeometry.SEAL ? 6 : 2,
@@ -267,6 +374,18 @@ public final class GuChecks {
                     PlayerDataProvider.get(t2).setModHealthInitialized(true);
                     t2.setHealth(1000);
                     h.getLevel().addNewPlayer(t2);
+                    players.put(p.getUUID(), p);
+                    t.setPos(pos.add(2, 0, 3));
+                    t.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+                    PlayerDataProvider.get(t).setModMaxHealth(1000);
+                    PlayerDataProvider.get(t).setModHealthInitialized(true);
+                    t.setHealth(1000);
+                    h.getLevel().addNewPlayer(t);
+                    checkSwarm(h, p, t2, t);
+                    checkCluster(h, p, t2, t);
+                    AbilityRuntime.clear(p);
+                    t.setHealth(1000);
+                    t2.setHealth(1000);
                     var gu = GuState.of(p);
                     gu.apply(gu.cast(2), t2, 4, false);
                     SkillSystem.cast(p, 3);
@@ -279,12 +398,14 @@ public final class GuChecks {
                     h.assertTrue(!devour.skill.canRelease(devour), "hidden targets cannot be locked");
                     t2.setInvisible(false);
                     gu.apply(gu.cast(2), t2, 10, true);
+                    h.assertTrue(gu.layers(t) == 7, "crossing 10 and 15 spreads 3 + 4 stacks");
                     h.assertTrue(gu.layers(t2) == 15, "Devour starts with a mature mother");
                     SkillSystem.cast(p, 3);
                     h.assertTrue(data.getMana() == 610 && data.getCooldown("yinzhe_shixin") == 1100
                             && gu.layers(t2) == 0, "Devour commits mana, full cooldown and venom at lock");
                     GuState.cleanse(t2);
                     t2.setPos(pos.add(0, 0, 9));
+                    t.setPos(pos.add(2, 0, 9));
                     t2.setInvisible(true);
                     data.setBuff("g1_stun", 20);
                 } catch (Throwable failure) {
@@ -298,6 +419,9 @@ public final class GuChecks {
                     h.assertTrue(t2.getHealth() == 1000, "Devour respects the 9-tick delay");
                     t2.setInvisible(true);
                     AbilityRuntime.tick(p);
+                    h.assertTrue(t.getHealth() < 1000 && GuState.of(p).layers(t) == 9,
+                            "locked mother triggers enhanced resonance and two stacks once, hp=" + t.getHealth()
+                                    + " layers=" + GuState.of(p).layers(t));
                     h.assertTrue(t2.isAlive() && t2.getHealth() < 1000 && data.getMana() == 610,
                             "Devour hits the original hidden host beyond range despite stun and cleanse, hp=" + t2.getHealth());
                     h.assertTrue(p.level().getEntitiesOfClass(net.minecraft.world.entity.animal.bee.Bee.class,

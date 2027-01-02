@@ -788,6 +788,7 @@ public final class AbilityRuntime {
         if(basic && ShuoCombat.isShuo(p))
             com.myriad.character.skills.shuo.ShuoVisuals.contact(p,0,target,.64f);
         if(target instanceof DefenseTowerEntity)return;
+        GuState.onDirectHit(p, target, damage, basic, source);
         if (basic) {
             if(direct && damage>0)GuState.basic(p,target);
             com.myriad.character.skills.keheng.KehengBasic.contact(p,target);

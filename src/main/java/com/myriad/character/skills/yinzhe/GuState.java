@@ -69,7 +69,7 @@ public final class GuState {
     long qUntil, leapUntil, shellUntil, shedUntil, formUntil, hiveNext, readyUntil, combat, nextDecay;
     long nextLine;
     int milestones, formLength;
-    long lastBasic, lastStrike, drainReady, toxinBudgetAt, wStart = -1;
+    long lastBasic, lastStrike, drainReady, resonanceReady, toxinBudgetAt, wStart = -1;
     int stage, streak, hiveRank, pulsePower, formStage, lastAim;
     float power;
     LivingEntity focus, wTarget;
@@ -282,7 +282,6 @@ public final class GuState {
             line("mother");
             if (hero) lesson(2);
             AbilityVisuals.burst(c, t.position().add(0, .75, 0), 1.45);
-            v.spread = now() + YinzheRework.KindredSwarm.interval(rank("zimu"));
         }
         if (v.layers > before) GuVisuals.mark(c, t, v.layers);
         if (hero && v.layers >= 10) lesson(1);
@@ -291,6 +290,11 @@ public final class GuState {
         if (hero) gain(reward);
         else if (MonsterManager.isMonster(t)) gain(Math.min(reward * .5f, Math.max(0, 60 - power)));
         else if (LaneSystem.isManaged(t)) gain(Math.min(reward * .25f, Math.max(0, 30 - power)));
+        if (hero && playerStrike && swarm() && v.layers > before) {
+            for (int tier = 0; tier < 3; tier++) {
+                if (v.cross(before, tier, now())) scatter(t, tier);
+            }
+        }
         if (enter) transform(0, 120);
     }
 
@@ -325,17 +329,72 @@ public final class GuState {
         mod(player.getAttribute(ModAttributes.TENACITY),tier>=4?15+5*(tier-4):0,false);
     }
 
-    void spread(Cast c, LivingEntity host, int count, int radius, boolean one) {
-        var nearby=c.enemies(host.position(),radius);
-        nearby.sort(Comparator.comparingDouble(host::distanceToSqr));
+    private void scatter(LivingEntity host, int tier) {
+        var c = cast(1);
+        int radius = 5 + tier + (hiveRank > 0 && transformed() ? 2 : 0);
+        var targets = c.enemies(host.position(), radius);
+        targets.removeIf(t -> t == host || !c.hero(t) || !c.canAcquire(t)
+                || !host.hasLineOfSight(t) || layers(t) >= 14);
+        targets.sort(Comparator.comparingDouble(host::distanceToSqr));
+        int limit = tier == 2 ? targets.size() : Math.min(tier + 1, targets.size());
+        for (var t : targets.subList(0, limit)) {
+            apply(c, t, tier + 2, false, false);
+            GuVisuals.link(c, host, t, tier + 1);
+        }
+    }
+
+    // W and R consume their venom before the damage receipt. Only that host gets this override.
+    private record Consumed(ServerPlayer player, LivingEntity host, boolean devour) {}
+    private static final ScopedValue<Consumed> CONSUMED = ScopedValue.newInstance();
+    private static final ScopedValue<ServerPlayer> RESONATING = ScopedValue.newInstance();
+
+    static boolean consumingHit(Cast c, LivingEntity t, float amount, boolean mature, boolean devour) {
+        java.util.function.BooleanSupplier hit = () -> devour ? strike(c, t, amount, DamageCalc.Kind.MAGIC)
+                : c.damage(t, amount, DamageCalc.Kind.MAGIC);
+        if (!mature) return hit.getAsBoolean();
+        return ScopedValue.where(CONSUMED, new Consumed(c.player, t, devour)).call(hit::getAsBoolean);
+    }
+
+    public static boolean resonating(ServerPlayer p) {
+        return RESONATING.isBound() && RESONATING.get() == p;
+    }
+
+    /** Called before basic attacks apply new venom, using the settled impact amount. */
+    public static void onDirectHit(ServerPlayer p, LivingEntity host, float amount, boolean basic, String skill) {
+        var x = ALL.get(p.getUUID());
+        if (x == null || !x.swarm() || resonating(p)) return;
+        var consumed = CONSUMED.isBound() ? CONSUMED.get() : null;
+        boolean spent = consumed != null && consumed.player == p && consumed.host == host;
+        boolean enhanced = spent && consumed.devour;
+        if (!spent && (x.layers(host) != 15 || !basic && !"yinzhe_shisui".equals(skill)
+                && !"yinzhe_guxing".equals(skill) && !"yinzhe_tuike".equals(skill))) return;
+        if (!enhanced && x.now() < x.resonanceReady) return;
+        var c = x.cast(1);
+        if (!c.hero(host)) return;
+        float damage = amount * (enhanced ? .30f : YinzheRework.KindredSwarm.resonance(c.rank));
+        var targets = c.enemies(host.position(), 7);
+        targets.removeIf(t -> t == host || !c.hero(t) || x.layers(t) == 0 || !c.canAcquire(t)
+                || !host.hasLineOfSight(t));
+        if (targets.isEmpty()) return;
+        x.resonanceReady = x.now() + (x.hiveRank > 0 && x.transformed() ? 6 : 10);
+        ScopedValue.where(RESONATING, p).run(() -> {
+            for (var t : targets) {
+                GuVisuals.link(c, host, t, GuVisuals.ECHO);
+                if (c.damage(t, damage, DamageCalc.Kind.MAGIC, false) && enhanced)
+                    x.apply(c, t, 2, false, false);
+            }
+        });
+    }
+
+    void spreadFromHook(Cast c, LivingEntity host) {
+        var nearby=c.enemies(host.position(),4);
         for (var t:nearby) {
             if (t==host || !c.hero(t) || !c.canAcquire(t) || !host.hasLineOfSight(t)) continue;
             var v=hosts.get(t);
             if (v!=null && v.received>now()) continue;
-            apply(c,t,count,false);
+            apply(c,t,2,false);
             if (hosts.containsKey(t)) hosts.get(t).received=now()+40;
             c.trail(host.getEyePosition(),t.getEyePosition());
-            if (one) break;
         }
     }
 
@@ -377,10 +436,20 @@ public final class GuState {
             gain(2 * (swarm() ? 1 + extra * .1f : 1));
             pulsePower += 2;
         }
-        if (swarm() && poisoned.size() >= 2 && now() >= drainReady) {
-            drainReady = now() + 20;
-            c.heal(player, (player.getMaxHealth() - player.getHealth()) * YinzheRework.KindredSwarm.recovery(rank("zimu")));
-        }
+    }
+
+    private float recovery() {
+        return Math.min(3, poisoned.size()) * YinzheRework.KindredSwarm.recovery(rank("zimu"))
+                * (hiveRank > 0 ? 1.25f : 1f);
+    }
+
+    private void recover(Cast c, long time) {
+        if (poisoned.isEmpty() || time < drainReady) return;
+        drainReady = time + 20;
+        float before = player.getHealth();
+        c.heal(player, (player.getMaxHealth() - before) * recovery());
+        if (player.getHealth() > before) poisoned.keySet().stream().filter(c::canAcquire)
+                .filter(player::hasLineOfSight).limit(3).forEach(t -> GuVisuals.link(c, t, player, GuVisuals.RECOVERY));
     }
 
     void hive(Cast c) {
@@ -440,7 +509,7 @@ public final class GuState {
         for (var t:List.copyOf(hosts.keySet())) {
             var v=hosts.get(t);
             if (v==null) continue;
-            if (!alive(t) || t.level()!=player.level() || v.layers==0 && v.protectedUntil<=time) {
+            if (!alive(t) || t.level()!=player.level() || v.layers==0 && v.protectedUntil<=time && !v.cooling(time)) {
                 hosts.remove(t);
                 continue;
             }
@@ -449,12 +518,9 @@ public final class GuState {
             if (time>=v.pulse) pulse(c,t,v);
             if (!alive(t)) {hosts.remove(t);continue;}
             v.age(time);
-            if (v.mature() && swarm() && c.hero(t) && time>=v.spread) {
-                v.spread=time+YinzheRework.KindredSwarm.interval(rank("zimu"));
-                spread(c,t,2,5,true);
-            }
             if (v.layers>0 && time%8==0) GuVisuals.mark(c,t,v.layers);
         }
+        if (swarm()) recover(c, time);
         if (hiveRank>0) {
             var r=cast(7);
             hive(r);
@@ -478,7 +544,17 @@ public final class GuState {
                 if (c.hero(aim) && n>=5 && distSq<=25 && rank("shixin")>0) mode|=8;
             }
             int tag=shown+101*(n+16*(stage+4*(formStage+7*((wStart>=0?1:0)+2*mode))));
-            if (tag!=lastAim) {
+            int infected = swarm() ? (int) hosts.entrySet().stream()
+                    .filter(e -> e.getValue().layers > 0 && c.hero(e.getKey())).count() : 0;
+            if (infected >= 3 && time % 12 == 0)
+                AbilityVisuals.following(c, com.myriad.character.ability.AbilityVfxGeometry.CHARGE, player, .6, GuVisuals.ORBIT, 12);
+            int mothers = swarm() ? (int) motherCount(false) : 0;
+            int rate = swarm() ? Math.round(recovery() * 100000) : 0;
+            if (tag!=lastAim || c.data.getBuff("yz_infected") != infected
+                    || c.data.getBuff("yz_mothers") != mothers || c.data.getBuff("yz_recovery") != rate) {
+                c.buff("yz_infected", infected);
+                c.buff("yz_mothers", mothers);
+                c.buff("yz_recovery", rate);
                 c.buff("yz_power",shown);
                 c.buff("yz_stage",stage);
                 c.buff("yz_layers",n);

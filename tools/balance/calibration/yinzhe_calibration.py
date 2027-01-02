@@ -97,7 +97,11 @@ class YinzheReplay(Replay):
         if self.venom > 0 and enemy.hp > 0 and self.tick >= self.venom_pulse:
             self.venom_pulse = self.tick + 20
             raw = self.venom_tick_damage(enemy)
-            self.damage(enemy, raw, "magic", self.selected_passive(), label=f"venom_{self.venom}")
+            hit = self.damage(enemy, raw, "magic", self.selected_passive(), label=f"venom_{self.venom}")
+            if hit and self.is_swarm() and self.distance(enemy) <= 8:
+                missing = self.caster.stats["health"] - self.caster.hp
+                rate = 0.0075 + 0.0025 * self.ranks[ZIMU]
+                self.heal(self.caster, missing * rate * (1.25 if self.tick < self.hive_until else 1), ZIMU)
         if self.tick < self.hive_until and enemy.hp > 0 and self.tick % 20 == 0:
             radius = effect(self.skills[CHAOZONG], "venom")["radius"][self.ranks[CHAOZONG] - 1]
             if self.distance(enemy) <= radius:

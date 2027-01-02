@@ -196,7 +196,23 @@ final class SkillEffects {
                 values.put("mother_ticks",120);
                 switch(skill.index()) {
                     case 0 -> values.put("strike_interval",4);
-                    case 1 -> values.put("mother_limit",3);
+                    case 1 -> {
+                        values.put("mother_limit", 3);
+                        values.put("spread_range", new int[]{5,6,7});
+                        values.put("spread_stacks", new int[]{2,3,4});
+                        values.put("threshold_cooldown_ticks", 100);
+                        values.put("recovery_per_hero", new double[]{.01,.0125,.015,.0175,.02});
+                        values.put("recovery_limit", 3);
+                        values.put("recovery_radius", 8);
+                        values.put("echo_ratio", new double[]{.12,.14,.16,.18,.20});
+                        values.put("echo_radius", 7);
+                        values.put("echo_cooldown_ticks", 10);
+                        values.put("devour_echo_ratio", .30);
+                        values.put("devour_echo_stacks", 2);
+                        values.put("hive_echo_ticks", 6);
+                        values.put("hive_extra_range", 2);
+                        values.put("hive_recovery_multiplier", 1.25);
+                    }
                     case 2 -> values.put("stacks",new int[]{2,3,3});
                     case 3 -> values.put("range",new int[]{4,7});
                     case 4 -> values.put("distance",new int[]{5,7,3});
