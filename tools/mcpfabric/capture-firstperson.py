@@ -7,6 +7,7 @@ import math
 import os
 import secrets
 import shutil
+import retention
 import socket
 import subprocess
 import sys
@@ -355,6 +356,7 @@ def encode_motion(output, roles):
                     yield pixels
 
         encode_pngs(folder / "motion.mp4", images())
+        retention.verify_video(folder / "motion.mp4", frames[-1]["clientTick"] - frames[0]["clientTick"] + 1)
         videos[role] = str((folder / "motion.mp4").relative_to(output))
     return videos
 
@@ -441,6 +443,7 @@ def main():
     finally:
         manifest["finished"] = datetime.now(timezone.utc).isoformat()
         save_json(output / "manifest.json", manifest)
+        retention.finish(output, "capture-firstperson", manifest["status"], references=["manifest.json"])
     print(f"Finished: {output}", flush=True)
 
 

@@ -50,9 +50,23 @@ class Links(HTMLParser):
     def __init__(self):
         super().__init__()
         self.urls = []
+        self.styles = []
+        self.in_style = False
+
+    def handle_data(self, data):
+        if self.in_style:
+            self.styles.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "style":
+            self.in_style = False
 
     def handle_starttag(self, tag, attrs):
+        if tag == "style":
+            self.in_style = True
         for key, value in attrs:
+            if key == "style" and value:
+                self.styles.append(value)
             if not value:
                 continue
             if tag == "base" and key == "href":
@@ -84,10 +98,11 @@ def references(path: Path):
         parser.close()
         for url in parser.urls:
             yield url, False
-    if suffix != ".md":
+    for text in [text] if suffix == ".css" else parser.styles:
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
         for url in re.findall(r"""@import\s+['"]([^'"]+)['"]""", text, re.I):
             yield url, False
-        for url in re.findall(r"""url\(\s*['"]?([^)'"]+)""", text, re.I):
+        for url in re.findall(r"""\burl\(\s*['"]?([^)'"]+)""", text, re.I):
             yield url.strip(), False
 
 
@@ -114,6 +129,8 @@ def validate_links(folder, files):
 
 
 def verify(folder, checksum=None):
+    if folder.resolve() != folder.absolute():
+        raise ValueError(f"linked delivery: {folder}")
     manifest = plain_path(folder, MANIFEST)
     if checksum is not None and digest(manifest) != checksum:
         raise ValueError(f"delivery manifest changed: {folder}")
@@ -150,7 +167,7 @@ def export(root, destination, sources, provenance):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
                 files[name] = {"bytes": path.stat().st_size, "sha256": digest(path)}
-        data = dict(schema=1, provenance=provenance, files=files)
+        data = dict(schema=1, provenance=provenance, files=files, sources=sources)
         (stage / MANIFEST).write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         verify(stage)
         stage.rename(destination)

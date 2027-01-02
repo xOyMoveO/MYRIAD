@@ -47,6 +47,9 @@ jobs:
           test "$(git rev-parse HEAD^2)" = "$HEAD_SHA"
           python3 tools/fabric/verify-fast.py --protocol-only --base "$BASE_SHA"
 
+      - name: Check coplanar faces on the checked-out merge candidate or main
+        run: python3 tools/model-check/check_coplanar.py
+
       - name: Check resource references and translations
         run: python3 tools/fabric/audit-resources.py --quick
 

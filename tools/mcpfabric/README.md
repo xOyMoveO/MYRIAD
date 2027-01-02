@@ -315,3 +315,9 @@ python tools/mcpfabric/roster-vfx.py builds all
 使用 [duo.py](../realmfall/duo.py) 启动带试验源集的本地独立服和两个后台客户端。仅接受新的发行图导入，绑定回环地址。仅测试程序可触发阶段和断线，常规 `up`、`runServer` 与正式包没有该试验。需要已经接受许可的项目测试配置。过程和结果口径见[双端验证记录](../../docs/design/realmfall/verification/trials.md)。
 
 `--control` 检查离线接管、唤醒和交还后的首次机关操作，`--aperture` 验证本人获准的门窗、光束和失视撤销，`--gates` 在 150 毫秒本机往返下检查换线与镜里界，`--dive` 在满潮验证潜水、断线与个人压力，`--shuttle` 检查巡天岛航行，`--chart` 使用同队席位检查四档 GUI 信号，`--skyline` 在同一设备上比较正常和低动效的四档预警。后者只在隔离验收客户端中调用 `myriad.skySamples`。该接口须通过观察及界面控制权限，在收到天都战斗帧后暂时调整试验实例的动效档和静音状态，结束恢复原值。每次最多 45 秒、8,192 个帧间隔，渲染时不读写文件。样本依次为相邻天空提交间隔（纳秒）、公开战斗刻、攻击序号、距命中刻、画质档、低动效标志和客户端报告的帧时（纳秒）。
+
+## 排队和采集收尾
+
+`python tools/mcpfabric/session_capacity.py` 列出占用、下一张票及等待顺序。等待按入队顺序，票据不跨进程转让。取消本任务等待用 `--cancel <票号>`，沿用 CODEX_THREAD_ID 与 MYRIAD_TASK_OWNER。非 Codex 任务预先设置独立 MYRIAD_TASK_OWNER。超时、取消、排队期间版本变化均属未启动，重新提交排队。进程死亡或心跳过期的票跳过，运行中任务仍由原管理器释放。GameTest 的 evidence-latest.json 含已完成数和首个失败的归档日志，用 `run-ci-gametests.py --stale-from <evidence.json> --offline` 按版本补测，完整对照批次内保持独占。
+
+场景、双端和第一人称采集在每轮写 retention.json，登记生成入口、用途、文件大小、引用和回收量。视频经解码检查。报告使用的原始逐帧图片和时间戳始终保留。成功时仅回收采集桥本次生成且与已存档副本逐字节一致的临时帧。失败样本保留，基线或用户指定原始素材设置 `MYRIAD_KEEP_RAW=1`。跨检出的只读统计见[工作树与交付](../../docs/notes/task-worktrees.md)。

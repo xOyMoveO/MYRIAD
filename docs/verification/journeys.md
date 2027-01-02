@@ -8,10 +8,14 @@ python tools/fabric/journeys.py --base origin/main --run
 python tools/fabric/journeys.py --case client --case editor --run
 ```
 
-用 `--case` 可以指定一项或多项，替代按差异选择。计划没有匹配项只表示本工具未覆盖这些路径。执行前按 [MCPFabric 准备说明](../../tools/mcpfabric/README.md) 配好客户端，服务器专项还需具备离线构建条件。
+用 `--case` 可以指定一项或多项，替代按差异选择。未映射主程序文件列为 `Unmapped`。排队超时或取消记作 `not_started`，可重提。计划没有匹配项只表示本工具未覆盖这些路径。执行前按 [MCPFabric 准备说明](../../tools/mcpfabric/README.md) 配好客户端，服务器专项还需具备离线构建条件。
 
 | 选项 | 常见触发改动 | 客观检查 | 仍需核对 |
 |---|---|---|---|
+| `results` + `client` | 战报、历史、地图 | 遍历 ARENAS 做编解码与历史重读 | 各图正式结算、原世界返厅、再开 |
+| `room` + `client` | 房间、接管、观战、投票 | 房间请求、席位与权限 | 房主和旁观者首次操作、重连、取消再开、拒绝旧排队请求 |
+| `realm`、`terrain` | 世界、地形 | 诸界、双图专项 | 双图 4200 刻下限、持核可见性、中断与恢复 |
+| `combat`、`hero-<id>` | 战斗、角色绑定 | 共享与角色专项 | 界的空挥冷却、半格台阶等实际输入 |
 | `client` | 第一人称、衣装、图鉴、共享控件 | 客户端报告中必须存在有断言的图鉴、武器和饰品专项。奇诺在 30、60、120 fps 下提前换弹，中断、重置后再换弹。检查重复取样和下一次动作 | 奔跑切招、早换弹、披挂与腰带遮挡的实际观感和手感 |
 | `editor` | AI 编辑页、大厅、下拉框、共享控件 | 从大厅进入，确认首席、取消、Esc、编辑第二席、刷新、无父页返回，核对草稿和未提交状态 | 另行开局后，核对服务端两席实际配置 |
 | `archive` | 图鉴、技能示意、语言、共享控件 | 简中和英文各三组窗口与缩放，检查概览、暂停、静态、重播和返回。额外覆盖演示结束与减动效 | 看图能否说出六维含义、当前技能步骤、阶级和返回目标，窄窗是否有截字 |
@@ -20,7 +24,7 @@ python tools/fabric/journeys.py --case client --case editor --run
 
 `spawn` 使用仓库双桥发行包的隔离副本。只有获授权验收该发行包时才运行 `python tools/fabric/journeys.py --case spawn --run --allow-release`。它不接受个人存档路径。没有该参数时，其他选中项照常执行，出生专项写为 `deferred`，退出码 2。
 
-每个客户端专项单独交给 `dev-session.py`，不继承其他采集开关。检查命令结果和按顺序出现的专属日志。服务端专项另比对两项过滤器、本轮运行编号和 XML 用例数。每轮的来源版本、选择原因、状态、日志及各项检查报告保存在 `build/reports/journeys/<运行编号>/`。失败返回 1，后续项保留为 `pending`。通过只代表该列客观检查完成。离线回归用 `python -m unittest discover -s tools/fabric -p 'test_retro_journeys.py'`，不启动游戏。
+每个客户端专项单独交给 `dev-session.py`，不继承其他采集开关。检查命令结果和按顺序出现的专属日志。服务端专项另比对所选过滤器、本轮运行编号和 XML 用例数。每轮的来源版本、选择原因、状态、日志及各项检查报告保存在 `build/reports/journeys/<运行编号>/`。失败返回 1，后续项保留为 `pending`。通过只代表该列客观检查完成。离线回归用 `python -m unittest discover -s tools/fabric -p 'test_retro_journeys.py'`，不启动游戏。
 
 技能文案或术语悬停有变动时，可单独运行以下两次采集。检查角色图鉴、界枢选中项和三种窗口布局下的技能浮窗。按住 Alt 以后，把鼠标从技能卡移到「灵苞」上，核对释义，再松开并移走。英文窄窗还要检查能否滚到最后一条限制。
 

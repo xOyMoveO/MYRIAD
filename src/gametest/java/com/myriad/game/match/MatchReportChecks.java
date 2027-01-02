@@ -76,7 +76,16 @@ final class MatchReportChecks {
                 "Praise is once per ordered human pair and round, without self or bot votes");
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            for (var detail : List.of(report, standard.forPlayer(me), rift.forPlayer(me), cloudforge.forPlayer(me))) {
+            var samples = new java.util.ArrayList<>(List.of(report, standard.forPlayer(me), rift.forPlayer(me),
+                    cloudforge.forPlayer(me)));
+            for (String arena : MatchReportPayload.ARENAS) {
+                if (samples.stream().noneMatch(sampleReport -> sampleReport.arena().equals(arena))) {
+                    samples.add(new MatchReportPayload(report.round(), report.sheetHash(), arena, report.self(),
+                            report.privateGrade(), report.seats(), report.events(), report.truncated()));
+                }
+            }
+            for (var detail : samples) {
+                test.assertTrue(MatchReportPayload.ARENAS.contains(detail.arena()), "Known arena " + detail.arena());
                 MatchReportPayload.CODEC.encode(buf, detail);
                 var received = MatchReportPayload.CODEC.decode(buf);
                 test.assertTrue(received.equals(detail) && received.matches(sheet) && !buf.isReadable(),

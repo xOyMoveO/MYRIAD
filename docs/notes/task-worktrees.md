@@ -1,51 +1,52 @@
 # 临时工作树与交付文件
 
-Codex、agy 和命令行使用同一个 [task_tree.py](../../tools/fabric/task_tree.py)。在保留的检出目录运行。由任务创建的临时目录才参与回收。主检出、用户已有的工作树和旧工具创建的目录都只列出，不接管。
+Codex、agy 和终端共用 [task_tree.py](../../tools/fabric/task_tree.py)。在保留检出执行，以下命令均可用 `python tools/fabric/task_tree.py` 加子命令运行。Codex 自动以会话 ID 为前缀。其他环境先把 `MYRIAD_TASK_OWNER` 设为本任务独有的值。不同借用者使用各自 ID。
+
+## 所有任务开工与结束
+
+开工和结束都执行 `sweep`，包括未创建工作树的任务。只预览用 `sweep --dry-run`。逐项回读 removed、eligible、registered、git 和保留原因，核对 `git worktree list` 与 `list`。收尾后预览中 eligible 应为零。add、run、finish、close 和 release 也会重试已获回收许可的旧树。时间和客户端退出均不授予回收权限。
 
 ## 创建与借用
 
-Codex 自动把 `CODEX_THREAD_ID` 加在任务 ID 前面，可省略 `--owner`。其他环境把示例中的 `review-123` 换成该会话独有的 ID，连续调用沿用同一值。可用 `MYRIAD_TASK_OWNER` 传递。借用者用自己的 ID。
-
 ```sh
-python tools/fabric/task_tree.py list
-python tools/fabric/task_tree.py --owner review-123 add --base origin/main --branch fix/menu --purpose menu ../menu
-python tools/fabric/task_tree.py --owner review-456 borrow ../menu
-python tools/fabric/task_tree.py --owner review-456 release ../menu
+python tools/fabric/task_tree.py add --base origin/main --branch fix/menu --purpose menu --test-runs ../menu
+python tools/fabric/task_tree.py --owner reader borrow ../menu
+python tools/fabric/task_tree.py --owner reader release ../menu
+python tools/fabric/task_tree.py run --purpose inspect ../check -- git status --short
 ```
 
-`add` 只接受新路径，省略分支时按 detached HEAD 创建，默认基线为当前 HEAD。先按需要更新本地远程跟踪引用。不要把用户工作目录当作临时目录。同一个会话同时处理多个任务时，使用各自的任务 ID 或在收尾时指定确切路径。借用应在使用目录之前登记，最后一个借用者退出后由创建者收尾。
+基线默认 HEAD，省略分支创建 detached 树。先更新所需跟踪引用。只选新路径，借用前登记，最后一次 release 可能立即回收。run 无论命令成功或失败都会尝试收尾。多步任务在交付时显式完成。
 
-准备跑合成验收时给 `add` 或 `run` 加 `--test-runs`，预留全新的 GameTest、测试客户端和渲染烟测目录并记录目录身份。只在这些目录中生成合成测试数据，禁止放入用户存档。
+`--test-runs` 或创建后首次 `reserve-tests ../menu` 预留空的合成测试目录。场地准备器、单挑、合成独立服与隐藏烟测分别登记运行身份。只在这些目录生成测试数据。个人存档、共享库、链接和未登记配置受保护。构建使用 `bash ./gradlew --no-watch-fs build`。
 
-一次性命令用 `run`。无论命令成功还是失败，都会在退出时尝试回收。带分支的临时目录移除后分支仍在。命令结束后如果有未交付内容会保留目录并返回非零状态。
-
-```sh
-python tools/fabric/task_tree.py --owner check-123 run --purpose inspect ../check -- git status --short
-```
-
-## 交付前
-
-先在任务树内用 `python tools/fabric/task_tree.py inventory` 看被忽略文件按目录和运行编号汇总的字节数。在保留的检出目录导出安装包或验收证据，目标必须是所有工作树之外的新目录。把用户需要的完整报告、素材、文件引用和附件一起列出。只分享导出后的地址。
+## 交付与回收
 
 ```sh
-python tools/fabric/task_tree.py --owner review-123 deliver ../menu --out ../deliveries/menu-v1 --include build/libs/6_myriad.jar --include outputs/scenes/example
+python tools/fabric/task_tree.py space --deliveries ../deliveries
+python tools/fabric/task_tree.py deliver ../menu --out ../deliveries/menu-v1 --include build/libs/6_myriad.jar --include outputs/scenes/example
 python tools/fabric/task_tree.py verify ../deliveries/menu-v1
+python tools/fabric/task_tree.py finish ../menu --discard build/tmp --dry-run
+python tools/fabric/task_tree.py finish ../menu --discard build/tmp
 ```
 
-[交付检查](../../tools/fabric/delivery.py) 按原相对路径复制，记录当前 HEAD、是否有未提交改动、文件大小和 SHA-256。核对 Markdown 图片与链接、HTML 静态引用、样式表的 url 和 `evidence.json` 的 artifacts。缺少依赖时补充 `--include`，不用绝对路径或符号链接。外部网址、脚本运行时拼接的地址、视觉和听感仍需另验。导出时的 HEAD 不能替代文件生成时的证据，保留原始版本清单。不要选择凭据、用户数据或整个游戏实例。
+用 `close` 代替 `deliver` 可一次完成导出与回收，也接受逐项 `--discard`。输出选全部检出之外的新目录。先登记交付意图，按原相对路径复制并校验哈希、静态 HTML、CSS、Markdown 及 evidence.json 依赖。运行时拼接的资源显式 include。回收后复验交付目录，再分享地址。保留原始证据版本，导出时的 HEAD 仅说明复制来源。
 
-## 暂停、结束和接续
+补导出失败会挡住整棵树的回收。修正后对原目标重试，include 取并集。已导出但被占用时直接重试 finish。仅当用户明确放弃这一份交付时用 `waive ../menu --out ../deliveries/menu-v1 --reason <理由>`。每个目标独立记录。
+
+`inventory` 查看本检出忽略文件，`space` 汇总主检出、附加树与登记的交付文件，可追加旧交付目录。字节按文件统计，不估算共享盘块。可回收仅统计已经授权且复核通过的整树忽略文件。默认允许已知项目缓存、字节码和摘要一致的交付副本。其余仅在单树收尾时点名已审查的合成轮次、构建目录与独立日志。不会单独删除文件或分支。
+
+## 暂停与接续
 
 ```sh
-python tools/fabric/task_tree.py --owner review-123 finish ../menu --dry-run
-python tools/fabric/task_tree.py --owner review-123 finish ../menu
-python tools/fabric/task_tree.py list
+python tools/fabric/task_tree.py checkpoint ../menu --state paused --reason "等待复测" --next "复测房间" --verified HEAD --pr 123 --target main --failed match_rooms --evidence build/reports/fabric-ci
+python tools/fabric/task_tree.py resume ../menu --remote
+python tools/fabric/task_tree.py checkpoint ../menu --state active --reason "已恢复" --next "核对新差异"
 ```
 
-在临时树构建时用 `bash ./gradlew --no-watch-fs build`。批量 GameTest 和 AI 对照已关闭文件监听。若 Gradle 仍持有目录，先用 `bash ./gradlew --status` 确认对应守护进程空闲，再到该树运行 `bash ./gradlew --offline --no-watch-fs help`，回到保留目录重试。不要为此停止其他任务的进程。
+暂停、待验和用户保留分别使用 paused、awaiting、retained。原所有者恢复为 active 后才能 finish。resume 默认只看本地，带 --remote 对比 PR 当前目标、头提交和开闭状态。异会话先借用，按变更范围补测。
 
-暂停时只预览并记录仍需使用的路径。完成后执行 `finish`，必须明确指定本次结束的目录，可一次列出多棵树。核对每个结果，回收后再从交付目录检查文件与链接。未完成、仍需本地验收或有改动的树保留，交接时写清原因。异常中断后可用同一身份继续；不同任务不能根据时间接管旧树。
+## 阻塞与旧登记
 
-- 共同 Git 目录下保存任务记录和排他锁。回收前核对工作树标记、当前分支、借用、进程、未提交或未跟踪文件、Git 操作和 detached 提交可达性。成功后回读 Git 清单和交付摘要。工具不会强制删除、清理全仓登记、暂存文件或删除分支。
-- 已知的项目 Gradle 缓存和 Python 字节码默认随本任务的临时树回收。其他被忽略文件默认保留。已导出且摘要一致的副本可以回收。确认可丢弃的本轮编译中间目录或合成采集轮次可在单树收尾时逐个指定，如 `finish ../menu --discard build/tmp --discard outputs/scenes/unused-run`。先给同一命令加 `--dry-run`。此选项不单独删文件。`--test-runs` 预留且目录身份未变时，显式选择对应测试目录也可回收自动生成的测试配置、测试账号缓存和渲染烟测的 New World。普通游戏实例、共享资源、链接和凭据继续保留。独立日志只接受逐文件指定的 `logs/latest.log`、`logs/YYYY-MM-DD-N.log.gz`、`outputs/dev-session/lifecycle.lock` 和 `outputs/dev-session/watch.log`。
-- 进程检查随平台而异，无法识别正在等待输入且没有打开文件的会话。必须先登记借用。macOS 和 Linux 优先用 `lsof +D` 定向检查目标目录。Linux 未安装 lsof 时检查同用户的 `/proc`，若进程信息受限则保留目录。Windows 通过进程命令行和 Git 移除结果检查。无法确认时不回收。
+登记、回收意图与完成记录在共同 Git 目录的 myriad-tasks 下串行更新。finish 检查任务标记、目录身份、分支、提交可达性、Git 操作、工作区、借用、排队、进程和交付摘要。若只剩占用或借用，会保存此刻提交与文件快照。下一个任务会重查，文件新增或替换后需重新审查。Gradle 占用时先查 `bash ./gradlew --status`，确认空闲后在目标树运行 `bash ./gradlew --offline --no-watch-fs help`，回保留目录重试。不要停止别人的进程。
+
+旧登记无完成许可时先核对原任务、当前使用状态和完整交付，取得对应清理授权后用 `review-legacy <路径> --previous-owner <原任务> --head <完整提交> --reason <依据> --dry-run`。对每个核实过的场地加 `--map-run <运行号>`，逐项指定 discard。确认 eligible 后去掉 dry-run。主检出、未登记树及无匹配版本交付的旧树不能走此入口。

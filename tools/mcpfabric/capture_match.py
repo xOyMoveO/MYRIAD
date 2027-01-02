@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import retention
 import subprocess
 import time
 from uuid import uuid4
@@ -137,6 +138,7 @@ class MatchCapture:
                     dest = self.folder / role / f"{label}-{i:03}.png"
                     dest.parent.mkdir(exist_ok=True)
                     shutil.copyfile(source, dest)
+                    self.spool.append((source, dest, client.run_dir, cid))
                     frames.append(dict(snapshot(raw), path=dest.relative_to(self.folder).as_posix()))
                 del self.captures[role]
                 if wait:
@@ -357,6 +359,7 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
                   closeout=os.environ.get("MYRIAD_INTERFACE_FINISH") == "1",
                   setup="synthetic 1v1, server damage commands for the two towers and crystal", endingOnly=ending_only, party=party)
     task = MatchCapture(state, clients, command, lobby, check_session, folder, report)
+    task.spool = []
     try:
         start = task.both()
         require(all(s["modEnabled"] and not s["training"] and not s["heldInputs"] for s in start.values()),
@@ -394,6 +397,7 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
                                ({"OPENING"} if label == "opening" else {"VICTORY", "DEFEAT"}))
                                for r, rows in report["samples"].items()}
                     make_video(folder, label, report["frames"][label], anchors)
+                    retention.verify_video(folder / f"{label}.mp4")
                 except Exception as exc:
                     report.setdefault("mediaErrors", {})[label] = str(exc)
                     report["status"] = "failed"
@@ -406,4 +410,6 @@ def run(root, state, clients, command, lobby, check_session, ending_only=False, 
                                               if p.suffix in {".json", ".mp4", ".png"}])
         (folder / "evidence.json").write_text(json.dumps(dict(schema=evidence.SCHEMA, run_id=run_id,
                           provenance=prov, records=[rec]), indent=2, ensure_ascii=False), encoding="utf-8")
+        retention.finish(folder, "capture-match", report["status"], task.spool,
+                         references=["report.json", "evidence.json"])
     return int(report["status"] != "passed")

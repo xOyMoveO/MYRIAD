@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from unittest.mock import Mock, patch
 
 
@@ -70,6 +71,21 @@ class NavigationTests(unittest.TestCase):
                             self.assertIn(str(path.relative_to(self.root)), error)
                     else:
                         self.assertIn("git grep", error)
+
+    def test_tool_sources_and_exact_inner_classes(self):
+        source = self.root / "tools/balance/java/p/Example.java"
+        source.parent.mkdir(parents=True)
+        source.write_text("package p; class Example { class Nested {} }")
+        for name in ("balance:Example", "p.Example", "Example$Nested", "Nested"):
+            status, output, error = self.command("locate", name)
+            self.assertEqual((status, output.strip(), error), (0, str(source), ""))
+        jar = self.root / "game.jar"
+        with zipfile.ZipFile(jar, "w") as archive:
+            for name in ("Outer", "Outer$Tracked", "Outer$1"):
+                archive.writestr(f"p/{name}.class", b"")
+        self.assertEqual(NAV["list_jar_classes"](jar, "Outer"), ["p.Outer"])
+        self.assertEqual(NAV["list_jar_classes"](jar, "Tracked"), ["p.Outer$Tracked"])
+        self.assertEqual(NAV["list_jar_classes"](jar, "Outer$Tracked"), ["p.Outer$Tracked"])
 
     def test_partial_results_and_literal_matches(self):
         status, output, error = self.command("locate", "Example", "Missing")

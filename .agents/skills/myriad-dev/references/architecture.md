@@ -1,34 +1,6 @@
 # 万象 MYRIAD 架构与索引参考
 
-## 16 名正式角色显示名与内部 ID
-
-注意：`yingxiao`（夜影）与 `xuanchen`（墨尘）并非拼音直译，定位路径时切勿凭中文名猜测。
-
-| 显示名 | 内部 ID | 显示名 | 内部 ID |
-| --- | --- | --- | --- |
-| 影刹·夜影 | `yingxiao` | 雷部·天刑 | `tianxing` |
-| 火部·焚诀 | `fenjue` | 玄阵·墨尘 | `xuanchen` |
-| 风部·素岚 | `sulan` | 御剑宗师·凌渊 | `lingyuan` |
-| 霜部·寒泽 | `hanze` | 丹心·青萝 | `qingluo` |
-| 破军·赤霄 | `chixiao` | 灵契·云笙 | `yunsheng` |
-| 居合·朔 | `shuo` | 时律·刻衡 | `keheng` |
-| 虹轨·伊珂 | `yike` | 铆钉·战场筑垒师 | `rivet` |
-| 落霞 | `luoxia` | 渡卫·岑渡 | `cendu` |
-
-## 核心文档与 ADR 索引
-
-| 主题 | 文档路径 |
-| --- | --- |
-| 协作约定与分支流程 | [AGENTS.md](../../../../AGENTS.md) |
-| 文档索引与目录治理 | [docs/README.md](../../../../docs/README.md) |
-| 协作开发与内部命名 | [协作开发与内部命名.md](../../../../docs/协作开发与内部命名.md) |
-| 领域术语表 | [GLOSSARY.md](../../../../GLOSSARY.md) |
-| Fabric 26.3 开发与复现 | [docs/fabric/README.md](../../../../docs/fabric/README.md) |
-| 局部行动进度（缓时）ADR | [0001-local-action-time.md](../../../../docs/adr/0001-local-action-time.md) |
-| 纯无手第一人称运动学 ADR | [0009-first-person-weapon-kinematics.md](../../../../docs/adr/0009-first-person-weapon-kinematics.md) |
-| 角色固有属性成长 ADR | [0012-role-stat-growth-budget.md](../../../../docs/adr/0012-role-stat-growth-budget.md) |
-| 现行平衡快照与对局模式 | [snapshot.md](../../../../docs/balance/snapshot.md) · [roster-modes.md](../../../../docs/balance/roster-modes.md) |
-| 资产许可范围 | [LICENSE-SCOPE.txt](../../../../src/main/resources/META-INF/LICENSE-SCOPE.txt) |
+角色名与 ID 以[协作说明](../../../../docs/协作开发与内部命名.md#角色显示名与内部-id)为准。夜影为 `yingxiao`，墨尘为 `xuanchen`。工程文档与 ADR 按[领域入口](../../../../docs/agents/domain.md)定位。
 
 ## 常用开发与验证命令（Windows PowerShell）
 

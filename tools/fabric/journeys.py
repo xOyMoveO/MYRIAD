@@ -10,13 +10,14 @@ import subprocess
 import sys
 
 import evidence
+import hero_index
 
 ROOT = Path(__file__).resolve().parents[2]
 DEV = "tools/mcpfabric/dev-session.py"
 WORLD_UI = {"MYRIAD_WORLD_UI_CAPTURE": "1"}
 AI_TESTS = ("ai_fair_vision_micro", "ai_frontline")
 CLIENT_CHECKS = ("hero_garbs", "orbit_motion", "spirit_bell_motion", "jade_sword_motion",
-                 "opera_motion", "frost_staff_motion", "herb_staff_motion", "qianya_motion", "archive_diagrams")
+                 "match_history", "opera_motion", "frost_staff_motion", "herb_staff_motion", "qianya_motion", "archive_diagrams")
 
 
 @dataclass(frozen=True)
@@ -48,9 +49,37 @@ CASES = {
                      "Distributed ZIP only. Inspect the spawn and tower captures. No user save is opened."),
 }
 
+FILTERS = {"ai": AI_TESTS}
+
+
+def server_case(name, filters, follow_up):
+    FILTERS[name] = filters
+    count = len(filters)
+    markers = tuple("[1/1] myriad:" + test for test in filters) + (
+        f"Fabric isolated GameTests: {count}/{count} passed",)
+    CASES[name] = Journey(("tools/fabric/run-ci-gametests.py", "--offline", *filters), {}, markers, follow_up)
+
+
+server_case("results", ("match_assists",), "Finish each map, read history, return to the original lobby and restart.")
+server_case("room", ("match_rooms", "match_spectators"),
+            "Host vs spectator: first input, reconnect, seat takeover, vote/cancel and restart. Reject legacy queue requests.")
+server_case("realm", ("realmfall",),
+            "Both maps: open >=4200 ticks, carrier visibility, interrupted construction and deck recovery.")
+server_case("combat", ("combat_regression", "combat_feedback"), "Check missed attacks, cooldowns and half steps.")
+server_case("terrain", ("cloudforge", "cherry_minion_route"), "Check gates and minion routes on the imported maps.")
+AVAILABLE = hero_index.instances()
+for hero in hero_index.roster():
+    tests = tuple(hero_index.hero_tests(hero, AVAILABLE))
+    if tests:
+        server_case("hero-" + hero, tests, "Verify player inputs and collision. For Jie check miss cooldown and half steps.")
+
+
 # These paths are repository-relative. A shared control can affect more than one journey.
 PATHS = {
-    ("client",): ("*/client/firstperson/*", "*/client/*Garb*.java", "*/client/MyriadClientChecks.java",
+    ("client",): ("*/client/hud/Skill*.java", "*/client/gui/lobby/Draft*.java",
+                  "*/client/gui/lobby/HeroStage.java", "*/client/gui/lobby/ShowcaseDrawer.java",
+                  "*/client/gui/choice/*", "*/client/render/Map*.java", "*/client/render/Minimap*.java",
+                  "*/client/render/CampMotes.java", "*/client/firstperson/*", "*/client/*Garb*.java", "*/client/MyriadClientChecks.java",
                   "*/client/state/QinuoClient.java", "*/character/skills/qinuo/*", "*/network/payload/WeaponPose*.java"),
     ("editor",): ("*/client/gui/lobby/Ai*.java", "*/game/lobby/AiLobby*.java", "*/client/LobbyClient.java"),
     ("client", "archive"): ("*/client/gui/lobby/*Archive*.java", "*/client/gui/lobby/HeroCatalog.java",
@@ -61,8 +90,22 @@ PATHS = {
               "*/game/arena/MonsterManager.java", "*/game/lane/*", "tools/arena-check/prepare_ai_map.py"),
     ("spawn", "ai"): ("maps/cherry-rift-frontline/3v3-frontline/*", "tools/arena-check/*cherry*",
                       "*/game/arena/MatchArena.java"),
-    ("spawn",): ("*/client/TowerHudCapture.java",),
-    tuple(CASES): ("*/client/MyriadClientRenderSmokeTest.java", DEV, "tools/fabric/journeys.py"),
+    ("spawn",): ("*/client/TowerHudCapture.java", "*/client/gui/astral/BundledWorld.java",
+                 "*/client/gui/astral/WorldPresets.java", "*/client/gui/astral/Opening.java",
+                 "*/client/gui/lobby/VersusCard.java", "*/client/hud/MatchSceneOverlay.java"),
+    ("client", "editor", "archive", "spawn"): ("*/client/MyriadClientRenderSmokeTest.java", DEV),
+    ("results", "client"): ("*/MatchReport*.java", "*/MatchHistory*.java", "*/MatchResults*.java",
+                            "*/ResultArchive*.java", "*/MatchTempo.java", "*/MatchArena.java", "*/ArenaMap*.java"),
+    ("room", "client"): ("*/Room*.java", "*/MatchRoom*.java", "*/*Takeover*.java", "*/*Spectat*.java",
+                         "*/*Vote*.java", "*/*Invitation*.java", "*/*Restart*.java", "*/game/lobby/room/*"),
+    ("realm",): ("*/game/realm/*", "*/Realm*.java", "*/Sky*.java", "tools/realmfall/*"),
+    ("terrain",): ("*/game/arena/*", "maps/cloudforge/*", "*/game/physics/*", "*/game/map/*"),
+    ("combat",): ("*/game/combat/*", "*/myriad/combat/*", "*/character/ability/*", "*/game/battle/*", "*/character/skills/*"),
+    ("client", "combat"): ("*/client/audio/*", "*/client/state/KillFeed.java", "*/client/state/SkillChargeClient.java"),
+    ("client", "spawn"): ("*/client/input/*", "*/client/intro/*", "*/client/state/MatchScene.java",
+                          "*/mixin/client/*", "*/character/HeroProgression.java"),
+    **{(name,): (f"*/character/skills/{name[5:]}/*", f"*/game/hero/{name[5:]}/*",
+                 f"*/{name[5:].capitalize()}*.java") for name in FILTERS if name.startswith("hero-")},
 }
 
 
@@ -103,9 +146,9 @@ def verify(name, text, folder):
             row = report["checks"].get(check, {})
             if row.get("passed") is not True or not row.get("assertions", 0) > 0:
                 raise ValueError(f"Missing client assertions: {check}")
-    if name == "ai":
-        rows = json.loads((folder / "ai.json").read_text(encoding="utf-8"))
-        if [row["filter"] for row in rows] != ["myriad:" + test for test in AI_TESTS]:
+    if name in FILTERS:
+        rows = json.loads((folder / (name + ".json")).read_text(encoding="utf-8"))
+        if [row["filter"] for row in rows] != ["myriad:" + test for test in FILTERS[name]]:
             raise ValueError("Wrong GameTest filters")
         run_id = rows[0]["run_id"]
         if not run_id or f"runs/{run_id})" not in text.replace("\\", "/") or not all(
@@ -134,7 +177,7 @@ def run(plan, allow_release):
         case = CASES[name]
         # Do not let ambient capture flags select an earlier branch or load a map implicitly.
         env = {k: v for k, v in os.environ.items() if not k.startswith("MYRIAD_")
-               or k.startswith("MYRIAD_CAPACITY_") or k in ("MYRIAD_ASSETS_DIR", "MYRIAD_SESSION_ID")}
+               or k.startswith("MYRIAD_CAPACITY_") or k in ("MYRIAD_ASSETS_DIR", "MYRIAD_SESSION_ID", "MYRIAD_TASK_OWNER", "MYRIAD_KEEP_RAW")}
         log = folder / (name + ".log")
         row.update(status="running", log=log.name, flags=case.flags, command=case.args)
         save()
@@ -143,12 +186,15 @@ def run(plan, allow_release):
                 proc = subprocess.run([sys.executable, *case.args], cwd=ROOT, env={**env, **case.flags},
                                       stdout=output, stderr=subprocess.STDOUT)
             row["exitCode"] = proc.returncode
+            if proc.returncode and "MYRIAD not started:" in log.read_text(encoding="utf-8", errors="replace"):
+                row.update(status="not_started", reason="validation queue")
+                return 2
             if proc.returncode:
                 raise ValueError(f"exit {proc.returncode}")
             if name == "client":
                 shutil.copyfile(ROOT / "build/reports/fabric-client-checks.json", folder / "client.json")
-            if name == "ai":
-                shutil.copyfile(ROOT / "build/reports/fabric-ci/results.json", folder / "ai.json")
+            if name in FILTERS:
+                shutil.copyfile(ROOT / "build/reports/fabric-ci/results.json", folder / (name + ".json"))
             verify(name, log.read_text(encoding="utf-8", errors="replace"), folder)
             row["status"] = "passed"
         except (OSError, ValueError, TypeError, KeyError, KeyboardInterrupt) as exc:
@@ -170,8 +216,13 @@ def main(argv=None):
     parser.add_argument("--allow-release", action="store_true", help="Allow the spawn case on the packaged map")
     args = parser.parse_args(argv)
     try:
+        paths = [] if args.case else changed_files(args.base or "origin/main")
         plan = ({name: ["explicit"] for name in args.case} if args.case
-                else select(changed_files(args.base or "origin/main")))
+                else select(paths))
+        covered = {p for group in plan.values() for p in group}
+        for path in paths:
+            if path.startswith("src/main/java/") and path not in covered:
+                print("Unmapped:", path)
     except subprocess.CalledProcessError:
         parser.error("Unable to compute the diff. Supply a locally available --base or choose --case.")
     if not plan:

@@ -207,11 +207,13 @@ public final class ResultArchiveChecks {
         String original = Files.readString(file);
         var mapRecord = JsonParser.parseString(original).getAsJsonObject();
         var mapReport = mapRecord.getAsJsonObject("report");
-        mapReport.addProperty("arena", "cloudforge");
-        Files.writeString(file, mapRecord.toString());
-        var restored = history.read().join();
-        test.assertTrue(restored.size() == 2 && restored.getFirst().matches("cloudforge", null, null)
-                        && restored.get(1).equals(neighbor), "Cloudforge and Cherry share the archive without mixing maps");
+        for (String arena : MatchReportPayload.ARENAS) {
+            mapReport.addProperty("arena", arena);
+            Files.writeString(file, mapRecord.toString());
+            var restored = history.read().join();
+            test.assertTrue(restored.size() == 2 && restored.getFirst().matches(arena, null, null)
+                            && restored.get(1).equals(neighbor), "History round trip for " + arena);
+        }
         mapReport.addProperty("arena", "unknown");
         Files.writeString(file, mapRecord.toString());
         test.assertTrue(history.read().join().equals(List.of(neighbor)), "Unknown arenas remain excluded");
