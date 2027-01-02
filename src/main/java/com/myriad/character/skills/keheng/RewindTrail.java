@@ -27,6 +27,7 @@ final class RewindTrail {
         var points = curve(history, c.player.position(), end);
         draw(c, points, false);
         var hit = new HashSet<UUID>();
+        int hitSounds = 0;
         for (int i = 1; i < points.size(); i++) {
             var a = points.get(i - 1).add(0, .85, 0);
             var b = points.get(i).add(0, .85, 0);
@@ -42,6 +43,8 @@ final class RewindTrail {
                 if (EngravedEchoSkill.hit(c, target, damage, 1)) {
                     KehengTimeFields.slow(c, target, ACTION_RATE, SLOW_TICKS);
                     KehengVisuals.contact(c, target, at, KehengVfx.RIFT_HIT, 6);
+                    if (hitSounds++ < 2)
+                        KehengAudio.playAt(c.player.level(), box.getCenter(), "pierce", .48f, 1.04f);
                 }
             }
         }

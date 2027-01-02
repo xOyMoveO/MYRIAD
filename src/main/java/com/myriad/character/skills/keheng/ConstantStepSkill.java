@@ -39,7 +39,7 @@ public final class ConstantStepSkill extends KehengSkill {
         KehengVisuals.send(c,KehengVisuals.recipe(c,AbilityVfxGeometry.TRAIL,p.position(),p.position().add(forward),2.2,90,7,-1,0));
         KehengState.vanish(c,7);
         KehengVisuals.impact(c,p.getEyePosition());
-        KehengAudio.play(p,"break");
+        KehengAudio.play(p,"break",.74f,1f);
         KehengAudio.play(p,"foresight",.85f,1);
         c.later(7,false,()->c.haste(.35f,30));
         PlayerDataProvider.syncToClient(p);

@@ -1216,13 +1216,20 @@
   "keheng_blink": {
     "subtitle": "subtitle.myriad.keheng.blink",
     "sounds": [
-      "myriad:keheng/blink"
+      "myriad:keheng/blink_1",
+      "myriad:keheng/blink_2"
     ]
   },
   "keheng_reverse": {
     "subtitle": "subtitle.myriad.keheng.reverse",
     "sounds": [
       "myriad:keheng/reverse"
+    ]
+  },
+  "keheng_restore": {
+    "subtitle": "subtitle.myriad.keheng.restore",
+    "sounds": [
+      "myriad:keheng/restore"
     ]
   },
   "keheng_break": {
@@ -1240,11 +1247,84 @@
       }
     ]
   },
+  "keheng_thrust": {
+    "subtitle": "subtitle.myriad.keheng.thrust",
+    "sounds": [
+      {
+        "name": "myriad:keheng/thrust_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/thrust_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/thrust_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
   "keheng_hit": {
     "subtitle": "subtitle.myriad.keheng.hit",
     "sounds": [
       {
-        "name": "myriad:keheng/hit",
+        "name": "myriad:keheng/hit_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/hit_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/hit_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "keheng_peel": {
+    "subtitle": "subtitle.myriad.keheng.peel",
+    "sounds": [
+      {
+        "name": "myriad:keheng/peel_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/peel_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "keheng_cut": {
+    "subtitle": "subtitle.myriad.keheng.cut",
+    "sounds": [
+      {
+        "name": "myriad:keheng/cut_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/cut_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/cut_3",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "keheng_finale": {
+    "subtitle": "subtitle.myriad.keheng.finale",
+    "sounds": [
+      {
+        "name": "myriad:keheng/finale",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "keheng_rift_set": {
+    "subtitle": "subtitle.myriad.keheng.rift_set",
+    "sounds": [
+      {
+        "name": "myriad:keheng/rift_set",
         "attenuation_distance": 16
       }
     ]
@@ -1271,7 +1351,24 @@
     "subtitle": "subtitle.myriad.keheng.echo",
     "sounds": [
       {
-        "name": "myriad:keheng/echo",
+        "name": "myriad:keheng/echo_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/echo_2",
+        "attenuation_distance": 16
+      }
+    ]
+  },
+  "keheng_receipt": {
+    "subtitle": "subtitle.myriad.keheng.receipt",
+    "sounds": [
+      {
+        "name": "myriad:keheng/receipt_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/receipt_2",
         "attenuation_distance": 16
       }
     ]
@@ -1280,7 +1377,11 @@
     "subtitle": "subtitle.myriad.keheng.pulse",
     "sounds": [
       {
-        "name": "myriad:keheng/pulse",
+        "name": "myriad:keheng/pulse_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/pulse_2",
         "attenuation_distance": 16
       }
     ]
@@ -1289,7 +1390,15 @@
     "subtitle": "subtitle.myriad.keheng.pierce",
     "sounds": [
       {
-        "name": "myriad:keheng/pierce",
+        "name": "myriad:keheng/pierce_1",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/pierce_2",
+        "attenuation_distance": 16
+      },
+      {
+        "name": "myriad:keheng/pierce_3",
         "attenuation_distance": 16
       }
     ]

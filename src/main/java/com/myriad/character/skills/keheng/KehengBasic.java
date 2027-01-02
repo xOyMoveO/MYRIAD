@@ -77,7 +77,7 @@ public final class KehengBasic {
         Vec3 tipStart = eye.add(heading.scale(Math.min(0.45, dir.length() * 0.4)));
         AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, tipStart, at, .025, KehengVfx.BASIC, 2, false);
         AbilityVisuals.emit(c, AbilityVfxGeometry.BURST, at, at.add(heading), .3, KehengVfx.BASIC, 3, false);
-        KehengAudio.playAt(p.level(), at, "hit", 0.34f, 1.32f);
+        KehengAudio.playAt(p.level(), at, "hit", 0.46f, 1.02f);
     }
 
     public static void swing(ServerPlayer p) {
@@ -86,6 +86,6 @@ public final class KehengBasic {
         WeaponPosePayload.play(p, Move.RAPIER, 7);
         AbilityVisuals.emit(c, AbilityVfxGeometry.BEAM, p.getEyePosition().add(p.getLookAngle().scale(.3)),
                 p.getEyePosition().add(p.getLookAngle().scale(1.1)), .03, KehengVfx.BASIC, 3, false);
-        KehengAudio.play(p, "cast", 0.24f, 1.38f);
+        KehengAudio.play(p, "thrust", 0.44f, 1.0f);
     }
 }

@@ -52,11 +52,12 @@ public final class KehengVisuals {
         var phantom = recipe(c, TRAIL, launch, center, 2.2, stage, i == 5 ? 7 : 3, -1, 0);
         AbilityVisuals.broadcast(c.player, phantom, viewer -> VisionSystem.canSee(viewer, target));
         contact(c,target,launch,stage,i==5?8:5);
-        KehengAudio.playAt(c.player.level(),target.getBoundingBox().getCenter(),i==5?"pierce":"hit",echo?.12f:.26f,i==5?.85f:1.1f+i*.09f);
+        KehengAudio.playAt(c.player.level(),target.getBoundingBox().getCenter(),i==5?"finale":"cut",
+                i==5?(echo?.38f:.72f):(echo?.24f:.48f),i==5?(echo?1.08f:1f):(echo?1.08f:.96f+i*.06f));
     }
     public static void rift(AbilityRuntime.Cast c,Vec3 a,Vec3 b,int life,boolean active){
         send(c,recipe(c,TRAIL,a,b,.6,active?84:83,life,-1,0));
-        if(active)KehengAudio.playAt(c.player.level(),a.lerp(b,.5),"pierce",.3f,1.2f);
+        if(active)KehengAudio.playAt(c.player.level(),a.lerp(b,.5),"pierce",.56f,1f);
     }
     public static AbilityVfxPayload recipe(AbilityRuntime.Cast c,int kind,Vec3 at,Vec3 end,double radius,double stage,int life,int anchor,int instance){
         return new AbilityVfxPayload(c.player.getId(),anchor,THEME,c.skill.index(),kind,at,end,(float)radius,(float)stage,life,c.wallTime(),false,instance);

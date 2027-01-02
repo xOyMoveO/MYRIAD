@@ -39,6 +39,7 @@ public final class FollowingSecondSkill extends KehengSkill {
         return box.contains(start) || box.contains(end) || box.clip(start, end).isPresent();
     }
     private static void place(Cast c,Vec3 center,Vec3 side,Vec3 eye,float scale){
+        KehengAudio.playAt(c.player.level(),center,"rift_set",scale<1?.28f:.52f,scale<1?1.10f:1f);
         int delay=8;
         for(double angle:new double[]{0,Math.PI/4,-Math.PI/4}){
             var line=side.yRot((float)angle).scale(RADIUS);

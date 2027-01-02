@@ -43,6 +43,7 @@ public final class DelayedNeedleSkill extends KehengSkill {
     }
     private static void sweep(Cast c,Vec3 eye,Vec3 dir,float scale){
         if(scale==1)com.myriad.character.skills.yike.RefractionPrisms.onSkillCone(c,c.player.position(),dir,RANGE,100);
+        KehengAudio.playAt(c.player.level(),eye,"peel",scale<1?.34f:.62f,scale<1?1.12f:1f);
         AbilityVisuals.emit(c,AbilityVfxGeometry.ARC,eye,eye.add(dir),RANGE,100,6,false);
         for (var t:c.player.level().getEntitiesOfClass(LivingEntity.class,new AABB(eye,eye).inflate(7,3,7),
                 t->SkillTargets.enemy(c.player,t)&&inside(c,eye,dir,t.getBoundingBox().getCenter()))) {
@@ -51,10 +52,15 @@ public final class DelayedNeedleSkill extends KehengSkill {
             if(hit) KehengVisuals.contact(c,t,eye,KehengVfx.PEEL_HIT,5);
         }
         if(scale<1)return;
+        boolean slowedFlight=false;
         for(var flight:AbilityRuntime.trackedProjectiles(c.player.level())) {
             if(SkillTargets.hostile(c.player,flight.owner())&&inside(c,eye,dir,flight.position())){
                 ActionTime.apply(flight.flightId(),c.player.getUUID(),"peel",.30,c.now()+30);
                 KehengVisuals.hoverRing(c,flight.position());
+                if(!slowedFlight){
+                    slowedFlight=true;
+                    KehengAudio.playAt(c.player.level(),flight.position(),"pulse",.36f,1.15f);
+                }
             }
         }
     }
